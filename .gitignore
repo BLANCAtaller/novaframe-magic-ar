@@ -39,3 +39,6 @@ next-env.d.ts
 public/images/database_backup
 backup_restore_temp/
 *.zip
+
+# capturas que genera scripts/probar-juego.mjs en cada pasada (5+ MB)
+/artifact/capturas/

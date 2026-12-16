@@ -1,65 +1,31 @@
 /**
  * Motor de "Matías contra los gatos zombi".
  *
+ * Mecánica tipo Archero: Matías se MUEVE por el patio y dispara solo cuando
+ * está quieto. Cada sala se despeja matando a todos los gatos; al despejarla
+ * se eligen mejoras que se acumulan durante la partida.
+ *
  * Es JavaScript puro sobre <canvas>: no sabe nada de React ni de Next.js.
- * El componente que lo monta le pasa el canvas y recibe el estado del HUD
- * por callback. Así el mismo motor sirve para la página de Next.js y para
- * la versión publicada como artifact.
+ * El componente que lo monta le pasa el canvas y recibe el estado del HUD por
+ * callback, así el mismo motor sirve para la página de Next.js y para la
+ * versión publicada como artifact.
  *
  * Ver docs/JUEGO_MATIAS.md para el diseño, el balance y la hoja de ruta.
  */
 
-// ─────────────────────────── Constantes de diseño ───────────────────────────
+import {
+  TAU, rnd, clamp, corto, mezclar, muelle, resolverMuelle,
+  TIPOS, CARTAS, VIDA_INICIAL, VEL_PUG, RADIO_PUG, CADENCIA, VEL_HUESO,
+  DANO_HUESO, INVUL, ZONA_MUERTA,
+  mejorasVacias, repartirCartas, plantillaSala, escalaSala,
+  leerRecord, guardarRecord,
+} from './nucleo.js';
+import { crearPintor } from './dibujo.js';
 
-export const VIDAS_MAX = 5;
-export const CLAVE_RECORD = 'matias.record.v1';
-
-/** Cadencia base de disparo en ms. La mejora "Ráfaga" la multiplica por 0.45. */
-const CADENCIA = 400;
-/** Velocidad del hueso en px/s (antes de escalar por tamaño de pantalla). */
-const VEL_HUESO = 460;
-/** Radio de colisión de Matías, sin escalar. */
-const RADIO_PUG = 21;
-/** Cuánto dura la puntería manual tras el último movimiento del puntero. */
-const MANUAL_MS = 1300;
-
-/** Tipos de gato zombi. `hp` escala con la oleada; `r` y `vel` con la pantalla. */
-export const TIPOS = {
-  comun: { r: 16, vel: 46, hp: 3, puntos: 10, cuerpo: '#6b9e4a', prof: '#3c5f2b' },
-  veloz: { r: 13, vel: 104, hp: 2, puntos: 18, cuerpo: '#8fc25f', prof: '#4d7232' },
-  gordo: { r: 25, vel: 26, hp: 11, puntos: 32, cuerpo: '#587f3d', prof: '#2e4a22' },
-  jefe: { r: 40, vel: 24, hp: 68, puntos: 150, cuerpo: '#7d5ba6', prof: '#3f2a58' },
-};
-
-/** Mejoras que sueltan los gatos al morir. `dura` 0 = efecto instantáneo. */
-export const MEJORAS = {
-  croqueta: { color: '#ff7b6b', etiqueta: 'Croqueta', dura: 0 },
-  hueso: { color: '#f2ece0', etiqueta: 'Ráfaga', dura: 9000 },
-  pelota: { color: '#58c6e8', etiqueta: 'Triple', dura: 9000 },
-};
-
-// ─────────────────────────────── Utilidades ─────────────────────────────────
-
-const rnd = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-
-export function leerRecord() {
-  try {
-    return parseInt(window.localStorage.getItem(CLAVE_RECORD) || '0', 10) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function guardarRecord(valor) {
-  try {
-    window.localStorage.setItem(CLAVE_RECORD, String(valor));
-  } catch {
-    /* modo privado o almacenamiento bloqueado: el récord solo vive esta sesión */
-  }
-}
-
-// ──────────────────────────────── El motor ──────────────────────────────────
+/** Cuánto antes del disparo empieza Matías a agazaparse (anticipación). */
+const ANTICIPO_MS = 150;
+/** Pausa tras despejar una sala, antes de ofrecer las cartas. */
+const PAUSA_SALA = 1.1;
 
 /**
  * @param {HTMLCanvasElement} lienzo  Debe estar posicionado en absoluto dentro
@@ -67,42 +33,45 @@ function guardarRecord(valor) {
  *   el layout. Si el canvas se mide a sí mismo mientras define la altura de su
  *   padre, el mundo se queda con la altura inicial y el fondo no cubre todo.
  * @param {{ onEstado?: (e: object) => void, contenedor?: HTMLElement }} opciones
- * @returns {{ empezar: () => void, alternarPausa: () => void, destruir: () => void, fase: () => string }}
  */
 export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   const ctx = lienzo.getContext('2d');
   if (!ctx) throw new Error('No se pudo obtener el contexto 2D del canvas');
 
   const caja = contenedor || lienzo.parentElement || lienzo;
+  const pintor = crearPintor(ctx);
 
   let W = 800;
   let H = 600;
   let dpr = 1;
   let ESC = 1;
-  let hierba = null;
+  let MARGEN = 18;
   let rafId = 0;
   let vivo = true;
 
   let E = null;
-  let fase = 'inicio'; // inicio | jugando | pausa | fin
+  /** inicio | jugando | pausa | carta | fin */
+  let fase = 'inicio';
   let record = leerRecord();
 
-  const puntero = { x: 0, y: 0, activo: false, ultimo: 0 };
+  /** Joystick flotante. En escritorio lo sustituye el teclado. */
+  const joystick = { activo: false, ox: 0, oy: 0, dx: 0, dy: 0, mag: 0, radio: 46, id: null };
+  const teclas = new Set();
 
-  const baseX = () => W / 2;
-  const baseY = () => H - Math.min(104, H * 0.17);
   const rPug = () => RADIO_PUG * ESC;
-  const apuntandoAMano = () =>
-    puntero.activo && performance.now() - puntero.ultimo < MANUAL_MS;
 
   function notificar() {
     onEstado?.({
       fase,
       record,
       puntos: E ? E.puntos : 0,
-      oleada: E ? E.oleada : 1,
-      vidas: E ? E.vidas : VIDAS_MAX,
-      efectos: E ? { ...E.efectos } : { hueso: 0, pelota: 0 },
+      sala: E ? E.sala : 1,
+      vida: E ? Math.max(0, Math.round(E.pug.vida)) : VIDA_INICIAL,
+      vidaMax: E ? E.pug.vidaMax : VIDA_INICIAL,
+      escudo: E ? E.pug.escudo : 0,
+      quedan: E ? E.enemigos.length + E.porSalir : 0,
+      mejoras: E ? { ...E.mejoras } : mejorasVacias(),
+      cartas: E ? [...E.cartas] : [],
     });
   }
 
@@ -112,38 +81,69 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const r = caja.getBoundingClientRect();
     W = Math.max(280, Math.round(r.width));
     H = Math.max(320, Math.round(r.height));
-    // Los personajes crecen con el patio: en un monitor grande se verían diminutos.
+    // Los personajes crecen con el patio: en un monitor grande se verían
+    // diminutos, y en un teléfono no se distinguirían.
     ESC = clamp(Math.min(W, H) / 470, 0.95, 1.75);
+    MARGEN = 16 * ESC;
+    joystick.radio = clamp(Math.min(W, H) * 0.11, 38, 74);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     lienzo.width = Math.round(W * dpr);
     lienzo.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    hierba = null; // obliga a repintar el fondo cacheado
+    pintor.medir(W, H, ESC, dpr, MARGEN);
+    if (E) recolocar();
+  }
+
+  /** Tras un cambio de tamaño, devuelve a todos dentro del patio. */
+  function recolocar() {
+    const dentro = (o, r) => {
+      o.x = clamp(o.x, MARGEN + r, W - MARGEN - r);
+      o.y = clamp(o.y, MARGEN + r, H - MARGEN - r);
+    };
+    dentro(E.pug, rPug());
+    for (const g of E.enemigos) dentro(g, g.r);
+    for (const r of E.rocas) dentro(r, r.r);
   }
 
   const observador = new ResizeObserver(medir);
   observador.observe(caja);
 
-  // ── Ciclo de vida de la partida ───────────────────────────────────────────
+  // ── Ciclo de vida ─────────────────────────────────────────────────────────
 
   function nuevaPartida() {
     E = {
-      gatos: [], huesos: [], chispas: [], botines: [], avisos: [],
-      puntos: 0, vidas: VIDAS_MAX, oleada: 0,
-      porSalir: 0, intervalo: 1500, desdeSpawn: 0,
-      desdeDisparo: 0, descanso: 2600,
-      combo: 0, comboReloj: 0,
-      angulo: -Math.PI / 2, retroceso: 0, parpadeo: 0,
-      sacudida: 0, reloj: 0,
-      efectos: { hueso: 0, pelota: 0 },
+      pug: {
+        x: W / 2, y: H / 2, vida: VIDA_INICIAL, vidaMax: VIDA_INICIAL,
+        angulo: -Math.PI / 2, velAngulo: 0,
+        moviendo: false, andar: 0, invul: 0, escudo: 0,
+        desdeDisparo: 9999, carga: 0, retroceso: 0,
+        // Rig: cada muelle es una articulación con inercia propia.
+        rig: {
+          cuerpo: muelle(-Math.PI / 2), // el torso persigue al frente, con retraso
+          agacho: muelle(0),            // anticipación antes de disparar
+          estira: muelle(0),            // squash & stretch
+          orejaI: muelle(0),
+          orejaD: muelle(0),
+          papada: muelle(0),
+          cola: muelle(0),
+        },
+      },
+      enemigos: [], huesos: [], balas: [], rocas: [],
+      chispas: [], restos: [], avisos: [], botines: [],
+      mejoras: mejorasVacias(),
+      cartas: [],
+      puntos: 0, sala: 0,
+      porSalir: 0, colaSpawn: [], desdeSpawn: 0,
+      estadoSala: 'luchando', relojSala: 0,
+      sacudida: 0, congelado: 0, reloj: 0,
     };
+    pintor.limpiarManchas();
   }
 
   function empezar() {
     nuevaPartida();
     fase = 'jugando';
-    siguienteOleada();
-    E.descanso = 2600;
+    siguienteSala();
     notificar();
   }
 
@@ -163,59 +163,90 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     notificar();
   }
 
-  // ── Oleadas ───────────────────────────────────────────────────────────────
+  // ── Salas ─────────────────────────────────────────────────────────────────
 
-  function siguienteOleada() {
-    E.oleada++;
-    const n = E.oleada;
-    E.porSalir = 5 + Math.round(n * 2.6);
-    E.intervalo = Math.max(380, 1500 - n * 85);
-    if (n % 5 === 0) {
-      E.porSalir += 1;
-      aviso('¡GATO JEFE!', '#c79bf0');
-    } else {
-      aviso('OLEADA ' + n, '#ffc14d');
-    }
+  function siguienteSala() {
+    E.sala++;
+    E.estadoSala = 'luchando';
+    E.relojSala = 0;
+    E.cartas = [];
+    E.balas.length = 0;
+    E.huesos.length = 0;
+
+    // El collar antipulgas se recarga en cada sala: es su gracia.
+    E.pug.escudo = E.mejoras.collar;
+
+    const plan = plantillaSala(E.sala);
+    E.colaSpawn = [...plan.lista];
+    for (let i = 0; i < plan.escolta; i++) E.colaSpawn.push('veloz');
+    E.porSalir = E.colaSpawn.length;
+    E.desdeSpawn = 0;
+
+    generarRocas();
+    aviso(plan.jefe ? '¡GATO JEFE!' : 'SALA ' + E.sala, plan.jefe ? '#c79bf0' : '#ffc14d');
     notificar();
   }
 
-  function tipoParaOleada() {
-    const n = E.oleada;
-    if (n % 5 === 0 && E.porSalir === 1) return 'jefe';
-    const d = Math.random();
-    if (n >= 6 && d < 0.18) return 'gordo';
-    if (n >= 3 && d < 0.45) return 'veloz';
-    return 'comun';
+  /** Obstáculos de la sala. Nunca encima de Matías ni pegados al muro. */
+  function generarRocas() {
+    E.rocas = [];
+    const cuantas = Math.min(5, 1 + Math.floor(E.sala / 2));
+    let intentos = 0;
+    while (E.rocas.length < cuantas && intentos < 120) {
+      intentos++;
+      const r = rnd(18, 34) * ESC;
+      const x = rnd(MARGEN + r + 10, W - MARGEN - r - 10);
+      const y = rnd(MARGEN + r + 10, H - MARGEN - r - 10);
+      // Deja libre el centro: Matías aparece ahí y no puede nacer atrapado.
+      if (Math.hypot(x - W / 2, y - H / 2) < r + rPug() * 4) continue;
+      if (E.rocas.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r + 26 * ESC)) continue;
+      const perfil = [];
+      const lados = 9;
+      for (let i = 0; i < lados; i++) {
+        perfil.push([(i / lados) * TAU, rnd(0.82, 1.12)]);
+      }
+      E.rocas.push({ x, y, r, giro: rnd(0, TAU), perfil });
+    }
   }
 
-  function soltarGato() {
-    const tipo = tipoParaOleada();
-    const t = TIPOS[tipo];
-    const lado = Math.floor(Math.random() * 4);
-    const m = t.r * ESC + 26;
-    let x, y;
-    if (lado === 0) { x = rnd(0, W); y = -m; }
-    else if (lado === 1) { x = W + m; y = rnd(0, H); }
-    else if (lado === 2) { x = rnd(0, W); y = H + m; }
-    else { x = -m; y = rnd(0, H); }
+  function soltarGato(tipo) {
+    const T = TIPOS[tipo];
+    const r = T.r * ESC;
+    // Entran por los bordes, lejos de Matías, para que nunca aparezcan encima.
+    let x, y, intentos = 0;
+    do {
+      const lado = Math.floor(Math.random() * 4);
+      if (lado === 0) { x = rnd(MARGEN + r, W - MARGEN - r); y = MARGEN + r; }
+      else if (lado === 1) { x = W - MARGEN - r; y = rnd(MARGEN + r, H - MARGEN - r); }
+      else if (lado === 2) { x = rnd(MARGEN + r, W - MARGEN - r); y = H - MARGEN - r; }
+      else { x = MARGEN + r; y = rnd(MARGEN + r, H - MARGEN - r); }
+      intentos++;
+    } while (intentos < 30 && Math.hypot(x - E.pug.x, y - E.pug.y) < 150 * ESC);
 
-    const escala = 1 + (E.oleada - 1) * 0.16;
-    const hp = Math.round(
-      t.hp * (tipo === 'jefe' ? 1 + (E.oleada / 5 - 1) * 0.5 : escala)
-    );
-    E.gatos.push({
-      tipo, x, y,
-      r: t.r * ESC,
-      vel: t.vel * ESC * (tipo === 'jefe' ? 1 : 1 + (E.oleada - 1) * 0.02),
-      hp, hpMax: hp, angulo: 0, paso: Math.random() * 10, golpe: 0,
+    const esc = escalaSala(E.sala);
+    const hp = Math.round(T.hp * (tipo === 'jefe' ? 1 + (E.sala / 5 - 1) * 0.55 : esc.vida));
+    E.enemigos.push({
+      tipo, x, y, r,
+      vel: T.vel * ESC,
+      hp, hpMax: hp,
+      dano: T.dano * esc.dano,
+      angulo: Math.atan2(E.pug.y - y, E.pug.x - x),
+      paso: Math.random() * 10, golpe: 0,
+      recarga: (T.recarga || 0) * rnd(0.4, 1),
+      cargando: 0,
+      // Rig: el cuerpo gira con retraso y la cabeza queda más fija que el
+      // torso, igual que un felino al corregir el rumbo.
+      giro: muelle(0),
+      cabeza: muelle(0),
+      aplaste: muelle(0),
     });
   }
 
-  // ── Efectos visuales ──────────────────────────────────────────────────────
+  // ── Efectos ───────────────────────────────────────────────────────────────
 
   function chispas(x, y, color, n, fuerza = 150) {
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
+      const a = Math.random() * TAU;
       const v = rnd(fuerza * 0.3, fuerza);
       E.chispas.push({
         x, y,
@@ -230,160 +261,507 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.avisos.push({ texto, color, vida: 1.7, total: 1.7 });
   }
 
+  /**
+   * Hit-stop: ralentiza el tiempo unos cuadros al conectar un golpe fuerte.
+   * No se para el bucle, se ralentiza `dt`; parar en seco se siente a cuelgue.
+   */
+  function congelar(segundos) {
+    E.congelado = Math.max(E.congelado, segundos);
+  }
+
+  // ── Entrada ───────────────────────────────────────────────────────────────
+
+  /** Dirección pedida por el jugador, ya normalizada. */
+  function direccion() {
+    let x = 0, y = 0;
+    if (teclas.has('w') || teclas.has('arrowup')) y -= 1;
+    if (teclas.has('s') || teclas.has('arrowdown')) y += 1;
+    if (teclas.has('a') || teclas.has('arrowleft')) x -= 1;
+    if (teclas.has('d') || teclas.has('arrowright')) x += 1;
+    if (x || y) {
+      const d = Math.hypot(x, y);
+      return { x: x / d, y: y / d, mag: 1 };
+    }
+    if (joystick.activo && joystick.mag > ZONA_MUERTA) {
+      return { x: joystick.dx, y: joystick.dy, mag: joystick.mag };
+    }
+    return { x: 0, y: 0, mag: 0 };
+  }
+
+  function puntoLocal(ev) {
+    const r = caja.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+
+  function alPulsar(ev) {
+    if (fase !== 'jugando') return;
+    if (joystick.id !== null) return;
+    const p = puntoLocal(ev);
+    joystick.id = ev.pointerId;
+    joystick.activo = true;
+    joystick.ox = p.x;
+    joystick.oy = p.y;
+    joystick.dx = 0; joystick.dy = 0; joystick.mag = 0;
+  }
+
+  function alMover(ev) {
+    if (!joystick.activo || ev.pointerId !== joystick.id) return;
+    const p = puntoLocal(ev);
+    const dx = p.x - joystick.ox;
+    const dy = p.y - joystick.oy;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.001) { joystick.dx = 0; joystick.dy = 0; joystick.mag = 0; return; }
+    joystick.mag = Math.min(1, d / joystick.radio);
+    joystick.dx = dx / d;
+    joystick.dy = dy / d;
+  }
+
+  function alSoltar(ev) {
+    if (ev && ev.pointerId !== joystick.id) return;
+    joystick.activo = false;
+    joystick.id = null;
+    joystick.mag = 0;
+    joystick.dx = 0;
+    joystick.dy = 0;
+  }
+
+  const DIRECCIONALES = new Set([
+    'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright',
+  ]);
+
+  function alTecla(ev) {
+    const k = ev.key.toLowerCase();
+    if (!DIRECCIONALES.has(k)) return;
+    // Sin esto, las flechas hacen scroll de la página mientras se juega.
+    ev.preventDefault();
+    teclas.add(k);
+  }
+  function alSoltarTecla(ev) {
+    teclas.delete(ev.key.toLowerCase());
+  }
+  /** Al perder el foco se quedarían teclas "pegadas" y Matías correría solo. */
+  function alPerderFoco() {
+    teclas.clear();
+    alSoltar(null);
+  }
+
+  // Sin setPointerCapture: capturaría el puntero en el canvas y los clics de
+  // los botones del HUD que están encima nunca llegarían a su destino.
+  lienzo.addEventListener('pointerdown', alPulsar);
+  lienzo.addEventListener('pointermove', alMover);
+  lienzo.addEventListener('pointerup', alSoltar);
+  lienzo.addEventListener('pointercancel', alSoltar);
+  lienzo.addEventListener('pointerleave', alSoltar);
+  lienzo.addEventListener('touchmove', (ev) => ev.preventDefault(), { passive: false });
+  window.addEventListener('keydown', alTecla, { passive: false });
+  window.addEventListener('keyup', alSoltarTecla);
+  window.addEventListener('blur', alPerderFoco);
+
   // ── Disparo ───────────────────────────────────────────────────────────────
 
+  function cadenciaActual() {
+    return CADENCIA * Math.pow(0.84, E.mejoras.rafaga);
+  }
+
   function disparar() {
-    const bx = baseX(), by = baseY();
-    const a = E.angulo;
-    const salida = rPug() + 6 * ESC;
-    const angulos = E.efectos.pelota > 0 ? [a - 0.26, a, a + 0.26] : [a];
-    for (const ang of angulos) {
+    const P = E.pug;
+    const m = E.mejoras;
+    const salida = 46 * ESC;
+    const dano = DANO_HUESO * (1 + m.mordida * 0.22);
+
+    // Abanico frontal, más los extras que den las cartas.
+    const n = 1 + m.multi;
+    const angulos = [];
+    for (let i = 0; i < n; i++) angulos.push(P.angulo + (i - (n - 1) / 2) * 0.15);
+    if (m.lateral) angulos.push(P.angulo + Math.PI / 2, P.angulo - Math.PI / 2);
+    if (m.trasero) angulos.push(P.angulo + Math.PI);
+
+    for (const a of angulos) {
       E.huesos.push({
-        x: bx + Math.cos(ang) * salida,
-        y: by + Math.sin(ang) * salida,
-        vx: Math.cos(ang) * VEL_HUESO * ESC,
-        vy: Math.sin(ang) * VEL_HUESO * ESC,
+        x: P.x + Math.cos(a) * salida,
+        y: P.y + Math.sin(a) * salida,
+        vx: Math.cos(a) * VEL_HUESO * ESC,
+        vy: Math.sin(a) * VEL_HUESO * ESC,
         giro: Math.random() * Math.PI,
-        dano: 1,
+        dano,
+        perfora: m.perfora,
+        rebotes: m.rebote,
+        tocados: [],
       });
     }
-    E.retroceso = 1;
-    chispas(bx + Math.cos(a) * salida, by + Math.sin(a) * salida, '#ffd98a', 3, 90);
+
+    // Follow-through: el cuerpo se estira, se endereza de golpe, las orejas
+    // salen despedidas hacia delante y la papada rebota.
+    const R = P.rig;
+    P.retroceso = 1;
+    R.estira.vel += 17;
+    R.agacho.vel -= 13;
+    R.orejaI.vel += 7;
+    R.orejaD.vel += 7;
+    R.papada.vel += 9;
+
+    chispas(P.x + Math.cos(P.angulo) * salida, P.y + Math.sin(P.angulo) * salida, '#ffd98a', 3, 90);
   }
+
+  // ── Rig de Matías ─────────────────────────────────────────────────────────
+
+  function avanzarRigPug(dt, t) {
+    const P = E.pug;
+    const R = P.rig;
+
+    // El torso persigue al frente. Desenrollar antes de fijar el objetivo
+    // evita que el muelle dé la vuelta larga cuando el ángulo cruza ±π.
+    R.cuerpo.v = P.angulo - corto(P.angulo - R.cuerpo.v);
+    R.cuerpo.obj = P.angulo;
+    resolverMuelle(R.cuerpo, dt, 95, 15);
+
+    // Las orejas se quedan atrás al girar: la inercia las lanza al contrario.
+    const inercia = clamp(-P.velAngulo * 0.055, -1, 1);
+    R.orejaI.obj = inercia;
+    R.orejaD.obj = -inercia;
+    resolverMuelle(R.orejaI, dt, 150, 7.5);
+    resolverMuelle(R.orejaD, dt, 150, 7.5);
+
+    R.agacho.obj = P.carga * 0.9;
+    resolverMuelle(R.agacho, dt, 420, 24);
+    R.estira.obj = 0;
+    resolverMuelle(R.estira, dt, 260, 17);
+    // Al correr, los cachetes botan con cada zancada.
+    R.papada.obj = P.moviendo ? Math.sin(P.andar * 2) * 0.22 : 0;
+    resolverMuelle(R.papada, dt, 190, 9);
+
+    // La cola mueve más rápido cuando corre y cuando la sala está limpia.
+    const ritmo = P.moviendo ? 11 : 6;
+    R.cola.obj = Math.sin(t * ritmo) * (P.moviendo ? 1.1 : 0.55);
+    resolverMuelle(R.cola, dt, 320, 13);
+  }
+
+  // ── Colisiones de apoyo ───────────────────────────────────────────────────
+
+  /** Empuja un círculo fuera de las rocas y de los muros del patio. */
+  function despejar(o, r) {
+    for (const roca of E.rocas) {
+      const dx = o.x - roca.x, dy = o.y - roca.y;
+      const d = Math.hypot(dx, dy);
+      const min = r + roca.r;
+      if (d < min && d > 0.001) {
+        o.x = roca.x + (dx / d) * min;
+        o.y = roca.y + (dy / d) * min;
+      }
+    }
+    o.x = clamp(o.x, MARGEN + r, W - MARGEN - r);
+    o.y = clamp(o.y, MARGEN + r, H - MARGEN - r);
+  }
+
+  const chocaRoca = (x, y, r) =>
+    E.rocas.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r);
 
   // ── Simulación ────────────────────────────────────────────────────────────
 
-  function avanzar(dt) {
-    E.reloj += dt;
-    E.retroceso = Math.max(0, E.retroceso - dt * 7);
-    E.parpadeo = Math.max(0, E.parpadeo - dt);
-    E.sacudida = Math.max(0, E.sacudida - dt * 2.6);
-    for (const k in E.efectos) E.efectos[k] = Math.max(0, E.efectos[k] - dt * 1000);
-
-    if (E.porSalir <= 0 && E.gatos.length === 0) {
-      E.descanso -= dt * 1000;
-      if (E.descanso <= 0) { siguienteOleada(); E.descanso = 2600; }
-    } else if (E.porSalir > 0) {
-      E.desdeSpawn += dt * 1000;
-      if (E.desdeSpawn >= E.intervalo) { E.desdeSpawn = 0; soltarGato(); E.porSalir--; }
+  function avanzar(dtReal) {
+    // Hit-stop: el tiempo de juego se ralentiza, el real sigue corriendo.
+    let dt = dtReal;
+    if (E.congelado > 0) {
+      E.congelado = Math.max(0, E.congelado - dtReal);
+      dt = dtReal * 0.14;
     }
 
-    const bx = baseX(), by = baseY();
+    E.reloj += dt;
+    const t = E.reloj;
+    const P = E.pug;
+    const m = E.mejoras;
 
-    // Puntería: el gato más cercano, salvo que el jugador esté apuntando a mano.
+    E.sacudida = Math.max(0, E.sacudida - dt * 2.6);
+    P.retroceso = Math.max(0, P.retroceso - dt * 7);
+    P.invul = Math.max(0, P.invul - dt);
+
+    // ── Movimiento de Matías ──
+    const dir = direccion();
+    P.moviendo = dir.mag > ZONA_MUERTA;
+    if (P.moviendo) {
+      const vel = VEL_PUG * ESC * (1 + m.patas * 0.11) * Math.min(1, dir.mag / 0.9);
+      P.x += dir.x * vel * dt;
+      P.y += dir.y * vel * dt;
+      P.andar += dt * 11;
+    }
+    despejar(P, rPug());
+
+    // ── Puntería ──
+    // Quieto apunta al gato más cercano; corriendo mira hacia donde va.
     let objetivo = null;
     let mejor = Infinity;
-    for (const g of E.gatos) {
-      const d = Math.hypot(g.x - bx, g.y - by);
+    for (const g of E.enemigos) {
+      const d = Math.hypot(g.x - P.x, g.y - P.y);
       if (d < mejor) { mejor = d; objetivo = g; }
     }
-    const manual = apuntandoAMano();
-    let deseado = E.angulo;
-    if (manual) deseado = Math.atan2(puntero.y - by, puntero.x - bx);
-    else if (objetivo) deseado = Math.atan2(objetivo.y - by, objetivo.x - bx);
+    let deseado = P.angulo;
+    if (P.moviendo) deseado = Math.atan2(dir.y, dir.x);
+    else if (objetivo) deseado = Math.atan2(objetivo.y - P.y, objetivo.x - P.x);
 
-    let giro = deseado - E.angulo;
-    while (giro > Math.PI) giro -= Math.PI * 2;
-    while (giro < -Math.PI) giro += Math.PI * 2;
-    E.angulo += giro * Math.min(1, dt * 14);
+    const giro = corto(deseado - P.angulo) * Math.min(1, dt * 16);
+    P.angulo += giro;
+    P.velAngulo += ((dt > 0 ? giro / dt : 0) - P.velAngulo) * Math.min(1, dt * 12);
 
-    E.desdeDisparo += dt * 1000;
-    const cadencia = E.efectos.hueso > 0 ? CADENCIA * 0.45 : CADENCIA;
-    if (E.desdeDisparo >= cadencia && (objetivo || manual)) {
-      E.desdeDisparo = 0;
+    // ── Disparo: SOLO estando quieto. Es la regla que define el juego. ──
+    P.desdeDisparo += dt * 1000;
+    const cadencia = cadenciaActual();
+    const puedeTirar = !P.moviendo && objetivo && fase === 'jugando';
+    const anticipo = Math.min(ANTICIPO_MS, cadencia * 0.6);
+    P.carga = puedeTirar
+      ? clamp((P.desdeDisparo - (cadencia - anticipo)) / anticipo, 0, 1)
+      : 0;
+    if (puedeTirar && P.desdeDisparo >= cadencia) {
+      P.desdeDisparo = 0;
       disparar();
     }
 
+    avanzarRigPug(dt, t);
+
+    // ── Huesos ──
     for (let i = E.huesos.length - 1; i >= 0; i--) {
       const h = E.huesos[i];
+
+      // Olfato: corrigen el rumbo hacia el gato vivo más cercano.
+      if (m.olfato > 0) {
+        let cerca = null, dm = Infinity;
+        for (const g of E.enemigos) {
+          const d = Math.hypot(g.x - h.x, g.y - h.y);
+          if (d < dm && !h.tocados.includes(g)) { dm = d; cerca = g; }
+        }
+        if (cerca) {
+          const act = Math.atan2(h.vy, h.vx);
+          const quiere = Math.atan2(cerca.y - h.y, cerca.x - h.x);
+          const nuevo = act + corto(quiere - act) * Math.min(1, dt * m.olfato * 2.6);
+          const v = Math.hypot(h.vx, h.vy);
+          h.vx = Math.cos(nuevo) * v;
+          h.vy = Math.sin(nuevo) * v;
+        }
+      }
+
       h.x += h.vx * dt; h.y += h.vy * dt; h.giro += dt * 13;
-      if (h.x < -40 || h.x > W + 40 || h.y < -40 || h.y > H + 40) E.huesos.splice(i, 1);
+
+      // Muros: rebotan si hay cartas de rebote, si no desaparecen.
+      const r = 5 * ESC;
+      let fuera = false;
+      if (h.x < MARGEN + r || h.x > W - MARGEN - r) {
+        if (h.rebotes > 0) { h.rebotes--; h.vx *= -1; h.tocados.length = 0; h.x = clamp(h.x, MARGEN + r, W - MARGEN - r); }
+        else fuera = true;
+      }
+      if (h.y < MARGEN + r || h.y > H - MARGEN - r) {
+        if (h.rebotes > 0) { h.rebotes--; h.vy *= -1; h.tocados.length = 0; h.y = clamp(h.y, MARGEN + r, H - MARGEN - r); }
+        else fuera = true;
+      }
+      if (fuera || chocaRoca(h.x, h.y, r)) {
+        if (!fuera) chispas(h.x, h.y, '#9aa394', 4, 90);
+        E.huesos.splice(i, 1);
+      }
     }
 
-    for (const g of E.gatos) {
-      const dx = bx - g.x, dy = by - g.y;
-      const d = Math.hypot(dx, dy) || 1;
-      g.angulo = Math.atan2(dy, dx);
-      g.x += (dx / d) * g.vel * dt;
-      g.y += (dy / d) * g.vel * dt;
-      g.paso += dt * (g.vel / 12);
+    // ── Gatos ──
+    for (const g of E.enemigos) {
+      const T = TIPOS[g.tipo];
+      const dx = P.x - g.x, dy = P.y - g.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const haciaPug = Math.atan2(dy, dx);
+
+      let avance = 1; // 1 = acercarse, −1 = alejarse, 0 = quedarse
+      if (g.tipo === 'tirador') {
+        // Mantiene la distancia: se acerca si está lejos y retrocede si Matías
+        // se le echa encima. Así obliga a esquivar en vez de a tanquear.
+        if (dist > T.rango * ESC * 0.92) avance = 1;
+        else if (dist < T.rango * ESC * 0.55) avance = -1;
+        else avance = 0;
+      }
+
+      g.angulo += corto(haciaPug - g.angulo) * Math.min(1, dt * 6);
+
+      if (avance !== 0) {
+        const vx = (dx / dist) * g.vel * avance;
+        const vy = (dy / dist) * g.vel * avance;
+        g.x += vx * dt;
+        g.y += vy * dt;
+        // El ciclo de marcha sale de la distancia recorrida, no del reloj: la
+        // frecuencia es velocidad/tamaño, así las patas no patinan. Topado por
+        // arriba para que el veloz no estrobe a 60 fps, y por abajo para que
+        // el tanque no parezca deslizarse sin mover las patas.
+        g.paso += dt * clamp((TAU * g.vel) / (g.r * 1.7), 3.2, 15);
+      }
+
+      // Separación: sin esto se apilan en una sola mancha encima de Matías.
+      for (const o of E.enemigos) {
+        if (o === g) continue;
+        const sx = g.x - o.x, sy = g.y - o.y;
+        const sd = Math.hypot(sx, sy);
+        const min = (g.r + o.r) * 0.85;
+        if (sd < min && sd > 0.001) {
+          const empuje = ((min - sd) / min) * 60 * ESC * dt;
+          g.x += (sx / sd) * empuje;
+          g.y += (sy / sd) * empuje;
+        }
+      }
+      despejar(g, g.r);
+
       g.golpe = Math.max(0, g.golpe - dt * 5);
+
+      // Al virar, el cuerpo se inclina y la cabeza se retrasa.
+      const tasa = dt > 0 ? corto(haciaPug - g.angulo) / dt : 0;
+      g.giro.obj = clamp(tasa * 0.1, -0.5, 0.5);
+      g.cabeza.obj = clamp(-tasa * 0.07, -0.4, 0.4);
+      resolverMuelle(g.giro, dt, 120, 11);
+      resolverMuelle(g.cabeza, dt, 170, 9);
+      g.aplaste.obj = 0;
+      resolverMuelle(g.aplaste, dt, 240, 12);
+
+      // Los que escupen: cargan, avisan y disparan.
+      if (T.recarga) {
+        g.recarga -= dt * 1000;
+        g.cargando = clamp(1 - g.recarga / 420, 0, 1);
+        if (g.recarga <= 0) {
+          g.recarga = T.recarga;
+          g.cargando = 0;
+          if (g.tipo === 'jefe') rafagaJefe(g, T);
+          else if (dist < T.rango * ESC * 1.15) escupir(g, T, haciaPug);
+        }
+      }
+    }
+
+    // ── Escupitajos ──
+    for (let i = E.balas.length - 1; i >= 0; i--) {
+      const b = E.balas[i];
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      b.vida -= dt;
+      const fuera =
+        b.x < MARGEN || b.x > W - MARGEN || b.y < MARGEN || b.y > H - MARGEN;
+      if (b.vida <= 0 || fuera || chocaRoca(b.x, b.y, b.r)) {
+        if (!fuera) chispas(b.x, b.y, '#bdf06a', 4, 80);
+        E.balas.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(b.x - P.x, b.y - P.y) < b.r + rPug()) {
+        E.balas.splice(i, 1);
+        herirPug(b.dano);
+      }
+    }
+
+    // ── Restos ──
+    for (let i = E.restos.length - 1; i >= 0; i--) {
+      const c = E.restos[i];
+      c.vida -= dt;
+      if (c.vida <= 0) { E.restos.splice(i, 1); continue; }
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vx *= 1 - Math.min(1, dt * 3.4);
+      c.vy *= 1 - Math.min(1, dt * 3.4);
+      c.rot += c.velRot * dt;
+      c.velRot *= 1 - Math.min(1, dt * 2.2);
+      // Rebote vertical: un salto corto y un segundo más pequeño.
+      c.velAlto -= 26 * dt;
+      c.alto += c.velAlto * dt;
+      if (c.alto <= 0) {
+        c.alto = 0;
+        if (c.velAlto < -2) {
+          c.velAlto = -c.velAlto * 0.34;
+          c.aplaste.vel -= 9; // golpe contra el suelo: se achata
+        } else {
+          c.velAlto = 0;
+        }
+      }
+      c.aplaste.obj = 0;
+      resolverMuelle(c.aplaste, dt, 210, 11);
     }
 
     let cambioHud = false;
 
-    // Huesos contra gatos
+    // ── Huesos contra gatos ──
     for (let i = E.huesos.length - 1; i >= 0; i--) {
       const h = E.huesos[i];
-      for (let j = E.gatos.length - 1; j >= 0; j--) {
-        const g = E.gatos[j];
+      for (let j = E.enemigos.length - 1; j >= 0; j--) {
+        const g = E.enemigos[j];
+        if (h.tocados.includes(g)) continue;
         if (Math.hypot(h.x - g.x, h.y - g.y) > g.r + 5 * ESC) continue;
-        E.huesos.splice(i, 1);
+
+        h.tocados.push(g);
         g.hp -= h.dano;
         g.golpe = 1;
+        g.aplaste.vel -= 13; // el impacto lo comprime en el eje del hueso
         chispas(h.x, h.y, TIPOS[g.tipo].cuerpo, 5, 130);
+
         if (g.hp <= 0) {
-          E.gatos.splice(j, 1);
-          E.combo++;
-          E.comboReloj = 2.2;
-          const mult = 1 + Math.floor(E.combo / 5) * 0.5;
-          E.puntos += Math.round(TIPOS[g.tipo].puntos * mult);
+          E.enemigos.splice(j, 1);
+          matar(g, Math.atan2(h.vy, h.vx));
+          E.puntos += TIPOS[g.tipo].puntos;
+          if (m.sed > 0) curar(4 * m.sed);
           cambioHud = true;
-          chispas(g.x, g.y, TIPOS[g.tipo].prof,
-            g.tipo === 'jefe' ? 44 : 16, g.tipo === 'jefe' ? 320 : 190);
-          if (g.tipo === 'jefe') { E.sacudida = 1; aviso('¡JEFE ABATIDO!', '#c79bf0'); }
-          const umbral = g.tipo === 'jefe' ? 1 : g.tipo === 'gordo' ? 0.26 : 0.075;
-          if (Math.random() < umbral) {
-            const pool = E.vidas < VIDAS_MAX
-              ? ['croqueta', 'hueso', 'pelota']
-              : ['hueso', 'pelota'];
-            E.botines.push({
-              x: g.x, y: g.y,
-              clase: pool[Math.floor(Math.random() * pool.length)],
-              vida: 11, giro: 0,
-            });
-          }
+        } else {
+          congelar(0.02);
         }
-        break;
+
+        if (h.perfora > 0) h.perfora--;
+        else { E.huesos.splice(i, 1); break; }
       }
     }
 
-    if (E.comboReloj > 0) {
-      E.comboReloj -= dt;
-      if (E.comboReloj <= 0) E.combo = 0;
-    }
-
-    // Botines
+    // ── Botines (croquetas sueltas) ──
     for (let i = E.botines.length - 1; i >= 0; i--) {
       const b = E.botines[i];
       b.vida -= dt;
       b.giro += dt * 2.4;
       if (b.vida <= 0) { E.botines.splice(i, 1); continue; }
-      if (Math.hypot(b.x - bx, b.y - by) < rPug() + 24 * ESC) {
+      if (Math.hypot(b.x - P.x, b.y - P.y) < rPug() + 22 * ESC) {
         E.botines.splice(i, 1);
-        const m = MEJORAS[b.clase];
-        if (b.clase === 'croqueta') E.vidas = Math.min(VIDAS_MAX, E.vidas + 1);
-        else E.efectos[b.clase] = m.dura;
+        curar(25);
         cambioHud = true;
-        aviso(m.etiqueta.toUpperCase(), m.color);
-        chispas(bx, by, m.color, 14, 170);
+        aviso('CROQUETA', '#ff7b6b');
+        chispas(P.x, P.y, '#ff7b6b', 14, 170);
+        E.pug.rig.estira.vel += 8; // saltito de alegría al recogerla
       }
     }
 
-    // Gatos contra Matías
-    for (let i = E.gatos.length - 1; i >= 0; i--) {
-      const g = E.gatos[i];
-      if (Math.hypot(g.x - bx, g.y - by) > g.r + rPug() - 4 * ESC) continue;
-      E.gatos.splice(i, 1);
-      E.combo = 0;
-      E.vidas -= g.tipo === 'jefe' ? 2 : 1;
-      E.parpadeo = 0.9;
-      E.sacudida = 1;
-      cambioHud = true;
-      chispas(bx, by, '#e4443a', 20, 220);
-      if (E.vidas <= 0) { terminar(); return; }
+    // ── Gatos contra Matías ──
+    for (const g of E.enemigos) {
+      if (g.tipo === 'tirador') continue; // ese hace daño con el escupitajo
+      if (Math.hypot(g.x - P.x, g.y - P.y) > g.r + rPug()) continue;
+      if (herirPug(g.dano)) cambioHud = true;
     }
 
+    if (P.vida <= 0) { terminar(); return; }
+
+    // ── Spawns escalonados y fin de sala ──
+    if (E.porSalir > 0) {
+      E.desdeSpawn += dt * 1000;
+      // Nunca más de seis a la vez en pantalla: con más, el patio es un muro.
+      if (E.desdeSpawn >= 620 && E.enemigos.length < 6) {
+        E.desdeSpawn = 0;
+        soltarGato(E.colaSpawn.shift());
+        E.porSalir--;
+        cambioHud = true;
+      }
+    } else if (E.enemigos.length === 0 && E.estadoSala === 'luchando') {
+      E.estadoSala = 'despejada';
+      E.relojSala = 0;
+      aviso('¡SALA DESPEJADA!', '#7ddc5c');
+      // Una croqueta de regalo si Matías llegó tocado.
+      if (P.vida < P.vidaMax * 0.55) {
+        E.botines.push({ x: P.x + rnd(-60, 60) * ESC, y: P.y - 60 * ESC, vida: 14, giro: 0 });
+      }
+    }
+
+    if (E.estadoSala === 'despejada') {
+      E.relojSala += dt;
+      if (E.relojSala >= PAUSA_SALA) {
+        const cartas = repartirCartas(E.mejoras);
+        if (cartas.length) {
+          E.cartas = cartas;
+          E.estadoSala = 'eligiendo';
+          fase = 'carta';
+          notificar();
+          return;
+        }
+        siguienteSala();
+      }
+    }
+
+    // ── Partículas y avisos ──
     for (let i = E.chispas.length - 1; i >= 0; i--) {
       const p = E.chispas[i];
       p.x += p.vx * dt; p.y += p.vy * dt;
@@ -396,381 +774,103 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       if (E.avisos[i].vida <= 0) E.avisos.splice(i, 1);
     }
 
+    pintor.envejecerManchas(dt);
     if (cambioHud) notificar();
   }
 
-  // ── Dibujo ────────────────────────────────────────────────────────────────
-
-  function fondo() {
-    if (!hierba) {
-      hierba = document.createElement('canvas');
-      hierba.width = Math.round(W * dpr);
-      hierba.height = Math.round(H * dpr);
-      const g = hierba.getContext('2d');
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const lin = g.createLinearGradient(0, 0, 0, H);
-      lin.addColorStop(0, '#0a120e');
-      lin.addColorStop(1, '#18291e');
-      g.fillStyle = lin;
-      g.fillRect(0, 0, W, H);
-
-      g.strokeStyle = 'rgba(120,180,130,.045)';
-      g.lineWidth = 1;
-      for (let x = 0; x <= W; x += 46) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); g.stroke(); }
-      for (let y = 0; y <= H; y += 46) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
-
-      for (let i = 0; i < Math.round((W * H) / 2600); i++) {
-        const x = Math.random() * W, y = Math.random() * H;
-        g.strokeStyle = `rgba(${(90 + Math.random() * 50) | 0},${(140 + Math.random() * 60) | 0},90,.14)`;
-        g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-2.5, 2.5), y - rnd(3, 7)); g.stroke();
-      }
-
-      const vin = g.createRadialGradient(
-        W / 2, H / 2, Math.min(W, H) * 0.3,
-        W / 2, H / 2, Math.max(W, H) * 0.78
-      );
-      vin.addColorStop(0, 'rgba(0,0,0,0)');
-      vin.addColorStop(1, 'rgba(0,0,0,.6)');
-      g.fillStyle = vin;
-      g.fillRect(0, 0, W, H);
-    }
-    ctx.drawImage(hierba, 0, 0, W, H);
+  function escupir(g, T, angulo) {
+    E.balas.push({
+      x: g.x + Math.cos(angulo) * g.r,
+      y: g.y + Math.sin(angulo) * g.r,
+      vx: Math.cos(angulo) * T.velBala * ESC,
+      vy: Math.sin(angulo) * T.velBala * ESC,
+      r: 5 * ESC,
+      dano: T.danoBala * escalaSala(E.sala).dano,
+      vida: 4,
+    });
   }
 
-  function pintarBase(t) {
-    const bx = baseX(), by = baseY();
-    const pulso = 0.5 + Math.sin(t * 2.2) * 0.5;
-    const r = (56 + pulso * 4) * ESC;
-    const g = ctx.createRadialGradient(bx, by, 6, bx, by, r);
-    g.addColorStop(0, 'rgba(255,193,77,.13)');
-    g.addColorStop(1, 'rgba(255,193,77,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = `rgba(255,193,77,${0.16 + pulso * 0.1})`;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([7, 9]);
-    ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
+  function rafagaJefe(g, T) {
+    const base = Math.random() * TAU;
+    for (let i = 0; i < 10; i++) escupir(g, T, base + (i / 10) * TAU);
+    E.sacudida = Math.max(E.sacudida, 0.4);
   }
 
-  function pintarMatias(t) {
-    const bx = baseX(), by = baseY();
-    const herido = E.parpadeo > 0 && Math.floor(E.parpadeo * 14) % 2 === 0;
+  function curar(cuanto) {
+    E.pug.vida = Math.min(E.pug.vidaMax, E.pug.vida + cuanto);
+  }
 
-    ctx.save();
-    ctx.translate(bx, by);
-    ctx.scale(ESC, ESC);
+  /** @returns {boolean} true si el golpe llegó a tocar la vida. */
+  function herirPug(dano) {
+    const P = E.pug;
+    if (P.invul > 0) return false;
+    P.invul = INVUL;
 
-    ctx.fillStyle = 'rgba(0,0,0,.45)';
-    ctx.beginPath(); ctx.ellipse(0, 15, 23, 9, 0, 0, Math.PI * 2); ctx.fill();
-
-    ctx.rotate(E.angulo + Math.PI / 2);
-    if (E.retroceso > 0) ctx.translate(0, E.retroceso * 3);
-
-    const piel = herido ? '#ffffff' : '#d9a86c';
-    const borde = herido ? '#ffffff' : '#8d6137';
-    const resp = Math.sin(t * 3.4) * 0.7;
-
-    // cola rizada
-    ctx.strokeStyle = borde; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 15);
-    ctx.quadraticCurveTo(9 + Math.sin(t * 5) * 2.5, 21, 3, 25);
-    ctx.stroke();
-
-    ctx.fillStyle = borde;
-    ctx.beginPath(); ctx.ellipse(-13, 11, 6, 5, -0.35, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(13, 11, 6, 5, 0.35, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = piel;
-    ctx.strokeStyle = borde; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, 4 + resp * 0.3, 17, 15 + resp * 0.4, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-
-    const vaiven = Math.sin(t * 6) * 2;
-    ctx.fillStyle = piel;
-    ctx.beginPath(); ctx.ellipse(-14, -2 + vaiven, 6.5, 5, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(14, -2 - vaiven, 6.5, 5, 0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    ctx.beginPath(); ctx.arc(0, -13, 15, 0, Math.PI * 2);
-    ctx.fillStyle = piel; ctx.fill(); ctx.stroke();
-
-    // orejas caídas de pug
-    ctx.fillStyle = herido ? '#e8e8e8' : '#4a3426';
-    ctx.beginPath(); ctx.moveTo(-12, -22); ctx.quadraticCurveTo(-19, -20, -16, -10); ctx.quadraticCurveTo(-12, -14, -11, -20); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(12, -22); ctx.quadraticCurveTo(19, -20, 16, -10); ctx.quadraticCurveTo(12, -14, 11, -20); ctx.fill();
-
-    // máscara oscura del hocico
-    ctx.fillStyle = herido ? '#dddddd' : '#2b2320';
-    ctx.beginPath(); ctx.ellipse(0, -9, 9.5, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-
-    // arrugas de la frente
-    ctx.strokeStyle = borde; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-6, -21); ctx.quadraticCurveTo(0, -24, 6, -21); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-5, -24.5); ctx.quadraticCurveTo(0, -27, 5, -24.5); ctx.stroke();
-
-    ctx.fillStyle = '#120d0b';
-    ctx.beginPath(); ctx.arc(-6.5, -16.5, 4.2, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(6.5, -16.5, 4.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(-5.2, -18, 1.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(7.8, -18, 1.5, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = '#0d0a09';
-    ctx.beginPath(); ctx.ellipse(0, -11, 3.6, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = '#e8718a';
-    ctx.beginPath(); ctx.ellipse(0, -4.5 + Math.sin(t * 7) * 0.6, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
-
-    // lanzahuesos
-    ctx.fillStyle = E.efectos.hueso > 0 ? '#ffd98a' : '#cfd6cc';
-    ctx.strokeStyle = '#6c7a6d'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.roundRect(-3.4, -36, 6.8, 16, 3); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#8d9a8d';
-    ctx.beginPath(); ctx.roundRect(-5.2, -25, 10.4, 4.4, 2); ctx.fill();
-
-    const fulgor = clamp(1 - E.desdeDisparo / 130, 0, 1);
-    if (fulgor > 0) {
-      const g = ctx.createRadialGradient(0, -37, 0, 0, -37, 13 * fulgor);
-      g.addColorStop(0, `rgba(255,217,138,${0.85 * fulgor})`);
-      g.addColorStop(1, 'rgba(255,217,138,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, -37, 13 * fulgor, 0, Math.PI * 2); ctx.fill();
+    if (P.escudo > 0) {
+      P.escudo--;
+      aviso('¡COLLAR!', '#58c6e8');
+      chispas(P.x, P.y, '#58c6e8', 18, 200);
+      congelar(0.07);
+      notificar();
+      return true;
     }
 
-    ctx.restore();
+    P.vida -= dano;
+    E.sacudida = 1;
+    // Matías encaja el golpe: se aplasta y las orejas salen volando.
+    P.rig.estira.vel -= 24;
+    P.rig.papada.vel -= 16;
+    P.rig.orejaI.vel -= 12;
+    P.rig.orejaD.vel += 12;
+    congelar(0.1);
+    chispas(P.x, P.y, '#e4443a', 20, 220);
+    return true;
   }
 
-  function pintarGato(g, t) {
+  /** Convierte un gato abatido en resto y reparte el espectáculo. */
+  function matar(g, dirGolpe) {
     const T = TIPOS[g.tipo];
-    const brinco = Math.abs(Math.sin(g.paso)) * (g.tipo === 'gordo' ? 1.2 : 2.6) * ESC;
-    const herido = g.golpe > 0;
+    const jefe = g.tipo === 'jefe';
+    const empuje = (jefe ? 40 : 150) / T.peso;
 
-    ctx.save();
-    ctx.translate(g.x, g.y - brinco);
-
-    ctx.fillStyle = 'rgba(0,0,0,.4)';
-    ctx.beginPath(); ctx.ellipse(0, g.r * 0.72 + brinco, g.r * 0.82, g.r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-
-    ctx.rotate(g.angulo - Math.PI / 2);
-    const s = g.r / 16;
-    ctx.scale(s, s);
-
-    const cuerpo = herido ? '#ffffff' : T.cuerpo;
-    const prof = herido ? '#dddddd' : T.prof;
-
-    ctx.strokeStyle = prof; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 13);
-    ctx.quadraticCurveTo(13 + Math.sin(g.paso * 1.3) * 7, 19, 15, 9);
-    ctx.stroke();
-
-    ctx.fillStyle = cuerpo;
-    ctx.strokeStyle = prof; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.ellipse(0, 4, 13, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    // calvas necróticas
-    ctx.fillStyle = prof;
-    ctx.beginPath(); ctx.ellipse(-7, 1, 3.6, 2.6, 0.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(6, 7, 2.6, 3.4, -0.4, 0, Math.PI * 2); ctx.fill();
-
-    // costillas al aire
-    ctx.strokeStyle = 'rgba(240,240,225,.4)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-4, 11); ctx.lineTo(3, 11); ctx.stroke();
-
-    ctx.fillStyle = cuerpo; ctx.strokeStyle = prof; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.arc(0, -10, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    // una oreja mordida
-    ctx.fillStyle = prof;
-    ctx.beginPath(); ctx.moveTo(-10, -17); ctx.lineTo(-6, -27); ctx.lineTo(-1.5, -17); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(10, -17); ctx.lineTo(7, -24); ctx.lineTo(4, -22); ctx.lineTo(2, -17); ctx.closePath(); ctx.fill();
-
-    const brillo = 0.65 + Math.sin(t * 5 + g.paso) * 0.35;
-    for (const ox of [-4.8, 4.8]) {
-      const gr = ctx.createRadialGradient(ox, -11, 0, ox, -11, 7);
-      gr.addColorStop(0, `rgba(255,59,47,${brillo})`);
-      gr.addColorStop(1, 'rgba(255,59,47,0)');
-      ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.arc(ox, -11, 7, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = `rgba(255,120,90,${brillo})`;
-      ctx.beginPath(); ctx.arc(ox, -11, 3.1, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#1a0603';
-      ctx.beginPath(); ctx.ellipse(ox, -11, 0.9, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-    }
-
-    ctx.fillStyle = prof;
-    ctx.beginPath(); ctx.ellipse(0, -5, 5.4, 4.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f4f1e2';
-    ctx.beginPath(); ctx.moveTo(-3, -4); ctx.lineTo(-1.9, 0.4); ctx.lineTo(-0.8, -4); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(0.8, -4); ctx.lineTo(1.9, 0.4); ctx.lineTo(3, -4); ctx.closePath(); ctx.fill();
-
-    ctx.strokeStyle = 'rgba(240,240,225,.35)'; ctx.lineWidth = 0.8;
-    for (const d of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(d * 4, -5); ctx.lineTo(d * 11, -7); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(d * 4, -4); ctx.lineTo(d * 11, -3); ctx.stroke();
-    }
-
-    if (g.tipo === 'jefe') {
-      ctx.fillStyle = '#ffc14d';
-      ctx.beginPath();
-      ctx.moveTo(-9, -22); ctx.lineTo(-6, -30); ctx.lineTo(-3, -24);
-      ctx.lineTo(0, -32); ctx.lineTo(3, -24); ctx.lineTo(6, -30); ctx.lineTo(9, -22);
-      ctx.closePath(); ctx.fill();
-    }
-
-    ctx.restore();
-
-    if (g.hp < g.hpMax) {
-      const an = g.r * 2.1;
-      const al = g.tipo === 'jefe' ? 6 : 4;
-      const bx2 = g.x - an / 2;
-      const by2 = g.y - g.r - brinco - 13;
-      ctx.fillStyle = 'rgba(0,0,0,.65)';
-      ctx.fillRect(bx2 - 1, by2 - 1, an + 2, al + 2);
-      const f = g.hp / g.hpMax;
-      ctx.fillStyle = f > 0.5 ? '#7ddc5c' : f > 0.25 ? '#ffc14d' : '#e4443a';
-      ctx.fillRect(bx2, by2, an * f, al);
-    }
-  }
-
-  function pintarHueso(h) {
-    ctx.save();
-    ctx.translate(h.x, h.y);
-    ctx.rotate(h.giro);
-    ctx.scale(ESC, ESC);
-    ctx.fillStyle = '#f2ece0';
-    ctx.strokeStyle = '#b9b19f';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(-5.5, -2, 11, 4, 2); ctx.fill(); ctx.stroke();
-    for (const sx of [-5.5, 5.5]) {
-      for (const sy of [-2.4, 2.4]) {
-        ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-
-  function pintarBotin(b, t) {
-    const m = MEJORAS[b.clase];
-    const flota = Math.sin(t * 3.5 + b.giro) * 3;
-    if (b.vida < 3 && Math.floor(b.vida * 7) % 2 === 0) return; // parpadea al caducar
-
-    ctx.save();
-    ctx.translate(b.x, b.y + flota);
-    ctx.scale(ESC, ESC);
-
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 19);
-    g.addColorStop(0, m.color + '66');
-    g.addColorStop(1, m.color + '00');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = m.color;
-    ctx.strokeStyle = 'rgba(0,0,0,.45)';
-    ctx.lineWidth = 1.4;
-
-    if (b.clase === 'croqueta') {
-      ctx.beginPath();
-      ctx.moveTo(0, 6);
-      ctx.bezierCurveTo(-9, -1, -6, -9, 0, -4.5);
-      ctx.bezierCurveTo(6, -9, 9, -1, 0, 6);
-      ctx.fill(); ctx.stroke();
-    } else if (b.clase === 'hueso') {
-      ctx.rotate(b.giro);
-      ctx.beginPath(); ctx.roundRect(-7, -2.5, 14, 5, 2.5); ctx.fill(); ctx.stroke();
-      for (const sx of [-7, 7]) for (const sy of [-3, 3]) {
-        ctx.beginPath(); ctx.arc(sx, sy, 3.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
-    } else {
-      ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(-2.5, -2.5, 6.5, 0.3, 1.9); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function pintarAvisos() {
-    const cx = W / 2;
-    E.avisos.forEach((a, i) => {
-      const p = a.vida / a.total;
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, p * 2.4);
-      ctx.font = `${Math.max(11, Math.min(17, W / 34))}px "Press Start 2P", ui-monospace, monospace`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(0,0,0,.8)';
-      ctx.fillStyle = a.color;
-      const y = H * 0.3 - (1 - p) * 26 + i * 26;
-      ctx.strokeText(a.texto, cx, y);
-      ctx.fillText(a.texto, cx, y);
-      ctx.restore();
+    E.restos.push({
+      tipo: g.tipo, r: g.r, paso: g.paso,
+      x: g.x, y: g.y,
+      vx: Math.cos(dirGolpe) * empuje * ESC,
+      vy: Math.sin(dirGolpe) * empuje * ESC,
+      rot: g.angulo,
+      velRot: rnd(-7, 7) / T.peso,
+      alto: 0,
+      velAlto: rnd(7, 13) / T.peso,
+      aplaste: muelle(0),
+      vida: 2.4, total: 2.4,
     });
 
-    if (E.combo >= 5) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, E.comboReloj);
-      ctx.font = `${Math.max(10, Math.min(14, W / 42))}px "Press Start 2P", ui-monospace, monospace`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 4.5;
-      ctx.strokeStyle = 'rgba(0,0,0,.8)';
-      ctx.fillStyle = '#ffc14d';
-      const txt = `COMBO x${(1 + Math.floor(E.combo / 5) * 0.5).toFixed(1)}`;
-      ctx.strokeText(txt, cx, baseY() - 70);
-      ctx.fillText(txt, cx, baseY() - 70);
-      ctx.restore();
-    }
+    // Muy oscurecido: el verde del gato tal cual se veía demasiado vivo.
+    pintor.mancharSuelo(g.x, g.y, g.r, mezclar(T.prof, '#090f07', 0.6));
+    chispas(g.x, g.y, T.prof, jefe ? 44 : 16, jefe ? 320 : 190);
+    congelar(jefe ? 0.22 : 0.055);
+    if (jefe) { E.sacudida = 1; aviso('¡JEFE ABATIDO!', '#c79bf0'); }
   }
 
-  function pintar(t) {
-    ctx.save();
-    if (E && E.sacudida > 0) {
-      const s = E.sacudida * 7;
-      ctx.translate(rnd(-s, s), rnd(-s, s));
+  // ── Cartas ────────────────────────────────────────────────────────────────
+
+  /** Aplica la carta elegida y pasa a la sala siguiente. */
+  function elegirCarta(indice) {
+    if (fase !== 'carta' || !E) return;
+    const clave = E.cartas[indice];
+    if (!clave) return;
+
+    E.mejoras[clave] = Math.min(CARTAS[clave].max, E.mejoras[clave] + 1);
+    if (clave === 'croqueta') {
+      E.pug.vidaMax += 12;
+      curar(35);
     }
-    fondo();
-    if (!E) { ctx.restore(); return; }
 
-    pintarBase(t);
-    for (const b of E.botines) pintarBotin(b, t);
-    for (const p of E.chispas) {
-      ctx.save();
-      ctx.globalAlpha = clamp(p.vida / p.total, 0, 1);
-      ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    for (const g of E.gatos) pintarGato(g, t);
-    for (const h of E.huesos) pintarHueso(h);
-    pintarMatias(t);
-    pintarAvisos();
-    ctx.restore();
+    E.cartas = [];
+    fase = 'jugando';
+    siguienteSala();
   }
-
-  // ── Entrada ───────────────────────────────────────────────────────────────
-
-  function posicion(ev) {
-    const r = caja.getBoundingClientRect();
-    const p = ev.touches ? ev.touches[0] : ev;
-    if (!p) return;
-    puntero.x = p.clientX - r.left;
-    puntero.y = p.clientY - r.top;
-    puntero.activo = true;
-    puntero.ultimo = performance.now();
-  }
-
-  function soltarPuntero() { puntero.activo = false; }
-  function tocarMoviendo(ev) { ev.preventDefault(); posicion(ev); }
-
-  // Sin setPointerCapture: capturaría el puntero en el canvas y los clics de los
-  // botones del HUD que están encima nunca llegarían a su destino.
-  lienzo.addEventListener('pointermove', posicion);
-  lienzo.addEventListener('pointerdown', posicion);
-  lienzo.addEventListener('pointerleave', soltarPuntero);
-  lienzo.addEventListener('touchmove', tocarMoviendo, { passive: false });
 
   // ── Bucle ─────────────────────────────────────────────────────────────────
 
@@ -783,7 +883,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const dt = Math.min(0.05, (ahora - anterior) / 1000);
     anterior = ahora;
     if (fase === 'jugando' && E) avanzar(dt);
-    pintar(ahora / 1000);
+    pintor.pintar(E, ahora / 1000, { joystick });
     rafId = requestAnimationFrame(cuadro);
   }
   rafId = requestAnimationFrame(cuadro);
@@ -792,17 +892,38 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     vivo = false;
     cancelAnimationFrame(rafId);
     observador.disconnect();
-    lienzo.removeEventListener('pointermove', posicion);
-    lienzo.removeEventListener('pointerdown', posicion);
-    lienzo.removeEventListener('pointerleave', soltarPuntero);
-    lienzo.removeEventListener('touchmove', tocarMoviendo);
+    lienzo.removeEventListener('pointerdown', alPulsar);
+    lienzo.removeEventListener('pointermove', alMover);
+    lienzo.removeEventListener('pointerup', alSoltar);
+    lienzo.removeEventListener('pointercancel', alSoltar);
+    lienzo.removeEventListener('pointerleave', alSoltar);
+    window.removeEventListener('keydown', alTecla);
+    window.removeEventListener('keyup', alSoltarTecla);
+    window.removeEventListener('blur', alPerderFoco);
   }
 
   return {
     empezar,
     alternarPausa,
+    elegirCarta,
     destruir,
     fase: () => fase,
-    pausar: () => { if (fase === 'jugando') { fase = 'pausa'; notificar(); } },
+    pausar: () => {
+      if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); }
+    },
+
+    /**
+     * Estado crudo de la partida, para que el anfitrión pueda guardarlo y
+     * devolverlo (lo usa el artifact al republicarse en caliente). Todo lo
+     * que hay dentro son objetos planos, así que se clona sin problema.
+     */
+    instantanea: () => (fase === 'jugando' && E ? { E, fase } : null),
+    restaurar: (datos) => {
+      if (!datos || !datos.E || datos.fase !== 'jugando') return false;
+      E = datos.E;
+      fase = 'jugando';
+      notificar();
+      return true;
+    },
   };
 }

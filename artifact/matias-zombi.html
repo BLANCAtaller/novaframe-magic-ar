@@ -1,0 +1,2633 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Matías contra los gatos zombi</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --fondo: #060b09;
+    --marco: #2d4435;
+    --campo: #0b1410;
+    --miel: #f2c14e;
+    --sangre: #e4443a;
+    --musgo: #7ddc5c;
+    --hueso: #e8e2d0;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;              /* el juego nunca hace scroll */
+    background: var(--fondo);
+    color: var(--hueso);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;     /* corta el "pull to refresh" del móvil */
+    /* Arrastrar para mover seleccionaba los textos del HUD y los pintaba de
+       azul; aquí no hay nada que copiar, así que se desactiva en toda la página. */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    /* 100svh = alto de ventana sin contar la barra del navegador que se oculta;
+       sin él, en el móvil el marco se sale por debajo al desplazarse la barra. */
+    height: 100svh;
+    padding: max(6px, env(safe-area-inset-top)) 8px
+             max(6px, env(safe-area-inset-bottom));
+  }
+
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  /* ---------------------------------------------------------------- marco */
+
+  #marco {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    max-width: 880px;
+    min-height: 0;                 /* deja que flex lo encoja de verdad */
+    max-height: 700px;
+    overflow: hidden;
+    border: 2px solid var(--marco);
+    border-radius: 12px;
+    background: var(--campo);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .6);
+    touch-action: none;            /* el dedo mueve a Matías, no la página */
+  }
+
+  /* Absoluto a propósito: si el canvas participara del layout, sus atributos
+     width/height realimentarían la altura del marco y el mundo se quedaría
+     congelado en el tamaño inicial. Ya pasó una vez. */
+  #lienzo {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ------------------------------------------------------------------ HUD */
+
+  #hud {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: 8px 12px 16px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(6, 11, 9, .9), transparent);
+  }
+
+  .cifras {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 10px;
+  }
+
+  .cifras small {
+    display: block;
+    font-size: 8px;
+    color: rgba(255, 255, 255, .45);
+    letter-spacing: .04em;
+  }
+
+  .cifras b {
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 0 #000;
+  }
+
+  .cifras .der { text-align: right; }
+  .cifras .cen { text-align: center; }
+
+  #puntos { color: var(--miel); }
+  #sala   { color: #fff; }
+  #quedan { color: var(--sangre); }
+
+  /* barra de vida */
+  .vida {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .vida .riel {
+    flex: 1;
+    height: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, .5);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .55);
+  }
+
+  #sangre {
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--musgo);
+    transition: width .15s ease-out;
+  }
+
+  .vida .num {
+    font-size: 9px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, .6);
+  }
+
+  #escudo { font-size: 9px; color: #58c6e8; }
+  #escudo[hidden] { display: none; }
+
+  /* mejoras acumuladas */
+  #mejoras {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 55%;
+    pointer-events: none;
+  }
+
+  #mejoras span {
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: rgba(6, 11, 9, .75);
+    font-size: 9px;
+  }
+
+  #mejoras b { margin-left: 4px; font-weight: 400; opacity: .7; }
+
+  /* --------------------------------------------------------- pantallas */
+
+  .pantalla {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 28px 24px;
+    overflow-y: auto;
+    text-align: center;
+    background: rgba(6, 11, 9, .92);
+    backdrop-filter: blur(3px);
+  }
+
+  /* Imprescindible: `display:flex` gana al `display:none` que el navegador
+     aplica por el atributo [hidden], así que sin esta regla el velo de inicio
+     no se quita nunca y se juega detrás de una capa opaca. Ya pasó una vez. */
+  .pantalla[hidden] { display: none; }
+
+  .pantalla h1 {
+    margin: 0;
+    max-width: 18ch;
+    font-size: clamp(16px, 4.2vw, 26px);
+    line-height: 1.5;
+    color: var(--miel);
+    text-shadow: 0 3px 0 #000;
+  }
+
+  .pantalla h2 {
+    margin: 0;
+    font-size: clamp(15px, 3.6vw, 20px);
+    text-shadow: 0 3px 0 #000;
+  }
+
+  .pantalla p {
+    margin: 0;
+    max-width: 40ch;
+    font-size: 14px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, .6);
+  }
+
+  .pantalla ul {
+    margin: 0;
+    padding: 0;
+    max-width: 34ch;
+    list-style: none;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.75;
+    color: rgba(255, 255, 255, .6);
+  }
+
+  .pantalla ul b { color: #fff; }
+
+  .boton {
+    padding: 13px 22px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--miel);
+    color: var(--fondo);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #a8762a;
+    transition: transform .06s, box-shadow .06s;
+  }
+
+  .boton:active { transform: translateY(3px); box-shadow: 0 1px 0 #a8762a; }
+
+  .marcador {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 24px;
+    font-size: 10px;
+    color: rgba(255, 255, 255, .45);
+  }
+
+  .marcador div { display: flex; flex-direction: column; gap: 6px; }
+  .marcador b {
+    font-size: 17px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #fin h2 { color: var(--sangre); }
+  #despejada h2 { color: var(--musgo); }
+  #record-inicio[hidden] { display: none; }
+
+  /* ------------------------------------------------------- draft de cartas */
+
+  #cartas {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .carta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 6px;
+    border: 2px solid currentColor;
+    border-radius: 9px;
+    background: #0e1a13;
+    cursor: pointer;
+    transition: transform .06s;
+  }
+
+  .carta:active { transform: translateY(2px); }
+  .carta svg { width: 34px; height: 34px; }
+
+  .carta .nombre {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .carta .texto {
+    font-size: 10px;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, .55);
+  }
+
+  .carta .nivel {
+    font-size: 9px;
+    color: rgba(255, 255, 255, .35);
+  }
+
+  .pista { font-size: 9px; color: rgba(255, 255, 255, .3); }
+
+  /* ------------------------------------------------------------ pie y móvil */
+
+  #pie {
+    flex: none;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, .45);
+    text-align: center;
+  }
+
+  #pie kbd {
+    padding: 2px 5px;
+    border: 1px solid var(--marco);
+    border-radius: 4px;
+    background: #1d2c22;
+    font-family: inherit;
+    font-size: 10px;
+    color: #fff;
+  }
+
+  @media (max-width: 640px) {
+    #pie { display: none; }         /* en el móvil el marco se queda todo */
+    .cifras b { font-size: 16px; }
+    .carta { padding: 10px 4px; }
+    .carta svg { width: 28px; height: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="marco">
+  <canvas id="lienzo"></canvas>
+
+  <div id="hud" class="mono">
+    <div class="cifras">
+      <div><small>PUNTOS</small><b id="puntos">0</b></div>
+      <div class="cen"><small>SALA</small><b id="sala">1</b></div>
+      <div class="der"><small>GATOS</small><b id="quedan">0</b></div>
+    </div>
+    <div class="vida">
+      <div class="riel"><div id="sangre"></div></div>
+      <span class="num" id="num-vida">100/100</span>
+      <span id="escudo" hidden></span>
+    </div>
+  </div>
+
+  <div id="mejoras" class="mono"></div>
+
+  <!-- inicio -->
+  <div class="pantalla" id="inicio">
+    <h1 class="mono">MATÍAS CONTRA LOS GATOS ZOMBI</h1>
+    <p>Despeja el patio sala por sala. Entre sala y sala, Matías escoge una mejora.</p>
+    <ul>
+      <li>· Arrastra el dedo para moverlo (o <b>WASD</b>)</li>
+      <li>· <b>Al parar dispara solo</b> al gato más cercano</li>
+      <li>· Esquiva los escupitajos verdes</li>
+    </ul>
+    <p class="mono" id="record-inicio" hidden>RÉCORD <b id="record-ini">0</b></p>
+    <button class="boton mono" id="btn-empezar">EMPEZAR</button>
+  </div>
+
+  <!-- draft entre salas -->
+  <div class="pantalla" id="despejada" hidden>
+    <h2 class="mono">¡SALA <span id="sala-hecha">1</span> DESPEJADA!</h2>
+    <p>Elige una mejora para Matías</p>
+    <div id="cartas" class="mono"></div>
+    <p class="pista mono">Toca una carta · o pulsa 1, 2, 3</p>
+  </div>
+
+  <!-- pausa -->
+  <div class="pantalla" id="pausa" hidden>
+    <h2 class="mono">EN PAUSA</h2>
+    <p>Matías te espera.</p>
+    <button class="boton mono" id="btn-seguir">SEGUIR</button>
+  </div>
+
+  <!-- fin -->
+  <div class="pantalla" id="fin" hidden>
+    <h2 class="mono">¡MATÍAS CAYÓ!</h2>
+    <p id="texto-fin">Los gatos zombi se llevaron el patio. Otra ronda.</p>
+    <div class="marcador mono">
+      <div>PUNTOS<b id="fin-puntos" style="color:var(--miel)">0</b></div>
+      <div>SALA<b id="fin-sala">1</b></div>
+      <div>RÉCORD<b id="fin-record" style="color:var(--miel)">0</b></div>
+    </div>
+    <button class="boton mono" id="btn-otra">OTRA VEZ</button>
+  </div>
+</div>
+
+<p id="pie">
+  Arrastra para mover · <b style="color:#d9a86c">al parar, Matías dispara solo</b>
+  · <kbd>P</kbd> pausa
+</p>
+
+</body>
+</html>
+<script>
+(() => {
+  'use strict';
+
+/**
+ * Núcleo de "Matías contra los gatos zombi": constantes, tablas de balance,
+ * el solucionador de muelles y utilidades puras.
+ *
+ * No toca el DOM ni el canvas. Lo importan tanto el motor (engine.js) como
+ * el pintor (dibujo.js) y la carcasa de React.
+ *
+ * Ver docs/JUEGO_MATIAS.md
+ */
+
+// ───────────────────────────── Utilidades ──────────────────────────────────
+
+const TAU = Math.PI * 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const elegir = (lista) => lista[Math.floor(Math.random() * lista.length)];
+
+/** Normaliza una diferencia de ángulos al rango (−π, π]. */
+function corto(a) {
+  while (a > Math.PI) a -= TAU;
+  while (a < -Math.PI) a += TAU;
+  return a;
+}
+
+/** Interpola dos colores #rrggbb. Para apagar los restos sin saltos. */
+function mezclar(a, b, k) {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const r = Math.round(((pa >> 16) & 255) * (1 - k) + ((pb >> 16) & 255) * k);
+  const g = Math.round(((pa >> 8) & 255) * (1 - k) + ((pb >> 8) & 255) * k);
+  const bl = Math.round((pa & 255) * (1 - k) + (pb & 255) * k);
+  return `rgb(${r},${g},${bl})`;
+}
+
+// ─────────────────────────── Muelles amortiguados ───────────────────────────
+//
+// Toda la animación secundaria (orejas, papada, cola, inercia del cuerpo,
+// squash & stretch) sale de aquí. Un muelle tiene posición, velocidad y
+// objetivo; se le dan impulsos a `vel` y él solo hace el rebote y el
+// sobretiro. Es lo que distingue una animación con peso de un `sin()`.
+
+/** Paso fijo del integrador: por encima de esto se subdivide. */
+const PASO_MUELLE = 1 / 120;
+
+/** @returns {{v: number, vel: number, obj: number}} */
+function muelle(v = 0) {
+  return { v, vel: 0, obj: v };
+}
+
+/**
+ * Integra un muelle con paso fijo. El paso fijo importa: `dt` llega topado a
+ * 50 ms y un muelle rígido integrado en un solo salto de 50 ms explota.
+ */
+function resolverMuelle(m, dt, k, c) {
+  let resto = dt;
+  while (resto > 0) {
+    const h = resto > PASO_MUELLE ? PASO_MUELLE : resto;
+    resto -= h;
+    m.vel += ((m.obj - m.v) * k - m.vel * c) * h;
+    m.v += m.vel * h;
+  }
+  return m.v;
+}
+
+// ───────────────────────── Constantes de diseño ─────────────────────────────
+
+const CLAVE_RECORD = 'matias.sala.v2';
+
+/** Vida inicial y tope de Matías. Las croquetas suben el tope. */
+const VIDA_INICIAL = 100;
+/** Velocidad de Matías en px/s, antes de escalar por pantalla. */
+const VEL_PUG = 158;
+/** Radio de colisión de Matías, sin escalar. */
+const RADIO_PUG = 17;
+/** Cadencia base de disparo en ms. */
+const CADENCIA = 430;
+/** Velocidad del hueso en px/s. */
+const VEL_HUESO = 520;
+/** Daño base de un hueso. */
+const DANO_HUESO = 10;
+/** Invulnerabilidad tras recibir un golpe, en segundos. */
+const INVUL = 0.75;
+/** Por debajo de esta magnitud del joystick se considera que está quieto. */
+const ZONA_MUERTA = 0.16;
+
+/**
+ * Gatos zombi.
+ *
+ * `vel` y `r` se escalan con la pantalla; `hp` y `dano` con la sala.
+ * `zancada` es la amplitud del paso (cuánto estira la pata, no cada cuánto).
+ * `peso` solo afecta a cómo sale despedido el cadáver.
+ * `rango`/`recarga` solo los usan los que disparan.
+ */
+const TIPOS = {
+  corredor: {
+    nombre: 'Corredor', r: 15, vel: 74, hp: 4, puntos: 10, dano: 9,
+    cuerpo: '#6b9e4a', prof: '#3c5f2b', zancada: 1, peso: 1,
+  },
+  veloz: {
+    nombre: 'Veloz', r: 12, vel: 126, hp: 3, puntos: 16, dano: 7,
+    cuerpo: '#8fc25f', prof: '#4d7232', zancada: 0.8, peso: 0.7,
+  },
+  tirador: {
+    nombre: 'Escupidor', r: 15, vel: 54, hp: 5, puntos: 24, dano: 6,
+    cuerpo: '#b0a04e', prof: '#6a5c24', zancada: 1, peso: 0.9,
+    rango: 250, recarga: 1750, velBala: 230, danoBala: 9,
+  },
+  tanque: {
+    nombre: 'Tanque', r: 24, vel: 38, hp: 18, puntos: 34, dano: 17,
+    cuerpo: '#587f3d', prof: '#2e4a22', zancada: 1.3, peso: 1.9,
+  },
+  jefe: {
+    nombre: 'Jefe', r: 36, vel: 46, hp: 95, puntos: 180, dano: 24,
+    cuerpo: '#7d5ba6', prof: '#3f2a58', zancada: 1.35, peso: 2.6,
+    recarga: 2500, velBala: 205, danoBala: 11,
+  },
+};
+
+/**
+ * Cartas de mejora. Al despejar una sala se ofrecen tres al azar y se elige
+ * una; son acumulables hasta `max`. `aplicar` existe solo para las que hacen
+ * algo de inmediato (curar); el resto las lee el motor al disparar o al moverse.
+ */
+const CARTAS = {
+  multi: {
+    nombre: 'Hueso extra', texto: '+1 hueso hacia el frente',
+    color: '#ffc14d', icono: 'hueso', max: 4,
+  },
+  lateral: {
+    nombre: 'Huesos laterales', texto: 'También dispara a los lados',
+    color: '#58c6e8', icono: 'lados', max: 1,
+  },
+  trasero: {
+    nombre: 'Hueso trasero', texto: 'También dispara hacia atrás',
+    color: '#58c6e8', icono: 'atras', max: 1,
+  },
+  rebote: {
+    nombre: 'Rebote', texto: 'Los huesos rebotan en los muros',
+    color: '#a8e063', icono: 'rebote', max: 3,
+  },
+  perfora: {
+    nombre: 'Perforante', texto: 'Atraviesan un gato más',
+    color: '#f2ece0', icono: 'flecha', max: 3,
+  },
+  rafaga: {
+    nombre: 'Ráfaga', texto: 'Dispara un 16 % más rápido',
+    color: '#ffc14d', icono: 'rayo', max: 5,
+  },
+  mordida: {
+    nombre: 'Mordisco', texto: '+22 % de daño',
+    color: '#e4443a', icono: 'colmillo', max: 5,
+  },
+  patas: {
+    nombre: 'Patas rápidas', texto: '+11 % de velocidad al correr',
+    color: '#a8e063', icono: 'pata', max: 4,
+  },
+  croqueta: {
+    nombre: 'Croqueta', texto: 'Cura 35 y sube 12 la vida máxima',
+    color: '#ff7b6b', icono: 'croqueta', max: 9,
+  },
+  olfato: {
+    nombre: 'Olfato', texto: 'Los huesos persiguen al gato',
+    color: '#c79bf0', icono: 'olfato', max: 2,
+  },
+  collar: {
+    nombre: 'Collar antipulgas', texto: 'Aguanta un golpe en cada sala',
+    color: '#58c6e8', icono: 'escudo', max: 3,
+  },
+  sed: {
+    nombre: 'Sed de hueso', texto: 'Recupera 4 de vida por gato',
+    color: '#ff7b6b', icono: 'gota', max: 3,
+  },
+};
+
+const CLAVES_CARTAS = Object.keys(CARTAS);
+
+/** Mejoras a cero, para empezar una partida. */
+function mejorasVacias() {
+  const m = {};
+  for (const k of CLAVES_CARTAS) m[k] = 0;
+  return m;
+}
+
+/**
+ * Tres cartas distintas que aún no estén al máximo. Si se agotan las opciones
+ * (partida muy larga) se rellena con las que sí tengan hueco, y si no queda
+ * ninguna se devuelve lo que haya: el motor salta el draft si viene vacío.
+ */
+function repartirCartas(mejoras, cuantas = 3) {
+  const disponibles = CLAVES_CARTAS.filter((k) => mejoras[k] < CARTAS[k].max);
+  const sacadas = [];
+  while (sacadas.length < cuantas && sacadas.length < disponibles.length) {
+    const k = elegir(disponibles);
+    if (!sacadas.includes(k)) sacadas.push(k);
+  }
+  return sacadas;
+}
+
+// ───────────────────────────── Récord ───────────────────────────────────────
+
+function leerRecord() {
+  try {
+    return parseInt(window.localStorage.getItem(CLAVE_RECORD) || '0', 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function guardarRecord(valor) {
+  try {
+    window.localStorage.setItem(CLAVE_RECORD, String(valor));
+  } catch {
+    /* modo privado o almacenamiento bloqueado: el récord solo vive esta sesión */
+  }
+}
+
+// ─────────────────────── Composición de las salas ───────────────────────────
+
+/**
+ * Qué gatos salen en cada sala y cuántos. La dificultad sube por número y por
+ * variedad, no solo por vida: una sala de ocho corredores se despeja sola,
+ * una de dos escupidores y un tanque obliga a moverse.
+ */
+function plantillaSala(n) {
+  if (n % 5 === 0) {
+    return { jefe: true, lista: ['jefe'], escolta: Math.min(4, 1 + Math.floor(n / 5)) };
+  }
+  const lista = [];
+  const total = Math.min(14, 3 + Math.round(n * 1.25));
+  for (let i = 0; i < total; i++) {
+    const d = Math.random();
+    if (n >= 7 && d < 0.16) lista.push('tanque');
+    else if (n >= 3 && d < 0.42) lista.push('tirador');
+    else if (n >= 2 && d < 0.66) lista.push('veloz');
+    else lista.push('corredor');
+  }
+  return { jefe: false, lista, escolta: 0 };
+}
+
+/** Vida y daño escalados por sala. */
+function escalaSala(n) {
+  return { vida: 1 + (n - 1) * 0.17, dano: 1 + (n - 1) * 0.06 };
+}
+
+/**
+ * Todo el pintado de "Matías contra los gatos zombi".
+ *
+ * `crearPintor(ctx)` devuelve un pintor con su propio estado de dibujo: el
+ * fondo cacheado, la capa de manchas y los jirones de niebla. El motor le
+ * pasa el estado de la partida y él no lo modifica nunca.
+ *
+ * Convención de ejes de los personajes: dentro de su transformación, −y es
+ * SIEMPRE el frente. Si se mueve algo de sitio, hay que respetarlo o la
+ * criatura acaba mirando hacia atrás.
+ *
+ * Ver docs/JUEGO_MATIAS.md
+ */
+
+
+function crearPintor(ctx) {
+  let W = 800;
+  let H = 600;
+  let ESC = 1;
+  let dpr = 1;
+  let MARGEN = 18;
+
+  /** Fondo estático cacheado: se repinta solo al cambiar de tamaño. */
+  let hierba = null;
+  /** Capa de manchas que se acumulan donde mueren los gatos. */
+  let manchas = null;
+  let ctxManchas = null;
+  let fundeManchas = 0;
+  /** Jirones de niebla; su posición es función pura del tiempo, no se integra. */
+  let niebla = [];
+
+  function medir(w, h, esc, d, margen) {
+    W = w; H = h; ESC = esc; dpr = d; MARGEN = margen;
+    hierba = null;
+    manchas = null;
+    ctxManchas = null;
+    niebla = [];
+    for (let i = 0; i < 4; i++) {
+      niebla.push({
+        x: Math.random() * (W + 300),
+        y: Math.random() * H,
+        r: rnd(80, 150) * ESC,
+        vx: rnd(5, 16),
+        a: rnd(0.01, 0.022),
+      });
+    }
+  }
+
+  /** Capa persistente de manchas; se crea perezosamente tras cada `medir`. */
+  function capaManchas() {
+    if (!manchas) {
+      manchas = document.createElement('canvas');
+      manchas.width = Math.round(W * dpr);
+      manchas.height = Math.round(H * dpr);
+      ctxManchas = manchas.getContext('2d');
+      ctxManchas.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    return ctxManchas;
+  }
+
+  /** Deja una salpicadura permanente en el suelo donde cayó un gato. */
+  function mancharSuelo(x, y, r, color) {
+    const g = capaManchas();
+    g.save();
+    g.globalAlpha = 0.34;
+    g.fillStyle = color;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * TAU;
+      const d = rnd(0, r * 1.25);
+      // Gotas achatadas y de tamaños muy dispares: con elipses parecidas y
+      // del verde del gato, el conjunto se leía como un matojo de hojas.
+      g.beginPath();
+      g.ellipse(
+        x + Math.cos(a) * d, y + Math.sin(a) * d,
+        rnd(r * 0.1, r * 0.5), rnd(r * 0.06, r * 0.2),
+        Math.random() * TAU, 0, TAU
+      );
+      g.fill();
+    }
+    g.restore();
+  }
+
+  /** Borra las manchas muy despacio, para que no lleguen a tapar el pasto. */
+  function envejecerManchas(dt) {
+    fundeManchas += dt;
+    if (fundeManchas > 0.6 && ctxManchas) {
+      fundeManchas = 0;
+      ctxManchas.save();
+      ctxManchas.globalCompositeOperation = 'destination-out';
+      ctxManchas.fillStyle = 'rgba(0,0,0,.035)';
+      ctxManchas.fillRect(0, 0, W, H);
+      ctxManchas.restore();
+    }
+  }
+
+  function limpiarManchas() {
+    if (ctxManchas) ctxManchas.clearRect(0, 0, W, H);
+  }
+
+  // ── Fondo ──────────────────────────────────────────────────────────────
+
+  function fondo() {
+    if (!hierba) {
+      hierba = document.createElement('canvas');
+      hierba.width = Math.round(W * dpr);
+      hierba.height = Math.round(H * dpr);
+      const g = hierba.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const lin = g.createLinearGradient(0, 0, 0, H);
+      lin.addColorStop(0, '#13251a');
+      lin.addColorStop(0.55, '#1d3524');
+      lin.addColorStop(1, '#27472f');
+      g.fillStyle = lin;
+      g.fillRect(0, 0, W, H);
+
+      // Manchones de césped: rompen el plano antes de poner una sola brizna.
+      for (let i = 0; i < Math.round((W * H) / 24000) + 8; i++) {
+        const x = Math.random() * W, y = Math.random() * H;
+        const r = rnd(50, 170) * ESC;
+        const claro = Math.random() < 0.55;
+        const rg = g.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, claro ? 'rgba(130,180,112,.2)' : 'rgba(14,30,19,.34)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = rg;
+        g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+      }
+
+      // Calvas de tierra. Van con borde difuso y poca opacidad a propósito:
+      // con elipse maciza y contorno parecían charcos pegados a la lente.
+      for (let i = 0; i < Math.round((W * H) / 90000) + 2; i++) {
+        const x = Math.random() * W, y = Math.random() * H;
+        const r = rnd(16, 36) * ESC;
+        g.save();
+        g.translate(x, y);
+        g.rotate(Math.random() * TAU);
+        g.scale(1, rnd(0.55, 0.85));
+        const rg = g.createRadialGradient(0, 0, r * 0.2, 0, 0, r);
+        rg.addColorStop(0, 'rgba(74,58,38,.17)');
+        rg.addColorStop(0.7, 'rgba(74,58,38,.1)');
+        rg.addColorStop(1, 'rgba(74,58,38,0)');
+        g.fillStyle = rg;
+        g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+        g.restore();
+      }
+
+      // Briznas: tres tonos y longitudes mezcladas, inclinadas al mismo viento.
+      const briznas = Math.round((W * H) / 1500);
+      for (let i = 0; i < briznas; i++) {
+        const x = Math.random() * W, y = Math.random() * H;
+        const largo = rnd(3, 9) * ESC;
+        const viento = rnd(-1, 2.6);
+        g.strokeStyle = `rgba(${(78 + Math.random() * 70) | 0},${(126 + Math.random() * 74) | 0},${(72 + Math.random() * 40) | 0},${rnd(0.08, 0.26).toFixed(3)})`;
+        g.lineWidth = rnd(0.9, 1.8);
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(x + viento, y - largo * 0.6, x + viento * 1.8, y - largo);
+        g.stroke();
+      }
+
+      // Piedritas: le dan escala al patio.
+      for (let i = 0; i < Math.round((W * H) / 42000) + 4; i++) {
+        const x = Math.random() * W, y = Math.random() * H;
+        const r = rnd(2, 5.5) * ESC;
+        g.fillStyle = 'rgba(150,152,138,.2)';
+        g.beginPath(); g.ellipse(x, y, r, r * 0.7, Math.random() * TAU, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(0,0,0,.3)';
+        g.beginPath(); g.ellipse(x, y + r * 0.5, r, r * 0.35, 0, 0, TAU); g.fill();
+      }
+
+      // Cerca del patio: marca hasta dónde se puede correr.
+      g.strokeStyle = 'rgba(12,22,15,.85)';
+      g.lineWidth = MARGEN * 2;
+      g.strokeRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(126,154,112,.22)';
+      g.lineWidth = 2;
+      g.strokeRect(MARGEN, MARGEN, W - MARGEN * 2, H - MARGEN * 2);
+
+      // Viñeta suave: lo justo para enmarcar. Con más, el patio se vuelve
+      // negro y deja de leerse dónde está cada gato.
+      const vin = g.createRadialGradient(
+        W / 2, H / 2, Math.min(W, H) * 0.42,
+        W / 2, H / 2, Math.max(W, H) * 0.85
+      );
+      vin.addColorStop(0, 'rgba(0,0,0,0)');
+      vin.addColorStop(1, 'rgba(0,0,0,.42)');
+      g.fillStyle = vin;
+      g.fillRect(0, 0, W, H);
+    }
+    ctx.drawImage(hierba, 0, 0, W, H);
+    if (manchas) ctx.drawImage(manchas, 0, 0, W, H);
+  }
+
+  /** Jirones de niebla que cruzan el patio; pura función del tiempo. */
+  function pintarNiebla(t) {
+    ctx.save();
+    for (const n of niebla) {
+      const x = ((n.x + t * n.vx) % (W + n.r * 2)) - n.r;
+      const y = n.y + Math.sin(t * 0.25 + n.x) * 14;
+      // Azul frío: en verde cálido la niebla se veía parda, como una mancha.
+      const g = ctx.createRadialGradient(x, y, 0, x, y, n.r);
+      g.addColorStop(0, `rgba(150,200,210,${n.a})`);
+      g.addColorStop(1, 'rgba(150,200,210,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, n.r, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ── Obstáculos ─────────────────────────────────────────────────────────
+
+  function pintarRoca(roca) {
+    const { x, y, r } = roca;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.42)';
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.42, r * 1.02, r * 0.42, 0, 0, TAU); ctx.fill();
+
+    ctx.translate(x, y);
+    ctx.rotate(roca.giro);
+    const g = ctx.createLinearGradient(-r, -r, r * 0.4, r);
+    g.addColorStop(0, '#7b8277');
+    g.addColorStop(0.55, '#5a6157');
+    g.addColorStop(1, '#3b4239');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#2b312a';
+    ctx.lineWidth = 2;
+    // Silueta irregular: un círculo perfecto se lee como botón, no como piedra.
+    ctx.beginPath();
+    roca.perfil.forEach(([a, k], i) => {
+      const px = Math.cos(a) * r * k;
+      const py = Math.sin(a) * r * k;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,.1)';
+    ctx.beginPath(); ctx.ellipse(-r * 0.28, -r * 0.33, r * 0.4, r * 0.26, -0.5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // ── Matías ─────────────────────────────────────────────────────────────
+
+  function pintarPug(P, t) {
+    const R = P.rig;
+    const herido = P.invul > 0 && Math.floor(P.invul * 16) % 2 === 0;
+
+    const piel = herido ? '#ffffff' : '#d9a86c';
+    const borde = herido ? '#ffffff' : '#8d6137';
+    const oreja = herido ? '#e8e8e8' : '#4a3426';
+    const hocico = herido ? '#dddddd' : '#2b2320';
+
+    const agacho = clamp(R.agacho.v, -0.5, 1.1);
+    const estira = clamp(R.estira.v, -0.6, 0.75);
+    const papada = clamp(R.papada.v, -0.7, 0.7);
+    const resp = Math.sin(t * 3.1) * 0.6;
+    // Al correr el ciclo de marcha manda; parado, solo respira.
+    const anda = P.moviendo ? 1 : 0;
+    const paso = P.andar;
+
+    ctx.save();
+    ctx.translate(P.x, P.y);
+
+    // La sombra vive en el suelo: no gira con el cuerpo.
+    ctx.fillStyle = `rgba(0,0,0,${0.42 + agacho * 0.1})`;
+    ctx.beginPath();
+    ctx.ellipse(
+      0, 15 * ESC,
+      (23 + agacho * 2.5) * ESC, (9 + agacho * 1.6) * ESC,
+      0, 0, TAU
+    );
+    ctx.fill();
+
+    // Aura de escudo, si lleva collar antipulgas con cargas.
+    if (P.escudo > 0) {
+      const pulso = 0.5 + Math.sin(t * 4) * 0.5;
+      ctx.strokeStyle = `rgba(88,198,232,${0.3 + pulso * 0.3})`;
+      ctx.lineWidth = 2 * ESC;
+      ctx.beginPath(); ctx.arc(0, 0, 30 * ESC, 0, TAU); ctx.stroke();
+    }
+
+    ctx.scale(ESC, ESC);
+
+    // ── Torso: sigue al frente con retraso ──
+    ctx.save();
+    ctx.rotate(R.cuerpo.v + Math.PI / 2);
+    ctx.translate(0, agacho * 2.2);
+    ctx.scale(1 - estira * 0.2 + agacho * 0.07, 1 + estira * 0.26 - agacho * 0.1);
+
+    // Cola rizada: el muelle le da el latigazo y el sobretiro.
+    ctx.strokeStyle = borde; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 15);
+    ctx.quadraticCurveTo(7 + R.cola.v * 5, 22 + R.cola.v * 1.5, 2 + R.cola.v * 7, 25);
+    ctx.stroke();
+
+    // Patas traseras: trotan al correr, respiran al estar quieto.
+    const tras = anda ? Math.sin(paso) * 4.5 : Math.sin(t * 2.6) * 1.1;
+    ctx.fillStyle = borde;
+    ctx.beginPath(); ctx.ellipse(-13, 11 - tras, 6, 5, -0.35, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(13, 11 + tras, 6, 5, 0.35, 0, TAU); ctx.fill();
+
+    // Cuerpo rechoncho.
+    ctx.fillStyle = piel;
+    ctx.strokeStyle = borde; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 4 + resp * 0.3, 17, 15 + resp * 0.4, 0, 0, TAU);
+    ctx.fill(); ctx.stroke();
+
+    // Pliegue del lomo: una sola línea y ya se lee el volumen.
+    ctx.strokeStyle = 'rgba(0,0,0,.14)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-9, 10); ctx.quadraticCurveTo(0, 13.5, 9, 10);
+    ctx.stroke();
+    ctx.restore();
+
+    // ── Cabeza y cañón: alineados al frente, no al torso ──
+    ctx.save();
+    ctx.rotate(P.angulo + Math.PI / 2);
+    if (P.retroceso > 0) ctx.translate(0, P.retroceso * 4.6);
+    ctx.translate(0, agacho * 3.2);
+    ctx.scale(1 - estira * 0.14, 1 + estira * 0.2);
+
+    // Visto desde arriba, −y es el frente. El cañón va debajo de todo y las
+    // manos encima, para que se lea que lo agarra.
+    ctx.save();
+    ctx.translate(0, P.retroceso * 2.6);
+    ctx.fillStyle = '#cfd6cc';
+    ctx.strokeStyle = '#6c7a6d'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(-3.4, -45, 6.8, 19, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#8d9a8d';
+    ctx.beginPath(); ctx.roundRect(-5.2, -31, 10.4, 4.4, 2); ctx.fill();
+    ctx.restore();
+
+    // Cráneo redondo.
+    ctx.fillStyle = piel;
+    ctx.strokeStyle = borde; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, -14, 15, 0, TAU); ctx.fill(); ctx.stroke();
+
+    // Orejas: nacen en los laterales traseros del cráneo y cuelgan hacia
+    // atrás. Cada una lleva su muelle, así que se abren al girar y rebotan.
+    ctx.fillStyle = oreja;
+    for (const [d, m] of [[-1, R.orejaI.v], [1, R.orejaD.v]]) {
+      const mm = clamp(m, -1, 1);
+      ctx.save();
+      ctx.translate(d * 11.5, -10);
+      ctx.rotate(d * mm * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.quadraticCurveTo(d * (11 + mm * 2.5), -4, d * 8, 9 + mm * 3);
+      ctx.quadraticCurveTo(d * 1.5, 5, 0, -6);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Arrugas de pug. Se marcan al concentrarse para disparar.
+    ctx.strokeStyle = borde;
+    ctx.lineWidth = 1.6 + P.carga * 0.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-6.5, -12.5); ctx.quadraticCurveTo(0, -15 - P.carga, 6.5, -12.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5.5, -15.5); ctx.quadraticCurveTo(0, -18 - P.carga, 5.5, -15.5); ctx.stroke();
+
+    // Cachetes colgantes a ambos lados del hocico.
+    ctx.fillStyle = piel;
+    ctx.strokeStyle = 'rgba(0,0,0,.13)'; ctx.lineWidth = 1.3;
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(d * 9, -19.5 + papada * 1.2, 6.2, 5.6 + papada * 0.8, d * 0.3, 0, TAU);
+      ctx.fill(); ctx.stroke();
+    }
+
+    // Máscara negra del hocico, achatada como la de un pug de verdad.
+    ctx.fillStyle = hocico;
+    ctx.beginPath(); ctx.ellipse(0, -22.5, 8, 6.6 + papada * 0.5, 0, 0, TAU); ctx.fill();
+
+    // Ojos saltones. Se entrecierran al apuntar: la anticipación también se
+    // lee en la cara.
+    const abre = 1 - P.carga * 0.38;
+    ctx.fillStyle = '#120d0b';
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(d * 7.8, -18.5, 4.2, 4.2 * abre, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff';
+    for (const d of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(d * 8.9, -20.2, 1.5 * abre, 0, TAU); ctx.fill();
+    }
+
+    // Nariz con su brillito, para que no se funda con la máscara.
+    ctx.fillStyle = '#0d0a09';
+    ctx.beginPath(); ctx.ellipse(0, -25, 3.4, 2.6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    ctx.beginPath(); ctx.ellipse(-1.1, -25.9, 1.1, 0.8, -0.4, 0, TAU); ctx.fill();
+
+    // Lengüita: asoma por delante de la máscara. Jadea más al correr.
+    ctx.fillStyle = '#e8718a';
+    ctx.beginPath();
+    ctx.ellipse(0, -30.4 + Math.sin(t * (anda ? 11 : 7)) * 0.6 + papada * 0.6, 2.8, 3.4, 0, 0, TAU);
+    ctx.fill();
+
+    // Manitas agarrando el cañón, por encima de todo.
+    const vaiven = anda ? Math.sin(paso) * 3.2 : Math.sin(t * 6) * 1.2;
+    ctx.fillStyle = piel;
+    ctx.strokeStyle = borde; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(-8.6, -30 + vaiven, 5.6, 4.6, -0.35, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(8.6, -30 - vaiven, 5.6, 4.6, 0.35, 0, TAU); ctx.fill(); ctx.stroke();
+
+    const fulgor = clamp(1 - P.desdeDisparo / 130, 0, 1);
+    if (fulgor > 0) {
+      const g = ctx.createRadialGradient(0, -46, 0, 0, -46, 13 * fulgor);
+      g.addColorStop(0, `rgba(255,217,138,${0.85 * fulgor})`);
+      g.addColorStop(1, 'rgba(255,217,138,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, -46, 13 * fulgor, 0, TAU); ctx.fill();
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /** Fogonazo que ilumina el pasto delante del cañón. */
+  function pintarFogonazo(P) {
+    const f = clamp(1 - P.desdeDisparo / 110, 0, 1);
+    if (f <= 0) return;
+    const a = P.angulo;
+    const alcance = 150 * ESC * f;
+    const mx = P.x + Math.cos(a) * 44 * ESC;
+    const my = P.y + Math.sin(a) * 44 * ESC;
+
+    // Elipse estirada en el eje del disparo, no un sector circular: un cono
+    // recortado deja aristas rectas y parece el haz de una linterna.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(mx, my);
+    ctx.rotate(a);
+    ctx.translate(alcance * 0.28, 0);
+    ctx.scale(1, 0.62);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, alcance * 0.7);
+    g.addColorStop(0, `rgba(255,214,140,${0.26 * f})`);
+    g.addColorStop(0.4, `rgba(255,186,96,${0.1 * f})`);
+    g.addColorStop(1, 'rgba(255,186,96,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, alcance * 0.7, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // ── Gatos ──────────────────────────────────────────────────────────────
+
+  /**
+   * Cuerpo del gato zombi. Asume que la transformación ya está puesta
+   * (trasladada, rotada y escalada a unidades de 16 px de radio).
+   * La comparten los gatos vivos y los restos.
+   */
+  function cuerpoGato(g, t, { cuerpo, prof, ciclo, cabeza = 0, muerto = false }) {
+    // ── Patas: trote diagonal. Delantera izq. va con trasera der. ──
+    // Las zarpas caen FUERA de la silueta del torso (rx 13): si se apoyan
+    // más adentro el cuerpo las tapa y el ciclo de marcha no se ve.
+    ctx.strokeStyle = prof;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const patas = [
+      [-9, -2, 0],
+      [9, -2, Math.PI],
+      [-9, 9, Math.PI],
+      [9, 9, 0],
+    ];
+    const tranco = TIPOS[g.tipo].zancada;
+    for (const [px, py, desfase] of patas) {
+      const p = ciclo + desfase;
+      const lado = Math.sign(px);
+      const avance = muerto ? 0 : Math.cos(p) * 4.2 * tranco;
+      // Al levantar, la zarpa se recoge hacia el cuerpo además de subir.
+      const levanta = muerto ? 0 : Math.max(0, Math.sin(p));
+      const fx = lado * (15.5 - levanta * 1.6);
+      const fy = py - avance;
+      ctx.beginPath();
+      ctx.moveTo(px * 0.8, py);
+      ctx.lineTo(fx, fy);
+      ctx.stroke();
+      // Zarpa algo más clara que la pata: si no, se funde con el contorno.
+      ctx.fillStyle = cuerpo;
+      ctx.strokeStyle = prof;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - levanta * 2.2, 3, 2.4, lado * 0.3, 0, TAU);
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = prof;
+      ctx.lineWidth = 3;
+    }
+
+    // ── Cola: látigo en dos tramos, se retrasa respecto al cuerpo ──
+    const colaA = muerto ? 0.6 : Math.sin(ciclo * 0.62) * 7;
+    const colaB = muerto ? 0.3 : Math.sin(ciclo * 0.62 - 0.9) * 9;
+    ctx.strokeStyle = prof; ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 13);
+    ctx.quadraticCurveTo(8 + colaA, 19, 13 + colaB, 11);
+    ctx.stroke();
+
+    // ── Torso ──
+    ctx.fillStyle = cuerpo;
+    ctx.strokeStyle = prof; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(0, 4, 13, 12, 0, 0, TAU); ctx.fill(); ctx.stroke();
+
+    // Calvas necróticas.
+    ctx.fillStyle = prof;
+    ctx.beginPath(); ctx.ellipse(-7, 1, 3.6, 2.6, 0.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6, 7, 2.6, 3.4, -0.4, 0, TAU); ctx.fill();
+
+    // Costillas al aire.
+    ctx.strokeStyle = 'rgba(240,240,225,.4)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(4, 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4, 11); ctx.lineTo(3, 11); ctx.stroke();
+
+    // ── Cabeza: articulada, se queda atrás al virar ──
+    ctx.save();
+    ctx.translate(0, -4);
+    ctx.rotate(cabeza);
+    ctx.translate(0, 4);
+
+    ctx.fillStyle = cuerpo; ctx.strokeStyle = prof; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, -10, 12, 0, TAU); ctx.fill(); ctx.stroke();
+
+    // Una oreja entera y otra mordida.
+    ctx.fillStyle = prof;
+    ctx.beginPath(); ctx.moveTo(-10, -17); ctx.lineTo(-6, -27); ctx.lineTo(-1.5, -17); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(10, -17); ctx.lineTo(7, -24); ctx.lineTo(4, -22); ctx.lineTo(2, -17); ctx.closePath(); ctx.fill();
+
+    if (muerto) {
+      // Ojos apagados: dos cruces. Se lee al instante que ya no viene.
+      ctx.strokeStyle = 'rgba(20,8,6,.85)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      for (const ox of [-4.8, 4.8]) {
+        ctx.beginPath(); ctx.moveTo(ox - 2.4, -13.4); ctx.lineTo(ox + 2.4, -8.6); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ox + 2.4, -13.4); ctx.lineTo(ox - 2.4, -8.6); ctx.stroke();
+      }
+    } else {
+      const brillo = 0.65 + Math.sin(t * 5 + ciclo) * 0.35;
+      for (const ox of [-4.8, 4.8]) {
+        const gr = ctx.createRadialGradient(ox, -11, 0, ox, -11, 7);
+        gr.addColorStop(0, `rgba(255,59,47,${brillo})`);
+        gr.addColorStop(1, 'rgba(255,59,47,0)');
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(ox, -11, 7, 0, TAU); ctx.fill();
+        ctx.fillStyle = `rgba(255,120,90,${brillo})`;
+        ctx.beginPath(); ctx.arc(ox, -11, 3.1, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#1a0603';
+        ctx.beginPath(); ctx.ellipse(ox, -11, 0.9, 2.6, 0, 0, TAU); ctx.fill();
+      }
+    }
+
+    // Hocico y colmillos.
+    ctx.fillStyle = prof;
+    ctx.beginPath(); ctx.ellipse(0, -5, 5.4, 4.2, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f4f1e2';
+    ctx.beginPath(); ctx.moveTo(-3, -4); ctx.lineTo(-1.9, 0.4); ctx.lineTo(-0.8, -4); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0.8, -4); ctx.lineTo(1.9, 0.4); ctx.lineTo(3, -4); ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(240,240,225,.35)'; ctx.lineWidth = 0.8;
+    for (const d of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(d * 4, -5); ctx.lineTo(d * 11, -7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(d * 4, -4); ctx.lineTo(d * 11, -3); ctx.stroke();
+    }
+
+    if (g.tipo === 'jefe') {
+      ctx.fillStyle = '#ffc14d';
+      ctx.beginPath();
+      ctx.moveTo(-9, -22); ctx.lineTo(-6, -30); ctx.lineTo(-3, -24);
+      ctx.lineTo(0, -32); ctx.lineTo(3, -24); ctx.lineTo(6, -30); ctx.lineTo(9, -22);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Los escupidores llevan un buche hinchado que se nota al cargar.
+    if (g.tipo === 'tirador' && !muerto) {
+      const carga = clamp(g.cargando || 0, 0, 1);
+      ctx.fillStyle = `rgba(190,228,110,${0.45 + carga * 0.5})`;
+      ctx.beginPath(); ctx.ellipse(0, -2, 4 + carga * 3, 3.4 + carga * 2.6, 0, 0, TAU); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function pintarGato(g, t) {
+    const T = TIPOS[g.tipo];
+    const herido = g.golpe > 0;
+
+    // Ciclo de marcha: `alto` es 1 con el cuerpo arriba y 0 al tocar suelo.
+    const alto = Math.abs(Math.sin(g.paso));
+    const bajo = 1 - alto;
+    const brinco = alto * (g.tipo === 'tanque' || g.tipo === 'jefe' ? 1.4 : 2.8) * ESC;
+    // Squash al aterrizar y stretch en lo alto del brinco: peso, no flotación.
+    const ap = clamp(g.aplaste.v, -0.8, 0.5);
+    const sx = 1 + bajo * 0.11 - alto * 0.05 - ap * 0.22;
+    const sy = 1 - bajo * 0.13 + alto * 0.07 + ap * 0.26;
+
+    ctx.save();
+    ctx.translate(g.x, g.y - brinco);
+
+    // La sombra se queda pegada al suelo y encoge cuando el gato sube.
+    ctx.fillStyle = `rgba(0,0,0,${0.44 - alto * 0.12})`;
+    ctx.beginPath();
+    ctx.ellipse(
+      0, g.r * 0.72 + brinco,
+      g.r * (0.98 - alto * 0.1), g.r * (0.34 - alto * 0.05),
+      0, 0, TAU
+    );
+    ctx.fill();
+
+    ctx.rotate(g.angulo - Math.PI / 2 + g.giro.v * 0.35);
+    const s = g.r / 16;
+    ctx.scale(s * sx, s * sy);
+
+    cuerpoGato(g, t, {
+      cuerpo: herido ? '#ffffff' : T.cuerpo,
+      prof: herido ? '#dddddd' : T.prof,
+      ciclo: g.paso,
+      cabeza: g.cabeza.v,
+    });
+
+    ctx.restore();
+
+    if (g.hp < g.hpMax) {
+      const an = g.r * 2.1;
+      const al = g.tipo === 'jefe' ? 6 : 4;
+      const bx = g.x - an / 2;
+      const by = g.y - g.r - brinco - 13;
+      ctx.fillStyle = 'rgba(0,0,0,.65)';
+      ctx.fillRect(bx - 1, by - 1, an + 2, al + 2);
+      const f = g.hp / g.hpMax;
+      ctx.fillStyle = f > 0.5 ? '#7ddc5c' : f > 0.25 ? '#ffc14d' : '#e4443a';
+      ctx.fillRect(bx, by, an * f, al);
+    }
+  }
+
+  /** Un gato abatido: sale despedido, rueda, rebota y se apaga. */
+  function pintarResto(c, t) {
+    const T = TIPOS[c.tipo];
+    const p = c.vida / c.total;
+    const alfa = clamp(p * 2.6, 0, 1); // opaco casi todo el rato, se va al final
+    const altura = c.alto * ESC * 2.2;
+    const ap = clamp(c.aplaste.v, -0.9, 0.4);
+
+    ctx.save();
+    ctx.globalAlpha = alfa;
+
+    ctx.fillStyle = `rgba(0,0,0,${0.4 * alfa})`;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y + c.r * 0.72, c.r * 0.8, c.r * 0.3, 0, 0, TAU);
+    ctx.fill();
+
+    ctx.translate(c.x, c.y - altura);
+    ctx.rotate(c.rot - Math.PI / 2);
+    const s = c.r / 16;
+    // Tumbado: achatado en el eje largo y más ancho, como cuerpo desplomado.
+    ctx.scale(s * (1.1 - ap * 0.25), s * (0.82 + ap * 0.3));
+
+    // Se va apagando a gris verdoso en vez de desaparecer de golpe.
+    const apagado = 1 - p;
+    cuerpoGato(c, t, {
+      cuerpo: mezclar(T.cuerpo, '#2a3328', apagado * 0.65),
+      prof: mezclar(T.prof, '#1b211a', apagado * 0.65),
+      ciclo: c.paso,
+      muerto: true,
+    });
+
+    ctx.restore();
+  }
+
+  // ── Proyectiles ────────────────────────────────────────────────────────
+
+  function pintarHueso(h) {
+    const vel = Math.hypot(h.vx, h.vy);
+    const ang = Math.atan2(h.vy, h.vx);
+
+    // Estela: un trazo alargado detrás, en el eje de la velocidad.
+    if (vel > 1) {
+      const largo = Math.min(34, vel * 0.055) * ESC;
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(ang);
+      const g = ctx.createLinearGradient(-largo, 0, 0, 0);
+      g.addColorStop(0, 'rgba(242,236,224,0)');
+      g.addColorStop(1, 'rgba(242,236,224,.38)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-largo, 0);
+      ctx.lineTo(0, -2.6 * ESC);
+      ctx.lineTo(0, 2.6 * ESC);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(h.x, h.y);
+    ctx.rotate(h.giro);
+    ctx.scale(ESC, ESC);
+    ctx.fillStyle = '#f2ece0';
+    ctx.strokeStyle = '#b9b19f';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(-5.5, -2, 11, 4, 2); ctx.fill(); ctx.stroke();
+    for (const sx of [-5.5, 5.5]) {
+      for (const sy of [-2.4, 2.4]) {
+        ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, TAU); ctx.fill(); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Escupitajo enemigo. Va en verde ácido para no confundirlo con un hueso. */
+  function pintarBala(b, t) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    const r = b.r;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 2.6);
+    g.addColorStop(0, 'rgba(190,255,110,.5)');
+    g.addColorStop(1, 'rgba(190,255,110,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, r * 2.6, 0, TAU); ctx.fill();
+
+    ctx.rotate(Math.atan2(b.vy, b.vx));
+    ctx.fillStyle = '#bdf06a';
+    ctx.strokeStyle = '#5d8a22';
+    ctx.lineWidth = 1.2;
+    // Gota, no círculo: así se ve hacia dónde va.
+    ctx.beginPath();
+    ctx.moveTo(r * 1.5, 0);
+    ctx.quadraticCurveTo(0, r, -r * 1.8, 0);
+    ctx.quadraticCurveTo(0, -r, r * 1.5, 0);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.beginPath(); ctx.ellipse(r * 0.2, -r * 0.3, r * 0.3, r * 0.2, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // ── Botines y avisos ───────────────────────────────────────────────────
+
+  function pintarBotin(b, t) {
+    const flota = Math.sin(t * 3.5 + b.giro) * 3;
+    if (b.vida < 3 && Math.floor(b.vida * 7) % 2 === 0) return; // parpadea al caducar
+
+    ctx.save();
+    ctx.translate(b.x, b.y + flota);
+    ctx.scale(ESC, ESC);
+
+    const color = '#ff7b6b';
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 19);
+    g.addColorStop(0, color + '66');
+    g.addColorStop(1, color + '00');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, TAU); ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.bezierCurveTo(-9, -1, -6, -9, 0, -4.5);
+    ctx.bezierCurveTo(6, -9, 9, -1, 0, 6);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function pintarAvisos(E) {
+    const cx = W / 2;
+    E.avisos.forEach((a, i) => {
+      const p = a.vida / a.total;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p * 2.4);
+      ctx.font = `${Math.max(11, Math.min(17, W / 34))}px "Press Start 2P", ui-monospace, monospace`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(0,0,0,.8)';
+      ctx.fillStyle = a.color;
+      const y = H * 0.28 - (1 - p) * 26 + i * 26;
+      ctx.strokeText(a.texto, cx, y);
+      ctx.fillText(a.texto, cx, y);
+      ctx.restore();
+    });
+  }
+
+  /** Joystick flotante: anillo donde se tocó y pomo donde está el dedo. */
+  function pintarJoystick(j) {
+    if (!j || !j.activo) return;
+    // El mando es una referencia para el pulgar, no un elemento de la escena:
+    // relleno casi inexistente y aro fino, o tapa medio campo. Ya pasó una vez.
+    const R = j.radio * 0.78;
+    ctx.save();
+    ctx.fillStyle = '#f2ece0';
+    ctx.strokeStyle = '#f2ece0';
+
+    ctx.globalAlpha = 0.07;
+    ctx.beginPath(); ctx.arc(j.ox, j.oy, R, 0, TAU); ctx.fill();
+
+    ctx.globalAlpha = 0.3;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(j.ox, j.oy, R, 0, TAU); ctx.stroke();
+
+    // Estela entre el centro y el pulgar: enseña hacia dónde va Matías.
+    const px = j.ox + j.dx * R;
+    const py = j.oy + j.dy * R;
+    if (j.dx || j.dy) {
+      ctx.globalAlpha = 0.18;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(j.ox, j.oy);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = 0.42;
+    ctx.beginPath(); ctx.arc(px, py, R * 0.3, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(px, py, R * 0.3, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ── Escena completa ────────────────────────────────────────────────────
+
+  function pintar(E, t, ui) {
+    ctx.save();
+    if (E && E.sacudida > 0) {
+      const s = E.sacudida * 7;
+      ctx.translate(rnd(-s, s), rnd(-s, s));
+    }
+    fondo();
+    if (!E) { pintarNiebla(t); ctx.restore(); return; }
+
+    for (const c of E.restos) pintarResto(c, t);
+    for (const b of E.botines) pintarBotin(b, t);
+    for (const r of E.rocas) pintarRoca(r);
+    pintarFogonazo(E.pug);
+    for (const g of E.enemigos) pintarGato(g, t);
+    for (const b of E.balas) pintarBala(b, t);
+    for (const h of E.huesos) pintarHueso(h);
+    pintarPug(E.pug, t);
+    for (const p of E.chispas) {
+      ctx.save();
+      ctx.globalAlpha = clamp(p.vida / p.total, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    pintarNiebla(t);
+    pintarJoystick(ui?.joystick);
+    pintarAvisos(E);
+    ctx.restore();
+  }
+
+  return { medir, pintar, mancharSuelo, envejecerManchas, limpiarManchas };
+}
+
+/**
+ * Motor de "Matías contra los gatos zombi".
+ *
+ * Mecánica tipo Archero: Matías se MUEVE por el patio y dispara solo cuando
+ * está quieto. Cada sala se despeja matando a todos los gatos; al despejarla
+ * se eligen mejoras que se acumulan durante la partida.
+ *
+ * Es JavaScript puro sobre <canvas>: no sabe nada de React ni de Next.js.
+ * El componente que lo monta le pasa el canvas y recibe el estado del HUD por
+ * callback, así el mismo motor sirve para la página de Next.js y para la
+ * versión publicada como artifact.
+ *
+ * Ver docs/JUEGO_MATIAS.md para el diseño, el balance y la hoja de ruta.
+ */
+
+
+/** Cuánto antes del disparo empieza Matías a agazaparse (anticipación). */
+const ANTICIPO_MS = 150;
+/** Pausa tras despejar una sala, antes de ofrecer las cartas. */
+const PAUSA_SALA = 1.1;
+
+/**
+ * @param {HTMLCanvasElement} lienzo  Debe estar posicionado en absoluto dentro
+ *   de `contenedor`, para que cambiar sus atributos width/height no realimente
+ *   el layout. Si el canvas se mide a sí mismo mientras define la altura de su
+ *   padre, el mundo se queda con la altura inicial y el fondo no cubre todo.
+ * @param {{ onEstado?: (e: object) => void, contenedor?: HTMLElement }} opciones
+ */
+function crearJuego(lienzo, { onEstado, contenedor } = {}) {
+  const ctx = lienzo.getContext('2d');
+  if (!ctx) throw new Error('No se pudo obtener el contexto 2D del canvas');
+
+  const caja = contenedor || lienzo.parentElement || lienzo;
+  const pintor = crearPintor(ctx);
+
+  let W = 800;
+  let H = 600;
+  let dpr = 1;
+  let ESC = 1;
+  let MARGEN = 18;
+  let rafId = 0;
+  let vivo = true;
+
+  let E = null;
+  /** inicio | jugando | pausa | carta | fin */
+  let fase = 'inicio';
+  let record = leerRecord();
+
+  /** Joystick flotante. En escritorio lo sustituye el teclado. */
+  const joystick = { activo: false, ox: 0, oy: 0, dx: 0, dy: 0, mag: 0, radio: 46, id: null };
+  const teclas = new Set();
+
+  const rPug = () => RADIO_PUG * ESC;
+
+  function notificar() {
+    onEstado?.({
+      fase,
+      record,
+      puntos: E ? E.puntos : 0,
+      sala: E ? E.sala : 1,
+      vida: E ? Math.max(0, Math.round(E.pug.vida)) : VIDA_INICIAL,
+      vidaMax: E ? E.pug.vidaMax : VIDA_INICIAL,
+      escudo: E ? E.pug.escudo : 0,
+      quedan: E ? E.enemigos.length + E.porSalir : 0,
+      mejoras: E ? { ...E.mejoras } : mejorasVacias(),
+      cartas: E ? [...E.cartas] : [],
+    });
+  }
+
+  // ── Dimensionado ──────────────────────────────────────────────────────────
+
+  function medir() {
+    const r = caja.getBoundingClientRect();
+    W = Math.max(280, Math.round(r.width));
+    H = Math.max(320, Math.round(r.height));
+    // Los personajes crecen con el patio: en un monitor grande se verían
+    // diminutos, y en un teléfono no se distinguirían.
+    ESC = clamp(Math.min(W, H) / 470, 0.95, 1.75);
+    MARGEN = 16 * ESC;
+    joystick.radio = clamp(Math.min(W, H) * 0.11, 38, 74);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    lienzo.width = Math.round(W * dpr);
+    lienzo.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pintor.medir(W, H, ESC, dpr, MARGEN);
+    if (E) recolocar();
+  }
+
+  /** Tras un cambio de tamaño, devuelve a todos dentro del patio. */
+  function recolocar() {
+    const dentro = (o, r) => {
+      o.x = clamp(o.x, MARGEN + r, W - MARGEN - r);
+      o.y = clamp(o.y, MARGEN + r, H - MARGEN - r);
+    };
+    dentro(E.pug, rPug());
+    for (const g of E.enemigos) dentro(g, g.r);
+    for (const r of E.rocas) dentro(r, r.r);
+  }
+
+  const observador = new ResizeObserver(medir);
+  observador.observe(caja);
+
+  // ── Ciclo de vida ─────────────────────────────────────────────────────────
+
+  function nuevaPartida() {
+    E = {
+      pug: {
+        x: W / 2, y: H / 2, vida: VIDA_INICIAL, vidaMax: VIDA_INICIAL,
+        angulo: -Math.PI / 2, velAngulo: 0,
+        moviendo: false, andar: 0, invul: 0, escudo: 0,
+        desdeDisparo: 9999, carga: 0, retroceso: 0,
+        // Rig: cada muelle es una articulación con inercia propia.
+        rig: {
+          cuerpo: muelle(-Math.PI / 2), // el torso persigue al frente, con retraso
+          agacho: muelle(0),            // anticipación antes de disparar
+          estira: muelle(0),            // squash & stretch
+          orejaI: muelle(0),
+          orejaD: muelle(0),
+          papada: muelle(0),
+          cola: muelle(0),
+        },
+      },
+      enemigos: [], huesos: [], balas: [], rocas: [],
+      chispas: [], restos: [], avisos: [], botines: [],
+      mejoras: mejorasVacias(),
+      cartas: [],
+      puntos: 0, sala: 0,
+      porSalir: 0, colaSpawn: [], desdeSpawn: 0,
+      estadoSala: 'luchando', relojSala: 0,
+      sacudida: 0, congelado: 0, reloj: 0,
+    };
+    pintor.limpiarManchas();
+  }
+
+  function empezar() {
+    nuevaPartida();
+    fase = 'jugando';
+    siguienteSala();
+    notificar();
+  }
+
+  function alternarPausa() {
+    if (fase === 'jugando') fase = 'pausa';
+    else if (fase === 'pausa') fase = 'jugando';
+    else return;
+    notificar();
+  }
+
+  function terminar() {
+    fase = 'fin';
+    if (E.puntos > record) {
+      record = E.puntos;
+      guardarRecord(record);
+    }
+    notificar();
+  }
+
+  // ── Salas ─────────────────────────────────────────────────────────────────
+
+  function siguienteSala() {
+    E.sala++;
+    E.estadoSala = 'luchando';
+    E.relojSala = 0;
+    E.cartas = [];
+    E.balas.length = 0;
+    E.huesos.length = 0;
+
+    // El collar antipulgas se recarga en cada sala: es su gracia.
+    E.pug.escudo = E.mejoras.collar;
+
+    const plan = plantillaSala(E.sala);
+    E.colaSpawn = [...plan.lista];
+    for (let i = 0; i < plan.escolta; i++) E.colaSpawn.push('veloz');
+    E.porSalir = E.colaSpawn.length;
+    E.desdeSpawn = 0;
+
+    generarRocas();
+    aviso(plan.jefe ? '¡GATO JEFE!' : 'SALA ' + E.sala, plan.jefe ? '#c79bf0' : '#ffc14d');
+    notificar();
+  }
+
+  /** Obstáculos de la sala. Nunca encima de Matías ni pegados al muro. */
+  function generarRocas() {
+    E.rocas = [];
+    const cuantas = Math.min(5, 1 + Math.floor(E.sala / 2));
+    let intentos = 0;
+    while (E.rocas.length < cuantas && intentos < 120) {
+      intentos++;
+      const r = rnd(18, 34) * ESC;
+      const x = rnd(MARGEN + r + 10, W - MARGEN - r - 10);
+      const y = rnd(MARGEN + r + 10, H - MARGEN - r - 10);
+      // Deja libre el centro: Matías aparece ahí y no puede nacer atrapado.
+      if (Math.hypot(x - W / 2, y - H / 2) < r + rPug() * 4) continue;
+      if (E.rocas.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r + 26 * ESC)) continue;
+      const perfil = [];
+      const lados = 9;
+      for (let i = 0; i < lados; i++) {
+        perfil.push([(i / lados) * TAU, rnd(0.82, 1.12)]);
+      }
+      E.rocas.push({ x, y, r, giro: rnd(0, TAU), perfil });
+    }
+  }
+
+  function soltarGato(tipo) {
+    const T = TIPOS[tipo];
+    const r = T.r * ESC;
+    // Entran por los bordes, lejos de Matías, para que nunca aparezcan encima.
+    let x, y, intentos = 0;
+    do {
+      const lado = Math.floor(Math.random() * 4);
+      if (lado === 0) { x = rnd(MARGEN + r, W - MARGEN - r); y = MARGEN + r; }
+      else if (lado === 1) { x = W - MARGEN - r; y = rnd(MARGEN + r, H - MARGEN - r); }
+      else if (lado === 2) { x = rnd(MARGEN + r, W - MARGEN - r); y = H - MARGEN - r; }
+      else { x = MARGEN + r; y = rnd(MARGEN + r, H - MARGEN - r); }
+      intentos++;
+    } while (intentos < 30 && Math.hypot(x - E.pug.x, y - E.pug.y) < 150 * ESC);
+
+    const esc = escalaSala(E.sala);
+    const hp = Math.round(T.hp * (tipo === 'jefe' ? 1 + (E.sala / 5 - 1) * 0.55 : esc.vida));
+    E.enemigos.push({
+      tipo, x, y, r,
+      vel: T.vel * ESC,
+      hp, hpMax: hp,
+      dano: T.dano * esc.dano,
+      angulo: Math.atan2(E.pug.y - y, E.pug.x - x),
+      paso: Math.random() * 10, golpe: 0,
+      recarga: (T.recarga || 0) * rnd(0.4, 1),
+      cargando: 0,
+      // Rig: el cuerpo gira con retraso y la cabeza queda más fija que el
+      // torso, igual que un felino al corregir el rumbo.
+      giro: muelle(0),
+      cabeza: muelle(0),
+      aplaste: muelle(0),
+    });
+  }
+
+  // ── Efectos ───────────────────────────────────────────────────────────────
+
+  function chispas(x, y, color, n, fuerza = 150) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU;
+      const v = rnd(fuerza * 0.3, fuerza);
+      E.chispas.push({
+        x, y,
+        vx: Math.cos(a) * v * ESC, vy: Math.sin(a) * v * ESC,
+        r: rnd(1.6, 4.2) * ESC, color,
+        vida: rnd(0.3, 0.75), total: 0.75,
+      });
+    }
+  }
+
+  function aviso(texto, color) {
+    E.avisos.push({ texto, color, vida: 1.7, total: 1.7 });
+  }
+
+  /**
+   * Hit-stop: ralentiza el tiempo unos cuadros al conectar un golpe fuerte.
+   * No se para el bucle, se ralentiza `dt`; parar en seco se siente a cuelgue.
+   */
+  function congelar(segundos) {
+    E.congelado = Math.max(E.congelado, segundos);
+  }
+
+  // ── Entrada ───────────────────────────────────────────────────────────────
+
+  /** Dirección pedida por el jugador, ya normalizada. */
+  function direccion() {
+    let x = 0, y = 0;
+    if (teclas.has('w') || teclas.has('arrowup')) y -= 1;
+    if (teclas.has('s') || teclas.has('arrowdown')) y += 1;
+    if (teclas.has('a') || teclas.has('arrowleft')) x -= 1;
+    if (teclas.has('d') || teclas.has('arrowright')) x += 1;
+    if (x || y) {
+      const d = Math.hypot(x, y);
+      return { x: x / d, y: y / d, mag: 1 };
+    }
+    if (joystick.activo && joystick.mag > ZONA_MUERTA) {
+      return { x: joystick.dx, y: joystick.dy, mag: joystick.mag };
+    }
+    return { x: 0, y: 0, mag: 0 };
+  }
+
+  function puntoLocal(ev) {
+    const r = caja.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+
+  function alPulsar(ev) {
+    if (fase !== 'jugando') return;
+    if (joystick.id !== null) return;
+    const p = puntoLocal(ev);
+    joystick.id = ev.pointerId;
+    joystick.activo = true;
+    joystick.ox = p.x;
+    joystick.oy = p.y;
+    joystick.dx = 0; joystick.dy = 0; joystick.mag = 0;
+  }
+
+  function alMover(ev) {
+    if (!joystick.activo || ev.pointerId !== joystick.id) return;
+    const p = puntoLocal(ev);
+    const dx = p.x - joystick.ox;
+    const dy = p.y - joystick.oy;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.001) { joystick.dx = 0; joystick.dy = 0; joystick.mag = 0; return; }
+    joystick.mag = Math.min(1, d / joystick.radio);
+    joystick.dx = dx / d;
+    joystick.dy = dy / d;
+  }
+
+  function alSoltar(ev) {
+    if (ev && ev.pointerId !== joystick.id) return;
+    joystick.activo = false;
+    joystick.id = null;
+    joystick.mag = 0;
+    joystick.dx = 0;
+    joystick.dy = 0;
+  }
+
+  const DIRECCIONALES = new Set([
+    'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright',
+  ]);
+
+  function alTecla(ev) {
+    const k = ev.key.toLowerCase();
+    if (!DIRECCIONALES.has(k)) return;
+    // Sin esto, las flechas hacen scroll de la página mientras se juega.
+    ev.preventDefault();
+    teclas.add(k);
+  }
+  function alSoltarTecla(ev) {
+    teclas.delete(ev.key.toLowerCase());
+  }
+  /** Al perder el foco se quedarían teclas "pegadas" y Matías correría solo. */
+  function alPerderFoco() {
+    teclas.clear();
+    alSoltar(null);
+  }
+
+  // Sin setPointerCapture: capturaría el puntero en el canvas y los clics de
+  // los botones del HUD que están encima nunca llegarían a su destino.
+  lienzo.addEventListener('pointerdown', alPulsar);
+  lienzo.addEventListener('pointermove', alMover);
+  lienzo.addEventListener('pointerup', alSoltar);
+  lienzo.addEventListener('pointercancel', alSoltar);
+  lienzo.addEventListener('pointerleave', alSoltar);
+  lienzo.addEventListener('touchmove', (ev) => ev.preventDefault(), { passive: false });
+  window.addEventListener('keydown', alTecla, { passive: false });
+  window.addEventListener('keyup', alSoltarTecla);
+  window.addEventListener('blur', alPerderFoco);
+
+  // ── Disparo ───────────────────────────────────────────────────────────────
+
+  function cadenciaActual() {
+    return CADENCIA * Math.pow(0.84, E.mejoras.rafaga);
+  }
+
+  function disparar() {
+    const P = E.pug;
+    const m = E.mejoras;
+    const salida = 46 * ESC;
+    const dano = DANO_HUESO * (1 + m.mordida * 0.22);
+
+    // Abanico frontal, más los extras que den las cartas.
+    const n = 1 + m.multi;
+    const angulos = [];
+    for (let i = 0; i < n; i++) angulos.push(P.angulo + (i - (n - 1) / 2) * 0.15);
+    if (m.lateral) angulos.push(P.angulo + Math.PI / 2, P.angulo - Math.PI / 2);
+    if (m.trasero) angulos.push(P.angulo + Math.PI);
+
+    for (const a of angulos) {
+      E.huesos.push({
+        x: P.x + Math.cos(a) * salida,
+        y: P.y + Math.sin(a) * salida,
+        vx: Math.cos(a) * VEL_HUESO * ESC,
+        vy: Math.sin(a) * VEL_HUESO * ESC,
+        giro: Math.random() * Math.PI,
+        dano,
+        perfora: m.perfora,
+        rebotes: m.rebote,
+        tocados: [],
+      });
+    }
+
+    // Follow-through: el cuerpo se estira, se endereza de golpe, las orejas
+    // salen despedidas hacia delante y la papada rebota.
+    const R = P.rig;
+    P.retroceso = 1;
+    R.estira.vel += 17;
+    R.agacho.vel -= 13;
+    R.orejaI.vel += 7;
+    R.orejaD.vel += 7;
+    R.papada.vel += 9;
+
+    chispas(P.x + Math.cos(P.angulo) * salida, P.y + Math.sin(P.angulo) * salida, '#ffd98a', 3, 90);
+  }
+
+  // ── Rig de Matías ─────────────────────────────────────────────────────────
+
+  function avanzarRigPug(dt, t) {
+    const P = E.pug;
+    const R = P.rig;
+
+    // El torso persigue al frente. Desenrollar antes de fijar el objetivo
+    // evita que el muelle dé la vuelta larga cuando el ángulo cruza ±π.
+    R.cuerpo.v = P.angulo - corto(P.angulo - R.cuerpo.v);
+    R.cuerpo.obj = P.angulo;
+    resolverMuelle(R.cuerpo, dt, 95, 15);
+
+    // Las orejas se quedan atrás al girar: la inercia las lanza al contrario.
+    const inercia = clamp(-P.velAngulo * 0.055, -1, 1);
+    R.orejaI.obj = inercia;
+    R.orejaD.obj = -inercia;
+    resolverMuelle(R.orejaI, dt, 150, 7.5);
+    resolverMuelle(R.orejaD, dt, 150, 7.5);
+
+    R.agacho.obj = P.carga * 0.9;
+    resolverMuelle(R.agacho, dt, 420, 24);
+    R.estira.obj = 0;
+    resolverMuelle(R.estira, dt, 260, 17);
+    // Al correr, los cachetes botan con cada zancada.
+    R.papada.obj = P.moviendo ? Math.sin(P.andar * 2) * 0.22 : 0;
+    resolverMuelle(R.papada, dt, 190, 9);
+
+    // La cola mueve más rápido cuando corre y cuando la sala está limpia.
+    const ritmo = P.moviendo ? 11 : 6;
+    R.cola.obj = Math.sin(t * ritmo) * (P.moviendo ? 1.1 : 0.55);
+    resolverMuelle(R.cola, dt, 320, 13);
+  }
+
+  // ── Colisiones de apoyo ───────────────────────────────────────────────────
+
+  /** Empuja un círculo fuera de las rocas y de los muros del patio. */
+  function despejar(o, r) {
+    for (const roca of E.rocas) {
+      const dx = o.x - roca.x, dy = o.y - roca.y;
+      const d = Math.hypot(dx, dy);
+      const min = r + roca.r;
+      if (d < min && d > 0.001) {
+        o.x = roca.x + (dx / d) * min;
+        o.y = roca.y + (dy / d) * min;
+      }
+    }
+    o.x = clamp(o.x, MARGEN + r, W - MARGEN - r);
+    o.y = clamp(o.y, MARGEN + r, H - MARGEN - r);
+  }
+
+  const chocaRoca = (x, y, r) =>
+    E.rocas.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r);
+
+  // ── Simulación ────────────────────────────────────────────────────────────
+
+  function avanzar(dtReal) {
+    // Hit-stop: el tiempo de juego se ralentiza, el real sigue corriendo.
+    let dt = dtReal;
+    if (E.congelado > 0) {
+      E.congelado = Math.max(0, E.congelado - dtReal);
+      dt = dtReal * 0.14;
+    }
+
+    E.reloj += dt;
+    const t = E.reloj;
+    const P = E.pug;
+    const m = E.mejoras;
+
+    E.sacudida = Math.max(0, E.sacudida - dt * 2.6);
+    P.retroceso = Math.max(0, P.retroceso - dt * 7);
+    P.invul = Math.max(0, P.invul - dt);
+
+    // ── Movimiento de Matías ──
+    const dir = direccion();
+    P.moviendo = dir.mag > ZONA_MUERTA;
+    if (P.moviendo) {
+      const vel = VEL_PUG * ESC * (1 + m.patas * 0.11) * Math.min(1, dir.mag / 0.9);
+      P.x += dir.x * vel * dt;
+      P.y += dir.y * vel * dt;
+      P.andar += dt * 11;
+    }
+    despejar(P, rPug());
+
+    // ── Puntería ──
+    // Quieto apunta al gato más cercano; corriendo mira hacia donde va.
+    let objetivo = null;
+    let mejor = Infinity;
+    for (const g of E.enemigos) {
+      const d = Math.hypot(g.x - P.x, g.y - P.y);
+      if (d < mejor) { mejor = d; objetivo = g; }
+    }
+    let deseado = P.angulo;
+    if (P.moviendo) deseado = Math.atan2(dir.y, dir.x);
+    else if (objetivo) deseado = Math.atan2(objetivo.y - P.y, objetivo.x - P.x);
+
+    const giro = corto(deseado - P.angulo) * Math.min(1, dt * 16);
+    P.angulo += giro;
+    P.velAngulo += ((dt > 0 ? giro / dt : 0) - P.velAngulo) * Math.min(1, dt * 12);
+
+    // ── Disparo: SOLO estando quieto. Es la regla que define el juego. ──
+    P.desdeDisparo += dt * 1000;
+    const cadencia = cadenciaActual();
+    const puedeTirar = !P.moviendo && objetivo && fase === 'jugando';
+    const anticipo = Math.min(ANTICIPO_MS, cadencia * 0.6);
+    P.carga = puedeTirar
+      ? clamp((P.desdeDisparo - (cadencia - anticipo)) / anticipo, 0, 1)
+      : 0;
+    if (puedeTirar && P.desdeDisparo >= cadencia) {
+      P.desdeDisparo = 0;
+      disparar();
+    }
+
+    avanzarRigPug(dt, t);
+
+    // ── Huesos ──
+    for (let i = E.huesos.length - 1; i >= 0; i--) {
+      const h = E.huesos[i];
+
+      // Olfato: corrigen el rumbo hacia el gato vivo más cercano.
+      if (m.olfato > 0) {
+        let cerca = null, dm = Infinity;
+        for (const g of E.enemigos) {
+          const d = Math.hypot(g.x - h.x, g.y - h.y);
+          if (d < dm && !h.tocados.includes(g)) { dm = d; cerca = g; }
+        }
+        if (cerca) {
+          const act = Math.atan2(h.vy, h.vx);
+          const quiere = Math.atan2(cerca.y - h.y, cerca.x - h.x);
+          const nuevo = act + corto(quiere - act) * Math.min(1, dt * m.olfato * 2.6);
+          const v = Math.hypot(h.vx, h.vy);
+          h.vx = Math.cos(nuevo) * v;
+          h.vy = Math.sin(nuevo) * v;
+        }
+      }
+
+      h.x += h.vx * dt; h.y += h.vy * dt; h.giro += dt * 13;
+
+      // Muros: rebotan si hay cartas de rebote, si no desaparecen.
+      const r = 5 * ESC;
+      let fuera = false;
+      if (h.x < MARGEN + r || h.x > W - MARGEN - r) {
+        if (h.rebotes > 0) { h.rebotes--; h.vx *= -1; h.tocados.length = 0; h.x = clamp(h.x, MARGEN + r, W - MARGEN - r); }
+        else fuera = true;
+      }
+      if (h.y < MARGEN + r || h.y > H - MARGEN - r) {
+        if (h.rebotes > 0) { h.rebotes--; h.vy *= -1; h.tocados.length = 0; h.y = clamp(h.y, MARGEN + r, H - MARGEN - r); }
+        else fuera = true;
+      }
+      if (fuera || chocaRoca(h.x, h.y, r)) {
+        if (!fuera) chispas(h.x, h.y, '#9aa394', 4, 90);
+        E.huesos.splice(i, 1);
+      }
+    }
+
+    // ── Gatos ──
+    for (const g of E.enemigos) {
+      const T = TIPOS[g.tipo];
+      const dx = P.x - g.x, dy = P.y - g.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const haciaPug = Math.atan2(dy, dx);
+
+      let avance = 1; // 1 = acercarse, −1 = alejarse, 0 = quedarse
+      if (g.tipo === 'tirador') {
+        // Mantiene la distancia: se acerca si está lejos y retrocede si Matías
+        // se le echa encima. Así obliga a esquivar en vez de a tanquear.
+        if (dist > T.rango * ESC * 0.92) avance = 1;
+        else if (dist < T.rango * ESC * 0.55) avance = -1;
+        else avance = 0;
+      }
+
+      g.angulo += corto(haciaPug - g.angulo) * Math.min(1, dt * 6);
+
+      if (avance !== 0) {
+        const vx = (dx / dist) * g.vel * avance;
+        const vy = (dy / dist) * g.vel * avance;
+        g.x += vx * dt;
+        g.y += vy * dt;
+        // El ciclo de marcha sale de la distancia recorrida, no del reloj: la
+        // frecuencia es velocidad/tamaño, así las patas no patinan. Topado por
+        // arriba para que el veloz no estrobe a 60 fps, y por abajo para que
+        // el tanque no parezca deslizarse sin mover las patas.
+        g.paso += dt * clamp((TAU * g.vel) / (g.r * 1.7), 3.2, 15);
+      }
+
+      // Separación: sin esto se apilan en una sola mancha encima de Matías.
+      for (const o of E.enemigos) {
+        if (o === g) continue;
+        const sx = g.x - o.x, sy = g.y - o.y;
+        const sd = Math.hypot(sx, sy);
+        const min = (g.r + o.r) * 0.85;
+        if (sd < min && sd > 0.001) {
+          const empuje = ((min - sd) / min) * 60 * ESC * dt;
+          g.x += (sx / sd) * empuje;
+          g.y += (sy / sd) * empuje;
+        }
+      }
+      despejar(g, g.r);
+
+      g.golpe = Math.max(0, g.golpe - dt * 5);
+
+      // Al virar, el cuerpo se inclina y la cabeza se retrasa.
+      const tasa = dt > 0 ? corto(haciaPug - g.angulo) / dt : 0;
+      g.giro.obj = clamp(tasa * 0.1, -0.5, 0.5);
+      g.cabeza.obj = clamp(-tasa * 0.07, -0.4, 0.4);
+      resolverMuelle(g.giro, dt, 120, 11);
+      resolverMuelle(g.cabeza, dt, 170, 9);
+      g.aplaste.obj = 0;
+      resolverMuelle(g.aplaste, dt, 240, 12);
+
+      // Los que escupen: cargan, avisan y disparan.
+      if (T.recarga) {
+        g.recarga -= dt * 1000;
+        g.cargando = clamp(1 - g.recarga / 420, 0, 1);
+        if (g.recarga <= 0) {
+          g.recarga = T.recarga;
+          g.cargando = 0;
+          if (g.tipo === 'jefe') rafagaJefe(g, T);
+          else if (dist < T.rango * ESC * 1.15) escupir(g, T, haciaPug);
+        }
+      }
+    }
+
+    // ── Escupitajos ──
+    for (let i = E.balas.length - 1; i >= 0; i--) {
+      const b = E.balas[i];
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      b.vida -= dt;
+      const fuera =
+        b.x < MARGEN || b.x > W - MARGEN || b.y < MARGEN || b.y > H - MARGEN;
+      if (b.vida <= 0 || fuera || chocaRoca(b.x, b.y, b.r)) {
+        if (!fuera) chispas(b.x, b.y, '#bdf06a', 4, 80);
+        E.balas.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(b.x - P.x, b.y - P.y) < b.r + rPug()) {
+        E.balas.splice(i, 1);
+        herirPug(b.dano);
+      }
+    }
+
+    // ── Restos ──
+    for (let i = E.restos.length - 1; i >= 0; i--) {
+      const c = E.restos[i];
+      c.vida -= dt;
+      if (c.vida <= 0) { E.restos.splice(i, 1); continue; }
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vx *= 1 - Math.min(1, dt * 3.4);
+      c.vy *= 1 - Math.min(1, dt * 3.4);
+      c.rot += c.velRot * dt;
+      c.velRot *= 1 - Math.min(1, dt * 2.2);
+      // Rebote vertical: un salto corto y un segundo más pequeño.
+      c.velAlto -= 26 * dt;
+      c.alto += c.velAlto * dt;
+      if (c.alto <= 0) {
+        c.alto = 0;
+        if (c.velAlto < -2) {
+          c.velAlto = -c.velAlto * 0.34;
+          c.aplaste.vel -= 9; // golpe contra el suelo: se achata
+        } else {
+          c.velAlto = 0;
+        }
+      }
+      c.aplaste.obj = 0;
+      resolverMuelle(c.aplaste, dt, 210, 11);
+    }
+
+    let cambioHud = false;
+
+    // ── Huesos contra gatos ──
+    for (let i = E.huesos.length - 1; i >= 0; i--) {
+      const h = E.huesos[i];
+      for (let j = E.enemigos.length - 1; j >= 0; j--) {
+        const g = E.enemigos[j];
+        if (h.tocados.includes(g)) continue;
+        if (Math.hypot(h.x - g.x, h.y - g.y) > g.r + 5 * ESC) continue;
+
+        h.tocados.push(g);
+        g.hp -= h.dano;
+        g.golpe = 1;
+        g.aplaste.vel -= 13; // el impacto lo comprime en el eje del hueso
+        chispas(h.x, h.y, TIPOS[g.tipo].cuerpo, 5, 130);
+
+        if (g.hp <= 0) {
+          E.enemigos.splice(j, 1);
+          matar(g, Math.atan2(h.vy, h.vx));
+          E.puntos += TIPOS[g.tipo].puntos;
+          if (m.sed > 0) curar(4 * m.sed);
+          cambioHud = true;
+        } else {
+          congelar(0.02);
+        }
+
+        if (h.perfora > 0) h.perfora--;
+        else { E.huesos.splice(i, 1); break; }
+      }
+    }
+
+    // ── Botines (croquetas sueltas) ──
+    for (let i = E.botines.length - 1; i >= 0; i--) {
+      const b = E.botines[i];
+      b.vida -= dt;
+      b.giro += dt * 2.4;
+      if (b.vida <= 0) { E.botines.splice(i, 1); continue; }
+      if (Math.hypot(b.x - P.x, b.y - P.y) < rPug() + 22 * ESC) {
+        E.botines.splice(i, 1);
+        curar(25);
+        cambioHud = true;
+        aviso('CROQUETA', '#ff7b6b');
+        chispas(P.x, P.y, '#ff7b6b', 14, 170);
+        E.pug.rig.estira.vel += 8; // saltito de alegría al recogerla
+      }
+    }
+
+    // ── Gatos contra Matías ──
+    for (const g of E.enemigos) {
+      if (g.tipo === 'tirador') continue; // ese hace daño con el escupitajo
+      if (Math.hypot(g.x - P.x, g.y - P.y) > g.r + rPug()) continue;
+      if (herirPug(g.dano)) cambioHud = true;
+    }
+
+    if (P.vida <= 0) { terminar(); return; }
+
+    // ── Spawns escalonados y fin de sala ──
+    if (E.porSalir > 0) {
+      E.desdeSpawn += dt * 1000;
+      // Nunca más de seis a la vez en pantalla: con más, el patio es un muro.
+      if (E.desdeSpawn >= 620 && E.enemigos.length < 6) {
+        E.desdeSpawn = 0;
+        soltarGato(E.colaSpawn.shift());
+        E.porSalir--;
+        cambioHud = true;
+      }
+    } else if (E.enemigos.length === 0 && E.estadoSala === 'luchando') {
+      E.estadoSala = 'despejada';
+      E.relojSala = 0;
+      aviso('¡SALA DESPEJADA!', '#7ddc5c');
+      // Una croqueta de regalo si Matías llegó tocado.
+      if (P.vida < P.vidaMax * 0.55) {
+        E.botines.push({ x: P.x + rnd(-60, 60) * ESC, y: P.y - 60 * ESC, vida: 14, giro: 0 });
+      }
+    }
+
+    if (E.estadoSala === 'despejada') {
+      E.relojSala += dt;
+      if (E.relojSala >= PAUSA_SALA) {
+        const cartas = repartirCartas(E.mejoras);
+        if (cartas.length) {
+          E.cartas = cartas;
+          E.estadoSala = 'eligiendo';
+          fase = 'carta';
+          notificar();
+          return;
+        }
+        siguienteSala();
+      }
+    }
+
+    // ── Partículas y avisos ──
+    for (let i = E.chispas.length - 1; i >= 0; i--) {
+      const p = E.chispas[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.94; p.vy *= 0.94;
+      p.vida -= dt;
+      if (p.vida <= 0) E.chispas.splice(i, 1);
+    }
+    for (let i = E.avisos.length - 1; i >= 0; i--) {
+      E.avisos[i].vida -= dt;
+      if (E.avisos[i].vida <= 0) E.avisos.splice(i, 1);
+    }
+
+    pintor.envejecerManchas(dt);
+    if (cambioHud) notificar();
+  }
+
+  function escupir(g, T, angulo) {
+    E.balas.push({
+      x: g.x + Math.cos(angulo) * g.r,
+      y: g.y + Math.sin(angulo) * g.r,
+      vx: Math.cos(angulo) * T.velBala * ESC,
+      vy: Math.sin(angulo) * T.velBala * ESC,
+      r: 5 * ESC,
+      dano: T.danoBala * escalaSala(E.sala).dano,
+      vida: 4,
+    });
+  }
+
+  function rafagaJefe(g, T) {
+    const base = Math.random() * TAU;
+    for (let i = 0; i < 10; i++) escupir(g, T, base + (i / 10) * TAU);
+    E.sacudida = Math.max(E.sacudida, 0.4);
+  }
+
+  function curar(cuanto) {
+    E.pug.vida = Math.min(E.pug.vidaMax, E.pug.vida + cuanto);
+  }
+
+  /** @returns {boolean} true si el golpe llegó a tocar la vida. */
+  function herirPug(dano) {
+    const P = E.pug;
+    if (P.invul > 0) return false;
+    P.invul = INVUL;
+
+    if (P.escudo > 0) {
+      P.escudo--;
+      aviso('¡COLLAR!', '#58c6e8');
+      chispas(P.x, P.y, '#58c6e8', 18, 200);
+      congelar(0.07);
+      notificar();
+      return true;
+    }
+
+    P.vida -= dano;
+    E.sacudida = 1;
+    // Matías encaja el golpe: se aplasta y las orejas salen volando.
+    P.rig.estira.vel -= 24;
+    P.rig.papada.vel -= 16;
+    P.rig.orejaI.vel -= 12;
+    P.rig.orejaD.vel += 12;
+    congelar(0.1);
+    chispas(P.x, P.y, '#e4443a', 20, 220);
+    return true;
+  }
+
+  /** Convierte un gato abatido en resto y reparte el espectáculo. */
+  function matar(g, dirGolpe) {
+    const T = TIPOS[g.tipo];
+    const jefe = g.tipo === 'jefe';
+    const empuje = (jefe ? 40 : 150) / T.peso;
+
+    E.restos.push({
+      tipo: g.tipo, r: g.r, paso: g.paso,
+      x: g.x, y: g.y,
+      vx: Math.cos(dirGolpe) * empuje * ESC,
+      vy: Math.sin(dirGolpe) * empuje * ESC,
+      rot: g.angulo,
+      velRot: rnd(-7, 7) / T.peso,
+      alto: 0,
+      velAlto: rnd(7, 13) / T.peso,
+      aplaste: muelle(0),
+      vida: 2.4, total: 2.4,
+    });
+
+    // Muy oscurecido: el verde del gato tal cual se veía demasiado vivo.
+    pintor.mancharSuelo(g.x, g.y, g.r, mezclar(T.prof, '#090f07', 0.6));
+    chispas(g.x, g.y, T.prof, jefe ? 44 : 16, jefe ? 320 : 190);
+    congelar(jefe ? 0.22 : 0.055);
+    if (jefe) { E.sacudida = 1; aviso('¡JEFE ABATIDO!', '#c79bf0'); }
+  }
+
+  // ── Cartas ────────────────────────────────────────────────────────────────
+
+  /** Aplica la carta elegida y pasa a la sala siguiente. */
+  function elegirCarta(indice) {
+    if (fase !== 'carta' || !E) return;
+    const clave = E.cartas[indice];
+    if (!clave) return;
+
+    E.mejoras[clave] = Math.min(CARTAS[clave].max, E.mejoras[clave] + 1);
+    if (clave === 'croqueta') {
+      E.pug.vidaMax += 12;
+      curar(35);
+    }
+
+    E.cartas = [];
+    fase = 'jugando';
+    siguienteSala();
+  }
+
+  // ── Bucle ─────────────────────────────────────────────────────────────────
+
+  medir();
+  notificar();
+
+  let anterior = performance.now();
+  function cuadro(ahora) {
+    if (!vivo) return;
+    const dt = Math.min(0.05, (ahora - anterior) / 1000);
+    anterior = ahora;
+    if (fase === 'jugando' && E) avanzar(dt);
+    pintor.pintar(E, ahora / 1000, { joystick });
+    rafId = requestAnimationFrame(cuadro);
+  }
+  rafId = requestAnimationFrame(cuadro);
+
+  function destruir() {
+    vivo = false;
+    cancelAnimationFrame(rafId);
+    observador.disconnect();
+    lienzo.removeEventListener('pointerdown', alPulsar);
+    lienzo.removeEventListener('pointermove', alMover);
+    lienzo.removeEventListener('pointerup', alSoltar);
+    lienzo.removeEventListener('pointercancel', alSoltar);
+    lienzo.removeEventListener('pointerleave', alSoltar);
+    window.removeEventListener('keydown', alTecla);
+    window.removeEventListener('keyup', alSoltarTecla);
+    window.removeEventListener('blur', alPerderFoco);
+  }
+
+  return {
+    empezar,
+    alternarPausa,
+    elegirCarta,
+    destruir,
+    fase: () => fase,
+    pausar: () => {
+      if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); }
+    },
+
+    /**
+     * Estado crudo de la partida, para que el anfitrión pueda guardarlo y
+     * devolverlo (lo usa el artifact al republicarse en caliente). Todo lo
+     * que hay dentro son objetos planos, así que se clona sin problema.
+     */
+    instantanea: () => (fase === 'jugando' && E ? { E, fase } : null),
+    restaurar: (datos) => {
+      if (!datos || !datos.E || datos.fase !== 'jugando') return false;
+      E = datos.E;
+      fase = 'jugando';
+      notificar();
+      return true;
+    },
+  };
+}
+
+/**
+ * Pegamento del artifact: conecta el motor a un HUD de DOM plano.
+ *
+ * Este archivo se inserta dentro de un <script> junto a nucleo.js, dibujo.js y
+ * engine.js (ver scripts/armar-artifact.mjs), así que puede usar sus nombres
+ * directamente: CARTAS, VIDA_INICIAL, crearJuego, leerRecord…
+ *
+ * En la página de Next.js el mismo motor lo consume src/components/MatiasGame.jsx.
+ * Si cambias el contrato de `onEstado`, tienes que tocar los dos.
+ */
+
+const $ = (id) => document.getElementById(id);
+
+const marco = $('marco');
+const lienzo = $('lienzo');
+
+const pantallas = {
+  inicio: $('inicio'),
+  despejada: $('despejada'),
+  pausa: $('pausa'),
+  fin: $('fin'),
+};
+
+const hud = {
+  puntos: $('puntos'),
+  sala: $('sala'),
+  quedan: $('quedan'),
+  sangre: $('sangre'),
+  numVida: $('num-vida'),
+  escudo: $('escudo'),
+  mejoras: $('mejoras'),
+};
+
+/** Pictogramas de las cartas; mismas claves que CARTAS[*].icono. */
+const ICONOS = {
+  hueso: '<path d="M7 12h10"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="5.5" cy="14" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><circle cx="18.5" cy="14" r="2.2"/>',
+  lados: '<path d="M12 4v16"/><path d="m4 12 4-3v6z"/><path d="m20 12-4-3v6z"/>',
+  atras: '<path d="M12 20V7"/><path d="m8 11 4-4 4 4"/><path d="M5 21h14"/>',
+  rebote: '<path d="M3 5v14"/><path d="M21 5v14"/><path d="m6 9 9 4-9 4"/>',
+  flecha: '<path d="M3 12h18"/><path d="m15 7 5 5-5 5"/><path d="M9 7v10"/>',
+  rayo: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
+  colmillo: '<path d="M5 4h14v5a7 7 0 0 1-7 7 7 7 0 0 1-7-7z"/><path d="M9 16v4M15 16v4"/>',
+  pata: '<ellipse cx="12" cy="15" rx="5" ry="4.5"/><circle cx="6" cy="9" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="9" r="2"/>',
+  croqueta: '<path d="M12 19c-6-4-8-8-5-11 2-2 4 0 5 2 1-2 3-4 5-2 3 3 1 7-5 11z"/>',
+  olfato: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+  escudo: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>',
+  gota: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+};
+
+function icono(tipo, color) {
+  return (
+    `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.7" ` +
+    `stroke-linecap="round" stroke-linejoin="round">${ICONOS[tipo] || ''}</svg>`
+  );
+}
+
+/** Deja visible solo la pantalla pedida; `null` las esconde todas. */
+function mostrar(cual) {
+  for (const [nombre, el] of Object.entries(pantallas)) {
+    el.hidden = nombre !== cual;
+  }
+}
+
+let ultimasCartas = '';
+
+function pintarCartas(cartas, mejoras) {
+  // Reconstruir el DOM en cada fotograma rompería el :active del dedo, así que
+  // solo se rehace cuando cambia la mano.
+  const firma = cartas.join(',');
+  if (firma === ultimasCartas) return;
+  ultimasCartas = firma;
+
+  const cajon = $('cartas');
+  cajon.textContent = '';
+
+  cartas.forEach((clave, i) => {
+    const c = CARTAS[clave];
+    const nivel = mejoras[clave] || 0;
+
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'carta';
+    boton.style.color = c.color;
+    boton.innerHTML =
+      icono(c.icono, c.color) +
+      `<span class="nombre">${c.nombre}</span>` +
+      `<span class="texto">${c.texto}</span>` +
+      (nivel > 0 ? `<span class="nivel">ya tienes ×${nivel}</span>` : '');
+    boton.addEventListener('click', () => juego.elegirCarta(i));
+    cajon.appendChild(boton);
+  });
+}
+
+function pintarMejoras(mejoras) {
+  const activas = Object.entries(mejoras)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1]);
+
+  const firma = activas.map(([k, n]) => `${k}${n}`).join(',');
+  if (firma === hud.mejoras.dataset.firma) return;
+  hud.mejoras.dataset.firma = firma;
+
+  hud.mejoras.innerHTML = activas
+    .map(([clave, n]) => {
+      const c = CARTAS[clave];
+      const corto = c.nombre.split(' ')[0];
+      return `<span style="color:${c.color}">${corto}${n > 1 ? `<b>×${n}</b>` : ''}</span>`;
+    })
+    .join('');
+}
+
+let faseActual = 'inicio';
+
+function alEstado(e) {
+  faseActual = e.fase;
+
+  hud.puntos.textContent = e.puntos;
+  hud.sala.textContent = e.sala;
+  hud.quedan.textContent = e.quedan;
+
+  const salud = Math.max(0, Math.min(1, e.vida / e.vidaMax));
+  hud.sangre.style.width = `${salud * 100}%`;
+  hud.sangre.style.background =
+    salud > 0.5 ? '#7ddc5c' : salud > 0.25 ? '#ffc14d' : '#e4443a';
+  hud.numVida.textContent = `${Math.round(e.vida)}/${e.vidaMax}`;
+
+  hud.escudo.hidden = !e.escudo;
+  if (e.escudo) hud.escudo.textContent = `◈${e.escudo}`;
+
+  pintarMejoras(e.mejoras);
+  hud.mejoras.hidden = e.fase !== 'jugando';
+
+  if (e.fase === 'carta') {
+    $('sala-hecha').textContent = e.sala;
+    pintarCartas(e.cartas, e.mejoras);
+    mostrar('despejada');
+  } else if (e.fase === 'jugando') {
+    ultimasCartas = '';
+    mostrar(null);
+  } else if (e.fase === 'pausa') {
+    mostrar('pausa');
+  } else if (e.fase === 'fin') {
+    $('fin-puntos').textContent = e.puntos;
+    $('fin-sala').textContent = e.sala;
+    $('fin-record').textContent = e.record;
+    $('texto-fin').textContent =
+      e.puntos > 0 && e.puntos >= e.record
+        ? '¡Nuevo récord! Los gatos no se lo esperaban.'
+        : 'Los gatos zombi se llevaron el patio. Otra ronda.';
+    mostrar('fin');
+  } else {
+    mostrar('inicio');
+  }
+}
+
+const juego = crearJuego(lienzo, { onEstado: alEstado, contenedor: marco });
+
+// Récord de partidas anteriores en la pantalla de inicio.
+const record = leerRecord();
+if (record > 0) {
+  $('record-ini').textContent = record;
+  $('record-inicio').hidden = false;
+}
+
+$('btn-empezar').addEventListener('click', () => juego.empezar());
+$('btn-otra').addEventListener('click', () => juego.empezar());
+$('btn-seguir').addEventListener('click', () => juego.alternarPausa());
+
+// Nada de setPointerCapture en el marco: se tragaba el `click` de los botones
+// antes de que llegara a ellos y el juego no arrancaba. Ya pasó una vez.
+window.addEventListener('keydown', (ev) => {
+  if (ev.code === 'Space' || ev.code === 'Enter') {
+    if (faseActual === 'inicio' || faseActual === 'fin') {
+      ev.preventDefault();
+      juego.empezar();
+    } else if (faseActual === 'pausa') {
+      ev.preventDefault();
+      juego.alternarPausa();
+    }
+  }
+  if ((ev.key === 'p' || ev.key === 'P') && faseActual !== 'carta') {
+    ev.preventDefault();
+    juego.alternarPausa();
+  }
+  if (faseActual === 'carta' && (ev.key === '1' || ev.key === '2' || ev.key === '3')) {
+    ev.preventDefault();
+    juego.elegirCarta(Number(ev.key) - 1);
+  }
+});
+
+// Si el móvil se bloquea o se cambia de pestaña, pausamos en vez de castigar.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) juego.pausar();
+});
+
+})();
+</script>
