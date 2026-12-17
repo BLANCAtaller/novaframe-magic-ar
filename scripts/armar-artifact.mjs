@@ -2,23 +2,12 @@
 /**
  * Arma el HTML de un solo archivo que se publica como artifact.
  *
- *   node scripts/armar-artifact.mjs
- *   → artifact/matias-zombi.html
+ *   node scripts/armar-artifact.mjs            → artifact/villa-pug.html  (three desde jsDelivr)
+ *   node scripts/armar-artifact.mjs --local    → artifact/villa-pug.local.html (three servido en /three.module.js, para probar sin red)
  *
- * Por qué existe: el artifact tenía antes su propia copia del motor y las dos
- * se desincronizaron (el artifact se quedó con animaciones viejas mientras la
- * página de Next.js avanzaba). Ahora hay un único motor y el artifact se
- * genera a partir de él.
- *
- * Piezas (en este orden, que es el de sus dependencias):
- *   artifact/cascara.html            marcado: cabecera, estilos, HUD, pantallas
- *   src/components/matias/nucleo.js  tablas, constantes y utilidades puras
- *   src/components/matias/dibujo.js  todo el pintado sobre el canvas
- *   src/components/matias/engine.js  el motor, compartido con la página de Next
- *   artifact/pegamento.js            conecta el motor a un HUD de DOM plano
- *
- * Tras ejecutarlo hay que republicar el artifact; el script solo escribe el
- * archivo.
+ * Un único juego: los módulos de src/components/villa/ se aplanan en un solo
+ * <script type="module"> y se monta con la misma interfaz que usa Next.js.
+ * Tras ejecutarlo hay que republicar el artifact; el script solo escribe.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -26,49 +15,55 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const leer = (ruta) => readFileSync(join(RAIZ, ruta), 'utf8');
+const local = process.argv.includes('--local');
+const THREE_URL = local ? '/three.module.js' : 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-const cascara = leer('artifact/cascara.html');
-if (cascara.includes('<script>')) {
-  throw new Error('artifact/cascara.html debe ser solo marcado, sin <script>');
-}
+/** En orden de dependencias. */
+const ORDEN = ['datos', 'modelos', 'escena', 'sonido', 'motor', 'interfaz'];
 
-/**
- * Los módulos son ES modules. Dentro de un <script> clásico van todos al mismo
- * ámbito, así que `export` sobra y los `import` entre ellos también: lo que uno
- * exporta ya es visible para el siguiente. Ambos son errores de sintaxis aquí,
- * de modo que se quitan.
- *
- * Por eso ningún módulo debe re-exportar (`export { X } from './otro.js'`): al
- * quitarle el `export` quedaría `{ X } from './otro.js'`, que no es código. La
- * carcasa de React importa cada constante de su módulo de origen.
- */
-const aplanar = (ruta) =>
-  leer(ruta)
+const aplanar = (n) =>
+  leer(`src/components/villa/${n}.js`)
     .replace(/^import[\s\S]*?from\s+'[^']+';\n/gm, '')
+    .replace(/^export \{[^}]*\};?\n/gm, '')
     .replace(/^export /gm, '');
 
-const modulos = ['nucleo', 'dibujo', 'engine']
-  .map((n) => aplanar(`src/components/matias/${n}.js`))
-  .join('\n');
-
-const pegamento = leer('artifact/pegamento.js');
-
-const cuerpo = `${modulos}\n${pegamento}`;
+const cuerpo = ORDEN.map(aplanar).join('\n');
 for (const sobra of [/^\s*import\s/m, /^\s*export\s/m]) {
-  if (sobra.test(cuerpo)) {
-    throw new Error(`Quedó un ${sobra} sin aplanar; revisa los módulos`);
-  }
+  if (sobra.test(cuerpo)) throw new Error(`Quedó un ${sobra} sin aplanar`);
 }
+// Al juntar todo en un ámbito, dos módulos no pueden declarar el mismo nombre.
+const nombres = [...cuerpo.matchAll(/^(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
+const repetidos = nombres.filter((n, i) => nombres.indexOf(n) !== i);
+if (repetidos.length) throw new Error(`Nombres repetidos entre módulos: ${[...new Set(repetidos)].join(', ')}`);
 
-const salida = `${cascara}<script>
-(() => {
-  'use strict';
+const salida = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Villa Pug</title>
+<meta name="description" content="Matías el pug detective y la gata Gio liberan a los gatos hechizados de Villa Pug.">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #140c1c; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  #juego { position: relative; height: 100svh; width: 100%; max-width: 560px; margin: 0 auto; }
+  #carga { position: absolute; inset: 0; display: grid; place-items: center; color: #ffc94d; font: 600 18px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="juego"><div id="carga">Abriendo Villa Pug…</div></div>
+<script type="module">
+import * as THREE from '${THREE_URL}';
 
 ${cuerpo}
-})();
+
+document.getElementById('carga').remove();
+window.__villa = montarVillaPug(document.getElementById('juego'));
 </script>
+</body>
+</html>
 `;
 
-const destino = join(RAIZ, 'artifact/matias-zombi.html');
+const destino = join(RAIZ, local ? 'artifact/villa-pug.local.html' : 'artifact/villa-pug.html');
 writeFileSync(destino, salida);
-console.log(`Escrito ${destino} (${salida.length} bytes)`);
+console.log(`Escrito ${destino} (${(salida.length / 1024).toFixed(0)} KB)`);

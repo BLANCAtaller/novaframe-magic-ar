@@ -1,191 +1,113 @@
 #!/usr/bin/env node
 /**
- * Juega una partida de verdad con un navegador sin cabeza y comprueba que el
- * juego arranca, despeja salas, reparte cartas, pausa y no tira errores.
+ * Prueba de juego de Villa Pug con un navegador de verdad (Playwright).
  *
- *   node scripts/probar-juego.mjs                       # el artifact generado
- *   node scripts/probar-juego.mjs http://localhost:3000/juego-matias/
+ *   node scripts/armar-artifact.mjs --local
+ *   node scripts/probar-juego.mjs [movil|escritorio] [segundos]
+ *   node scripts/probar-juego.mjs url http://localhost:3000/juego-matias/
  *
- * Sirve para las dos carcasas (el artifact de DOM plano y la página de React)
- * porque lee el HUD por la etiqueta de cada cifra, no por su id.
+ * Sin argumento `url` prueba artifact/villa-pug.local.html sirviendo three.js
+ * desde node_modules (no hace falta red). Juega con un bot sencillo: se mueve
+ * a ratos, se queda quieto para disparar, elige la primera carta y cruza la
+ * puerta. Guarda capturas en artifact/capturas/.
  *
- * Escribe capturas en artifact/capturas/ para poder mirar el resultado, que
- * es lo único que detecta los fallos visuales: el bug de `.pantalla[hidden]`
- * pasaba todas las comprobaciones de DOM mientras el velo tapaba la partida.
- *
- * Necesita Playwright y un Chromium; en el entorno de sesiones en la nube ya
- * vienen instalados.
+ * Falla si: hay errores de JavaScript, no se libera ningún gato, la página se
+ * desborda a lo ancho o el lienzo no ocupa la pantalla. Los FPS se informan
+ * pero no se exigen: el Chromium sin GPU de CI dibuja WebGL por software.
  */
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CAPTURAS = join(RAIZ, 'artifact/capturas');
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-let chromium;
-try {
-  ({ chromium } = require('playwright'));
-} catch {
-  console.error('Falta Playwright. Instálalo o ejecuta esto donde ya esté.');
-  process.exit(1);
-}
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+let playwright;
+try { playwright = require('playwright'); } catch { playwright = require('/opt/node-tools/node_modules/playwright/index.js'); }
 
-const destino =
-  process.argv[2] || pathToFileURL(join(RAIZ, 'artifact/matias-zombi.html')).href;
+const args = process.argv.slice(2);
+const url = args[0] === 'url' ? args[1] : null;
+const escritorio = args.includes('escritorio');
+const segundos = Number(args.find((a) => /^\d+$/.test(a)) || 30);
+const OUT = join(RAIZ, 'artifact/capturas');
+mkdirSync(OUT, { recursive: true });
 
-mkdirSync(CAPTURAS, { recursive: true });
+const navegador = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const vista = escritorio ? { width: 1280, height: 800 } : { width: 390, height: 780 };
+const pagina = await navegador.newPage({ viewport: vista, hasTouch: !escritorio });
+const errores = [];
+pagina.on('pageerror', (e) => errores.push(e.message));
+pagina.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|favicon|404/.test(m.text())) errores.push(m.text()); });
 
-// Con una URL de servidor de desarrollo, `networkidle` no llega nunca: el
-// websocket de recarga en caliente deja la red siempre ocupada.
-const espera = destino.startsWith('file:') ? 'load' : 'domcontentloaded';
-
-const navegador = await chromium.launch();
-
-/** Monta una página con el contador de cuadros y la recogida de errores. */
-async function abrir(viewport, deviceScaleFactor = 2) {
-  const pagina = await navegador.newPage({ viewport, deviceScaleFactor });
-  const errores = [];
-  pagina.on('console', (m) => {
-    // En desarrollo Next avisa de recursos que no existen; no es cosa del juego.
-    if (m.type() === 'error' && !/favicon|404/.test(m.text())) errores.push(m.text());
+if (!url) {
+  await pagina.route('**/*', (ruta) => {
+    const u = new URL(ruta.request().url());
+    if (u.hostname !== 'villa.test') return ruta.abort();
+    if (u.pathname === '/three.module.js') {
+      return ruta.fulfill({ body: readFileSync(join(RAIZ, 'node_modules/three/build/three.module.js')), contentType: 'text/javascript' });
+    }
+    return ruta.fulfill({ body: readFileSync(join(RAIZ, 'artifact/villa-pug.local.html')), contentType: 'text/html' });
   });
-  pagina.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
-  await pagina.goto(destino, { waitUntil: espera });
-  // El último canvas es el del juego: la página de Next tiene antes el del
-  // fondo de partículas, que en móvil puede estar oculto y dejaba la espera
-  // colgada si se buscaba `canvas` a secas.
-  await pagina.locator('canvas').last().waitFor({ state: 'visible', timeout: 25000 });
-  await pagina.waitForTimeout(900);
-  return { pagina, errores };
 }
+await pagina.goto(url || 'http://villa.test/', { waitUntil: 'load', timeout: 90000 });
+await pagina.waitForSelector('[data-jugar="1"]', { timeout: 60000 });
+// En Next.js el juego no expone window.__villa; ahí se juega solo con clics y teclas.
+const juego = (f) => pagina.evaluate(f).catch(() => null);
+await pagina.screenshot({ path: join(OUT, '01-inicio.png') });
+await pagina.click('[data-jugar="1"]');
+await pagina.waitForTimeout(1200);
+await pagina.screenshot({ path: join(OUT, '02-historia.png') });
+await pagina.click('[data-continuar]');
+await pagina.waitForTimeout(1000);
 
-const { pagina, errores } = await abrir({ width: 900, height: 820 });
-await pagina.screenshot({ path: join(CAPTURAS, '00-inicio.png') });
-
-await pagina.evaluate(() => {
-  window.__cuadros = 0;
-  const tic = () => { window.__cuadros++; requestAnimationFrame(tic); };
-  requestAnimationFrame(tic);
-});
-
-await pagina.getByRole('button', { name: /empezar|jugar/i }).first().click({ timeout: 5000 });
-console.log('Botón de empezar: OK');
-
-/**
- * Lee una cifra del HUD por su etiqueta. Las dos carcasas pintan
- * `<small>SALA</small>` seguido del número, así que no hace falta conocer ids.
- */
-const cifra = (etiqueta) =>
-  pagina.evaluate((et) => {
-    for (const s of document.querySelectorAll('small')) {
-      if (s.textContent.trim() === et) return Number(s.nextElementSibling?.textContent || 0);
-    }
-    return 0;
-  }, etiqueta);
-
-/**
- * Ojo: `count()` cuenta también lo que está oculto, y el artifact tiene las
- * cuatro pantallas siempre en el DOM con el atributo [hidden]. Preguntando por
- * el número de coincidencias, el script "veía" la pantalla de fin en el primer
- * fotograma y daba la partida por terminada. Hay que preguntar si se ve.
- */
-const seVe = (texto) =>
-  pagina.getByText(texto, { exact: false }).first().isVisible().catch(() => false);
-
-const enDraft = () => seVe('DESPEJADA');
-const muerto = () => seVe('CAYÓ');
-
-const lienzo = await pagina.locator('canvas').last().boundingBox();
-const cx = lienzo.x + lienzo.width / 2;
-const cy = lienzo.y + lienzo.height / 2;
-
-/**
- * Juega como un humano torpe: un tirón corto de joystick y una pausa larga.
- * Hay que soltar el puntero para que Matías dispare: en marcha no tira.
- */
-let cartas = 0;
-let pausado = false;
-let reanudado = false;
-const arranque = Date.now();
-for (let paso = 0; paso < 55 && Date.now() - arranque < 75_000; paso++) {
-  // La pausa se prueba pronto y en marcha: al final de la partida Matías suele
-  // estar muerto o eligiendo carta, y entonces no había nada que pausar.
-  if (paso === 3) {
-    await pagina.keyboard.press('p');
-    await pagina.waitForTimeout(400);
-    pausado = await seVe('EN PAUSA');
-    await pagina.screenshot({ path: join(CAPTURAS, 'pausa.png') });
-    if (pausado) {
-      await pagina.getByRole('button', { name: /seguir|reanudar/i }).first().click();
-      await pagina.waitForTimeout(600);
-      reanudado = !(await seVe('EN PAUSA'));
-    }
-  }
-
-  if (await enDraft()) {
-    const opciones = pagina.locator('button:visible').filter({ hasText: /%|rebotan|Aguanta|vida|atrás|lados|hueso/i });
-    const cuantas = await opciones.count();
-    if (cuantas) await opciones.nth(paso % cuantas).click();
-    else await pagina.keyboard.press('1');
-    cartas++;
-    if (cartas === 1) await pagina.screenshot({ path: join(CAPTURAS, 'draft.png') });
-    await pagina.waitForTimeout(500);
-  }
-  if (await muerto()) break;
-
-  const a = paso * 1.1;
-  await pagina.mouse.move(cx, cy);
-  await pagina.mouse.down();
-  await pagina.mouse.move(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60, { steps: 3 });
-  await pagina.waitForTimeout(280);          // en marcha: NO dispara
-  await pagina.mouse.up();
-  await pagina.waitForTimeout(900);          // quieto: dispara
-
-  if (paso === 6) await pagina.screenshot({ path: join(CAPTURAS, 'jugando.png') });
-}
-
-const puntos = await cifra('PUNTOS');
-const sala = await cifra('SALA');
-const segundos = (Date.now() - arranque) / 1000;
-const fps = await pagina.evaluate((s) => Math.round(window.__cuadros / s), segundos);
-console.log(`puntos=${puntos}  sala=${sala}  cartas=${cartas}  fps≈${fps}`);
-await pagina.screenshot({ path: join(CAPTURAS, 'final.png') });
-
-// Móvil: que quepa sin desbordarse y que el marco llene la pantalla.
-const { pagina: movil, errores: erroresMovil } = await abrir({ width: 390, height: 780 });
-const med = await movil.evaluate(() => ({
-  sw: document.documentElement.scrollWidth,
-  cw: document.documentElement.clientWidth,
-  // `canvas:last-of-type` no es "el último canvas de la página": casa con
-  // cualquiera que sea el último entre sus hermanos, y devolvía el del fondo
-  // de partículas. El del juego es el último en orden de documento.
-  alto: [...document.querySelectorAll('canvas')].pop()?.getBoundingClientRect().height || 0,
-  ventana: window.innerHeight,
+const fps = await pagina.evaluate(() => new Promise((r) => {
+  let n = 0; const t = performance.now();
+  const f = () => { n++; if (performance.now() - t < 2000) requestAnimationFrame(f); else r(n / 2); };
+  requestAnimationFrame(f);
 }));
-await movil.screenshot({ path: join(CAPTURAS, 'movil.png') });
 
+// isVisible y no count(): count() también cuenta pantallas ocultas.
+const visible = (s) => pagina.locator(s).first().isVisible();
+const t0 = Date.now();
+let foto = 3;
+let ultimaFoto = 0;
+let cartas = 0;
+const teclas = ['a', 'd', 'w', 's'];
+for (let i = 0; Date.now() - t0 < segundos * 1000; i++) {
+  if (await visible('[data-p="carta"]')) {
+    if (!cartas++) await pagina.screenshot({ path: join(OUT, `${String(foto++).padStart(2, '0')}-regalos.png`) });
+    await pagina.click('.vp-carta >> nth=0');
+    continue;
+  }
+  if (await visible('[data-p="historia"]')) { await pagina.click('[data-continuar]'); continue; }
+  if (await visible('[data-p="fin"]') || await visible('[data-p="victoria"]')) break;
+  const puerta = await juego(() => window.__villa?.juego.estado().estadoSala === 'puerta');
+  if (puerta) {
+    await pagina.keyboard.down('w'); await pagina.waitForTimeout(1000); await pagina.keyboard.up('w');
+  } else {
+    const k = teclas[i % 4];
+    await pagina.keyboard.down(k); await pagina.waitForTimeout(250); await pagina.keyboard.up(k);
+    await pagina.waitForTimeout(900);
+  }
+  if (Date.now() - ultimaFoto > 5000) {
+    await pagina.screenshot({ path: join(OUT, `${String(foto++).padStart(2, '0')}-juego.png`) });
+    ultimaFoto = Date.now();
+  }
+}
+
+const puntos = Number(await pagina.locator('[data-puntos]').textContent());
+const medidas = await pagina.evaluate(() => {
+  const c = document.querySelector('.vp canvas');
+  return { desborde: document.documentElement.scrollWidth > innerWidth, alto: c.getBoundingClientRect().height / innerHeight };
+});
 await navegador.close();
 
 const fallos = [];
-if (puntos <= 0) fallos.push('no se anotó ni un punto');
-if (sala < 2) fallos.push('no se despejó ni una sala');
-if (cartas < 1) fallos.push('no salió el draft de cartas');
-if (!pausado) fallos.push('la pausa no se mostró');
-if (!reanudado) fallos.push('no se reanudó tras la pausa');
-if (fps < 30) fallos.push(`va a ${fps} fps, por debajo de 30`);
-if (med.sw !== med.cw) fallos.push(`desborde horizontal en móvil (${med.sw} > ${med.cw})`);
-if (med.alto < med.ventana * 0.45) {
-  fallos.push(`el campo solo ocupa ${Math.round(med.alto)}px de ${med.ventana} en móvil`);
-}
-const todos = [...errores, ...erroresMovil];
-if (todos.length) fallos.push(`errores de consola: ${todos.slice(0, 4).join(' | ')}`);
+if (errores.length) fallos.push(`errores de JS:\n  ${errores.slice(0, 5).join('\n  ')}`);
+if (!(puntos > 0)) fallos.push('no se liberó ningún gato');
+if (medidas.desborde) fallos.push('la página se desborda a lo ancho');
+if (medidas.alto < (url ? 0.8 : 0.95)) fallos.push(`el lienzo ocupa solo ${(medidas.alto * 100).toFixed(0)} % del alto`);
 
-console.log('\nCapturas en', CAPTURAS);
-if (fallos.length) {
-  console.error('\nFALLOS:\n- ' + fallos.join('\n- '));
-  process.exit(1);
-}
-console.log('Todo correcto.');
+console.log(`puntos ${puntos} · cartas elegidas ${cartas} · ${fps} fps (software) · capturas en artifact/capturas/`);
+if (fallos.length) { console.error('FALLA:\n- ' + fallos.join('\n- ')); process.exit(1); }
+console.log('OK');

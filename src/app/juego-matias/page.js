@@ -1,11 +1,11 @@
 'use client';
 import dynamic from 'next/dynamic';
 
-const MatiasGame = dynamic(() => import('@/components/MatiasGame'), {
+const VillaPug = dynamic(() => import('@/components/VillaPug'), {
   ssr: false,
   loading: () => (
-    <div className="flex min-h-screen items-center justify-center bg-black font-mono text-xl text-yellow-400">
-      Cargando a Matías...
+    <div className="flex min-h-screen items-center justify-center bg-[#140c1c] text-xl text-amber-300">
+      Abriendo Villa Pug…
     </div>
   ),
 });
@@ -26,7 +26,7 @@ export default function JuegoMatiasPage() {
         .cursor-ring, .cursor-dot { display: none !important; }
         body { overscroll-behavior-y: contain; }
       `}</style>
-      <MatiasGame />
+      <VillaPug />
     </>
   );
 }

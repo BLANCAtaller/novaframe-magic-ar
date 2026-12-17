@@ -1,0 +1,1224 @@
+/**
+ * Escena 3D de Villa Pug (three.js).
+ *
+ * Lee el estado del motor cada cuadro y lo pinta: no decide nada del juego.
+ * Cámara inclinada sobre la arena (vista casi cenital, como Archero), luz de
+ * cuento por mundo, sombras suaves, contornos y partículas.
+ *
+ * Una capa 2D encima dibuja lo que se lee mejor plano: barras de vida de los
+ * gatos, joysticks, etiquetas P1/P2 y el aro para levantar al compañero.
+ */
+
+import * as THREE from 'three';
+import { ARENA, PUERTA, MUNDOS, TIPOS, AYUDANTES, REVIVIR, RUNA_DISTANCIA, clamp, semilla, TAU } from './datos.js';
+import {
+  crearPug, crearGato, crearBruja, crearProyectil, crearObstaculo, soltarModelo,
+  casita, arbolRedondo, pino, farol, hongo, roca, cristalGrande, caldero, cabana, portal, banca, fuente, jaula,
+  toon, plano, pieza, GEO, lienzoTextura,
+} from './modelos.js';
+
+/** Escala visual de los personajes respecto a su radio de choque. */
+const ESCALA_HEROE = 1.55;
+const INCLINACION = (58 * Math.PI) / 180;
+const FOV = 30;
+
+// ───────────────────────────── Ambientes ────────────────────────────────────
+
+const AMBIENTES = {
+  plaza: { cielo: '#f6d6b0', niebla: '#f2cfa8', sol: '#fff1d6', hemi: ['#ffe9cc', '#8a6a5a'], intensidad: 2.6, piso: 'adoquin', afuera: '#7fb65a' },
+  bosque: { cielo: '#20403a', niebla: '#244a40', sol: '#d8ffd0', hemi: ['#a8e0c0', '#2a2a30'], intensidad: 2.1, piso: 'pasto', afuera: '#244d33' },
+  raices: { cielo: '#3c2c24', niebla: '#46332a', sol: '#ffd9a8', hemi: ['#ffd7b0', '#2c2424'], intensidad: 2.2, piso: 'tierra', afuera: '#3b4a2c' },
+  cristal: { cielo: '#241f4a', niebla: '#2c2658', sol: '#cfe0ff', hemi: ['#c9c2ff', '#2a2440'], intensidad: 2.2, piso: 'cristal', afuera: '#3a3470' },
+  guarida: { cielo: '#1a1024', niebla: '#22142e', sol: '#ffc2f2', hemi: ['#d9a8ff', '#1a1020'], intensidad: 2.0, piso: 'guarida', afuera: '#2a1838' },
+};
+
+// ───────────────────────────── Pisos ────────────────────────────────────────
+
+function texturaPiso(tipo) {
+  const W = 512, H = 768;
+  return lienzoTextura(W, H, (c) => {
+    const az = semilla(tipo.length * 31 + 7);
+    const manchas = (colores, n, rmin, rmax, alfa = 0.25) => {
+      for (let i = 0; i < n; i++) {
+        c.globalAlpha = alfa * (0.4 + az() * 0.6);
+        c.fillStyle = colores[Math.floor(az() * colores.length)];
+        c.beginPath();
+        c.ellipse(az() * W, az() * H, rmin + az() * (rmax - rmin), rmin + az() * (rmax - rmin), az() * 3, 0, TAU);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    };
+    if (tipo === 'adoquin') {
+      c.fillStyle = '#8f7460';
+      c.fillRect(0, 0, W, H);
+      // Adoquines redondeados en filas desfasadas.
+      const fil = 24;
+      for (let y = 0, k = 0; y < H + fil; y += fil, k++) {
+        for (let x = (k % 2) * 18 - 18; x < W + 36; x += 36) {
+          const t = az();
+          c.fillStyle = t < 0.33 ? '#c9a888' : t < 0.66 ? '#bd9a7a' : '#d3b392';
+          c.beginPath();
+          c.roundRect(x + 2, y + 2, 32, fil - 4, 8);
+          c.fill();
+          c.fillStyle = 'rgba(255,255,255,0.18)';
+          c.fillRect(x + 6, y + 4, 18, 3);
+        }
+      }
+      // Rosetón central.
+      c.save();
+      c.translate(W / 2, H / 2);
+      for (let i = 0; i < 3; i++) {
+        c.strokeStyle = i % 2 ? '#c96f4f' : '#f2e2c4';
+        c.lineWidth = 10;
+        c.beginPath();
+        c.arc(0, 0, 110 - i * 30, 0, TAU);
+        c.stroke();
+      }
+      for (let i = 0; i < 8; i++) {
+        c.rotate(TAU / 8);
+        c.fillStyle = i % 2 ? '#e0a35a' : '#c96f4f';
+        c.beginPath();
+        c.ellipse(0, -48, 10, 24, 0, 0, TAU);
+        c.fill();
+      }
+      c.restore();
+    } else if (tipo === 'pasto') {
+      c.fillStyle = '#3f7d4a';
+      c.fillRect(0, 0, W, H);
+      manchas(['#4f9a56', '#356b40', '#5aa960'], 160, 20, 70, 0.35);
+      for (let i = 0; i < 1400; i++) {
+        c.strokeStyle = az() < 0.5 ? '#6cc070' : '#2f6038';
+        c.globalAlpha = 0.5;
+        const x = az() * W, y = az() * H;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + (az() - 0.5) * 6, y - 6 - az() * 6);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+      manchas(['#c76b3a', '#e0a050', '#a0523a'], 40, 4, 8, 0.7); // hojitas
+      // Sendero de tierra.
+      c.fillStyle = 'rgba(140,100,60,0.35)';
+      c.beginPath();
+      c.ellipse(W / 2, H / 2, 90, H / 2, 0, 0, TAU);
+      c.fill();
+    } else if (tipo === 'tierra') {
+      c.fillStyle = '#7a5a40';
+      c.fillRect(0, 0, W, H);
+      manchas(['#8d6a4c', '#6a4a34', '#94704e'], 140, 20, 60, 0.4);
+      c.strokeStyle = '#4e3322';
+      c.lineCap = 'round';
+      for (let i = 0; i < 14; i++) {
+        c.lineWidth = 6 + az() * 8;
+        c.beginPath();
+        let x = az() * W, y = az() * H;
+        c.moveTo(x, y);
+        for (let k = 0; k < 6; k++) { x += (az() - 0.5) * 120; y += (az() - 0.5) * 120; c.lineTo(x, y); }
+        c.stroke();
+      }
+      // Runas que brillan.
+      c.strokeStyle = '#ffd27a';
+      c.lineWidth = 4;
+      c.globalAlpha = 0.6;
+      c.beginPath();
+      c.arc(W / 2, H / 2, 120, 0, TAU);
+      c.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        const x = W / 2 + Math.cos(a) * 120, y = H / 2 + Math.sin(a) * 120;
+        c.beginPath();
+        c.moveTo(x - 10, y - 12); c.lineTo(x + 10, y); c.lineTo(x - 10, y + 12);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    } else if (tipo === 'cristal') {
+      c.fillStyle = '#5a54a0';
+      c.fillRect(0, 0, W, H);
+      const lado = 64;
+      for (let y = 0; y < H; y += lado) {
+        for (let x = 0; x < W; x += lado) {
+          const t = az();
+          c.fillStyle = t < 0.5 ? '#6a64b4' : '#625cab';
+          c.fillRect(x + 3, y + 3, lado - 6, lado - 6);
+          c.fillStyle = 'rgba(255,255,255,0.12)';
+          c.fillRect(x + 6, y + 6, lado - 20, 4);
+        }
+      }
+      c.strokeStyle = '#a9e0ff';
+      c.globalAlpha = 0.5;
+      c.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        c.beginPath();
+        let x = az() * W, y = az() * H;
+        c.moveTo(x, y);
+        for (let k = 0; k < 4; k++) { x += (az() - 0.5) * 80; y += (az() - 0.5) * 80; c.lineTo(x, y); }
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    } else {
+      c.fillStyle = '#3a2848';
+      c.fillRect(0, 0, W, H);
+      const fil = 48;
+      for (let y = 0, k = 0; y < H; y += fil, k++) {
+        for (let x = (k % 2) * 40 - 40; x < W + 80; x += 80) {
+          c.fillStyle = az() < 0.5 ? '#46325a' : '#40304f';
+          c.beginPath();
+          c.roundRect(x + 3, y + 3, 74, fil - 6, 6);
+          c.fill();
+        }
+      }
+      c.strokeStyle = '#b25cff';
+      c.globalAlpha = 0.45;
+      c.lineWidth = 3;
+      for (let i = 0; i < 9; i++) {
+        c.beginPath();
+        c.moveTo(az() * W, az() * H);
+        c.bezierCurveTo(az() * W, az() * H, az() * W, az() * H, az() * W, az() * H);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+    // Viñeta suave hacia los bordes.
+    const v = c.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.7);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,0.25)');
+    c.fillStyle = v;
+    c.fillRect(0, 0, W, H);
+  });
+}
+
+// ───────────────────────────── Partículas ───────────────────────────────────
+
+const VERT = /* glsl */ `
+  attribute float tam;
+  attribute vec4 tinte;
+  varying vec4 vTinte;
+  uniform float escala;
+  void main() {
+    vTinte = tinte;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = tam * escala / -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+const FRAG = /* glsl */ `
+  varying vec4 vTinte;
+  void main() {
+    vec2 p = gl_PointCoord - 0.5;
+    float d = length(p);
+    if (vTinte.a <= 0.0 || d > 0.5) discard;
+    float a = smoothstep(0.5, 0.1, d);
+    gl_FragColor = vec4(vTinte.rgb, vTinte.a * a);
+  }
+`;
+
+/** Un sistema de partículas en un solo dibujo. `aditivo` = luz que suma. */
+function crearParticulas(max, aditivo) {
+  const pos = new Float32Array(max * 3);
+  const tin = new Float32Array(max * 4);
+  const tam = new Float32Array(max);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('tinte', new THREE.BufferAttribute(tin, 4).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('tam', new THREE.BufferAttribute(tam, 1).setUsage(THREE.DynamicDrawUsage));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { escala: { value: 300 } },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    transparent: true,
+    depthWrite: false,
+    blending: aditivo ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+  const puntos = new THREE.Points(geo, mat);
+  puntos.frustumCulled = false;
+  puntos.renderOrder = aditivo ? 10 : 9;
+  const vivas = [];
+  const color = new THREE.Color();
+
+  return {
+    objeto: puntos,
+    material: mat,
+    emitir(x, y, z, { n = 8, vel = 3, vy = 2, vida = 0.7, tam: t = 0.25, colores = ['#ffffff'], gravedad = 6, abanico = TAU, dir = 0, arrastre = 1.5 }) {
+      for (let i = 0; i < n; i++) {
+        if (vivas.length >= max) vivas.shift();
+        const a = dir + (Math.random() - 0.5) * abanico;
+        const v = vel * (0.35 + Math.random() * 0.65);
+        color.set(colores[Math.floor(Math.random() * colores.length)]);
+        vivas.push({
+          x, y, z, vx: Math.cos(a) * v, vy: vy * (0.5 + Math.random()), vz: Math.sin(a) * v,
+          vida: vida * (0.6 + Math.random() * 0.4), max: vida, tam: t * (0.6 + Math.random() * 0.8),
+          r: color.r, g: color.g, b: color.b, gravedad, arrastre,
+        });
+      }
+    },
+    avanzar(dt) {
+      let n = 0;
+      for (let i = vivas.length - 1; i >= 0; i--) {
+        const p = vivas[i];
+        p.vida -= dt;
+        if (p.vida <= 0) { vivas.splice(i, 1); continue; }
+        p.vy -= p.gravedad * dt;
+        const k = Math.exp(-p.arrastre * dt);
+        p.vx *= k; p.vz *= k;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        if (p.y < 0.03) { p.y = 0.03; p.vy *= -0.3; }
+      }
+      for (const p of vivas) {
+        const f = p.vida / p.max;
+        pos[n * 3] = p.x; pos[n * 3 + 1] = p.y; pos[n * 3 + 2] = p.z;
+        tin[n * 4] = p.r; tin[n * 4 + 1] = p.g; tin[n * 4 + 2] = p.b; tin[n * 4 + 3] = Math.min(1, f * 2);
+        tam[n] = p.tam * (0.4 + f * 0.6);
+        n++;
+      }
+      for (let i = n; i < max; i++) tin[i * 4 + 3] = 0;
+      geo.setDrawRange(0, n);
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.tinte.needsUpdate = true;
+      geo.attributes.tam.needsUpdate = true;
+    },
+    vaciar() { vivas.length = 0; },
+  };
+}
+
+// ───────────────────────────── Escena ───────────────────────────────────────
+
+export function crearEscena(lienzo, caja) {
+  const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
+  render.outputColorSpace = THREE.SRGBColorSpace;
+  render.toneMapping = THREE.ACESFilmicToneMapping;
+  render.toneMappingExposure = 0.98;
+  render.shadowMap.enabled = true;
+  render.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const escena = new THREE.Scene();
+  const camara = new THREE.PerspectiveCamera(FOV, 1, 1, 160);
+
+  const hemi = new THREE.HemisphereLight('#ffffff', '#444444', 1.05);
+  escena.add(hemi);
+  const sol = new THREE.DirectionalLight('#ffffff', 2.5);
+  sol.position.set(-7, 16, 8);
+  sol.castShadow = true;
+  sol.shadow.mapSize.set(1024, 1024);
+  sol.shadow.camera.left = -ARENA.x - 3;
+  sol.shadow.camera.right = ARENA.x + 3;
+  sol.shadow.camera.top = ARENA.z + 3;
+  sol.shadow.camera.bottom = -ARENA.z - 3;
+  sol.shadow.camera.near = 1;
+  sol.shadow.camera.far = 50;
+  sol.shadow.bias = -0.0008;
+  sol.shadow.normalBias = 0.02;
+  escena.add(sol);
+  escena.add(sol.target);
+
+  // Capas: mundo (se rehace al cambiar de mundo) y actores (se sincronizan).
+  const mundo = new THREE.Group();
+  const actores = new THREE.Group();
+  escena.add(mundo, actores);
+
+  const brillo = crearParticulas(700, true);
+  const polvo = crearParticulas(400, false);
+  escena.add(brillo.objeto, polvo.objeto);
+
+  // Capa 2D encima.
+  const capa = document.createElement('canvas');
+  Object.assign(capa.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
+  caja.appendChild(capa);
+  const c2 = capa.getContext('2d');
+
+  let ancho = 1, alto = 1, dpr = 1;
+  let mundoActual = -1;
+  let decoAnimada = [];
+  let puerta = null;
+  let runaPiso = null, ondaRuna = null;
+  const modelos = new Map();   // id → modelo
+  let vistos = new Set();
+  const camZ = { v: 0 };
+  const sacudidaVec = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+
+  function medir() {
+    const r = caja.getBoundingClientRect();
+    ancho = Math.max(1, Math.round(r.width));
+    alto = Math.max(1, Math.round(r.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    render.setPixelRatio(dpr);
+    render.setSize(ancho, alto, false);
+    capa.width = Math.round(ancho * dpr);
+    capa.height = Math.round(alto * dpr);
+    camara.aspect = ancho / alto;
+    camara.updateProjectionMatrix();
+    brillo.material.uniforms.escala.value = alto * dpr * 0.9;
+    polvo.material.uniforms.escala.value = alto * dpr * 0.9;
+  }
+
+  /** Distancia de cámara para que quepa la arena entera a lo ancho (y a lo alto si sobra). */
+  function distanciaCamara() {
+    const tv = Math.tan((FOV * Math.PI) / 360);
+    const th = tv * camara.aspect;
+    const anchoVer = ARENA.x * 2 + 0.5;
+    const dAncho = anchoVer / 2 / th;
+    // Profundidad visible en el piso ≈ alto de la vista / sen(inclinación).
+    const dFondo = ((ARENA.z * 2 + 2.4) * Math.sin(INCLINACION)) / (2 * tv);
+    return Math.max(dAncho, Math.min(dFondo, 60));
+  }
+
+  // ── Construcción del mundo ──────────────────────────────────────────────
+
+  function limpiarGrupo(gr) {
+    for (let i = gr.children.length - 1; i >= 0; i--) {
+      const o = gr.children[i];
+      gr.remove(o);
+      o.traverse((n) => {
+        if (n.isMesh && !n.userData.esBorde) {
+          if (n.material.map && n.material.map.userData?.propia) n.material.map.dispose();
+        }
+      });
+      soltarModelo(o);
+    }
+  }
+
+  function construirMundo(indice) {
+    limpiarGrupo(mundo);
+    decoAnimada = [];
+    const M = MUNDOS[indice];
+    const A = AMBIENTES[M.clave];
+    escena.background = new THREE.Color(A.cielo);
+    escena.fog = new THREE.Fog(A.niebla, 60, 120);
+    hemi.color.set(A.hemi[0]);
+    hemi.groundColor.set(A.hemi[1]);
+    sol.color.set(A.sol);
+    sol.intensity = A.intensidad;
+
+    // Terreno exterior.
+    const exterior = new THREE.Mesh(new THREE.PlaneGeometry(80, 90), toon(A.afuera));
+    exterior.rotation.x = -Math.PI / 2;
+    exterior.position.y = -0.02;
+    exterior.receiveShadow = true;
+    mundo.add(exterior);
+
+    // Piso de la arena.
+    const tex = texturaPiso(A.piso);
+    tex.userData.propia = true;
+    tex.repeat.set(1, 1);
+    const piso = new THREE.Mesh(new THREE.PlaneGeometry(ARENA.x * 2, ARENA.z * 2), toon('#ffffff', { mapa: tex }));
+    piso.rotation.x = -Math.PI / 2;
+    piso.receiveShadow = true;
+    mundo.add(piso);
+
+    construirMuros(M.clave);
+    construirDecoracion(M.clave, indice);
+
+    // Runa de las patas en el piso (se ilumina cuando está lista).
+    runaPiso = new THREE.Group();
+    const mR = new THREE.MeshBasicMaterial({ color: '#ffd36a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const aro = new THREE.Mesh(GEO.anillo(), mR);
+    aro.rotation.x = -Math.PI / 2;
+    runaPiso.add(aro);
+    const relleno = new THREE.Mesh(GEO.disco(), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    relleno.rotation.x = -Math.PI / 2;
+    runaPiso.add(relleno);
+    // Huellitas alrededor.
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      const h = new THREE.Mesh(GEO.disco(), mR);
+      h.rotation.x = -Math.PI / 2;
+      h.position.set(Math.cos(a) * 1.25, 0.02, Math.sin(a) * 1.25);
+      h.scale.setScalar(0.12);
+      runaPiso.add(h);
+    }
+    runaPiso.position.y = 0.04;
+    runaPiso.userData = { aro, relleno, mR };
+    mundo.add(runaPiso);
+
+    ondaRuna = new THREE.Mesh(GEO.anillo(), new THREE.MeshBasicMaterial({ color: '#fff0b0', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ondaRuna.rotation.x = -Math.PI / 2;
+    ondaRuna.position.y = 0.08;
+    mundo.add(ondaRuna);
+
+    mundoActual = indice;
+  }
+
+  function construirMuros(clave) {
+    const colores = {
+      plaza: ['#d9cbb8', '#b9a891'], bosque: ['#3f8a4a', '#2f6b3a'], raices: ['#7a5233', '#5f3e24'],
+      cristal: ['#8f9cff', '#6f78d8'], guarida: ['#4a3460', '#3a2650'],
+    }[clave];
+    const mA = toon(colores[0]);
+    const mB = toon(colores[1]);
+    const alto = 0.7;
+    const grosor = 0.5;
+    // Laterales e inferior como tramos; arriba deja el hueco de la puerta.
+    const tramos = [
+      { x: -ARENA.x - grosor / 2, z: 0, w: grosor, d: ARENA.z * 2 + grosor * 2 },
+      { x: ARENA.x + grosor / 2, z: 0, w: grosor, d: ARENA.z * 2 + grosor * 2 },
+      { x: 0, z: ARENA.z + grosor / 2, w: ARENA.x * 2, d: grosor },
+    ];
+    const mitad = (ARENA.x - PUERTA.ancho / 2) / 2;
+    tramos.push({ x: -PUERTA.ancho / 2 - mitad, z: -ARENA.z - grosor / 2, w: mitad * 2, d: grosor });
+    tramos.push({ x: PUERTA.ancho / 2 + mitad, z: -ARENA.z - grosor / 2, w: mitad * 2, d: grosor });
+
+    for (const t of tramos) {
+      if (clave === 'bosque') {
+        // Seto de arbustos redondos.
+        const largo = Math.max(t.w, t.d);
+        const n = Math.ceil(largo / 0.8);
+        for (let i = 0; i < n; i++) {
+          const k = (i + 0.5) / n - 0.5;
+          const x = t.w > t.d ? t.x + k * t.w : t.x;
+          const z = t.w > t.d ? t.z : t.z + k * t.d;
+          const s = 0.5 + ((i * 7) % 3) * 0.08;
+          pieza(mundo, GEO.esfera(), i % 2 ? mA : mB, { p: [x, 0.35, z], s: [s, s * 0.9, s], borde: 0.03 });
+        }
+        continue;
+      }
+      const muro = pieza(mundo, GEO.caja(), mA, { p: [t.x, alto / 2, t.z], s: [t.w, alto, t.d], borde: 0.03 });
+      muro.receiveShadow = true;
+      // Remate y postes.
+      pieza(mundo, GEO.caja(), mB, { p: [t.x, alto + 0.06, t.z], s: [t.w + 0.08, 0.12, t.d + 0.08], borde: 0.02 });
+      const largo = Math.max(t.w, t.d);
+      const n = Math.floor(largo / 2.4);
+      for (let i = 0; i <= n; i++) {
+        const k = n ? i / n - 0.5 : 0;
+        const x = t.w > t.d ? t.x + k * t.w : t.x;
+        const z = t.w > t.d ? t.z : t.z + k * t.d;
+        if (clave === 'cristal') {
+          pieza(mundo, GEO.octa(), toon('#bfe6ff', { brillo: 0.6 }), { p: [x, alto + 0.4, z], s: [0.22, 0.5, 0.22], borde: 0.02 });
+        } else if (clave === 'guarida') {
+          pieza(mundo, GEO.cono(), mB, { p: [x, alto + 0.35, z], s: [0.2, 0.6, 0.2], borde: 0.02 });
+        } else if (clave === 'plaza') {
+          pieza(mundo, GEO.esfera(), toon(['#ff8fb1', '#ffd35c', '#ffffff'][i % 3]), { p: [x, alto + 0.22, z], s: [0.26, 0.18, 0.26], borde: 0.018 });
+          pieza(mundo, GEO.esfera(), toon('#5ea84a'), { p: [x, alto + 0.12, z], s: [0.34, 0.12, 0.34], borde: 0.015 });
+        } else {
+          pieza(mundo, GEO.cilindro(), mB, { p: [x, alto + 0.25, z], s: [0.18, 0.5, 0.18], borde: 0.02 });
+        }
+      }
+    }
+
+    // La puerta de arriba: dos hojas que giran y una telaraña de estambre.
+    puerta = new THREE.Group();
+    puerta.position.set(0, 0, -ARENA.z - 0.25);
+    const mHoja = toon(clave === 'plaza' ? '#a8693c' : clave === 'cristal' ? '#7b86e8' : clave === 'guarida' ? '#3a2650' : '#7a5233');
+    const hojas = [];
+    for (const lado of [-1, 1]) {
+      const bisagra = new THREE.Group();
+      bisagra.position.x = lado * PUERTA.ancho / 2;
+      pieza(bisagra, GEO.caja(), mHoja, { p: [-lado * PUERTA.ancho / 4, 0.55, 0], s: [PUERTA.ancho / 2 - 0.05, 1.1, 0.12], borde: 0.02 });
+      pieza(bisagra, GEO.esfera(), toon('#ffd24a', { brillo: 0.4 }), { p: [-lado * (PUERTA.ancho / 2 - 0.2), 0.6, 0.08], s: 0.06, borde: 0.01 });
+      puerta.add(bisagra);
+      hojas.push(bisagra);
+    }
+    for (const lado of [-1, 1]) {
+      pieza(puerta, GEO.cilindro(), mB, { p: [lado * (PUERTA.ancho / 2 + 0.15), 0.8, 0], s: [0.2, 1.6, 0.2], borde: 0.02 });
+      pieza(puerta, GEO.esfera(), toon('#ffd36a', { brillo: 1.2 }), { p: [lado * (PUERTA.ancho / 2 + 0.15), 1.7, 0], s: 0.14, borde: 0.015 });
+    }
+    // Telaraña de estambre (el hechizo que la mantiene cerrada).
+    const tela = new THREE.Group();
+    const mTela = toon('#b25cff', { brillo: 1, emisivo: '#8a2be2' });
+    for (let i = 0; i < 5; i++) {
+      pieza(tela, GEO.cilindroBajo(), mTela, { p: [0, 0.55, 0.12], s: [0.025, PUERTA.ancho * 1.05, 0.025], r: [0, 0, (i / 5) * Math.PI], borde: 0, sombra: false });
+    }
+    pieza(tela, GEO.toroFino(), mTela, { p: [0, 0.55, 0.12], s: 0.35, borde: 0, sombra: false });
+    pieza(tela, GEO.toroFino(), mTela, { p: [0, 0.55, 0.12], s: 0.65, borde: 0, sombra: false });
+    puerta.add(tela);
+    // Flecha de luz que invita a salir.
+    const flecha = pieza(puerta, GEO.cono(), new THREE.MeshBasicMaterial({ color: '#fff0a8', transparent: true, opacity: 0 }), { p: [0, 0.1, 1.2], s: [0.35, 0.6, 0.12], r: [-Math.PI / 2, 0, 0], borde: 0, sombra: false });
+    puerta.userData = { hojas, tela, flecha, abierta: 0 };
+    mundo.add(puerta);
+  }
+
+  /** Coloca decoración fuera de la arena, con semilla para que siempre salga igual. */
+  function construirDecoracion(clave, indice) {
+    const az = semilla(indice * 1013 + 17);
+    const libre = (x, z) => Math.abs(x) > ARENA.x + 1.3 || z < -ARENA.z - 1.6 || z > ARENA.z + 1.3;
+    const lugar = (zona) => {
+      for (let k = 0; k < 30; k++) {
+        let x, z;
+        if (zona === 'lado') { x = (az() < 0.5 ? -1 : 1) * (ARENA.x + 1.6 + az() * 5); z = (az() * 2 - 1) * (ARENA.z + 3); }
+        else if (zona === 'arriba') { x = (az() * 2 - 1) * (ARENA.x + 5); z = -ARENA.z - 2.2 - az() * 6; }
+        else { x = (az() * 2 - 1) * (ARENA.x + 5); z = ARENA.z + 1.8 + az() * 5; }
+        if (libre(x, z) && Math.abs(x) > (zona === 'arriba' ? PUERTA.ancho : 0)) return [x, z];
+      }
+      return null;
+    };
+    const poner = (obj, zona, giro = true) => {
+      const p = lugar(zona);
+      if (!p) return null;
+      obj.position.set(p[0], 0, p[1]);
+      if (giro) obj.rotation.y = az() * TAU;
+      mundo.add(obj);
+      return obj;
+    };
+
+    if (clave === 'plaza') {
+      const colores = [['#f6d7a7', '#d0553f'], ['#ffd1dc', '#7b5ea7'], ['#cfe8ff', '#3f7cc9'], ['#fff1c4', '#d07a3f'], ['#e3f2d0', '#5f9a4a']];
+      // Casitas mirando a la plaza.
+      for (let i = 0; i < 10; i++) {
+        const [pared, techo] = colores[i % colores.length];
+        const c = casita(pared, techo);
+        const p = poner(c, i < 6 ? 'lado' : i < 8 ? 'arriba' : 'abajo', false);
+        if (p) p.rotation.y = Math.atan2(-p.position.x, -p.position.z);
+        if (p) p.scale.setScalar(0.9 + az() * 0.3);
+      }
+      for (let i = 0; i < 8; i++) poner(arbolRedondo(['#6cbf5a', '#8fd16a', '#5aa850'][i % 3]), i % 2 ? 'lado' : 'abajo');
+      for (let i = 0; i < 6; i++) poner(farol(), 'lado', false);
+      const b = poner(banca(), 'abajo', false);
+      if (b) b.rotation.y = Math.PI;
+      const f = fuente();
+      f.position.set(0, 0, -ARENA.z - 5.5);
+      mundo.add(f);
+      decoAnimada.push({ tipo: 'fuente', obj: f });
+    } else if (clave === 'bosque') {
+      for (let i = 0; i < 26; i++) {
+        const o = az() < 0.6 ? pino(['#2f7a55', '#24614a', '#3a8a5a'][i % 3], 1 + az() * 0.8) : arbolRedondo('#3f8a4a', '#5b3b24', 1 + az() * 0.4);
+        poner(o, i < 16 ? 'lado' : i < 22 ? 'arriba' : 'abajo');
+      }
+      for (let i = 0; i < 12; i++) {
+        const h = hongo(0.8 + az() * 1.4, az() < 0.5 ? '#e84b4b' : '#4ad4ff', az() < 0.4 ? 0.8 : 0);
+        poner(h, i % 3 === 0 ? 'abajo' : 'lado');
+      }
+      for (let i = 0; i < 6; i++) poner(roca('#7a7f88', 0.8 + az()), 'lado');
+      decoAnimada.push({ tipo: 'luciernagas', color: ['#d8ff7a', '#fff6a8'] });
+    } else if (clave === 'raices') {
+      const c = cabana();
+      c.position.set(0, 0, -ARENA.z - 4.6);
+      c.scale.setScalar(1.15);
+      mundo.add(c);
+      for (let i = 0; i < 18; i++) {
+        const o = az() < 0.5 ? pino('#3a5a35', 1 + az() * 0.6) : arbolRedondo('#5a6a3a', '#4e3322', 1 + az() * 0.3);
+        poner(o, i < 13 ? 'lado' : 'abajo');
+      }
+      for (let i = 0; i < 10; i++) {
+        const r = new THREE.Group();
+        pieza(r, GEO.medioToro(), toon('#5f3e24'), { s: [0.8 + az(), 0.8 + az(), 2.4], borde: 0.03 });
+        poner(r, i % 2 ? 'lado' : 'abajo');
+      }
+      for (let i = 0; i < 8; i++) poner(hongo(0.8 + az(), '#ffb84a', 0.6), 'lado');
+      decoAnimada.push({ tipo: 'luciernagas', color: ['#ffd27a', '#ffb36a'] });
+    } else if (clave === 'cristal') {
+      const p = portal();
+      p.position.set(0, 0, -ARENA.z - 4.5);
+      mundo.add(p);
+      decoAnimada.push({ tipo: 'portal', obj: p });
+      for (let i = 0; i < 18; i++) {
+        const o = cristalGrande(['#a9b8ff', '#9fe0ff', '#d6a8ff', '#ffb8e6'][i % 4], 0.8 + az() * 1.1);
+        poner(o, i < 12 ? 'lado' : i < 15 ? 'arriba' : 'abajo');
+      }
+      for (let i = 0; i < 8; i++) poner(roca('#5a5490', 0.8 + az()), 'lado');
+      decoAnimada.push({ tipo: 'luciernagas', color: ['#a9e0ff', '#e0c8ff'] });
+    } else {
+      const cal = caldero();
+      cal.position.set(0, 0, -ARENA.z - 4.2);
+      cal.scale.setScalar(1.4);
+      mundo.add(cal);
+      decoAnimada.push({ tipo: 'caldero', obj: cal });
+      for (let i = 0; i < 16; i++) {
+        const o = new THREE.Group();
+        const h = 1 + az() * 2;
+        pieza(o, GEO.conoBajo(), toon('#3a2650'), { p: [0, h / 2, 0], s: [0.5, h, 0.5], borde: 0.03 });
+        poner(o, i < 11 ? 'lado' : 'abajo');
+      }
+      for (let i = 0; i < 9; i++) {
+        const o = crearObstaculo('ovillo');
+        o.scale.setScalar(0.8 + az() * 0.8);
+        poner(o, i % 3 === 0 ? 'arriba' : 'lado');
+      }
+      decoAnimada.push({ tipo: 'luciernagas', color: ['#d98cff', '#ff8ce0'] });
+    }
+  }
+
+  // ── Sala ────────────────────────────────────────────────────────────────
+
+  const obstaculos = [];
+  let cautiva = null;
+
+  function montarSala(E) {
+    if (E.mundo !== mundoActual) construirMundo(E.mundo);
+    for (const o of obstaculos) { mundo.remove(o); soltarModelo(o); }
+    obstaculos.length = 0;
+    for (const ob of E.obstaculos) {
+      const o = crearObstaculo(ob.tipo);
+      o.position.set(ob.x, 0, ob.z);
+      o.rotation.y = ob.giro;
+      o.scale.setScalar(ob.r);
+      o.traverse((n) => { if (n.isMesh) n.receiveShadow = true; });
+      mundo.add(o);
+      obstaculos.push(o);
+    }
+    // Limpia actores viejos.
+    for (const [id, m] of modelos) {
+      if (m.userData.persiste) continue;
+      actores.remove(m);
+      soltarModelo(m);
+      modelos.delete(id);
+    }
+    if (cautiva) { actores.remove(cautiva); soltarModelo(cautiva); cautiva = null; }
+    if (E.cautiva) {
+      cautiva = new THREE.Group();
+      const A = AYUDANTES[E.cautiva.clave];
+      const perrita = crearPug({ pelo: A.color, lazo: A.lazo, cachorro: true });
+      perrita.scale.setScalar(ESCALA_HEROE);
+      cautiva.add(perrita);
+      const j = jaula();
+      cautiva.add(j);
+      cautiva.userData = { perrita, jaula: j, deshacer: 0 };
+      cautiva.position.set(E.cautiva.x, 0, E.cautiva.z);
+      actores.add(cautiva);
+    }
+    if (puerta) puerta.userData.abierta = 0;
+    brillo.vaciar();
+    polvo.vaciar();
+  }
+
+  // ── Modelos de actores ──────────────────────────────────────────────────
+
+  function modeloHeroe(clave) {
+    const m = clave === 'matias'
+      ? crearPug({ pelo: '#e0b077', detective: true })
+      : crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
+    m.scale.setScalar(ESCALA_HEROE);
+    return m;
+  }
+
+  function modeloEnemigo(g) {
+    let m;
+    switch (g.tipo) {
+      case 'veloz': m = crearGato({ hechizado: true, delgado: true, tam: 0.9 }); break;
+      case 'tejedor': m = crearGato({ hechizado: true, tejedor: true }); break;
+      case 'gordo': m = crearGato({ hechizado: true, ovillo: 1, tam: 1.45 }); break;
+      case 'pug': m = crearPug({ hechizado: true }); break;
+      case 'guardian': m = crearGato({ hechizado: true, ovillo: 1, corona: true, tam: 2.4 }); break;
+      case 'bruja': m = crearBruja(); break;
+      default: m = crearGato({ hechizado: true });
+    }
+    if (g.tipo !== 'guardian' && g.tipo !== 'bruja' && g.tipo !== 'gordo') m.scale.setScalar(ESCALA_HEROE * 0.95);
+    // Aura púrpura en el piso: se lee de un vistazo quién está hechizado.
+    const aura = new THREE.Mesh(GEO.disco(), new THREE.MeshBasicMaterial({ color: '#b04cff', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+    aura.rotation.x = -Math.PI / 2;
+    aura.position.y = 0.03;
+    aura.scale.setScalar(g.tipo === 'bruja' ? 0.9 : 0.55);
+    m.add(aura);
+    m.userData.aura = aura;
+    return m;
+  }
+
+  function modeloLibre(l) {
+    const m = l.tipo === 'pug'
+      ? crearPug({ pelo: '#d9b48a' })
+      : crearGato({ pelo: l.pelaje.base, raya: l.pelaje.raya, ojos: '#f2d14a', tam: l.tipo === 'gordo' ? 1.3 : l.tipo === 'guardian' ? 2 : 0.95 });
+    m.scale.multiplyScalar(ESCALA_HEROE * 0.95);
+    return m;
+  }
+
+  function obtener(id, crear) {
+    let m = modelos.get(id);
+    if (!m) {
+      m = crear();
+      m.traverse((n) => { if (n.isMesh && !n.userData.esBorde) n.receiveShadow = false; });
+      modelos.set(id, m);
+      actores.add(m);
+    }
+    vistos.add(id);
+    return m;
+  }
+
+  // ── Animación de cuadrúpedos ────────────────────────────────────────────
+
+  /**
+   * Postura de pug o gato. `a` = { andar, moviendo, estira, agacho, orejaI,
+   * orejaD, cola, golpe, salto, t, ritmo }.
+   */
+  function posar(m, a) {
+    const P = m.userData.partes;
+    const paso = Math.sin(a.andar);
+    const mov = a.moviendo ? 1 : 0;
+    // Rebote al andar y respiración en reposo.
+    const rebote = mov * Math.abs(paso) * 0.07 + (1 - mov) * Math.sin(a.t * 2.4) * 0.012;
+    const estira = clamp(a.estira * 0.12, -0.25, 0.3);
+    const agacho = a.agacho * 0.08;
+    P.cuerpo.position.y = rebote + (a.salto || 0);
+    P.cuerpo.scale.y = P.cuerpo.scale.x * (1 + estira - agacho);
+    // Inclinarse hacia delante al correr.
+    P.cuerpo.rotation.x = mov * 0.12 + agacho * 0.6;
+    // Patas en diagonal (trote).
+    P.patas.forEach((pt, i) => {
+      const fase = i === 0 || i === 3 ? 0 : Math.PI;
+      pt.rotation.x = mov * Math.sin(a.andar + fase) * 0.75;
+    });
+    if (P.cabeza) {
+      P.cabeza.rotation.x = -mov * 0.08 + Math.sin(a.t * 1.7) * 0.03 * (1 - mov) - a.golpe * 0.3;
+      P.cabeza.rotation.z = Math.sin(a.t * 1.1) * 0.04 * (1 - mov);
+      P.cabeza.position.y = P.cabeza.userData.y0 ?? (P.cabeza.userData.y0 = P.cabeza.position.y);
+      P.cabeza.position.y = P.cabeza.userData.y0 + mov * Math.abs(Math.cos(a.andar)) * 0.02;
+    }
+    if (P.orejaI) P.orejaI.rotation.x = clamp(a.orejaI, -0.9, 0.9) * 0.6;
+    if (P.orejaD) P.orejaD.rotation.x = clamp(a.orejaD, -0.9, 0.9) * 0.6;
+    // Cola: la del pug se menea; la del gato ondula segmento a segmento.
+    if (P.cola.length === 1) {
+      P.cola[0].rotation.y = a.cola * 0.6;
+    } else {
+      P.cola.forEach((s, i) => {
+        if (i === 0) { s.rotation.z = a.cola * 0.35; return; }
+        s.rotation.z = Math.sin(a.t * (mov ? 9 : 3.2) - i * 0.7) * (0.14 + mov * 0.1);
+      });
+    }
+    if (P.lengua) P.lengua.visible = mov > 0 || a.feliz;
+    // Parpadeo.
+    const parpado = (a.t + (a.desfase || 0)) % 3.6 < 0.12 ? 0.15 : 1;
+    for (const o of P.ojos) o.scale.y = parpado;
+    if (P.extra.bufanda) P.extra.bufanda.rotation.y = Math.sin(a.t * 6) * 0.2 * (0.3 + mov);
+  }
+
+  function destellar(m, k, color = '#ffffff') {
+    for (const mat of m.userData.mats) {
+      if (!mat.emissive) continue;
+      if (mat.userData.e0 === undefined) {
+        mat.userData.e0 = mat.emissiveIntensity;
+        mat.userData.c0 = mat.emissive.clone();
+      }
+      // Destello corto: solo la primera parte del golpe, si no un gato que
+      // recibe disparos seguidos se queda blanco todo el rato.
+      const f = clamp(k * 2.5 - 1.5, 0, 1);
+      if (f > 0.01) {
+        mat.emissive.set(color);
+        mat.emissiveIntensity = Math.max(mat.userData.e0, f * 0.7);
+      } else {
+        mat.emissive.copy(mat.userData.c0);
+        mat.emissiveIntensity = mat.userData.e0;
+      }
+    }
+  }
+
+  // ── Eventos → efectos ───────────────────────────────────────────────────
+
+  function efectos(E) {
+    for (const ev of E.eventos) {
+      switch (ev.tipo) {
+        case 'disparo':
+          brillo.emitir(ev.x + Math.cos(ev.a) * 0.6, 0.6, ev.z + Math.sin(ev.a) * 0.6, {
+            n: 4, vel: 2.5, vy: 0.6, vida: 0.2, tam: 0.35, dir: ev.a, abanico: 0.8, gravedad: 0,
+            colores: ev.heroe === 'gio' ? ['#ffb46a', '#ffe0a8'] : ['#fff2c4', '#ffd36a'],
+          });
+          break;
+        case 'impacto':
+          brillo.emitir(ev.x, 0.55, ev.z, { n: 7, vel: 3, vy: 2, vida: 0.35, tam: 0.3, colores: ['#ffffff', '#ffe08a', '#e0b4ff'] });
+          break;
+        case 'choque':
+          polvo.emitir(ev.x, 0.4, ev.z, { n: 4, vel: 1.6, vy: 1.5, vida: 0.3, tam: 0.2, colores: ev.proyectil === 'estambre' ? ['#b25cff'] : ['#f2e6d0', '#d9c3a0'] });
+          break;
+        case 'liberado': {
+          const n = ev.jefe ? 60 : 16;
+          // Se rompe el estambre (púrpura) y salen corazones y estrellas.
+          polvo.emitir(ev.x, 0.6, ev.z, { n: Math.round(n * 0.7), vel: ev.jefe ? 7 : 4, vy: 3, vida: 0.8, tam: 0.28, colores: ['#9b4be0', '#c27bff', '#7b2cc9'], gravedad: 7 });
+          brillo.emitir(ev.x, 0.8, ev.z, { n, vel: ev.jefe ? 6 : 3, vy: 3.5, vida: 1.1, tam: 0.45, colores: ['#ff8fb1', '#ffd36a', '#ffffff', '#9fe0ff'], gravedad: 2.5, arrastre: 2 });
+          break;
+        }
+        case 'aparece':
+          brillo.emitir(ev.x, 0.1, ev.z, { n: ev.jefe ? 40 : 14, vel: 1.4, vy: 3, vida: 0.8, tam: 0.35, colores: ['#b25cff', '#e0b4ff'], gravedad: -1 });
+          break;
+        case 'herido':
+          brillo.emitir(ev.x, 0.7, ev.z, { n: 12, vel: 3, vy: 2.5, vida: 0.45, tam: 0.35, colores: ['#ff6b6b', '#ffd0d0'] });
+          break;
+        case 'escudo':
+          brillo.emitir(ev.x, 0.7, ev.z, { n: 18, vel: 3.5, vy: 1, vida: 0.5, tam: 0.35, colores: ['#6fd0ff', '#ffffff'], gravedad: 0 });
+          break;
+        case 'revive':
+          brillo.emitir(ev.x, 0.2, ev.z, { n: 30, vel: 1.2, vy: 4, vida: 1, tam: 0.4, colores: ['#ffe08a', '#ffffff', '#a8ffb0'], gravedad: -0.5 });
+          break;
+        case 'caido':
+          polvo.emitir(ev.x, 0.3, ev.z, { n: 14, vel: 2, vy: 1.4, vida: 0.6, tam: 0.35, colores: ['#c9b8a0'] });
+          break;
+        case 'runa':
+          if (ondaRuna) { ondaRuna.userData.t = 0; ondaRuna.position.x = ev.x; ondaRuna.position.z = ev.z; }
+          brillo.emitir(ev.x, 0.3, ev.z, { n: 120, vel: 12, vy: 3, vida: 1.2, tam: 0.6, colores: ['#ffe08a', '#ffffff', '#ffb8e6', '#9fe0ff'], gravedad: 1, arrastre: 2.2 });
+          break;
+        case 'rescate':
+          if (cautiva) cautiva.userData.deshacer = 0.0001;
+          brillo.emitir(ev.x, 0.8, ev.z, { n: 60, vel: 4, vy: 4, vida: 1.4, tam: 0.5, colores: ['#ff8fb1', '#ffd36a', '#ffffff'], gravedad: 2 });
+          break;
+        case 'embiste':
+          polvo.emitir(ev.x, 0.15, ev.z, { n: 10, vel: 2.5, vy: 0.8, vida: 0.5, tam: 0.4, colores: ['#c9b8a0', '#a89a8a'] });
+          break;
+        case 'despejada':
+          break;
+        default:
+      }
+    }
+  }
+
+  // ── Pintar ──────────────────────────────────────────────────────────────
+
+  function pintar(E, dt, t, ui) {
+    if (!E) {
+      // Pantalla de inicio: la plaza con Matías y Gio esperando.
+      if (mundoActual !== 0) {
+        construirMundo(0);
+      }
+      escenaInicio(t);
+    } else {
+      if (E.mundo !== mundoActual) construirMundo(E.mundo);
+      sincronizar(E, dt, t);
+      efectos(E);
+    }
+    animarDecoracion(t, dt);
+    brillo.avanzar(dt);
+    polvo.avanzar(dt);
+
+    // Cámara: centrada a lo ancho; a lo alto sigue al grupo si la arena no cabe.
+    const d = distanciaCamara();
+    const tv = Math.tan((FOV * Math.PI) / 360);
+    const fondoVisible = (2 * d * tv) / Math.sin(INCLINACION);
+    const margen = Math.max(0, ARENA.z + 1.2 - fondoVisible / 2);
+    let objetivo = 0;
+    if (E && margen > 0) {
+      const vs = E.heroes.filter((h) => !h.caido);
+      const zMedia = vs.length ? vs.reduce((s, h) => s + h.z, 0) / vs.length : 0;
+      objetivo = clamp(zMedia, -margen, margen);
+    }
+    camZ.v += (objetivo - camZ.v) * Math.min(1, dt * 4);
+    // La niebla empieza detrás de la arena: solo esfuma el horizonte.
+    if (escena.fog) { escena.fog.near = d + 8; escena.fog.far = d + 45; }
+    const s = E ? E.sacudida : 0;
+    sacudidaVec.set((Math.random() - 0.5) * s * 0.3, 0, (Math.random() - 0.5) * s * 0.3);
+    const cz = camZ.v + 0.5;
+    camara.position.set(sacudidaVec.x, Math.sin(INCLINACION) * d, cz + Math.cos(INCLINACION) * d + sacudidaVec.z);
+    camara.lookAt(sacudidaVec.x * 0.5, 0, cz);
+    sol.position.set(-7, 16, cz + 8);
+    sol.target.position.set(0, 0, cz);
+
+    render.render(escena, camara);
+    pintarCapa(E, ui, t);
+  }
+
+  const inicioModelos = [];
+  function escenaInicio(t) {
+    if (!inicioModelos.length) {
+      const mat = modeloHeroe('matias');
+      mat.position.set(-0.8, 0, 2);
+      const gio = modeloHeroe('gio');
+      gio.position.set(0.8, 0, 2);
+      inicioModelos.push(mat, gio);
+      actores.add(mat, gio);
+    }
+    inicioModelos.forEach((m, i) => {
+      m.visible = true;
+      m.rotation.y = Math.sin(t * 0.6 + i) * 0.3 + (i ? -0.25 : 0.25);
+      posar(m, { andar: 0, moviendo: false, estira: Math.sin(t * 3 + i) * 0.4, agacho: 0, orejaI: Math.sin(t * 2), orejaD: Math.sin(t * 2 + 1), cola: Math.sin(t * 4 + i), golpe: 0, t, feliz: true, desfase: i * 1.3 });
+    });
+  }
+
+  function ocultarInicio() { for (const m of inicioModelos) m.visible = false; }
+
+  function sincronizar(E, dt, t) {
+    ocultarInicio();
+    vistos = new Set();
+
+    // Héroes.
+    E.heroes.forEach((h, i) => {
+      const id = 'heroe-' + h.clave;
+      const m = obtener(id, () => { const x = modeloHeroe(h.clave); x.userData.persiste = true; return x; });
+      m.position.set(h.x, 0, h.z);
+      const R = h.rig;
+      m.rotation.y = Math.PI / 2 - R.cuerpo.v;
+      if (h.caido) {
+        // Acostado de lado, mareado.
+        m.rotation.z = Math.PI / 2 * 0.85;
+        m.position.y = 0.25;
+        posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.5, orejaD: -0.5, cola: 0, golpe: 0, t, desfase: i });
+        m.visible = true;
+      } else {
+        m.rotation.z = 0;
+        m.position.y = 0;
+        posar(m, {
+          andar: h.andar, moviendo: h.moviendo, estira: R.estira.v, agacho: R.agacho.v,
+          orejaI: R.orejaI.v, orejaD: R.orejaD.v, cola: R.cola.v, golpe: h.golpe, t, desfase: i * 1.7,
+          salto: Math.max(0, R.salto.v),
+        });
+        // Parpadeo de invulnerabilidad.
+        m.visible = h.invul <= 0 || Math.floor(t * 20) % 2 === 0;
+      }
+      destellar(m, h.golpe, '#ff6b6b');
+    });
+
+    // Ayudantes.
+    for (const a of E.ayudantes) {
+      const A = AYUDANTES[a.clave];
+      const m = obtener('ayudante-' + a.clave, () => {
+        const x = crearPug({ pelo: A.color, lazo: A.lazo, cachorro: true });
+        x.scale.setScalar(ESCALA_HEROE);
+        x.userData.persiste = true;
+        return x;
+      });
+      m.position.set(a.x, 0, a.z);
+      m.rotation.y = Math.PI / 2 - a.angulo;
+      posar(m, { andar: a.andar, moviendo: a.moviendo, estira: a.salto.v * 0.3, agacho: 0, orejaI: Math.sin(a.andar) * 0.5, orejaD: -Math.sin(a.andar) * 0.5, cola: Math.sin(t * 10), golpe: 0, t, salto: Math.max(0, a.salto.v * 0.04), feliz: true });
+    }
+
+    // Gatos hechizados.
+    for (const g of E.enemigos) {
+      const T = TIPOS[g.tipo];
+      const m = obtener(g.id, () => modeloEnemigo(g));
+      m.position.set(g.x, 0, g.z);
+      m.rotation.y = Math.PI / 2 - g.angulo + g.giro.v;
+      const aparece = g.aparece > 0 ? 1 - g.aparece / 0.7 : 1;
+      const base = m.userData.escalaBase ?? (m.userData.escalaBase = m.scale.x);
+      const sube = aparece < 1 ? Math.sin(aparece * Math.PI * 0.5) : 1;
+      m.scale.setScalar(base * sube);
+      m.position.y = aparece < 1 ? (1 - aparece) * -0.4 : 0;
+      if (g.tipo === 'bruja') {
+        const P = m.userData.partes;
+        m.position.y = 0.35 + Math.sin(t * 2) * 0.15;
+        P.extra.orbita.rotation.y = t * 1.8;
+        P.extra.punta.rotation.z = 0.2 + Math.sin(t * 3) * 0.15;
+        P.orejaI.rotation.z = -0.7 - g.cargando * 1.6;
+        P.orejaD.rotation.z = 0.7 + g.cargando * 1.6;
+        P.cuerpo.scale.y = P.cuerpo.scale.x * (1 + g.aplaste.v * 0.08);
+        const parp = t % 3 < 0.1 ? 0.2 : 1;
+        for (const o of P.ojos) o.scale.y = parp;
+      } else {
+        // Gatos: trote; el pug carga agachado y embiste estirado.
+        const embiste = g.embiste?.fase === 'embiste';
+        posar(m, {
+          andar: g.paso, moviendo: g.aparece <= 0, estira: g.aplaste.v + (embiste ? 1.5 : 0), agacho: g.cargando,
+          orejaI: Math.sin(g.paso) * 0.4 - g.golpe, orejaD: -Math.sin(g.paso) * 0.4 + g.golpe, cola: Math.sin(t * 5 + g.id), golpe: g.golpe, t, desfase: g.id * 0.37,
+        });
+        if (g.cargando > 0 && g.embiste) m.position.x += Math.sin(t * 60) * 0.03; // tiembla antes de embestir
+        const P = m.userData.partes;
+        if (P.extra.bola) {
+          const k = g.cargando;
+          P.extra.bola.scale.setScalar(1 + k * 0.6);
+          P.extra.bola.position.y = 0.5 + k * 0.25;
+        }
+        // El estambre del hechizo gira despacio.
+        P.hilos.forEach((h, i) => { h.rotation.y += dt * (0.6 + i * 0.2) * (i % 2 ? -1 : 1); });
+      }
+      destellar(m, g.golpe, '#ffffff');
+      if (m.userData.aura) m.userData.aura.material.opacity = 0.28 + Math.sin(t * 4 + g.id) * 0.1 + g.cargando * 0.3;
+      if (T.jefe) m.userData.jefe = true;
+    }
+
+    // Gatos liberados: color natural, saltitos de alegría y se van.
+    for (const l of E.libres) {
+      const m = obtener(l.id, () => modeloLibre(l));
+      m.position.set(l.x, Math.abs(Math.sin(l.salto * 9)) * 0.35, l.z);
+      m.rotation.y = Math.PI / 2 - l.angulo;
+      const base = m.userData.escalaBase ?? (m.userData.escalaBase = m.scale.x);
+      const f = clamp(l.vida / 0.5, 0, 1);
+      m.scale.setScalar(base * (l.salto < 0.15 ? 0.6 + l.salto * 2.6 : 1) * f);
+      posar(m, { andar: l.paso, moviendo: true, estira: Math.sin(l.salto * 9) * 0.8, agacho: 0, orejaI: 0.4, orejaD: -0.4, cola: Math.sin(t * 14), golpe: 0, t, feliz: true });
+      if (Math.random() < dt * 4) brillo.emitir(l.x, 0.9, l.z, { n: 1, vel: 0.4, vy: 1.4, vida: 0.7, tam: 0.3, colores: ['#ff8fb1', '#ffd36a'], gravedad: -0.5 });
+    }
+
+    // Proyectiles.
+    for (const d of E.disparos) {
+      const m = obtener(d.id, () => crearProyectil(d.tipo));
+      m.position.set(d.x, 0.62, d.z);
+      m.rotation.y = d.tipo === 'hueso' ? d.giro : -Math.atan2(d.vz, d.vx);
+      if (d.tipo !== 'hueso') m.rotation.x = d.giro;
+      if (Math.random() < 0.5) brillo.emitir(d.x, 0.62, d.z, { n: 1, vel: 0.1, vy: 0, vida: 0.22, tam: 0.22, gravedad: 0, colores: d.tipo === 'ovillo' ? ['#ffb46a'] : d.tipo === 'corazon' ? ['#ff8fb1'] : ['#fff2c4'] });
+    }
+    for (const b of E.balas) {
+      const m = obtener(b.id, () => crearProyectil('estambre'));
+      m.position.set(b.x, 0.55 + Math.sin(t * 10 + b.id) * 0.05, b.z);
+      m.rotation.y += dt * 5;
+      m.rotation.x += dt * 3;
+      if (Math.random() < 0.6) brillo.emitir(b.x, 0.55, b.z, { n: 1, vel: 0.2, vy: 0.2, vida: 0.35, tam: 0.3, gravedad: 0, colores: ['#c05cff', '#e0b4ff'] });
+    }
+
+    // Quita lo que ya no existe.
+    for (const [id, m] of modelos) {
+      if (!vistos.has(id)) {
+        actores.remove(m);
+        soltarModelo(m);
+        modelos.delete(id);
+      }
+    }
+
+    // Cautiva en su jaula.
+    if (cautiva) {
+      const C = cautiva.userData;
+      if (C.deshacer > 0) {
+        C.deshacer += dt;
+        C.jaula.scale.setScalar(Math.max(0.001, 1 - C.deshacer * 1.6));
+        C.jaula.rotation.y += dt * 8;
+        C.perrita.position.y = Math.abs(Math.sin(C.deshacer * 8)) * 0.4;
+        posar(C.perrita, { andar: 0, moviendo: false, estira: Math.sin(C.deshacer * 8), agacho: 0, orejaI: 0.6, orejaD: -0.6, cola: Math.sin(t * 14), golpe: 0, t, feliz: true });
+      } else {
+        C.jaula.rotation.y = Math.sin(t) * 0.1;
+        posar(C.perrita, { andar: 0, moviendo: false, estira: Math.sin(t * 5) * 0.2, agacho: 0.3, orejaI: -0.5, orejaD: 0.5, cola: 0, golpe: 0, t });
+      }
+    }
+
+    // Puerta: se abre al despejar.
+    if (puerta) {
+      const U = puerta.userData;
+      const abrir = E.estadoSala === 'puerta' ? 1 : 0;
+      U.abierta += (abrir - U.abierta) * Math.min(1, dt * 4);
+      U.hojas[0].rotation.y = -U.abierta * 1.9;
+      U.hojas[1].rotation.y = U.abierta * 1.9;
+      U.tela.visible = U.abierta < 0.05 && E.estadoSala !== 'despejada' && E.estadoSala !== 'eligiendo';
+      U.tela.rotation.z = Math.sin(t * 1.5) * 0.05;
+      U.flecha.material.opacity = abrir ? 0.55 + Math.sin(t * 6) * 0.35 : 0;
+      U.flecha.position.z = 1.2 + Math.sin(t * 6) * 0.15;
+      if (abrir && Math.random() < dt * 10) brillo.emitir((Math.random() - 0.5) * PUERTA.ancho, 0.2, -ARENA.z + 0.2, { n: 1, vel: 0.3, vy: 1.5, vida: 1, tam: 0.3, gravedad: -0.5, colores: ['#fff0a8', '#ffffff'] });
+    }
+
+    // Runa de las patas.
+    if (runaPiso) {
+      const [a, b] = E.heroes;
+      const lista = E.runa.liberados >= 8;
+      const U = runaPiso.userData;
+      runaPiso.position.x = (a.x + b.x) / 2;
+      runaPiso.position.z = (a.z + b.z) / 2;
+      const cerca = Math.hypot(a.x - b.x, a.z - b.z) < RUNA_DISTANCIA * 1.6;
+      const visible = lista && cerca && E.enemigos.length > 0 ? 1 : 0;
+      U.mR.opacity += ((visible ? 0.75 : 0) - U.mR.opacity) * Math.min(1, dt * 6);
+      const carga = E.runa.carga / 1.6;
+      runaPiso.scale.setScalar(1.3 + Math.sin(t * 4) * 0.05);
+      runaPiso.rotation.y = t * 0.8;
+      U.relleno.material.opacity = carga * 0.5;
+      U.relleno.scale.setScalar(Math.max(0.01, carga));
+    }
+    if (ondaRuna && ondaRuna.userData.t !== undefined) {
+      ondaRuna.userData.t += dt;
+      const k = ondaRuna.userData.t;
+      ondaRuna.scale.setScalar(0.5 + k * 22);
+      ondaRuna.material.opacity = Math.max(0, 0.9 - k * 0.9);
+      if (k > 1.2) ondaRuna.userData.t = undefined;
+    }
+  }
+
+  function animarDecoracion(t, dt) {
+    for (const d of decoAnimada) {
+      if (d.tipo === 'fuente') {
+        d.obj.userData.chorro.scale.y = 0.3 + Math.sin(t * 8) * 0.05;
+        if (Math.random() < dt * 8) brillo.emitir(d.obj.position.x, 1.6, d.obj.position.z, { n: 1, vel: 1, vy: 2.5, vida: 0.7, tam: 0.25, colores: ['#bfe8ff', '#ffffff'], gravedad: 6 });
+      } else if (d.tipo === 'portal') {
+        d.obj.userData.velo.material.opacity = 0.45 + Math.sin(t * 2.5) * 0.15;
+        d.obj.userData.arco.rotation.z = t * 0.4;
+        if (Math.random() < dt * 10) brillo.emitir(d.obj.position.x + (Math.random() - 0.5) * 2, 1.6 + (Math.random() - 0.5) * 2, d.obj.position.z + 0.3, { n: 1, vel: 0.4, vy: 0.3, vida: 1.2, tam: 0.35, colores: ['#d6b8ff', '#9fe0ff'], gravedad: 0 });
+      } else if (d.tipo === 'caldero') {
+        if (Math.random() < dt * 8) brillo.emitir(d.obj.position.x + (Math.random() - 0.5), 1.5, d.obj.position.z, { n: 1, vel: 0.3, vy: 1.6, vida: 1.2, tam: 0.45, colores: ['#8cff5a', '#c8ff9a'], gravedad: -0.6 });
+      } else if (d.tipo === 'luciernagas') {
+        if (Math.random() < dt * 14) {
+          const x = (Math.random() * 2 - 1) * (ARENA.x + 4);
+          const z = (Math.random() * 2 - 1) * (ARENA.z + 3);
+          brillo.emitir(x, 0.5 + Math.random() * 2, z, { n: 1, vel: 0.5, vy: 0.3, vida: 2.5, tam: 0.3, colores: d.color, gravedad: -0.05, arrastre: 0.2 });
+        }
+      }
+    }
+  }
+
+  // ── Capa 2D ─────────────────────────────────────────────────────────────
+
+  function aPantalla(x, y, z) {
+    tmp.set(x, y, z).project(camara);
+    return { x: (tmp.x * 0.5 + 0.5) * ancho, y: (-tmp.y * 0.5 + 0.5) * alto, delante: tmp.z < 1 };
+  }
+
+  function barra(x, y, w, k, color, fondo = 'rgba(30,18,40,0.75)') {
+    c2.fillStyle = fondo;
+    c2.beginPath();
+    c2.roundRect(x - w / 2 - 1.5, y - 1.5, w + 3, 8, 4);
+    c2.fill();
+    c2.fillStyle = color;
+    c2.beginPath();
+    c2.roundRect(x - w / 2, y, Math.max(0, w * k), 5, 3);
+    c2.fill();
+  }
+
+  function pintarCapa(E, ui, t) {
+    c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c2.clearRect(0, 0, ancho, alto);
+    if (!E || ui.fase === 'historia' || ui.fase === 'inicio') return;
+
+    // Barras del hechizo sobre los gatos tocados.
+    for (const g of E.enemigos) {
+      const T = TIPOS[g.tipo];
+      if (T.jefe || g.hp >= g.hpMax || g.aparece > 0) continue;
+      const p = aPantalla(g.x, 1.7 * T.escala, g.z);
+      barra(p.x, p.y, 30 * Math.min(1.6, T.escala), g.hp / g.hpMax, '#c27bff');
+    }
+
+    // Héroes: vida bajo los pies, P1/P2, y aro para levantar.
+    E.heroes.forEach((h, i) => {
+      const p = aPantalla(h.x, 0, h.z + 0.55);
+      const col = h.clave === 'matias' ? '#ffc14d' : '#ff9a4a';
+      if (!h.caido) {
+        barra(p.x, p.y + 4, 34, h.vida / h.vidaMax, h.vida / h.vidaMax > 0.35 ? '#6ee07a' : '#ff6b6b');
+        if (h.escudo > 0) {
+          c2.fillStyle = '#6fd0ff';
+          for (let k = 0; k < h.escudo; k++) { c2.beginPath(); c2.arc(p.x + 22 + k * 7, p.y + 7, 3, 0, TAU); c2.fill(); }
+        }
+      }
+      if (ui.modo === 2 || h.caido) {
+        const q = aPantalla(h.x, 2.3, h.z);
+        c2.font = '800 11px Fredoka, system-ui, sans-serif';
+        c2.textAlign = 'center';
+        c2.fillStyle = 'rgba(30,18,40,0.7)';
+        const txt = h.caido ? '¡AYUDA!' : i === 0 ? 'P1' : (h.ia ? 'IA' : 'P2');
+        const w = c2.measureText(txt).width + 10;
+        c2.beginPath(); c2.roundRect(q.x - w / 2, q.y - 9, w, 16, 8); c2.fill();
+        c2.fillStyle = h.caido ? '#ff8f8f' : col;
+        c2.fillText(txt, q.x, q.y + 3);
+      }
+      if (h.caido) {
+        const q = aPantalla(h.x, 0.3, h.z);
+        c2.strokeStyle = 'rgba(255,255,255,0.25)';
+        c2.lineWidth = 4;
+        c2.beginPath(); c2.arc(q.x, q.y, 26, 0, TAU); c2.stroke();
+        c2.strokeStyle = '#6ee07a';
+        c2.beginPath(); c2.arc(q.x, q.y, 26, -Math.PI / 2, -Math.PI / 2 + (h.revivir / REVIVIR) * TAU); c2.stroke();
+      }
+    });
+
+    // Indicador de la runa lista.
+    const [a, b] = E.heroes;
+    if (E.runa.liberados >= 8 && E.enemigos.length && !a.caido && !b.caido && Math.hypot(a.x - b.x, a.z - b.z) >= RUNA_DISTANCIA) {
+      const p = aPantalla((a.x + b.x) / 2, 0.3, (a.z + b.z) / 2);
+      c2.strokeStyle = `rgba(255,211,106,${0.4 + Math.sin(t * 6) * 0.3})`;
+      c2.setLineDash([5, 6]);
+      c2.lineWidth = 2.5;
+      const pa = aPantalla(a.x, 0.3, a.z), pb = aPantalla(b.x, 0.3, b.z);
+      c2.beginPath(); c2.moveTo(pa.x, pa.y); c2.lineTo(pb.x, pb.y); c2.stroke();
+      c2.setLineDash([]);
+      c2.font = '800 11px Fredoka, system-ui, sans-serif';
+      c2.textAlign = 'center';
+      c2.fillStyle = '#ffd36a';
+      c2.fillText('¡Junten sus patas!', p.x, p.y - 12);
+    }
+
+    // Joysticks.
+    ui.sticks.forEach((s, i) => {
+      if (!s.activo) return;
+      const R = ui.radioStick;
+      const col = i === 0 ? '255,193,77' : '255,154,74';
+      c2.fillStyle = `rgba(${col},0.08)`;
+      c2.strokeStyle = `rgba(${col},0.35)`;
+      c2.lineWidth = 2;
+      c2.beginPath(); c2.arc(s.ox, s.oy, R, 0, TAU); c2.fill(); c2.stroke();
+      const kx = s.ox + s.dx * s.mag * R, ky = s.oy + s.dy * s.mag * R;
+      c2.fillStyle = `rgba(${col},0.55)`;
+      c2.beginPath(); c2.arc(kx, ky, R * 0.36, 0, TAU); c2.fill();
+      c2.strokeStyle = 'rgba(255,255,255,0.6)';
+      c2.stroke();
+    });
+
+    // Línea divisoria en 2 jugadores, solo al principio de cada sala.
+    if (ui.modo === 2 && E.estadoSala === 'luchando' && E.transicion > 0) {
+      c2.strokeStyle = `rgba(255,255,255,${E.transicion * 0.3})`;
+      c2.setLineDash([6, 8]);
+      c2.beginPath(); c2.moveTo(ancho / 2, alto * 0.15); c2.lineTo(ancho / 2, alto * 0.95); c2.stroke();
+      c2.setLineDash([]);
+    }
+  }
+
+  function destruir() {
+    limpiarGrupo(mundo);
+    limpiarGrupo(actores);
+    render.dispose();
+    capa.remove();
+  }
+
+  medir();
+  return { medir, montarSala, pintar, destruir };
+}

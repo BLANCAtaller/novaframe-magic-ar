@@ -1,401 +1,278 @@
-# 🐶 Matías contra los gatos zombi
+# 🐶 Villa Pug: El Hechizo del Estambre Púrpura
 
-> Juego de acción en vista cenital, con la mecánica de **Archero**: te mueves
-> con el dedo, y **al pararte** Matías dispara solo al gato más cercano. Cada
-> sala que despejas te deja elegir una de tres cartas de mejora.
->
-> **Estado:** jugable y completo (v2) · **Ruta:** `/juego-matias`
+Juego de acción cooperativo en 3D, con vista desde arriba como Archero, basado
+en el cuento en video **"Villa Pug: Un Cuento Mágico – Capítulo 1"**
+(https://www.youtube.com/watch?v=uhutFf_yuTA). Protagonistas: **Matías, el pug
+detective**, y **Gio, la gata valiente**. Se juega solo (Gio con IA) o **en
+pareja en el mismo teléfono**.
 
----
-
-## 1. Para qué existe este documento
-
-Es el contexto completo del juego: qué es, cómo está hecho, cómo se equilibra
-y qué falta. Si retomas el proyecto (tú o un agente) después de semanas, con
-leer esto debería bastar para no tener que reconstruir las decisiones.
+Este documento es el contexto completo del proyecto: historia, mecánicas,
+arquitectura, cómo verificarlo y qué sigue. Si retomas el juego, empieza aquí.
 
 ---
 
-## 2. Dónde está el juego
+## 1. Dónde está el juego
 
 | Dónde | Enlace / ruta | Para qué |
 |---|---|---|
 | **Artifact publicado** | https://claude.ai/artifact/XjR6cHKT6E5AcMedM2erXa | Jugar y compartir sin levantar nada. Es privado: solo lo abre quien tenga acceso. |
 | **Página en NovaFrame** | `/juego-matias` | La versión integrada en el sitio Next.js. |
 
-El artifact es un HTML autocontenido **generado** desde el repo; la versión del
-repo es la **fuente canónica**. Si cambias el juego:
+Las dos corren **el mismo código** (`src/components/villa/`). El artifact es un
+HTML de un solo archivo **generado** desde el repo:
 
 ```bash
-node scripts/armar-artifact.mjs     # regenera artifact/matias-zombi.html
-node scripts/probar-juego.mjs       # lo juega de verdad y comprueba que va
+node scripts/armar-artifact.mjs           # → artifact/villa-pug.html (three.js desde jsDelivr)
+node scripts/armar-artifact.mjs --local   # → artifact/villa-pug.local.html (para probar sin red)
+node scripts/probar-juego.mjs movil 60    # lo juega de verdad 60 s y comprueba que va
 ```
 
-y luego vuelve a publicar ese HTML en **la misma URL** del artifact.
+y luego se publica `artifact/villa-pug.html` en **la misma URL** del artifact.
 
-### Correrlo en local
-
-```bash
-npm install --ignore-scripts   # los scripts nativos de `canvas` fallan y no hacen falta
-npm run dev
-# abre http://localhost:3000/juego-matias
-```
+Local: `npm install --ignore-scripts && npm run dev` → http://localhost:3000/juego-matias
 
 ---
 
-## 3. Concepto
+## 2. La historia (Capítulo 1)
 
-Vista cenital (plano planta). Matías se mueve libre por el patio. Los gatos
-zombi entran por los bordes y van a por él.
+La bruja del estambre púrpura embrujó a los gatos del barrio y secuestró a las
+nietas de la Abuelita. Matías y Gio cruzan cinco lugares del cuento,
+**liberando** a los gatos hechizados (no se mata a nadie: el estambre se rompe,
+el gato recupera su color y se va dando saltitos).
 
-La regla que define el juego, copiada de Archero:
+| # | Mundo | Qué pasa | Jefe | Al terminar | Video (s) |
+|---|---|---|---|---|---|
+| 1 | La Plaza de Villa Pug | La banca de la Abuelita está vacía; hilos por todas partes | Gran Gato Ovillo | Mensaje tejido de la bruja | 0–136 |
+| 2 | El Bosque Peligroso | La Abuelita abre el portal con sus agujas | Gran Gato Ovillo | **Rescatan a Mona**, se une | 136–272 |
+| 3 | La Cabaña de Raíces | La puerta está sellada con raíces y runas | Gran Gato Ovillo | El cristal mágico late | 272–338 |
+| 4 | El Cristal y el Portal | Pugs rígidos que embisten | Gran Gato Ovillo | **Rescatan a Maya**, se une | 338–486 |
+| 5 | La Guarida de la Bruja | Juntar las patas en la runa | **La Bruja del Estambre** | Villa Pug a salvo | 486–520 |
 
-> **Mientras te mueves no disparas. En cuanto te paras, Matías dispara solo.**
+Los textos están en `MUNDOS` (`datos.js`). Los segundos del video salieron de
+la transcripción con tiempos; **el fragmento de cada mundo se desbloquea al
+terminarlo** (botón "▶ Ver esta parte del cuento" en el panel de cierre). El
+video se incrusta desde `youtube-nocookie.com` con `start`/`end`; siempre hay un
+enlace de respaldo a YouTube por si el navegador o la página bloquean el
+reproductor. Mientras suena el video el juego se calla y, al seguir, recupera
+el volumen que tenía.
 
-Eso convierte cada sala en una pregunta constante: ¿me quedo quieto medio
-segundo más para rematar a este gato, o me muevo ya porque el escupidor me
-tiene encarado? No hay botón de disparo; se juega con un dedo.
+### Personajes
 
-Al matar al último gato de una sala, la pantalla se abre y salen **tres
-cartas**. Eliges una, se acumula para el resto de la partida, y empieza la sala
-siguiente. Cada 5 salas hay un **jefe** con escoltas.
+| Personaje | Rol | Modelo (`modelos.js`) |
+|---|---|---|
+| **Matías** | Jugador 1. Pug detective | `crearPug({ detective: true })`: gorro de cuadros, collar rojo con placa, lupa |
+| **Gio** | Jugador 2 o IA. Gata naranja atigrada | `crearGato({ bufanda: '#33c0b0' })`: ojos verdes, pecho blanco, bufanda turquesa |
+| **La Abuelita** | Da los regalos (cartas) | `crearPug({ abuelita: true })`: lentes, chal rosa, agujas y ovillo. Aparece en los paneles |
+| **Mona** | Nieta, se rescata en el mundo 2 | Cachorra pug color miel con moño rosa. Ayuda disparando corazones |
+| **Maya** | Nieta, se rescata en el mundo 4 | Cachorra pug negra con moño amarillo. Ayuda disparando corazones |
+| Gatos hechizados | Enemigos | Pelo gris lila, ojos púrpura brillantes, estambre enredado y aura en el piso |
+| Gran Gato Ovillo | Jefe de los mundos 1–4 | Gato envuelto en estambre, con corona |
+| La Bruja del Estambre | Jefe final | Túnica, sombrero doblado y tres ovillos que orbitan |
 
-La partida es una sola corrida: si Matías cae, se empieza de cero. Lo que
-persiste entre partidas es solo el récord de puntos.
+> **Pendiente de confirmar con el dueño:** los colores reales de Mona y Maya
+> (se pusieron miel y negro), y si "Abuela Mona" del video es la Abuelita.
+
+---
+
+## 3. Cómo se juega
+
+- **Mover:** arrastrar el dedo (joystick flotante) o teclado.
+- **Disparar:** automático, **solo cuando estás quieto** (la regla de Archero).
+  Apunta al gato más cercano.
+- **Sala despejada →** la Abuelita teje **3 regalos**, se elige 1 para el equipo,
+  se abre la puerta de arriba y se cruza para pasar.
+- **Cada mundo:** 3 salas + jefe (el último, 2 + la bruja).
+- **Runa de las Patas:** tras liberar 8 gatos, si Matías y Gio se juntan y se
+  quedan quietos 1.6 s, la runa estalla y libera a todos los gatos de la
+  pantalla (a los jefes les quita 30–34 %). Es el ataque en pareja.
+- **Caer y levantarse:** si uno cae, el otro se acerca y en 1.8 s lo levanta.
+  Si caen los dos, se acaba la partida.
+
+### Controles
+
+| | Solo (1 jugador) | Pareja (2 jugadores) |
+|---|---|---|
+| Táctil | Cualquier parte mueve a Matías | Mitad izquierda: Matías · mitad derecha: Gio |
+| Teclado | WASD o flechas: Matías | WASD: Matías · flechas: Gio |
+| Otros | `P`/`Esc` pausa · `Espacio`/`Enter` empezar/seguir · `1-3` elegir regalo | igual |
 
 ---
 
 ## 4. Arquitectura
 
 ```
-src/
-├── app/juego-matias/page.js        Ruta. 'use client' + dynamic(ssr:false).
-├── components/
-│   ├── MatiasGame.jsx              Carcasa React: HUD, pantallas, draft, teclado.
-│   └── matias/
-│       ├── nucleo.js               Tablas, constantes y utilidades puras. Sin DOM.
-│       ├── dibujo.js               Todo el pintado sobre el canvas.
-│       └── engine.js               Simulación, entradas y bucle.
-artifact/
-├── cascara.html                    Marcado y estilos del artifact (sin <script>).
-├── pegamento.js                    Conecta el motor a un HUD de DOM plano.
-└── matias-zombi.html               GENERADO. No editar a mano.
-scripts/
-├── armar-artifact.mjs              Monta el HTML de un solo archivo.
-└── probar-juego.mjs                Juega una partida real con Playwright.
-docs/JUEGO_MATIAS.md                Este documento.
+src/components/villa/
+  datos.js     Tablas y utilidades puras: héroes, gatos, mundos, cartas, récord
+  motor.js     Simulación (unidades de mundo), entrada, fases, IA de Gio
+  modelos.js   Personajes, proyectiles, obstáculos y decorado con figuras three.js
+  escena.js    Render three.js: cámara, luces, mundos, partículas y capa 2D
+  sonido.js    WebAudio: efectos y cajita musical por mundo (sin archivos)
+  interfaz.js  HUD, historia, regalos y pantallas en DOM puro + CSS propio
+src/components/VillaPug.jsx      Carcasa React: solo monta interfaz.js
+src/app/juego-matias/page.js     Ruta; esconde el botón de WhatsApp y el cursor dibujado
+scripts/armar-artifact.mjs       Aplana los módulos en un solo HTML
+scripts/probar-juego.mjs         Prueba jugando con Playwright
 ```
 
-**Por qué el motor está separado de React:** el bucle corre a 60 fps y toca
-cientos de objetos por cuadro; pasar eso por el estado de React sería tirar
-rendimiento a la basura. El motor es JS puro y solo avisa a React cuando cambia
-algo que el HUD muestra. Además así el mismo motor sirve para el artifact HTML,
-que no tiene React.
-
-**Por qué tres módulos y no uno:** `engine.js` llegó a 1 800 líneas mezclando
-tablas de equilibrio, geometría de dibujo y lógica de juego. Ahora `nucleo.js`
-se puede leer entero para entender el equilibrio sin ver una sola llamada a
-`ctx`, y `dibujo.js` se puede tocar para cambiar el aspecto sin riesgo de
-romper la simulación.
+Dependencias en una dirección: `interfaz → motor → (escena, sonido) → modelos → datos`.
+El **motor nunca dibuja** y la **escena nunca decide**: la escena lee el
+estado `E` cada cuadro y los `E.eventos` (disparo, impacto, liberado, runa…)
+para lanzar partículas y sonidos.
 
 ### Contrato del motor
 
-```js
-const juego = crearJuego(lienzo, { onEstado, contenedor });
+`crearJuego(lienzo, { onEstado, contenedor })` devuelve:
 
-juego.empezar();           // arranca o reinicia la partida
-juego.alternarPausa();     // pausa / reanuda (no hace nada durante el draft)
-juego.elegirCarta(i);      // 0, 1 o 2 — solo vale en la fase 'carta'
-juego.pausar();            // pausa sin reanudar (pestaña en segundo plano)
-juego.fase();              // 'inicio' | 'jugando' | 'pausa' | 'carta' | 'fin'
-juego.instantanea();       // copia serializable del estado
-juego.restaurar(datos);    // vuelve a una instantánea
-juego.destruir();          // quita listeners y para el bucle
-```
-
-`onEstado` recibe, solo cuando algo cambia:
-
-```js
-{ fase, record, puntos, sala, vida, vidaMax, escudo, quedan, mejoras, cartas }
-```
-
-- `quedan` — gatos que faltan para despejar la sala (los que están en pantalla
-  más los que aún no han aparecido).
-- `mejoras` — objeto `{ clave: nivel }` con todas las cartas acumuladas.
-- `cartas` — las tres claves ofrecidas; solo tiene sentido en la fase `'carta'`.
-
-### Un solo motor, dos carcasas
-
-| | React (`MatiasGame.jsx`) | Artifact (`pegamento.js`) |
-|---|---|---|
-| Pantallas | Renderizado condicional | Atributo `[hidden]` sobre `.pantalla` |
-| HUD | Estado de React | Escritura directa en el DOM |
-| Cartas | `<button>` por carta en JSX | DOM reconstruido al cambiar la mano |
-
-Las dos consumen el mismo `onEstado`. **Si cambias ese contrato, hay que tocar
-las dos.** El script `probar-juego.mjs` sirve para ambas porque lee el HUD por
-la etiqueta de cada cifra (`<small>PUNTOS</small>` y su hermano), no por `id`.
-
-Importante para el generador: `scripts/armar-artifact.mjs` aplana los módulos
-quitando las líneas `import` y los prefijos `export`. Por eso **ningún módulo
-debe re-exportar** (`export { X } from './otro.js'`): al quitarle el `export`
-quedaría código inválido. React importa cada constante de su módulo de origen.
-
-### Animación: rig de muelles
-
-La calidad del movimiento no sale de senos sueltos sino de un rig pequeño de
-muelles amortiguados (`muelle` / `resolverMuelle`). Un muelle tiene posición,
-velocidad y objetivo; se le dan impulsos a la velocidad y él solo hace el
-rebote y el sobretiro. Eso es lo que da peso.
-
-`resolverMuelle` integra en subpasos fijos de 1/120 s. **No lo cambies a un
-solo paso:** con `dt` de 50 ms un muelle rígido se dispara a infinito y el
-personaje desaparece de la pantalla.
-
-**Matías** (`E.pug.rig`):
-
-| Articulación | Qué hace |
+| Método | Qué hace |
 |---|---|
-| `cuerpo` | El torso persigue al cañón **con retraso**: la cabeza gira primero |
-| `agacho` | Anticipación — se agazapa en los últimos 150 ms antes del tiro |
-| `estira` | Squash & stretch: se estira al disparar, se aplasta al recibir |
-| `orejaI` / `orejaD` | Inercia: al girar salen despedidas al lado contrario |
-| `papada` | Los cachetes rebotan solos |
-| `cola` | Mueve más rápido cuanto más corre |
+| `empezar(modo)` | `1` solo (Gio IA) o `2` pareja |
+| `continuar()` | Cierra el panel de historia |
+| `elegirCarta(i)` | Regalo 0-2 |
+| `alternarPausa()`, `pausar()` | |
+| `silenciar(bool)`, `silenciado()` | Se guarda en `localStorage` |
+| `destruir()` | Quita listeners, WebGL y audio |
+| `fase()` | `inicio · historia · jugando · pausa · carta · fin · victoria` |
+| `irAMundo(n, sala)`, `estado()` | **Solo pruebas** |
 
-La cara también anticipa: entrecierra los ojos y se le marcan las arrugas
-mientras carga el disparo (`E.pug.carga`).
+`onEstado` recibe un resumen (`fase, modo, puntos, mundo, sala, heroes[], ayudantes[], runa, jefe, cartas, historia…`)
+como mucho ~12 veces por segundo, solo cuando algo cambió.
 
-**Los gatos** llevan tres muelles (`giro`, `cabeza`, `aplaste`) y un ciclo de
-marcha de trote diagonal: pata delantera izquierda con trasera derecha. El
-cuerpo se aplasta al aterrizar y se estira en lo alto del brinco, y la sombra
-encoge cuando el gato sube.
+### Render (escena.js)
 
-La frecuencia del paso sale de la velocidad real, no de una constante:
-`paso += dt * clamp(TAU * vel / (r * 1.7), 3.2, 15)`. Sin eso el tanque
-resbalaba como sobre hielo y el veloz vibraba.
+- **Estilo:** `MeshToonMaterial` con rampa de 4 tonos + **contorno por casco
+  invertido** (copia `BackSide` un poco mayor de cada pieza, color café oscuro).
+  Sin addons de three: así el artifact solo importa `three.module.js`.
+- **Luz:** hemisférica + sol direccional con sombras PCF suaves, ACES, sRGB.
+  Cada mundo tiene su paleta, niebla y piso pintado en un `<canvas>` (adoquín,
+  pasto, tierra con runas, losas de cristal, piedra con hilos).
+- **Cámara:** perspectiva inclinada 58°, FOV 30. Se aleja lo justo para que la
+  arena quepa a lo ancho; si a lo alto no cabe (pantallas apaisadas), sigue al
+  grupo. La niebla empieza **detrás** de la arena (`d + 8`): si empieza antes,
+  todo el campo sale deslavado.
+- **Animación:** el motor resuelve muelles amortiguados (`muelle`/`resolverMuelle`)
+  para cuerpo, orejas, cola, estirón y agachón; `posar()` los aplica a los
+  modelos: trote en diagonal, rebote, respiración, parpadeo, cola de gato que
+  ondula segmento a segmento, anticipación antes de disparar, destello corto al
+  recibir golpe, hit-stop (`congelar`) y sacudida de cámara.
+- **Partículas:** dos sistemas `THREE.Points` con shader propio (aditivo para
+  luz, normal para polvo). Ráfagas al disparar, liberar, aparecer, la runa…
+- **Capa 2D:** barras sobre los gatos dañados, vida bajo cada héroe, P1/P2,
+  aro para levantar al compañero, línea "¡Junten sus patas!" y joysticks.
 
-**Hit-stop.** Al conectar un golpe el tiempo de juego se ralentiza unos
-cuadros (`congelar`): 20 ms en un impacto normal, 55 ms en una muerte, 220 ms
-al abatir a un jefe, 100 ms cuando Matías recibe. Se ralentiza `dt`, **no** se
-para el bucle: parar en seco se siente a cuelgue.
+### Detalles que conviene no romper
 
-**Muertes.** Los gatos abatidos no desaparecen: pasan a `E.restos`, salen
-despedidos en la dirección del hueso, ruedan, rebotan contra el suelo
-(aplastándose al tocar), se les apagan los ojos a dos cruces y se desvanecen a
-gris verdoso. Además dejan una mancha permanente en la capa `manchas`, que se
-va borrando muy despacio: el patio se ensucia conforme avanzas.
-
-### Detalles técnicos que conviene no romper
-
-- **`output: 'export'`.** El sitio es estático, así que la página del juego debe
-  ser cliente puro. Por eso `'use client'` en `page.js` y `dynamic(..., { ssr: false })`.
-  Un `dynamic` con `ssr: false` dentro de un Server Component **no compila**.
-- **El canvas va en `position: absolute`** dentro del marco. Si participa del
-  layout, sus atributos `width`/`height` realimentan la altura del contenedor y
-  el mundo se queda congelado en el tamaño inicial. Se mide **el contenedor**,
-  nunca el propio canvas. Ya pasó una vez.
-- **Escala por tamaño de pantalla (`ESC`).** Los personajes, las velocidades y
-  los radios de colisión se multiplican por `ESC`. Si tocas tamaños, acuérdate
-  de escalar **también** las colisiones, no solo el dibujo.
-- **Nada de `setPointerCapture` en el canvas.** Captura el puntero y los clics de
-  los botones que están encima nunca llegan a su destino: el botón de "Empezar"
-  deja de funcionar con ratón y con dedo. Ya pasó una vez.
-- **`.pantalla[hidden] { display: none }` en el artifact.** El `display: flex`
-  de `.pantalla` gana al `display: none` que el navegador aplica por el atributo
-  `[hidden]`; sin esa regla el velo de inicio no se quita nunca y se juega
-  detrás de una capa opaca. Ya pasó una vez.
-- **El fondo se cachea** en un canvas aparte (`hierba`) y solo se regenera al
-  redimensionar. Dibujar las matas de césped cada cuadro costaba demasiado.
-- **Delta time.** Todo se mueve en px/segundo, no por cuadro, y `dt` está topado
-  a 50 ms para que volver de una pestaña en segundo plano no teletransporte a
-  los gatos encima de Matías.
-- **`localStorage` tolerante a fallos.** El récord se lee y escribe dentro de
-  `try/catch`: en modo privado o con el almacenamiento bloqueado simplemente no
-  persiste, y el juego sigue funcionando.
+- **Sin `setPointerCapture`** en el lienzo: se tragaba el `click` de los botones.
+- **`:where(.vp) button`** en el CSS: con `.vp button` la regla base ganaba en
+  especificidad a `.vp-btn` y los botones salían sin color.
+- **El destello de golpe dura la primera parte del golpe** (`k·2.5−1.5`): si no,
+  un gato que recibe disparos seguidos se queda blanco todo el rato.
+- **Nombres únicos entre módulos:** el artifact junta todo en un mismo ámbito;
+  `armar-artifact.mjs` falla si dos módulos declaran el mismo nombre.
+- **Ningún módulo re-exporta** (`export { X } from`): no sobrevive al aplanado.
 
 ---
 
-## 5. Diseño del juego
+## 5. Equilibrio
 
-### 5.1 Gatos zombi
+### Héroes
 
-Valores base, en `nucleo.js → TIPOS`. `r` y `vel` se escalan con la pantalla;
-`hp` y `dano` con la sala.
+| | Vida | Velocidad | Cadencia | Daño | Proyectil |
+|---|---|---|---|---|---|
+| Matías | 100 | 4.3 | 0.46 s | 10 | Hueso |
+| Gio | 85 | 4.9 | 0.34 s | 7 | Ovillo |
+| Mona / Maya | — | siguen al grupo | 1.1 s | 6 | Corazón |
 
-| Tipo | r | vel | hp | daño | puntos | Qué hace |
-|---|---|---|---|---|---|---|
-| **Corredor** | 15 | 74 | 4 | 9 | 10 | Va directo. El relleno. |
-| **Veloz** | 12 | 126 | 3 | 7 | 16 | Rápido y frágil; castiga quedarse quieto. |
-| **Escupidor** | 15 | 54 | 5 | 6 | 24 | Mantiene 250 px de distancia y escupe cada 1,75 s. |
-| **Tanque** | 24 | 38 | 18 | 17 | 34 | Lento y duro; te obliga a dar vueltas. |
-| **Jefe** | 36 | 46 | 95 | 24 | 180 | Cada 5 salas. Dispara ráfagas de 10 balas en abanico. |
+### Gatos
 
-El **escupidor** es el que hace que el juego no sea "quédate quieto y gana":
-tiene una animación de carga antes de disparar, así que se puede leer y
-esquivar, pero solo si te mueves.
+| Tipo | Hechizo (vida) | Vel. | Puntos | Qué hace |
+|---|---|---|---|---|
+| Hechizado | 22 | 1.9 | 10 | Persigue |
+| Veloz | 14 | 3.2 | 16 | Persigue rápido |
+| Tejedor | 26 | 1.4 | 24 | Guarda distancia y lanza ovillos púrpura |
+| Ovillo (gordo) | 80 | 1.0 | 34 | Lento y duro |
+| Pug hechizado | 34 | 1.6 | 28 | Se agacha, tiembla y embiste |
+| Gran Gato Ovillo | 420 (+35 %/mundo) | 0.95 | 180 | Ráfagas de 10 ovillos |
+| Bruja | 900 | flota en ocho | 600 | Ráfagas de 14 + 3 dirigidos; llama refuerzos al 66 % y 33 % |
 
-### 5.2 Salas
+Escala por sala: vida ×(1 + 0.11·sala), daño ×(1 + 0.05·sala). Gatos por sala:
+`min(13, 4 + round(sala·0.75) + salaEnMundo)`.
 
-`plantillaSala(n)`:
+### Regalos de la Abuelita
 
-- **Cada 5 salas:** un jefe más `min(4, 1 + n/5)` escoltas.
-- **El resto:** `min(14, 3 + round(n × 1.25))` gatos, con la mezcla abriéndose
-  por sala — el veloz entra en la 2, el escupidor en la 3, el tanque en la 7.
-
-`escalaSala(n)` sube la vida un 17 % y el daño un 6 % por sala. La vida sube
-más rápido que el daño a propósito: la partida debe alargarse por volumen de
-enemigos, no porque cada gato te mate de dos toques.
-
-No salen todos a la vez: hay como mucho 6 gatos vivos y uno nuevo cada 620 ms.
-
-### 5.3 Matías
-
-| | Valor |
-|---|---|
-| Vida | 100 (la Croqueta sube el máximo) |
-| Velocidad | 158 px/s |
-| Radio | 17 |
-| Cadencia | un hueso cada 430 ms |
-| Daño por hueso | 10 |
-| Invulnerabilidad tras recibir | 0,75 s |
-
-Puntería: estando quieto apunta al gato **más cercano**; en movimiento el
-cañón mira hacia donde corre, para que al frenar dispare hacia delante.
-
-### 5.4 Cartas
-
-Doce cartas, acumulables hasta su `max`. Se ofrecen tres al azar entre las que
-aún tienen hueco.
-
-| Carta | Efecto | Máx. |
-|---|---|---|
-| Hueso extra | +1 hueso hacia el frente | 4 |
-| Huesos laterales | También dispara a los lados | 1 |
-| Hueso trasero | También dispara hacia atrás | 1 |
-| Rebote | Los huesos rebotan en los muros | 3 |
-| Perforante | Atraviesan un gato más | 3 |
-| Ráfaga | Dispara un 16 % más rápido | 5 |
-| Mordisco | +22 % de daño | 5 |
-| Patas rápidas | +11 % de velocidad | 4 |
-| Croqueta | Cura 35 y sube 12 la vida máxima | 9 |
-| Olfato | Los huesos persiguen al gato | 2 |
-| Collar antipulgas | Aguanta un golpe en cada sala | 3 |
-| Sed de hueso | Recupera 4 de vida por gato | 3 |
-
-Las combinaciones son el punto: *Hueso extra ×4 + laterales + trasero* llena la
-pantalla de huesos; *Olfato + Rebote* hace que los huesos no se pierdan nunca;
-*Sed de hueso + Croqueta* aguanta salas largas.
+Doble disparo (×4), A los lados, Cola de ojo, Rebote (×3), Aguja fina (×3),
+Patitas veloces (×5), Mordisco (×5), Zapatitos (×4), Croquetas (×9), Olfato de
+detective (×2), Bufanda mágica (×3), Abrazo (×3). Se aplican a los dos héroes.
 
 ---
 
-## 6. Controles
-
-| Acción | Teclado | Táctil / ratón |
-|---|---|---|
-| Mover | `WASD` o flechas | Arrastrar en cualquier punto del campo |
-| Disparar | — automático al estar quieto — | |
-| Elegir carta | `1`, `2`, `3` | Tocar la carta |
-| Empezar / reintentar | `Espacio` o `Enter` | Botón |
-| Pausa | `P` | — |
-
-El joystick es **flotante**: aparece donde pongas el dedo, no en una posición
-fija. Así se juega igual con la izquierda que con la derecha, y en una pantalla
-de teléfono no hay que mirar dónde está el mando.
-
-En el móvil, el marco ocupa toda la altura disponible (`100svh`), la página no
-hace scroll (`touch-action: none` y `overscroll-behavior: none`), y en la ruta
-de NovaFrame se esconden el botón flotante de WhatsApp y el cursor dibujado:
-los dos caían encima del campo de juego.
-
----
-
-## 7. Verificación
+## 6. Verificación
 
 ```bash
-node scripts/probar-juego.mjs                              # el artifact
-node scripts/probar-juego.mjs http://localhost:3000/juego-matias/
+node scripts/armar-artifact.mjs --local
+node scripts/probar-juego.mjs movil 60
+node scripts/probar-juego.mjs escritorio 30
+node scripts/probar-juego.mjs url http://localhost:3000/juego-matias/   # con npm run dev corriendo
 ```
 
-El script abre un Chromium sin cabeza y **juega**: arranca, mueve y para en
-ciclos, atiende los drafts de cartas, prueba la pausa y mide los fps. Falla si
-no se anota un punto, si no se despeja ni una sala, si no sale el draft, si la
-pausa no funciona, si baja de 30 fps, si hay desborde horizontal en móvil, si
-el campo no llena la pantalla del teléfono, o si hay un error de consola.
+El bot juega (se mueve, se para a disparar, elige regalos, cruza puertas) y
+falla si hay errores de JS, no libera ningún gato, la página se desborda o el
+lienzo no llena la pantalla. Deja capturas en `artifact/capturas/` (ignorado
+por git). Los FPS se informan pero no se exigen: el Chromium sin GPU dibuja
+WebGL por software (5–10 fps); en un teléfono real va a la tasa de la pantalla.
 
-Deja capturas en `artifact/capturas/`. **Míralas.** Es lo único que detecta los
-fallos visuales: el bug de `.pantalla[hidden]` pasaba todas las comprobaciones
-de DOM mientras un velo opaco tapaba la partida.
+Última pasada: móvil 60 s → 128 puntos, 1 regalo, sin errores. Next.js en
+móvil y escritorio → sin errores, sin desborde. Los 5 mundos y las salas de
+jefe se revisaron con capturas.
 
-Dos trampas al escribir estas pruebas, por si tocas el script:
+---
 
-- `locator.count()` **cuenta también lo oculto**. El artifact tiene las cuatro
-  pantallas siempre en el DOM con `[hidden]`, así que preguntar por el número
-  de coincidencias de "CAYÓ" daba la partida por terminada en el primer
-  fotograma. Hay que usar `isVisible()`.
-- `canvas:last-of-type` **no es** "el último canvas de la página": casa con
-  cualquiera que sea el último entre sus hermanos, y devolvía el canvas del
-  fondo de partículas. Usa `[...document.querySelectorAll('canvas')].pop()`.
+## 7. Skills instaladas
 
-Resultados de la última pasada (16-12-2026):
+En `.claude/skills/` (detalle, origen y licencias en su `README.md`). Cada
+archivo se revisó antes de copiarlo.
 
-| | Artifact | Ruta de Next |
-|---|---|---|
-| fps | 50 | 55 |
-| Salas despejadas | 2 | 7 |
-| Errores de consola | 0 | 0 |
-| Móvil 390×780 | sin desborde | sin desborde |
+| Para qué | Skills |
+|---|---|
+| Diseño y UI | frontend-design, game-visuals, game-ui-ux, frontend-ui-engineering, web-design-guidelines |
+| Juego | game-feel, level-design, input-systems, audio-design, roguelike |
+| three.js y rendimiento | threejs-scene-setup, threejs-materials-lighting, performance-optimization |
+| Verificar | webapp-testing, web-game-playtest, verification-before-completion, systematic-debugging |
+| Forma de trabajar | writing-plans, incremental-implementation, test-driven-development |
 
 ---
 
 ## 8. Hoja de ruta
 
 ### Siguiente
-
-- **Sonido.** Es lo que más se nota que falta: ladrido al disparar, maullido
-  al morir, un golpe seco en el hit-stop. Con WebAudio y osciladores, sin
-  archivos.
-- **Más variedad de salas.** Ahora todas son un rectángulo con rocas al azar.
-  Plantillas dibujadas a mano (pasillos, columnas, un corral) cambiarían mucho.
-- **Cartas malditas.** Archero las tiene: mucho poder a cambio de algo. Por
-  ejemplo "+50 % de daño pero −25 de vida máxima".
+- **Mona y Maya reales:** colores y detalles según las perritas de verdad.
+- **Capítulo 2:** nuevos mundos siguiendo el siguiente video del cuento.
+- **Abuelita en escena:** que aparezca en 3D tejiendo junto a la puerta al repartir regalos.
+- **Rendimiento en teléfonos viejos:** bajar sombras y contornos si los FPS caen
+  (cada pieza con contorno son dos dibujos).
 
 ### Más adelante
-
-- Cofre cada 10 salas con dos cartas de golpe
-- Mascotas: un segundo perrito que dispara solo
-- Tabla de récords por sala alcanzada, no solo por puntos
-- Gatos que se parten en dos al morir
-
-### Ideas sueltas
-
-- Un modo "pasear" sin enemigos, solo para ver a Matías
-- Compartir el resultado como imagen
-- Que el fondo cambie de patio a casa a calle según la sala
+- Mejoras permanentes entre partidas (bufandas de la Abuelita).
+- Tabla de récords compartida.
+- Voz narrada del cuento en los paneles de historia.
 
 ---
 
 ## 9. Problemas conocidos del repo (no del juego)
 
-Estos ya existían y se arreglaron o se documentaron al montar el juego:
-
-- **Tailwind v4 codifica entidades HTML** (`&#x27;`, `&amp;`) dentro de los
-  `url()` que genera a partir de clases arbitrarias tipo `bg-[url('https://...')]`
-  encontradas en el JSX. El `css-loader` de webpack lo interpreta como una ruta
-  de módulo y rompe el build con `Can't resolve './&'`. Se arregló con el plugin
-  `postcss-decode-urls.cjs`, y además se pasaron esas clases a estilos inline.
-  **No vuelvas a meter `bg-[url('https://...')]` con URLs externas.**
-- **El build estático completo falla** en `/admin/orders` y `/deployment-hub`
-  porque Firebase necesita credenciales que no están en el entorno de build.
-  `npx next build` compila bien (`✓ Compiled successfully`) y revienta después,
-  al exportar esas dos páginas. Es ajeno al juego; `npm run dev` funciona.
-- **Si un `next build` falla a medias**, deja `.next/` sin
-  `prerender-manifest.json` y el siguiente `next dev` responde 500 en todas las
-  rutas. Se arregla con `rm -rf .next`.
-- **`node_modules/next/dist/docs/`** no existe en esta versión de Next.js, aunque
-  `AGENTS.md` dice que se lea antes de escribir código. No hay guía empaquetada.
+- **El export estático falla** en `/admin/orders` y `/deployment-hub` porque
+  Firebase necesita credenciales que no están en el entorno. `npx next build`
+  compila (`✓ Compiled successfully`) y revienta después al exportar esas
+  páginas. Es previo al juego; `npm run dev` funciona.
+- **Si un `next build` falla a medias**, el siguiente `next dev` puede responder
+  500 en todas las rutas. Se arregla con `rm -rf .next`.
+- **Tailwind v4 codifica entidades HTML** dentro de `url()` generados por clases
+  `bg-[url('https://...')]`; se arregló con `postcss-decode-urls.cjs`. No vuelvas
+  a usar esas clases con URLs externas.
+- **`node_modules/next/dist/docs/`** no existe en esta versión, aunque `AGENTS.md`
+  lo pida.
 - **`npm install` a secas falla** compilando el paquete nativo `canvas`. Usa
   `npm install --ignore-scripts`.
-- **El círculo negro con una "N"** abajo a la izquierda en las capturas es el
-  indicador de desarrollo de Next.js, no un elemento del juego. En producción
-  no sale.
+- **`three` está aliasado** en `next.config.mjs` a `src/three-compat.js` (añade
+  constantes que quitó three r152). `import * as THREE from 'three'` funciona igual.
+- **El círculo negro con una "N"** en las capturas de `next dev` es el indicador
+  de desarrollo de Next.js, no parte del juego.

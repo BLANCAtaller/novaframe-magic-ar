@@ -1,0 +1,1089 @@
+/**
+ * Motor de "Villa Pug: El Hechizo del Estambre Púrpura".
+ *
+ * Simulación pura en unidades de mundo (ver ARENA en datos.js). No dibuja
+ * nada: cada cuadro le pasa el estado a la escena 3D y los eventos al sonido.
+ *
+ * Mecánica tipo Archero, para uno o dos jugadores en el mismo teléfono:
+ *  - Te mueves con el dedo; al pararte, tu héroe dispara solo.
+ *  - Los gatos no mueren: se LIBERAN del hechizo, recuperan su color y se van.
+ *  - Al despejar una sala la Abuelita teje tres regalos; se elige uno.
+ *  - Se abre la puerta de arriba y se camina hacia la siguiente sala.
+ *  - Juntos y quietos, Matías y Gio activan la Runa de las Patas.
+ *
+ * Ver docs/JUEGO_MATIAS.md.
+ */
+
+import {
+  TAU, rnd, clamp, corto, elegir, muelle, resolverMuelle,
+  ARENA, PUERTA, HEROES, AYUDANTES, TIPOS, PELAJES, MUNDOS, CARTAS,
+  INVUL, ZONA_MUERTA, RUNA_CARGA, RUNA_LIBERADOS, RUNA_DISTANCIA, REVIVIR,
+  plantillaSala, escoltaJefe, escalaSala, mejorasVacias, repartirCartas,
+  leerRecord, guardarRecord, guardarProgreso, semilla, SALAS_TOTALES,
+} from './datos.js';
+import { crearEscena } from './escena.js';
+import { crearSonido } from './sonido.js';
+
+/** Pausa tras despejar una sala antes de que la Abuelita traiga regalos. */
+const PAUSA_SALA = 1.2;
+/** Cuánto tarda un gato en salir del portal de estambre. */
+const APARICION = 0.7;
+/** Anticipación del disparo, en segundos. */
+const ANTICIPO = 0.12;
+
+let contadorId = 1;
+const nuevoId = () => contadorId++;
+
+/**
+ * @param {HTMLCanvasElement} lienzo  En position:absolute dentro de `contenedor`.
+ * @param {{ onEstado?: (e: object) => void, contenedor?: HTMLElement }} op
+ */
+export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
+  const caja = contenedor || lienzo.parentElement || lienzo;
+  const escena = crearEscena(lienzo, caja);
+  const sonido = crearSonido();
+
+  let E = null;
+  /** inicio | historia | jugando | pausa | carta | fin | victoria */
+  let fase = 'inicio';
+  let modo = 1;
+  let record = leerRecord();
+  let rafId = 0;
+  let vivo = true;
+  let hudSucio = true;
+  let relojHud = 0;
+
+  // ── Entrada ───────────────────────────────────────────────────────────────
+
+  /** Un joystick flotante por jugador. En modo 2, cada uno su mitad de pantalla. */
+  const sticks = [crearStick(), crearStick()];
+  const teclas = new Set();
+  let radioStick = 56;
+
+  function crearStick() {
+    return { activo: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0, mag: 0 };
+  }
+
+  function medir() {
+    const r = caja.getBoundingClientRect();
+    radioStick = clamp(Math.min(r.width, r.height) * 0.11, 40, 74);
+    escena.medir();
+  }
+  const observador = new ResizeObserver(medir);
+  observador.observe(caja);
+
+  function puntoLocal(ev) {
+    const r = caja.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width };
+  }
+
+  function alPulsar(ev) {
+    if (fase !== 'jugando') return;
+    const p = puntoLocal(ev);
+    // Solo: cualquier toque mueve a Matías. Dos jugadores: mitad izquierda
+    // para Matías, mitad derecha para Gio.
+    const i = modo === 2 && p.x > p.w / 2 ? 1 : 0;
+    const s = sticks[i];
+    if (s.id !== null) return;
+    Object.assign(s, { activo: true, id: ev.pointerId, ox: p.x, oy: p.y, dx: 0, dy: 0, mag: 0 });
+    sonido.despertar();
+  }
+
+  function alMover(ev) {
+    for (const s of sticks) {
+      if (!s.activo || s.id !== ev.pointerId) continue;
+      const p = puntoLocal(ev);
+      const dx = p.x - s.ox, dy = p.y - s.oy;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.001) { s.dx = 0; s.dy = 0; s.mag = 0; return; }
+      // Si el dedo se va muy lejos, el centro lo persigue: no hay que volver
+      // al punto de partida para cambiar de dirección.
+      if (d > radioStick * 1.4) {
+        s.ox = p.x - (dx / d) * radioStick * 1.4;
+        s.oy = p.y - (dy / d) * radioStick * 1.4;
+      }
+      s.mag = Math.min(1, d / radioStick);
+      s.dx = dx / d;
+      s.dy = dy / d;
+    }
+  }
+
+  function alSoltar(ev) {
+    for (const s of sticks) {
+      if (ev && s.id !== ev.pointerId) continue;
+      Object.assign(s, crearStick());
+    }
+  }
+
+  const TECLAS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+  function alTecla(ev) {
+    const k = ev.key.toLowerCase();
+    if (!TECLAS.has(k)) return;
+    ev.preventDefault();
+    teclas.add(k);
+  }
+  const alSoltarTecla = (ev) => teclas.delete(ev.key.toLowerCase());
+  function alPerderFoco() { teclas.clear(); alSoltar(null); }
+
+  // Sin setPointerCapture: se tragaba el `click` de los botones del HUD.
+  lienzo.addEventListener('pointerdown', alPulsar);
+  lienzo.addEventListener('pointermove', alMover);
+  lienzo.addEventListener('pointerup', alSoltar);
+  lienzo.addEventListener('pointercancel', alSoltar);
+  lienzo.addEventListener('pointerleave', alSoltar);
+  const sinScroll = (ev) => ev.preventDefault();
+  lienzo.addEventListener('touchmove', sinScroll, { passive: false });
+  window.addEventListener('keydown', alTecla, { passive: false });
+  window.addEventListener('keyup', alSoltarTecla);
+  window.addEventListener('blur', alPerderFoco);
+
+  /** Dirección pedida para el jugador i (0 = Matías, 1 = Gio). */
+  function direccion(i) {
+    let x = 0, z = 0;
+    // Solo: WASD y flechas mueven a Matías. Dos jugadores: WASD Matías, flechas Gio.
+    const usaWasd = i === 0;
+    const usaFlechas = modo === 1 ? i === 0 : i === 1;
+    if ((usaWasd && teclas.has('w')) || (usaFlechas && teclas.has('arrowup'))) z -= 1;
+    if ((usaWasd && teclas.has('s')) || (usaFlechas && teclas.has('arrowdown'))) z += 1;
+    if ((usaWasd && teclas.has('a')) || (usaFlechas && teclas.has('arrowleft'))) x -= 1;
+    if ((usaWasd && teclas.has('d')) || (usaFlechas && teclas.has('arrowright'))) x += 1;
+    if (x || z) { const d = Math.hypot(x, z); return { x: x / d, z: z / d, mag: 1 }; }
+    const s = sticks[i];
+    if (s.activo && s.mag > ZONA_MUERTA) return { x: s.dx, z: s.dy, mag: s.mag };
+    return { x: 0, z: 0, mag: 0 };
+  }
+
+  // ── Notificación al HUD ───────────────────────────────────────────────────
+
+  function estadoHud() {
+    const M = E ? MUNDOS[E.mundo] : MUNDOS[0];
+    const jefe = E && E.enemigos.find((g) => TIPOS[g.tipo].jefe && !g.aparece);
+    return {
+      fase, modo, record,
+      puntos: E ? E.puntos : 0,
+      mundo: E ? E.mundo : 0,
+      nombreMundo: M.nombre,
+      sala: E ? E.salaEnMundo : 1,
+      salasMundo: M.salas + 1,
+      salaGlobal: E ? E.salaGlobal : 0,
+      salasTotales: SALAS_TOTALES,
+      esJefe: E ? E.esJefe : false,
+      quedan: E ? E.enemigos.length + E.cola.length : 0,
+      heroes: E
+        ? E.heroes.map((h) => ({
+            clave: h.clave, nombre: HEROES[h.clave].nombre, ia: h.ia,
+            vida: Math.max(0, Math.round(h.vida)), vidaMax: h.vidaMax,
+            caido: h.caido, revivir: h.revivir / REVIVIR, escudo: h.escudo,
+          }))
+        : [],
+      ayudantes: E ? E.ayudantes.map((a) => a.clave) : [],
+      runa: E
+        ? { progreso: Math.min(1, E.runa.liberados / RUNA_LIBERADOS), lista: E.runa.liberados >= RUNA_LIBERADOS, carga: E.runa.carga / RUNA_CARGA }
+        : { progreso: 0, lista: false, carga: 0 },
+      jefe: jefe ? { nombre: TIPOS[jefe.tipo].nombre, hp: Math.max(0, jefe.hp), hpMax: jefe.hpMax } : null,
+      puerta: E ? E.estadoSala === 'puerta' : false,
+      mejoras: E ? { ...E.mejoras } : mejorasVacias(),
+      cartas: E ? [...E.cartas] : [],
+      historia: E ? E.historia : null,
+      liberados: E ? E.liberadosTotal : 0,
+    };
+  }
+
+  function notificar() { onEstado?.(estadoHud()); hudSucio = false; relojHud = 0; }
+  const ensuciar = () => { hudSucio = true; };
+
+  // ── Partida ───────────────────────────────────────────────────────────────
+
+  function crearHeroe(clave, x, z, ia) {
+    const H = HEROES[clave];
+    return {
+      id: nuevoId(), clave, ia,
+      x, z, angulo: -Math.PI / 2, velAngulo: 0,
+      vida: H.vida, vidaMax: H.vida,
+      moviendo: false, andar: 0, invul: 0, escudo: 0,
+      desde: 0, carga: 0, retroceso: 0, golpe: 0,
+      caido: false, revivir: 0,
+      rig: {
+        cuerpo: muelle(-Math.PI / 2), estira: muelle(0), agacho: muelle(0),
+        orejaI: muelle(0), orejaD: muelle(0), cola: muelle(0), salto: muelle(0),
+      },
+    };
+  }
+
+  function nuevaPartida() {
+    E = {
+      heroes: [crearHeroe('matias', -0.9, ARENA.z - 2.2, false), crearHeroe('gio', 0.9, ARENA.z - 2.2, modo === 1)],
+      ayudantes: [],
+      enemigos: [], disparos: [], balas: [], libres: [], obstaculos: [],
+      eventos: [],
+      cola: [], desdeSpawn: 0,
+      mejoras: mejorasVacias(), cartas: [],
+      puntos: 0, liberadosTotal: 0,
+      mundo: 0, salaEnMundo: 0, salaGlobal: 0, esJefe: false,
+      estadoSala: 'luchando', relojSala: 0,
+      runa: { liberados: 0, carga: 0, onda: 0 },
+      cautiva: null,
+      historia: null,
+      sacudida: 0, congelado: 0, reloj: 0, transicion: 0,
+      semilla: 1,
+    };
+  }
+
+  function empezar(modoElegido = modo) {
+    modo = modoElegido === 2 ? 2 : 1;
+    sonido.despertar();
+    nuevaPartida();
+    prepararSala();
+    mostrarHistoria('intro');
+    sonido.musica(0);
+  }
+
+  function mostrarHistoria(tipo) {
+    const M = MUNDOS[E.mundo];
+    E.historia = {
+      tipo,
+      mundo: E.mundo,
+      titulo: tipo === 'intro' ? `Mundo ${E.mundo + 1} · ${M.nombre}` : M.nombre,
+      parrafos: tipo === 'intro' ? M.historia : [M.cierre],
+      video: M.video,
+    };
+    fase = 'historia';
+    alSoltar(null);
+    notificar();
+  }
+
+  /** Cierra el panel de historia y sigue con lo que tocaba. */
+  function continuar() {
+    if (fase !== 'historia' || !E) return;
+    const tipo = E.historia?.tipo;
+    E.historia = null;
+    if (tipo === 'intro') {
+      fase = 'jugando';
+      guardarProgreso(E.mundo);
+      E.eventos.push({ tipo: 'aviso', texto: MUNDOS[E.mundo].nombre });
+    } else if (E.mundo === MUNDOS.length - 1) {
+      // El cierre del último mundo es el final del capítulo.
+      ganar();
+      return;
+    } else {
+      ofrecerCartas();
+      return;
+    }
+    notificar();
+  }
+
+  function alternarPausa() {
+    if (fase === 'jugando') fase = 'pausa';
+    else if (fase === 'pausa') fase = 'jugando';
+    else return;
+    alSoltar(null);
+    notificar();
+  }
+
+  function terminar() {
+    fase = 'fin';
+    if (E.puntos > record) { record = E.puntos; guardarRecord(record); }
+    sonido.evento({ tipo: 'derrota' });
+    notificar();
+  }
+
+  function ganar() {
+    fase = 'victoria';
+    if (E.puntos > record) { record = E.puntos; guardarRecord(record); }
+    guardarProgreso(MUNDOS.length);
+    sonido.evento({ tipo: 'victoria' });
+    notificar();
+  }
+
+  // ── Salas ─────────────────────────────────────────────────────────────────
+
+  /** Monta la sala actual: obstáculos, gatos en cola, posición de los héroes. */
+  function prepararSala() {
+    const M = MUNDOS[E.mundo];
+    E.salaEnMundo++;
+    E.salaGlobal++;
+    E.esJefe = E.salaEnMundo > M.salas;
+    E.estadoSala = 'luchando';
+    E.relojSala = 0;
+    E.cartas = [];
+    E.enemigos.length = 0;
+    E.disparos.length = 0;
+    E.balas.length = 0;
+    E.libres.length = 0;
+    E.runa.carga = 0;
+    E.semilla = E.mundo * 97 + E.salaEnMundo * 13 + 7;
+
+    for (const h of E.heroes) {
+      h.escudo = E.mejoras.bufanda;
+      h.z = ARENA.z - 2;
+      h.x = h.clave === 'matias' ? -0.9 : 0.9;
+      h.angulo = -Math.PI / 2;
+      if (h.caido) { h.caido = false; h.vida = h.vidaMax * 0.4; }
+    }
+    E.ayudantes.forEach((a, i) => { a.x = (i ? 1.8 : -1.8); a.z = ARENA.z - 1.4; });
+
+    generarObstaculos();
+
+    if (E.esJefe) {
+      E.cola = [M.jefe, ...escoltaJefe(E.mundo)];
+      E.cautiva = M.cautiva ? { clave: M.cautiva, x: 0, z: -ARENA.z + 1.6, libre: false, salto: 0 } : null;
+    } else {
+      E.cola = plantillaSala(E.mundo, E.salaEnMundo, E.salaGlobal);
+      E.cautiva = null;
+    }
+    E.desdeSpawn = 0.6;
+    escena.montarSala(E);
+    ensuciar();
+  }
+
+  /** Obstáculos según el mundo. Con semilla: la misma sala sale igual siempre. */
+  function generarObstaculos() {
+    E.obstaculos = [];
+    const azar = semilla(E.semilla);
+    const clave = MUNDOS[E.mundo].clave;
+    const tipoObs = { plaza: 'barril', bosque: 'tocon', raices: 'raiz', cristal: 'cristal', guarida: 'ovillo' }[clave];
+    const cuantos = E.esJefe ? 2 : 2 + Math.floor(azar() * 3);
+    let intentos = 0;
+    while (E.obstaculos.length < cuantos && intentos++ < 200) {
+      const r = 0.45 + azar() * 0.4;
+      const x = (azar() * 2 - 1) * (ARENA.x - r - 0.8);
+      const z = (azar() * 2 - 1) * (ARENA.z - r - 2.2);
+      // Deja libre la entrada de abajo, la puerta de arriba y el centro del jefe.
+      if (z > ARENA.z - 4 || z < -ARENA.z + 2.5) continue;
+      if (E.esJefe && Math.hypot(x, z + 3) < 3) continue;
+      if (E.obstaculos.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + 1.4)) continue;
+      E.obstaculos.push({ id: nuevoId(), x, z, r, tipo: tipoObs, giro: azar() * TAU });
+    }
+  }
+
+  function soltarGato(tipo) {
+    const T = TIPOS[tipo];
+    let x, z, intentos = 0;
+    do {
+      x = rnd(-ARENA.x + 1, ARENA.x - 1);
+      z = T.jefe ? -3.5 : rnd(-ARENA.z + 1.2, 1.5);
+      intentos++;
+    } while (
+      intentos < 40 &&
+      (E.heroes.some((h) => Math.hypot(h.x - x, h.z - z) < 4) ||
+        E.obstaculos.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + T.r + 0.3))
+    );
+    if (T.jefe) x = 0;
+
+    const esc = escalaSala(E.salaGlobal);
+    const hp = Math.round(T.hp * (T.jefe ? 1 + E.mundo * 0.35 : esc.vida));
+    E.enemigos.push({
+      id: nuevoId(), tipo, x, z, r: T.r,
+      vel: T.vel, hp, hpMax: hp, dano: T.dano * esc.dano,
+      angulo: Math.PI / 2, paso: Math.random() * 10, golpe: 0,
+      recarga: (T.recarga || 0) * rnd(0.5, 1), cargando: 0,
+      aparece: APARICION,
+      embiste: T.embiste ? { reloj: rnd(1, T.embiste.cada), fase: 'anda', t: 0, dx: 0, dz: 0 } : null,
+      pelaje: elegir(PELAJES),
+      aplaste: muelle(0), giro: muelle(0),
+      llamo: 0,
+    });
+    E.eventos.push({ tipo: 'aparece', x, z, jefe: !!T.jefe });
+    if (T.jefe) E.eventos.push({ tipo: 'jefe', nombre: T.nombre });
+  }
+
+  function ofrecerCartas() {
+    const cartas = repartirCartas(E.mejoras);
+    if (!cartas.length) { abrirPuerta(); return; }
+    E.cartas = cartas;
+    E.estadoSala = 'eligiendo';
+    fase = 'carta';
+    alSoltar(null);
+    sonido.evento({ tipo: 'regalo' });
+    notificar();
+  }
+
+  function elegirCarta(i) {
+    if (fase !== 'carta' || !E) return;
+    const clave = E.cartas[i];
+    if (!clave) return;
+    E.mejoras[clave] = Math.min(CARTAS[clave].max, E.mejoras[clave] + 1);
+    if (clave === 'croqueta') {
+      for (const h of E.heroes) { h.vidaMax += 12; curar(h, 35); }
+    }
+    if (clave === 'bufanda') for (const h of E.heroes) h.escudo = E.mejoras.bufanda;
+    E.cartas = [];
+    fase = 'jugando';
+    sonido.evento({ tipo: 'carta' });
+    abrirPuerta();
+    notificar();
+  }
+
+  function abrirPuerta() {
+    E.estadoSala = 'puerta';
+    fase = 'jugando';
+    E.eventos.push({ tipo: 'puerta' });
+    ensuciar();
+  }
+
+  /** Alguien cruzó la puerta: siguiente sala, o siguiente mundo. */
+  function cruzarPuerta() {
+    const M = MUNDOS[E.mundo];
+    if (E.salaEnMundo > M.salas) {
+      E.mundo++;
+      E.salaEnMundo = 0;
+      E.transicion = 1;
+      prepararSala();
+      sonido.musica(E.mundo);
+      mostrarHistoria('intro');
+      return;
+    }
+    E.transicion = 1;
+    prepararSala();
+    E.eventos.push({ tipo: 'aviso', texto: E.esJefe ? '¡CUIDADO!' : `Sala ${E.salaEnMundo}` });
+    notificar();
+  }
+
+  // ── Disparo ───────────────────────────────────────────────────────────────
+
+  function cadencia(h) {
+    return HEROES[h.clave].cadencia * Math.pow(0.84, E.mejoras.rafaga);
+  }
+
+  function disparar(h) {
+    const H = HEROES[h.clave];
+    const m = E.mejoras;
+    const dano = H.dano * (1 + m.mordida * 0.22);
+    const n = 1 + m.multi;
+    const angulos = [];
+    for (let i = 0; i < n; i++) angulos.push(h.angulo + (i - (n - 1) / 2) * 0.16);
+    if (m.lateral) angulos.push(h.angulo + Math.PI / 2, h.angulo - Math.PI / 2);
+    if (m.trasero) angulos.push(h.angulo + Math.PI);
+    for (const a of angulos) {
+      E.disparos.push({
+        id: nuevoId(), tipo: H.proyectil,
+        x: h.x + Math.cos(a) * 0.55, z: h.z + Math.sin(a) * 0.55,
+        vx: Math.cos(a) * H.velProyectil, vz: Math.sin(a) * H.velProyectil,
+        dano, perfora: m.perfora, rebotes: m.rebote, tocados: [], vida: 2.2, giro: 0,
+      });
+    }
+    const R = h.rig;
+    h.retroceso = 1;
+    R.estira.vel += 16;
+    R.agacho.vel -= 12;
+    R.orejaI.vel += 7;
+    R.orejaD.vel += 7;
+    E.eventos.push({ tipo: 'disparo', heroe: h.clave, x: h.x, z: h.z, a: h.angulo });
+  }
+
+  // ── Colisiones de apoyo ───────────────────────────────────────────────────
+
+  /** Empuja un círculo fuera de los obstáculos y lo deja dentro de la arena. */
+  function despejar(o, r, puedeSalir = false) {
+    for (const ob of E.obstaculos) {
+      const dx = o.x - ob.x, dz = o.z - ob.z;
+      const d = Math.hypot(dx, dz);
+      const min = r + ob.r;
+      if (d < min && d > 0.0001) { o.x = ob.x + (dx / d) * min; o.z = ob.z + (dz / d) * min; }
+    }
+    o.x = clamp(o.x, -ARENA.x + r, ARENA.x - r);
+    // La puerta abierta deja pasar por arriba, solo por el hueco.
+    const porPuerta = puedeSalir && Math.abs(o.x) < PUERTA.ancho / 2 - r * 0.5;
+    o.z = clamp(o.z, porPuerta ? -ARENA.z - 1.5 : -ARENA.z + r, ARENA.z - r);
+  }
+
+  const chocaObstaculo = (x, z, r) => E.obstaculos.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
+
+  const vivos = () => E.heroes.filter((h) => !h.caido);
+
+  function heroeMasCercano(x, z) {
+    let mejor = null, dm = Infinity;
+    for (const h of E.heroes) {
+      if (h.caido) continue;
+      const d = Math.hypot(h.x - x, h.z - z);
+      if (d < dm) { dm = d; mejor = h; }
+    }
+    return mejor;
+  }
+
+  function enemigoMasCercano(x, z, excluir) {
+    let mejor = null, dm = Infinity;
+    for (const g of E.enemigos) {
+      if (g.aparece > 0 || (excluir && excluir.includes(g))) continue;
+      const d = Math.hypot(g.x - x, g.z - z);
+      if (d < dm) { dm = d; mejor = g; }
+    }
+    return mejor;
+  }
+
+  // ── IA de Gio cuando se juega solo ────────────────────────────────────────
+
+  function direccionIA(h) {
+    const otro = E.heroes.find((o) => o !== h);
+    let tx = h.x, tz = h.z;
+
+    if (E.estadoSala === 'puerta') {
+      tx = 0; tz = -ARENA.z - 1;
+    } else if (otro.caido) {
+      tx = otro.x + 0.6; tz = otro.z;               // ir a levantarlo
+    } else if (E.runa.liberados >= RUNA_LIBERADOS && E.enemigos.length) {
+      tx = otro.x + 0.9; tz = otro.z + 0.2;         // ir a juntar patas
+    } else {
+      // Se queda a un costado de Matías, un poco atrás.
+      tx = otro.x + (otro.x > 0 ? -1.6 : 1.6);
+      tz = otro.z + 0.8;
+    }
+
+    // Esquiva: si un gato o una bola se le echa encima, se aparta.
+    let ex = 0, ez = 0;
+    for (const g of E.enemigos) {
+      const d = Math.hypot(g.x - h.x, g.z - h.z);
+      if (d < 1.6 + g.r) { ex += (h.x - g.x) / (d || 1); ez += (h.z - g.z) / (d || 1); }
+    }
+    for (const b of E.balas) {
+      const d = Math.hypot(b.x - h.x, b.z - h.z);
+      if (d < 1.4) { ex += (h.x - b.x) / (d || 1) * 1.4; ez += (h.z - b.z) / (d || 1) * 1.4; }
+    }
+    let dx = tx - h.x + ex * 2.2, dz = tz - h.z + ez * 2.2;
+    const d = Math.hypot(dx, dz);
+    // Margen amplio para que se quede quieta y dispare.
+    if (d < 0.45 && !ex && !ez) return { x: 0, z: 0, mag: 0 };
+    return { x: dx / d, z: dz / d, mag: clamp(d / 1.2, 0.35, 1) };
+  }
+
+  // ── Héroes ────────────────────────────────────────────────────────────────
+
+  function avanzarHeroe(h, i, dt, t) {
+    const H = HEROES[h.clave];
+    const m = E.mejoras;
+    const R = h.rig;
+    h.retroceso = Math.max(0, h.retroceso - dt * 7);
+    h.invul = Math.max(0, h.invul - dt);
+    h.golpe = Math.max(0, h.golpe - dt * 4);
+
+    if (h.caido) {
+      // Un compañero cerca lo levanta poco a poco.
+      const ayuda = E.heroes.find((o) => o !== h && !o.caido && Math.hypot(o.x - h.x, o.z - h.z) < 1.3);
+      if (ayuda) {
+        h.revivir += dt;
+        if (h.revivir >= REVIVIR) {
+          h.caido = false; h.revivir = 0; h.vida = h.vidaMax * 0.45; h.invul = 1.5;
+          E.eventos.push({ tipo: 'revive', x: h.x, z: h.z, heroe: h.clave });
+          ensuciar();
+        }
+      } else {
+        h.revivir = Math.max(0, h.revivir - dt * 0.5);
+      }
+      R.estira.obj = -0.3;
+      resolverMuelle(R.estira, dt, 120, 12);
+      return;
+    }
+
+    const dir = h.ia ? direccionIA(h) : direccion(i);
+    h.moviendo = dir.mag > ZONA_MUERTA;
+    if (h.moviendo) {
+      const vel = H.vel * (1 + m.patas * 0.11) * Math.min(1, dir.mag / 0.9);
+      h.x += dir.x * vel * dt;
+      h.z += dir.z * vel * dt;
+      h.andar += dt * (h.clave === 'gio' ? 13 : 11);
+    }
+    despejar(h, H.radio, E.estadoSala === 'puerta');
+
+    // Puntería: quieto apunta al gato más cercano; corriendo mira a donde va.
+    const objetivo = enemigoMasCercano(h.x, h.z);
+    let deseado = h.angulo;
+    if (h.moviendo) deseado = Math.atan2(dir.z, dir.x);
+    else if (objetivo) deseado = Math.atan2(objetivo.z - h.z, objetivo.x - h.x);
+    const giro = corto(deseado - h.angulo) * Math.min(1, dt * 15);
+    h.angulo += giro;
+    h.velAngulo += ((dt > 0 ? giro / dt : 0) - h.velAngulo) * Math.min(1, dt * 12);
+
+    // Disparo: SOLO quieto. Es la regla que define el juego.
+    h.desde += dt;
+    const c = cadencia(h);
+    const puede = !h.moviendo && objetivo && E.estadoSala === 'luchando';
+    h.carga = puede ? clamp((h.desde - (c - ANTICIPO)) / ANTICIPO, 0, 1) : 0;
+    if (puede && h.desde >= c) { h.desde = 0; disparar(h); }
+
+    // Rig.
+    R.cuerpo.v = h.angulo - corto(h.angulo - R.cuerpo.v);
+    R.cuerpo.obj = h.angulo;
+    resolverMuelle(R.cuerpo, dt, 90, 14);
+    const inercia = clamp(-h.velAngulo * 0.05, -1, 1);
+    R.orejaI.obj = inercia + (h.moviendo ? Math.sin(h.andar) * 0.25 : 0);
+    R.orejaD.obj = -inercia - (h.moviendo ? Math.sin(h.andar) * 0.25 : 0);
+    resolverMuelle(R.orejaI, dt, 150, 7.5);
+    resolverMuelle(R.orejaD, dt, 150, 7.5);
+    R.agacho.obj = h.carga * 0.9;
+    resolverMuelle(R.agacho, dt, 420, 24);
+    R.estira.obj = 0;
+    resolverMuelle(R.estira, dt, 260, 16);
+    R.cola.obj = Math.sin(t * (h.moviendo ? 12 : 5)) * (h.moviendo ? 1 : 0.5);
+    resolverMuelle(R.cola, dt, 300, 12);
+    R.salto.obj = 0;
+    resolverMuelle(R.salto, dt, 160, 10);
+
+    // Cruzar la puerta.
+    if (E.estadoSala === 'puerta' && h.z < -ARENA.z - 0.6) cruzarPuerta();
+  }
+
+  // ── Ayudantes (Mona y Maya) ───────────────────────────────────────────────
+
+  function avanzarAyudantes(dt, t) {
+    const lider = vivos()[0];
+    E.ayudantes.forEach((a, i) => {
+      const A = AYUDANTES[a.clave];
+      if (lider) {
+        // Siguen al grupo a una distancia corta, cada una a un lado.
+        const tx = lider.x + (i ? 1.3 : -1.3);
+        const tz = lider.z + 1.1;
+        const dx = tx - a.x, dz = tz - a.z;
+        const d = Math.hypot(dx, dz);
+        a.moviendo = d > 0.35;
+        if (a.moviendo) {
+          const v = Math.min(5.2, d * 3);
+          a.x += (dx / d) * v * dt; a.z += (dz / d) * v * dt;
+          a.andar += dt * 14;
+          a.angulo += corto(Math.atan2(dz, dx) - a.angulo) * Math.min(1, dt * 10);
+        }
+      }
+      despejar(a, 0.3, E.estadoSala === 'puerta');
+      a.desde += dt;
+      const obj = enemigoMasCercano(a.x, a.z);
+      if (!a.moviendo && obj) {
+        a.angulo += corto(Math.atan2(obj.z - a.z, obj.x - a.x) - a.angulo) * Math.min(1, dt * 12);
+        if (a.desde >= A.cadencia && E.estadoSala === 'luchando') {
+          a.desde = 0;
+          const ang = Math.atan2(obj.z - a.z, obj.x - a.x);
+          E.disparos.push({
+            id: nuevoId(), tipo: 'corazon', x: a.x, z: a.z,
+            vx: Math.cos(ang) * 9, vz: Math.sin(ang) * 9,
+            dano: A.dano * (1 + E.mejoras.mordida * 0.22), perfora: 0, rebotes: 0, tocados: [], vida: 1.8, giro: 0,
+          });
+          a.salto.vel += 6;
+        }
+      }
+      a.salto.obj = 0;
+      resolverMuelle(a.salto, dt, 180, 10);
+    });
+  }
+
+  // ── Runa de las Patas ─────────────────────────────────────────────────────
+
+  function avanzarRuna(dt) {
+    const R = E.runa;
+    R.onda = Math.max(0, R.onda - dt);
+    const lista = R.liberados >= RUNA_LIBERADOS;
+    const [a, b] = E.heroes;
+    const juntos =
+      lista && !a.caido && !b.caido && !a.moviendo && !b.moviendo &&
+      Math.hypot(a.x - b.x, a.z - b.z) < RUNA_DISTANCIA && E.enemigos.length > 0;
+    const antes = R.carga;
+    R.carga = juntos ? R.carga + dt : Math.max(0, R.carga - dt * 2);
+    if (Math.floor(antes * 5) !== Math.floor(R.carga * 5)) ensuciar();
+    if (R.carga >= RUNA_CARGA) {
+      R.carga = 0;
+      R.liberados = 0;
+      R.onda = 1.2;
+      const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2;
+      E.eventos.push({ tipo: 'runa', x: cx, z: cz });
+      E.sacudida = 1;
+      congelar(0.25);
+      for (let j = E.enemigos.length - 1; j >= 0; j--) {
+        const g = E.enemigos[j];
+        if (TIPOS[g.tipo].jefe) {
+          g.hp -= g.hpMax * (g.tipo === 'bruja' ? 0.34 : 0.3);
+          g.golpe = 1;
+          if (g.hp <= 0) { E.enemigos.splice(j, 1); liberar(g, 0); }
+        } else {
+          E.enemigos.splice(j, 1);
+          liberar(g, Math.atan2(g.z - cz, g.x - cx), true);
+        }
+      }
+      E.balas.length = 0;
+      ensuciar();
+    }
+  }
+
+  // ── Simulación ────────────────────────────────────────────────────────────
+
+  function congelar(s) { E.congelado = Math.max(E.congelado, s); }
+  function curar(h, n) { if (!h.caido) h.vida = Math.min(h.vidaMax, h.vida + n); }
+
+  /** @returns {boolean} si el golpe llegó a contar. */
+  function herir(h, dano) {
+    if (h.caido || h.invul > 0) return false;
+    h.invul = INVUL;
+    if (h.escudo > 0) {
+      h.escudo--;
+      E.eventos.push({ tipo: 'escudo', x: h.x, z: h.z });
+      congelar(0.06);
+      ensuciar();
+      return true;
+    }
+    h.vida -= dano;
+    h.golpe = 1;
+    E.sacudida = Math.max(E.sacudida, 0.7);
+    h.rig.estira.vel -= 22;
+    h.rig.orejaI.vel -= 12;
+    h.rig.orejaD.vel += 12;
+    congelar(0.09);
+    E.eventos.push({ tipo: 'herido', x: h.x, z: h.z, heroe: h.clave });
+    if (h.vida <= 0) {
+      h.vida = 0;
+      h.caido = true;
+      h.revivir = 0;
+      E.eventos.push({ tipo: 'caido', x: h.x, z: h.z, heroe: h.clave });
+    }
+    ensuciar();
+    return true;
+  }
+
+  /** El gato queda libre: suelta el estambre, recupera su color y se va. */
+  function liberar(g, dir, porRuna = false) {
+    const T = TIPOS[g.tipo];
+    E.puntos += T.puntos;
+    E.liberadosTotal++;
+    if (!porRuna) E.runa.liberados++;
+    if (E.mejoras.abrazo) for (const h of E.heroes) curar(h, 3 * E.mejoras.abrazo);
+    congelar(T.jefe ? 0.3 : 0.05);
+    if (T.jefe) E.sacudida = 1;
+
+    if (g.tipo !== 'bruja') {
+      // Huye hacia el borde más cercano dando saltitos de alegría.
+      const huye = Math.abs(g.x) > Math.abs(g.z) * 0.6 ? { x: Math.sign(g.x || 1), z: 0 } : { x: 0, z: Math.sign(g.z || 1) };
+      E.libres.push({
+        id: nuevoId(), tipo: g.tipo, x: g.x, z: g.z, r: g.r, pelaje: g.pelaje,
+        vx: huye.x * 3.2 + Math.cos(dir) * 1.5, vz: huye.z * 3.2 + Math.sin(dir) * 1.5,
+        vida: 3.2, salto: 0, angulo: Math.atan2(huye.z, huye.x), paso: g.paso,
+      });
+    }
+    E.eventos.push({ tipo: 'liberado', x: g.x, z: g.z, jefe: !!T.jefe, gatoTipo: g.tipo });
+    ensuciar();
+  }
+
+  function rafaga(g, T, n) {
+    const base = Math.random() * TAU;
+    for (let i = 0; i < n; i++) escupir(g, T, base + (i / n) * TAU);
+    E.sacudida = Math.max(E.sacudida, 0.35);
+  }
+
+  function escupir(g, T, a) {
+    E.balas.push({
+      id: nuevoId(),
+      x: g.x + Math.cos(a) * g.r, z: g.z + Math.sin(a) * g.r,
+      vx: Math.cos(a) * T.velBala, vz: Math.sin(a) * T.velBala,
+      r: 0.2, dano: T.danoBala * escalaSala(E.salaGlobal).dano, vida: 4.5,
+    });
+  }
+
+  function avanzarEnemigo(g, dt) {
+    const T = TIPOS[g.tipo];
+    g.golpe = Math.max(0, g.golpe - dt * 5);
+    g.aplaste.obj = 0;
+    resolverMuelle(g.aplaste, dt, 240, 12);
+    if (g.aparece > 0) { g.aparece = Math.max(0, g.aparece - dt); return; }
+
+    const h = heroeMasCercano(g.x, g.z);
+    if (!h) return;
+    const dx = h.x - g.x, dz = h.z - g.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    const hacia = Math.atan2(dz, dx);
+
+    let avance = 1;
+    if (T.rango) {
+      // Los tejedores guardan distancia y lanzan ovillos.
+      if (dist > T.rango * 0.9) avance = 1;
+      else if (dist < T.rango * 0.5) avance = -1;
+      else avance = 0;
+    }
+
+    let vx = 0, vz = 0;
+    if (g.embiste) {
+      const B = g.embiste, P = T.embiste;
+      B.reloj -= dt;
+      if (B.fase === 'anda') {
+        vx = (dx / dist) * g.vel; vz = (dz / dist) * g.vel;
+        if (B.reloj <= 0) { B.fase = 'carga'; B.t = 0.55; g.cargando = 1; }
+      } else if (B.fase === 'carga') {
+        B.t -= dt;
+        g.cargando = 1;
+        B.dx = dx / dist; B.dz = dz / dist;
+        if (B.t <= 0) { B.fase = 'embiste'; B.t = P.dura; E.eventos.push({ tipo: 'embiste', x: g.x, z: g.z }); }
+      } else {
+        B.t -= dt;
+        g.cargando = 0;
+        vx = B.dx * P.vel; vz = B.dz * P.vel;
+        if (B.t <= 0) { B.fase = 'anda'; B.reloj = P.cada * rnd(0.8, 1.2); }
+      }
+    } else if (avance) {
+      vx = (dx / dist) * g.vel * avance;
+      vz = (dz / dist) * g.vel * avance;
+    }
+
+    if (T.jefe && g.tipo === 'bruja') {
+      // La bruja flota en ocho alrededor del centro de arriba.
+      const t = E.reloj * 0.45;
+      const tx = Math.sin(t) * (ARENA.x - 2), tz = -3.5 + Math.sin(t * 2) * 2;
+      vx = (tx - g.x) * 1.2; vz = (tz - g.z) * 1.2;
+    }
+
+    g.x += vx * dt; g.z += vz * dt;
+    if (vx || vz) g.paso += dt * clamp((TAU * Math.hypot(vx, vz)) / (g.r * 4.2), 3, 16);
+    g.angulo += corto((g.tipo === 'bruja' ? Math.PI / 2 : hacia) - g.angulo) * Math.min(1, dt * 6);
+    const tasa = dt > 0 ? corto(hacia - g.angulo) / dt : 0;
+    g.giro.obj = clamp(tasa * 0.08, -0.4, 0.4);
+    resolverMuelle(g.giro, dt, 120, 11);
+
+    // Separación: si no, se apilan en una sola bola encima del héroe.
+    for (const o of E.enemigos) {
+      if (o === g || o.aparece > 0) continue;
+      const sx = g.x - o.x, sz = g.z - o.z;
+      const sd = Math.hypot(sx, sz);
+      const min = (g.r + o.r) * 0.9;
+      if (sd < min && sd > 0.001) {
+        const e = ((min - sd) / min) * 3 * dt;
+        g.x += (sx / sd) * e; g.z += (sz / sd) * e;
+      }
+    }
+    despejar(g, g.r);
+
+    if (T.recarga) {
+      g.recarga -= dt;
+      g.cargando = clamp(1 - g.recarga / 0.45, 0, 1);
+      if (g.recarga <= 0) {
+        g.recarga = T.recarga * (g.tipo === 'bruja' && g.hp < g.hpMax * 0.5 ? 0.7 : 1);
+        g.cargando = 0;
+        if (T.rafaga) {
+          rafaga(g, T, T.rafaga);
+          if (g.tipo === 'bruja') for (const d of [-0.25, 0, 0.25]) escupir(g, T, hacia + d);
+        } else if (dist < T.rango * 1.2) {
+          escupir(g, T, hacia);
+        }
+        E.eventos.push({ tipo: 'escupe', x: g.x, z: g.z });
+      }
+    }
+
+    // La bruja llama refuerzos al perder vida.
+    if (g.tipo === 'bruja') {
+      const umbral = g.hp < g.hpMax * 0.66 ? (g.hp < g.hpMax * 0.33 ? 2 : 1) : 0;
+      if (umbral > g.llamo) {
+        g.llamo = umbral;
+        for (let i = 0; i < 4; i++) E.cola.push(elegir(MUNDOS[E.mundo].tipos));
+        E.eventos.push({ tipo: 'aviso', texto: '¡La bruja llama a más gatos!' });
+      }
+    }
+  }
+
+  function avanzar(dtReal) {
+    let dt = dtReal;
+    if (E.congelado > 0) { E.congelado = Math.max(0, E.congelado - dtReal); dt = dtReal * 0.15; }
+    E.reloj += dt;
+    const t = E.reloj;
+    E.sacudida = Math.max(0, E.sacudida - dt * 2.6);
+    E.transicion = Math.max(0, E.transicion - dtReal * 1.6);
+
+    E.heroes.forEach((h, i) => avanzarHeroe(h, i, dt, t));
+    if (fase !== 'jugando') return; // cruzar la puerta puede abrir la historia
+    avanzarAyudantes(dt, t);
+    avanzarRuna(dt);
+
+    // ── Disparos de los héroes ──
+    const m = E.mejoras;
+    for (let i = E.disparos.length - 1; i >= 0; i--) {
+      const d = E.disparos[i];
+      d.vida -= dt;
+      if (m.olfato > 0) {
+        const c = enemigoMasCercano(d.x, d.z, d.tocados);
+        if (c) {
+          const act = Math.atan2(d.vz, d.vx);
+          const nuevo = act + corto(Math.atan2(c.z - d.z, c.x - d.x) - act) * Math.min(1, dt * m.olfato * 2.8);
+          const v = Math.hypot(d.vx, d.vz);
+          d.vx = Math.cos(nuevo) * v; d.vz = Math.sin(nuevo) * v;
+        }
+      }
+      d.x += d.vx * dt; d.z += d.vz * dt; d.giro += dt * 14;
+      let fuera = false;
+      if (Math.abs(d.x) > ARENA.x - 0.1) {
+        if (d.rebotes > 0) { d.rebotes--; d.vx *= -1; d.tocados.length = 0; d.x = clamp(d.x, -ARENA.x + 0.1, ARENA.x - 0.1); }
+        else fuera = true;
+      }
+      if (Math.abs(d.z) > ARENA.z - 0.1) {
+        if (d.rebotes > 0) { d.rebotes--; d.vz *= -1; d.tocados.length = 0; d.z = clamp(d.z, -ARENA.z + 0.1, ARENA.z - 0.1); }
+        else fuera = true;
+      }
+      if (fuera || d.vida <= 0 || chocaObstaculo(d.x, d.z, 0.12)) {
+        E.eventos.push({ tipo: 'choque', x: d.x, z: d.z, proyectil: d.tipo });
+        E.disparos.splice(i, 1);
+        continue;
+      }
+      for (let j = E.enemigos.length - 1; j >= 0; j--) {
+        const g = E.enemigos[j];
+        if (g.aparece > 0 || d.tocados.includes(g)) continue;
+        if (Math.hypot(d.x - g.x, d.z - g.z) > g.r + 0.15) continue;
+        d.tocados.push(g);
+        g.hp -= d.dano;
+        g.golpe = 1;
+        g.aplaste.vel -= 12;
+        E.eventos.push({ tipo: 'impacto', x: d.x, z: d.z, proyectil: d.tipo });
+        if (g.hp <= 0) {
+          E.enemigos.splice(j, 1);
+          liberar(g, Math.atan2(d.vz, d.vx));
+        } else {
+          congelar(0.018);
+          if (TIPOS[g.tipo].jefe) ensuciar();
+        }
+        if (d.perfora > 0) d.perfora--;
+        else { E.disparos.splice(i, 1); break; }
+      }
+    }
+
+    // ── Gatos ──
+    for (const g of E.enemigos) avanzarEnemigo(g, dt);
+
+    // ── Ovillos púrpura de los tejedores ──
+    for (let i = E.balas.length - 1; i >= 0; i--) {
+      const b = E.balas[i];
+      b.x += b.vx * dt; b.z += b.vz * dt; b.vida -= dt;
+      const fuera = Math.abs(b.x) > ARENA.x || Math.abs(b.z) > ARENA.z;
+      if (b.vida <= 0 || fuera || chocaObstaculo(b.x, b.z, b.r)) {
+        E.eventos.push({ tipo: 'choque', x: b.x, z: b.z, proyectil: 'estambre' });
+        E.balas.splice(i, 1);
+        continue;
+      }
+      for (const h of E.heroes) {
+        if (h.caido) continue;
+        if (Math.hypot(b.x - h.x, b.z - h.z) < b.r + HEROES[h.clave].radio) {
+          E.balas.splice(i, 1);
+          herir(h, b.dano);
+          break;
+        }
+      }
+    }
+
+    // ── Contacto gato-héroe ──
+    for (const g of E.enemigos) {
+      if (g.aparece > 0 || TIPOS[g.tipo].rango) continue;
+      for (const h of E.heroes) {
+        if (h.caido) continue;
+        if (Math.hypot(g.x - h.x, g.z - h.z) < g.r + HEROES[h.clave].radio) herir(h, g.dano);
+      }
+    }
+
+    // ── Gatos liberados que se van ──
+    for (let i = E.libres.length - 1; i >= 0; i--) {
+      const l = E.libres[i];
+      l.vida -= dt;
+      l.x += l.vx * dt; l.z += l.vz * dt;
+      l.paso += dt * 16;
+      l.salto += dt;
+      if (l.vida <= 0) E.libres.splice(i, 1);
+    }
+
+    // ── Cautiva del jefe ──
+    if (E.cautiva && !E.cautiva.libre && E.esJefe && E.estadoSala === 'luchando') {
+      E.cautiva.salto += dt;
+    }
+
+    if (E.heroes.every((h) => h.caido)) { terminar(); return; }
+
+    // ── Aparición escalonada y fin de sala ──
+    if (E.cola.length > 0) {
+      E.desdeSpawn += dt;
+      const max = E.esJefe ? 7 : 6;
+      if (E.desdeSpawn >= 0.75 && E.enemigos.length < max) {
+        E.desdeSpawn = 0;
+        soltarGato(E.cola.shift());
+        ensuciar();
+      }
+    } else if (E.enemigos.length === 0 && E.estadoSala === 'luchando') {
+      E.estadoSala = 'despejada';
+      E.relojSala = 0;
+      E.eventos.push({ tipo: 'despejada' });
+      if (E.cautiva) {
+        E.cautiva.libre = true;
+        E.eventos.push({ tipo: 'rescate', clave: E.cautiva.clave, x: E.cautiva.x, z: E.cautiva.z });
+      }
+      ensuciar();
+    }
+
+    if (E.estadoSala === 'despejada') {
+      E.relojSala += dt;
+      if (E.relojSala >= PAUSA_SALA) {
+        // La cautiva rescatada se une al grupo.
+        if (E.cautiva && E.cautiva.libre && !E.ayudantes.some((a) => a.clave === E.cautiva.clave)) {
+          E.ayudantes.push({
+            id: nuevoId(), clave: E.cautiva.clave, x: E.cautiva.x, z: E.cautiva.z,
+            angulo: Math.PI / 2, andar: 0, desde: 0, moviendo: false, salto: muelle(0),
+          });
+          E.cautiva = null;
+        }
+        for (const h of E.heroes) {
+          if (h.caido) { h.caido = false; h.vida = h.vidaMax * 0.35; h.revivir = 0; }
+        }
+        if (E.esJefe) mostrarHistoria('cierre');
+        else ofrecerCartas();
+        return;
+      }
+    }
+
+    if (hudSucio) {
+      relojHud += dtReal;
+      if (relojHud > 0.08) notificar();
+    }
+  }
+
+  // ── Bucle ─────────────────────────────────────────────────────────────────
+
+  medir();
+  notificar();
+
+  let anterior = performance.now();
+  function cuadro(ahora) {
+    if (!vivo) return;
+    const dt = Math.min(0.05, (ahora - anterior) / 1000);
+    anterior = ahora;
+    if (fase === 'jugando' && E) avanzar(dt);
+    if (E && E.eventos.length) {
+      for (const ev of E.eventos) sonido.evento(ev);
+    }
+    escena.pintar(E, dt, ahora / 1000, { sticks, modo, fase, radioStick });
+    if (E) E.eventos.length = 0;
+    rafId = requestAnimationFrame(cuadro);
+  }
+  rafId = requestAnimationFrame(cuadro);
+
+  function destruir() {
+    vivo = false;
+    cancelAnimationFrame(rafId);
+    observador.disconnect();
+    lienzo.removeEventListener('pointerdown', alPulsar);
+    lienzo.removeEventListener('pointermove', alMover);
+    lienzo.removeEventListener('pointerup', alSoltar);
+    lienzo.removeEventListener('pointercancel', alSoltar);
+    lienzo.removeEventListener('pointerleave', alSoltar);
+    lienzo.removeEventListener('touchmove', sinScroll);
+    window.removeEventListener('keydown', alTecla);
+    window.removeEventListener('keyup', alSoltarTecla);
+    window.removeEventListener('blur', alPerderFoco);
+    escena.destruir();
+    sonido.destruir();
+  }
+
+  return {
+    empezar,
+    continuar,
+    alternarPausa,
+    elegirCarta,
+    destruir,
+    fase: () => fase,
+    pausar: () => { if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); } },
+    silenciar: (s) => sonido.silenciar(s),
+    silenciado: () => sonido.silenciado(),
+    /** Solo para pruebas: salta a un mundo concreto. */
+    irAMundo: (n, sala = 1) => {
+      if (!E) return;
+      E.mundo = clamp(n, 0, MUNDOS.length - 1);
+      E.salaEnMundo = clamp(sala, 1, MUNDOS[E.mundo].salas + 1) - 1;
+      prepararSala();
+      mostrarHistoria('intro');
+    },
+    /** Solo para pruebas: estado crudo. */
+    estado: () => E,
+  };
+}
