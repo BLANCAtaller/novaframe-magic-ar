@@ -153,8 +153,11 @@ para lanzar partículas y sonidos.
 | `alternarPausa()`, `pausar()` | |
 | `silenciar(bool)`, `silenciado()` | Se guarda en `localStorage` |
 | `destruir()` | Quita listeners, WebGL y audio |
-| `fase()` | `inicio · historia · jugando · pausa · carta · fin · victoria` |
-| `irAMundo(n, sala)`, `estado()`, `pollo()` | **Solo pruebas** |
+| `fase()` | `inicio · historia · jugando · pausa · carta · fin · victoria · arbol` |
+| `arbol(abrir?)` | Abre/cierra el árbol de habilidades (solo desde inicio, fin o victoria) |
+| `aprender(clave)` | Gasta puntos en una habilidad; devuelve `false` si no se puede |
+| `reiniciarArbol()` | Devuelve todos los puntos gastados |
+| `irAMundo(n, sala)`, `estado()`, `pollo()`, `xp(n)` | **Solo pruebas** |
 
 `onEstado` recibe un resumen (`fase, modo, puntos, mundo, sala, heroes[], ayudantes[], runa, jefe, cartas, historia…`)
 como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
@@ -210,6 +213,19 @@ como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
   volteándose; las **raras** (borde azul) y **épicas** (borde morado) tienen un
   brillo que las cruza. La elegida crece con un borde dorado, las otras caen y
   sale confeti antes de aplicarse.
+- **Efectos de cómic por ataque** (capa 2D, `fx2d` en `escena.js`):
+  - Matías: tres **arcos de ladrido** salen del hocico; al pegar, **estrella
+    "¡pum!"** y astillas de hueso.
+  - Gio: tres **zarpazos** curvos; el ovillo deja un **hilo naranja ondulado** y
+    al pegar hace un **remolino** de estambre.
+  - Corazones: laten en vuelo y revientan en un corazón.
+  - Súper: hilo dorado. Estambre enemigo: hilo morado y salpicadura al escupir.
+  - Pug que embiste: **líneas de velocidad** y polvo. Tejedor: partículas que se
+    juntan mientras carga.
+- **Diseño "tejido":** borde de puntada punteado, ovillo morado en cada panel,
+  fondo de punto, logo "VILLA **Pug**" con letras que saltan, barras de vida con
+  **barra de daño retrasada** y número, chip de puntos con hueso que rebota,
+  barra de jefe con corona, pausa con estadísticas.
 - **Movimiento reducido:** botón en la pausa (se guarda en `localStorage`):
   sin sacudida y con destellos y viñeta suaves.
 
@@ -282,6 +298,24 @@ Croquetas (×9), Olfato de detective (×2, épica), Bufanda mágica (×3), Abraz
 Los íconos son estilo calcomanía (contorno oscuro + relleno blanco + detalle de
 color) y la carta muestra en rayitas cuántos niveles llevan y cuál suma.
 
+### Árbol de habilidades (RPG)
+
+Liberar gatos da **experiencia** (igual que los puntos, × Fortuna). Cada nivel da
+**1 punto** y, si pasa en partida, cura 25 % y sale "¡Nivel N!". Curva:
+`xpParaNivel(n) = 60(n−1) + 35(n−1)²` (nivel 2: 95, 3: 260, 4: 495…). Se guarda
+en `localStorage` (`villapug.arbol.v1`: `{xp, nivel, puntos, aprendidas}`) y
+"Devolver todos los puntos" los reembolsa. Cada rama se desbloquea en orden.
+
+| Rama (héroe) | Fila 0 | Fila 1 | Fila 2 | Fila 3 |
+|---|---|---|---|---|
+| **Detective** (Matías) | Colmillos: +8 % daño ×3 (1✦) | Ojo: +4 % crítico ×3 (1✦) | Lupa: crítico ×2.6 (2✦) | Gran ladrido: súper 1 tiro antes ×2 (2✦) |
+| **Agilidad** (Gio) | Patitas: +5 % velocidad ×3 (1✦) | Reflejos: 6 % más cadencia ×3 (1✦) | Esquiva: 8 % ×2 (2✦) | Doble disparo desde el inicio (3✦) |
+| **Cuidado** (Abuelita) | Suéter: +10 vida ×3 (1✦) | Caldo: pollitos +10 % ×2 (1✦) | Canasta: +3 % pollito ×2 (2✦) | Abrazo: escudo extra por sala (3✦) |
+| **Equipo** (Mona) | Patas unidas: runa −1 gato ×3 (1✦) | ¡Levántate!: +25 % ×2 (1✦) | Abuelita generosa: 4 regalos (2✦) | Fortuna: +15 % puntos y XP ×2 (2✦) |
+
+Todo sale de `bonosArbol(arbol)` en `datos.js`; el motor lo lee al empezar cada
+partida (`B`) y nunca escribe el árbol durante el juego salvo al ganar XP.
+
 ---
 
 ## 6. Verificación
@@ -339,7 +373,7 @@ archivo se revisó antes de copiarlo.
   (cada pieza con contorno son dos dibujos).
 
 ### Más adelante
-- Mejoras permanentes entre partidas (bufandas de la Abuelita).
+- Más ramas del árbol (una para Maya) y habilidades activas con botón.
 - Tabla de récords compartida.
 - Voz narrada del cuento en los paneles de historia.
 

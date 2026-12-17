@@ -379,6 +379,14 @@ export function crearEscena(lienzo, caja) {
   try { calma = localStorage.getItem('villapug.calma.v1') === '1'; } catch { /* sin almacenamiento */ }
   /** Números y palabras que saltan sobre la acción (se dibujan en la capa 2D). */
   const saltos = [];
+  /** Efectos de cómic en la capa 2D: ondas de ladrido, zarpazos, estrellas de golpe… */
+  const fx = [];
+  /** Últimas posiciones de cada ovillo/estambre para dibujar el hilo que se desenrolla. */
+  const rastros = new Map();
+  function fx2d(tipo, x, y, z, op = {}) {
+    fx.push({ tipo, x, y, z, t0: tiempo, dur: 0.3, color: '#ffffff', tam: 1, a: 0, giro: Math.random() * TAU, ...op });
+    if (fx.length > 70) fx.shift();
+  }
   let tiempo = 0;
   const sacudidaVec = new THREE.Vector3();
   const tmp = new THREE.Vector3();
@@ -918,6 +926,9 @@ export function crearEscena(lienzo, caja) {
           brillo.emitir(bx, 0.62, bz, { n: 1, vel: 0, vy: 0, vida: 0.09, tam: 1.1, gravedad: 0, colores: [cols[1]] });
           brillo.emitir(bx, 0.6, bz, { n: 5, vel: 4, vy: 0.6, vida: 0.22, tam: 0.3, dir: ev.a, abanico: 0.9, gravedad: 0, colores: cols });
           onda(bx, bz, { color: cols[0], r: 0.55, dur: 0.22, y: 0.4, alfa: 0.7 });
+          // Cada héroe ataca a su manera: Matías ladra (ondas de sonido) y Gio da un zarpazo.
+          if (ev.heroe === 'gio') fx2d('zarpazo', bx, 0.65, bz, { a: ev.a, dur: 0.24, color: ev.super ? '#ffd36a' : '#ffb46a', tam: ev.super ? 1.5 : 1 });
+          else fx2d('ladrido', ev.x + Math.cos(ev.a) * 0.55, 0.85, ev.z + Math.sin(ev.a) * 0.55, { a: ev.a, dur: 0.34, color: ev.super ? '#ffd36a' : '#fff2c4', tam: ev.super ? 1.5 : 1 });
           if (ev.super) {
             // Súper: destello dorado grande, abanico de estrellas y dos aros.
             brillo.emitir(bx, 0.62, bz, { n: 1, vel: 0, vy: 0, vida: 0.16, tam: 2.4, gravedad: 0, colores: ['#fff4c4'] });
@@ -935,6 +946,17 @@ export function crearEscena(lienzo, caja) {
           brillo.emitir(ev.x, 0.55, ev.z, { n: fuerte ? 16 : 8, vel: fuerte ? 6 : 4, vy: 2.2, vida: 0.35, tam: 0.3, dir: ev.a, abanico: 1.4, colores: ['#ffffff', '#ffe08a', '#e0b4ff'] });
           polvo.emitir(ev.x, 0.6, ev.z, { n: fuerte ? 6 : 3, vel: 2.5, vy: 2, vida: 0.5, tam: 0.18, colores: ['#b25cff', '#d9a8ff'], gravedad: 8 });
           onda(ev.x, ev.z, { color: fuerte ? col : '#e0b4ff', r: fuerte ? 1.4 : 0.8, dur: 0.25, y: 0.5, alfa: 0.6 });
+          // Golpe de cómic distinto para cada proyectil.
+          if (ev.proyectil === 'hueso') {
+            fx2d('pum', ev.x, 0.6, ev.z, { dur: fuerte ? 0.2 : 0.14, color: ev.super ? '#ffd36a' : '#fff2c4', tam: fuerte ? 1.6 : 1 });
+            polvo.emitir(ev.x, 0.6, ev.z, { n: fuerte ? 6 : 3, vel: 3, vy: 2.5, vida: 0.45, tam: 0.16, colores: ['#fff3dc', '#e8d6b4'], gravedad: 9, dir: ev.a, abanico: 1.6 });
+          } else if (ev.proyectil === 'ovillo') {
+            fx2d('rizo', ev.x, 0.6, ev.z, { dur: 0.32, color: '#ff9a3d', tam: fuerte ? 1.5 : 1 });
+            polvo.emitir(ev.x, 0.6, ev.z, { n: fuerte ? 7 : 4, vel: 2.6, vy: 1.6, vida: 0.6, tam: 0.12, colores: ['#ff9a3d', '#ffd9a3'], gravedad: 4 });
+          } else if (ev.proyectil === 'corazon') {
+            fx2d('corazon', ev.x, 0.7, ev.z, { dur: 0.4, color: '#ff6f9f' });
+            brillo.emitir(ev.x, 0.7, ev.z, { n: 6, vel: 2, vy: 2, vida: 0.5, tam: 0.3, colores: ['#ff8fb1', '#ffc8da'], gravedad: 1 });
+          }
           if (ev.critico) saltar(ev.x, 1.5, ev.z, `¡${ev.dano}!`, '#ffb84d', true);
           else if (ev.dano) saltar(ev.x, 1.3, ev.z, String(ev.dano), ev.super ? '#ffd36a' : '#fff4e6', 'chico');
           break;
@@ -951,10 +973,21 @@ export function crearEscena(lienzo, caja) {
           onda(ev.x, ev.z, { color: '#ffd36a', r: ev.jefe ? 5 : 1.7, dur: ev.jefe ? 0.8 : 0.45 });
           onda(ev.x, ev.z, { color: '#c27bff', r: ev.jefe ? 3.5 : 1.1, dur: ev.jefe ? 0.6 : 0.35, alfa: 0.7 });
           saltar(ev.x, 1.4, ev.z, `+${ev.puntos || 10}`, ev.jefe || ev.elite ? '#ffd36a' : '#fff4d0', ev.jefe || ev.elite);
+          fx2d('pum', ev.x, 0.7, ev.z, { dur: ev.jefe ? 0.4 : 0.24, color: '#ffd36a', tam: ev.jefe ? 3.4 : 1.9, puntas: 12 });
           if (ev.jefe) saltar(ev.x, 2.4, ev.z, '¡Libre!', '#ff8fb1', true);
           if (ev.elite) { saltar(ev.x, 2.2, ev.z, '¡Campeón libre!', '#ff8fb1', true); onda(ev.x, ev.z, { color: '#ff3b6b', r: 2.6, dur: 0.6 }); }
           break;
         }
+        case 'esquiva':
+          saltar(ev.x, 2, ev.z, '¡Esquivó!', '#9fe0ff');
+          polvo.emitir(ev.x, 0.2, ev.z, { n: 8, vel: 2.5, vy: 0.6, vida: 0.4, tam: 0.3, colores: ambiente.polvo || ['#d8c8a8'], gravedad: 3 });
+          break;
+        case 'nivel':
+          brillo.emitir(ev.x, 0.2, ev.z, { n: 60, vel: 1.4, vy: 7, vida: 1.2, tam: 0.5, gravedad: 0, arrastre: 0.8, colores: ['#ffd36a', '#fff4c4', '#9dff8a'] });
+          onda(ev.x, ev.z, { color: '#ffd36a', r: 3, dur: 0.6 });
+          onda(ev.x, ev.z, { color: '#9dff8a', r: 5, dur: 0.9, alfa: 0.6 });
+          saltar(ev.x, 2.6, ev.z, `¡Nivel ${ev.nivel}!`, '#ffd36a', true);
+          break;
         case 'pollocae':
           saltar(ev.x, 3, ev.z, ev.salvacion ? '¡Pollito salvador!' : '¡Pollito!', '#9dff8a', !!ev.salvacion);
           brillo.emitir(ev.x, 5, ev.z, { n: 20, vel: 1.5, vy: -1, vida: 0.9, tam: 0.4, gravedad: 0, colores: ['#c8ffb8', '#ffffff', '#ffe08a'] });
@@ -1007,7 +1040,13 @@ export function crearEscena(lienzo, caja) {
           brillo.emitir(ev.x, 0.8, ev.z, { n: 60, vel: 4, vy: 4, vida: 1.4, tam: 0.5, colores: ['#ff8fb1', '#ffd36a', '#ffffff'], gravedad: 2 });
           onda(ev.x, ev.z, { color: '#ff8fb1', r: 3.5, dur: 0.8 });
           break;
+        case 'escupe':
+          // El gato tejedor (o el jefe) escupe estambre: aro púrpura y salpicón.
+          onda(ev.x, ev.z, { color: '#c05cff', r: 1.2, dur: 0.3, y: 0.5, alfa: 0.7 });
+          brillo.emitir(ev.x, 0.8, ev.z, { n: 8, vel: 3, vy: 1.5, vida: 0.35, tam: 0.3, colores: ['#c05cff', '#f3d6ff'], gravedad: 2 });
+          break;
         case 'embiste':
+          fx2d('pum', ev.x, 0.4, ev.z, { dur: 0.2, color: '#ff6b7a', tam: 1.3 });
           polvo.emitir(ev.x, 0.15, ev.z, { n: 10, vel: 2.5, vy: 0.8, vida: 0.5, tam: 0.4, colores: ['#c9b8a0', '#a89a8a'] });
           break;
         case 'despejada':
@@ -1179,6 +1218,13 @@ export function crearEscena(lienzo, caja) {
           orejaI: Math.sin(g.paso) * 0.4 - g.golpe, orejaD: -Math.sin(g.paso) * 0.4 + g.golpe, cola: Math.sin(t * 5 + g.id), golpe: g.golpe, t, desfase: g.id * 0.37,
         });
         if (g.cargando > 0 && g.embiste) m.position.x += Math.sin(t * 60) * 0.03; // tiembla antes de embestir
+        // El tejedor junta energía púrpura antes de escupir: partículas que van hacia él.
+        if (T.rango && g.cargando > 0.05 && Math.random() < dt * 30) {
+          const a0 = Math.random() * TAU;
+          brillo.emitir(g.x + Math.cos(a0) * 1.1, 0.9, g.z + Math.sin(a0) * 1.1, { n: 1, vel: 3.2, vy: 0, vida: 0.32, tam: 0.3, gravedad: 0, arrastre: 0, dir: a0 + Math.PI, abanico: 0.1, colores: ['#c05cff', '#f3d6ff'] });
+        }
+        // Embestida: polvo y estela de velocidad detrás del pug.
+        if (embiste) polvo.emitir(g.x, 0.15, g.z, { n: 2, vel: 0.8, vy: 0.8, vida: 0.4, tam: 0.35, colores: ambiente.polvo || ['#c9b8a0'], gravedad: 2 });
         if (g.aparece <= 0) pisadas(m, g.paso, true, g.x, g.z, T.escala * (embiste ? 2 : 0.6));
         const P = m.userData.partes;
         if (P.extra.bola) {
@@ -1215,11 +1261,16 @@ export function crearEscena(lienzo, caja) {
       const m = obtener(d.id, () => {
         const x = crearProyectil(d.tipo);
         if (d.super) { x.scale.setScalar(1.8); x.add(crearHalo('#ffd36a', 0.32)); }
+        else if (d.tipo === 'hueso') x.add(crearHalo('#fff2c4', 0.2));
+        else if (d.tipo === 'ovillo') x.add(crearHalo('#ff9a3d', 0.22));
+        else if (d.tipo === 'corazon') x.add(crearHalo('#ff6f9f', 0.18));
         return x;
       });
       m.position.set(d.x, 0.62, d.z);
       m.rotation.y = d.tipo === 'hueso' ? d.giro : -Math.atan2(d.vz, d.vx);
       if (d.tipo !== 'hueso') m.rotation.x = d.giro;
+      // El corazón late mientras vuela.
+      if (d.tipo === 'corazon') m.scale.setScalar(1 + Math.sin(t * 22 + d.id) * 0.18);
       const estela = d.super ? ['#ffd36a', '#fff4c4'] : d.tipo === 'ovillo' ? ['#ffb46a', '#ffd9a3'] : d.tipo === 'corazon' ? ['#ff8fb1', '#ffc8da'] : ['#fff2c4', '#ffd36a'];
       // Cinta de luz detrás del proyectil, más larga cuanto más rápido va.
       const cinta = obtener(d.id + '-e', () => crearEstela(estela[0]));
@@ -1263,6 +1314,19 @@ export function crearEscena(lienzo, caja) {
       brillo.emitir(b.x, 0.55, b.z, { n: 1, vel: 0.2, vy: 0.2, vida: 0.4, tam: 0.45, gravedad: 0, colores: ['#c05cff', '#e0b4ff'] });
     }
 
+    // Rastros: el ovillo de Gio y el estambre de los gatos van soltando hilo.
+    const vivosRastro = new Set();
+    const anotar = (id, x, z) => {
+      vivosRastro.add(id);
+      let r = rastros.get(id);
+      if (!r) rastros.set(id, (r = []));
+      r.unshift(x, z);
+      if (r.length > 28) r.length = 28;
+    };
+    for (const d of E.disparos) if (d.tipo === 'ovillo' || d.super) anotar(d.id, d.x, d.z);
+    for (const b of E.balas) anotar('b' + b.id, b.x, b.z);
+    for (const id of rastros.keys()) if (!vivosRastro.has(id)) rastros.delete(id);
+
     // Quita lo que ya no existe.
     for (const [id, m] of modelos) {
       if (!vistos.has(id)) {
@@ -1304,7 +1368,7 @@ export function crearEscena(lienzo, caja) {
     // Runa de las patas.
     if (runaPiso) {
       const [a, b] = E.heroes;
-      const lista = E.runa.liberados >= 8;
+      const lista = E.runa.liberados >= (E.runaMeta || 8);
       const U = runaPiso.userData;
       runaPiso.position.x = (a.x + b.x) / 2;
       runaPiso.position.z = (a.z + b.z) / 2;
@@ -1453,7 +1517,7 @@ export function crearEscena(lienzo, caja) {
 
     // Indicador de la runa lista.
     const [a, b] = E.heroes;
-    if (E.runa.liberados >= 8 && E.enemigos.length && !a.caido && !b.caido && Math.hypot(a.x - b.x, a.z - b.z) >= RUNA_DISTANCIA) {
+    if (E.runa.liberados >= (E.runaMeta || 8) && E.enemigos.length && !a.caido && !b.caido && Math.hypot(a.x - b.x, a.z - b.z) >= RUNA_DISTANCIA) {
       const p = aPantalla((a.x + b.x) / 2, 0.3, (a.z + b.z) / 2);
       c2.strokeStyle = `rgba(255,211,106,${0.4 + Math.sin(t * 6) * 0.3})`;
       c2.setLineDash([5, 6]);
@@ -1466,6 +1530,53 @@ export function crearEscena(lienzo, caja) {
       c2.fillStyle = '#ffd36a';
       c2.fillText('¡Junten sus patas!', p.x, p.y - 12);
     }
+
+    // Hilos que se desenrollan detrás del ovillo y del estambre púrpura.
+    for (const [id, r] of rastros) {
+      if (r.length < 6) continue;
+      const enemigo = typeof id === 'string';
+      const pts = [];
+      for (let i = 0; i < r.length; i += 2) pts.push(aPantalla(r[i], 0.6, r[i + 1]));
+      const dorado = !enemigo && E.disparos.find((d) => d.id === id)?.super;
+      const col = enemigo ? '192,92,255' : dorado ? '255,211,106' : '255,154,61';
+      for (let pasada = 0; pasada < 2; pasada++) {
+        c2.lineWidth = pasada ? 2 : 6;
+        c2.lineCap = 'round';
+        for (let i = 1; i < pts.length; i++) {
+          const k = 1 - i / pts.length;
+          const a = pts[i - 1], b = pts[i];
+          // Ondula de lado a lado, más hacia la cola.
+          const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+          const ond = Math.sin(i * 1.3 - t * 24) * 4 * (1 - k);
+          c2.strokeStyle = `rgba(${col},${(pasada ? 0.95 : 0.22) * k})`;
+          c2.beginPath();
+          c2.moveTo(a.x + (-dy / l) * ond * 0.8, a.y + (dx / l) * ond * 0.8);
+          c2.lineTo(b.x + (-dy / l) * ond, b.y + (dx / l) * ond);
+          c2.stroke();
+        }
+      }
+    }
+
+    // Estela de velocidad detrás del pug que embiste.
+    for (const g of E.enemigos) {
+      if (g.embiste?.fase !== 'embiste') continue;
+      const p0 = aPantalla(g.x, 0.5, g.z);
+      const p1 = aPantalla(g.x - g.embiste.dx, 0.5, g.z - g.embiste.dz);
+      const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+      c2.strokeStyle = 'rgba(255,255,255,0.7)';
+      c2.lineCap = 'round';
+      for (let i = -2; i <= 2; i++) {
+        const off = i * 7, largo = 26 + ((i * 37 + Math.floor(t * 30)) % 3) * 10;
+        const ox = Math.cos(ang + Math.PI / 2) * off, oy = Math.sin(ang + Math.PI / 2) * off;
+        c2.lineWidth = 3 - Math.abs(i) * 0.6;
+        c2.beginPath();
+        c2.moveTo(p0.x + ox + Math.cos(ang) * 16, p0.y + oy + Math.sin(ang) * 16);
+        c2.lineTo(p0.x + ox + Math.cos(ang) * (16 + largo), p0.y + oy + Math.sin(ang) * (16 + largo));
+        c2.stroke();
+      }
+    }
+
+    pintarFx(t);
 
     // Números y palabras que saltan: suben con rebote y se desvanecen.
     for (let i = saltos.length - 1; i >= 0; i--) {
@@ -1515,6 +1626,110 @@ export function crearEscena(lienzo, caja) {
       c2.setLineDash([6, 8]);
       c2.beginPath(); c2.moveTo(ancho / 2, alto * 0.15); c2.lineTo(ancho / 2, alto * 0.95); c2.stroke();
       c2.setLineDash([]);
+    }
+  }
+
+  /** Ángulo en pantalla de una dirección del piso, y cuántos píxeles mide una unidad ahí. */
+  function rumbo(x, y, z, a) {
+    const p0 = aPantalla(x, y, z);
+    const p1 = aPantalla(x + Math.cos(a), y, z + Math.sin(a));
+    return { p: p0, ang: Math.atan2(p1.y - p0.y, p1.x - p0.x), u: Math.hypot(p1.x - p0.x, p1.y - p0.y) };
+  }
+
+  const salida = (k) => 1 - Math.pow(1 - k, 3);
+
+  function pintarFx(t) {
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i];
+      const k = (t - f.t0) / f.dur;
+      if (k >= 1 || k < 0) { fx.splice(i, 1); continue; }
+      const { p, ang, u } = rumbo(f.x, f.y, f.z, f.a);
+      const e = salida(k);
+      c2.save();
+      c2.translate(p.x, p.y);
+      c2.globalAlpha = calma ? (1 - k) * 0.5 : 1 - k * k;
+      c2.lineCap = 'round';
+      c2.lineJoin = 'round';
+      if (f.tipo === 'ladrido') {
+        // Tres arcos de sonido que salen del hocico: "¡guau!".
+        c2.rotate(ang);
+        for (let j = 0; j < 3; j++) {
+          const r = (0.25 + e * 0.9 + j * 0.22) * u * f.tam;
+          c2.strokeStyle = f.color;
+          c2.globalAlpha = Math.max(0, (1 - k) * (1 - j * 0.28)) * (calma ? 0.5 : 1);
+          c2.lineWidth = (4.5 - j) * f.tam;
+          c2.beginPath();
+          c2.arc(0, 0, r, -0.55 - j * 0.08, 0.55 + j * 0.08);
+          c2.stroke();
+        }
+      } else if (f.tipo === 'zarpazo') {
+        // Tres arañazos curvos que se trazan de un lado al otro.
+        c2.rotate(ang);
+        const L = 0.75 * u * f.tam;
+        const avance = Math.min(1, k * 3);
+        for (let j = -1; j <= 1; j++) {
+          c2.strokeStyle = f.color;
+          c2.lineWidth = (4 - Math.abs(j)) * f.tam * (1 - k * 0.6);
+          c2.beginPath();
+          const y0 = j * 0.22 * L;
+          c2.moveTo(-L * 0.2, y0 - L * 0.45);
+          c2.quadraticCurveTo(L * 0.55, y0, -L * 0.2 + L * 0.2 * avance, y0 - L * 0.45 + L * 0.9 * avance);
+          c2.stroke();
+        }
+        c2.strokeStyle = 'rgba(255,255,255,0.8)';
+        c2.lineWidth = 1.2;
+        c2.beginPath();
+        c2.moveTo(-L * 0.2, -L * 0.45);
+        c2.quadraticCurveTo(L * 0.55, 0, -L * 0.2 + L * 0.2 * avance, -L * 0.45 + L * 0.9 * avance);
+        c2.stroke();
+      } else if (f.tipo === 'pum') {
+        // Estrella de cómic: puntas que crecen y se apagan.
+        const n = f.puntas || 8;
+        const R = (10 + 16 * e) * f.tam;
+        c2.rotate(f.giro);
+        c2.beginPath();
+        for (let j = 0; j < n * 2; j++) {
+          const r = j % 2 ? R * 0.42 : R * (j % 4 ? 0.8 : 1);
+          const aa = (j / (n * 2)) * TAU;
+          c2[j ? 'lineTo' : 'moveTo'](Math.cos(aa) * r, Math.sin(aa) * r);
+        }
+        c2.closePath();
+        c2.fillStyle = f.color;
+        c2.globalAlpha *= 0.85;
+        c2.fill();
+        c2.strokeStyle = 'rgba(42,27,46,0.55)';
+        c2.lineWidth = 2;
+        c2.stroke();
+        c2.fillStyle = '#ffffff';
+        c2.beginPath(); c2.arc(0, 0, R * 0.25, 0, TAU); c2.fill();
+      } else if (f.tipo === 'rizo') {
+        // El ovillo se deshace en un rizo de hilo.
+        c2.rotate(f.giro);
+        c2.strokeStyle = f.color;
+        c2.lineWidth = 2.5 * f.tam;
+        c2.beginPath();
+        for (let j = 0; j <= 30; j++) {
+          const q = j / 30;
+          const r = (3 + q * 18 * e) * f.tam;
+          const aa = q * TAU * 1.6;
+          c2[j ? 'lineTo' : 'moveTo'](Math.cos(aa) * r, Math.sin(aa) * r);
+        }
+        c2.stroke();
+      } else if (f.tipo === 'corazon') {
+        const sc = (0.6 + e * 0.8) * 13;
+        c2.translate(0, -e * 18);
+        c2.scale(sc / 10, sc / 10);
+        c2.beginPath();
+        c2.moveTo(0, 3);
+        c2.bezierCurveTo(-10, -4, -5, -11, 0, -5);
+        c2.bezierCurveTo(5, -11, 10, -4, 0, 3);
+        c2.fillStyle = f.color;
+        c2.fill();
+        c2.strokeStyle = '#ffffff';
+        c2.lineWidth = 1.6;
+        c2.stroke();
+      }
+      c2.restore();
     }
   }
 

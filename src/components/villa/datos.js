@@ -420,6 +420,103 @@ export function repartirCartas(mejoras, cuantas = 3) {
   return sacadas;
 }
 
+// ─────────────────────────── Árbol de habilidades ───────────────────────────
+
+/**
+ * Progresión de RPG que se guarda entre partidas. Liberar gatos da
+ * experiencia (la misma cantidad que sus puntos); cada nivel da 1 punto de
+ * habilidad. Cuatro ramas de cuatro filas: para aprender una habilidad hace
+ * falta al menos un nivel en la de arriba (`requiere`).
+ */
+export const RAMAS = [
+  { clave: 'detective', nombre: 'Detective', quien: 'matias', color: '#e0a030', texto: 'Daño y críticos' },
+  { clave: 'agilidad', nombre: 'Agilidad', quien: 'gio', color: '#ff8a3d', texto: 'Velocidad y esquiva' },
+  { clave: 'cuidado', nombre: 'Cuidado', quien: 'abuelita', color: '#e0507f', texto: 'Vida y pollitos' },
+  { clave: 'equipo', nombre: 'Equipo', quien: 'mona', color: '#9a5ae8', texto: 'Runa y regalos' },
+];
+
+export const HABILIDADES = {
+  colmillos: { rama: 'detective', fila: 0, nombre: 'Colmillos afilados', texto: '+8 % de daño por nivel', icono: 'colmillo', costo: 1, max: 3 },
+  ojo: { rama: 'detective', fila: 1, nombre: 'Ojo de detective', texto: '+4 % de probabilidad de crítico por nivel', icono: 'olfato', costo: 1, max: 3, requiere: 'colmillos' },
+  lupa: { rama: 'detective', fila: 2, nombre: 'Lupa mágica', texto: 'Los críticos hacen ×2.6 en vez de ×2', icono: 'estrella', costo: 2, max: 1, requiere: 'ojo' },
+  ladrido: { rama: 'detective', fila: 3, nombre: 'Gran ladrido', texto: 'El disparo súper sale 1 tiro antes por nivel', icono: 'rayo', costo: 2, max: 2, requiere: 'lupa' },
+
+  patitas: { rama: 'agilidad', fila: 0, nombre: 'Patitas ligeras', texto: '+5 % de velocidad por nivel', icono: 'pata', costo: 1, max: 3 },
+  reflejos: { rama: 'agilidad', fila: 1, nombre: 'Reflejos', texto: 'Disparan 6 % más rápido por nivel', icono: 'rayo', costo: 1, max: 3, requiere: 'patitas' },
+  esquiva: { rama: 'agilidad', fila: 2, nombre: 'Esquiva felina', texto: '8 % de esquivar un golpe por nivel', icono: 'lados', costo: 2, max: 2, requiere: 'reflejos' },
+  arranque: { rama: 'agilidad', fila: 3, nombre: 'Doble desde el inicio', texto: 'Empiezan cada partida con Doble disparo', icono: 'hueso', costo: 3, max: 1, requiere: 'esquiva' },
+
+  estambre: { rama: 'cuidado', fila: 0, nombre: 'Suéter tejido', texto: '+10 de vida máxima por nivel', icono: 'corazon', costo: 1, max: 3 },
+  caldo: { rama: 'cuidado', fila: 1, nombre: 'Caldo de pollo', texto: 'Los pollitos curan 10 % más por nivel', icono: 'croqueta', costo: 1, max: 2, requiere: 'estambre' },
+  canasta: { rama: 'cuidado', fila: 2, nombre: 'Canasta llena', texto: '+3 % de que caiga un pollito por nivel', icono: 'croqueta', costo: 2, max: 2, requiere: 'caldo' },
+  abrazo: { rama: 'cuidado', fila: 3, nombre: 'Abrazo de abuela', texto: 'Cada sala empieza con un escudo extra', icono: 'escudo', costo: 3, max: 1, requiere: 'canasta' },
+
+  unidos: { rama: 'equipo', fila: 0, nombre: 'Patas unidas', texto: 'La runa necesita 1 gato menos por nivel', icono: 'pata', costo: 1, max: 3 },
+  levantar: { rama: 'equipo', fila: 1, nombre: '¡Levántate!', texto: 'Levantan al compañero 25 % más rápido por nivel', icono: 'corazon', costo: 1, max: 2, requiere: 'unidos' },
+  generosa: { rama: 'equipo', fila: 2, nombre: 'Abuelita generosa', texto: 'Eligen entre 4 regalos en vez de 3', icono: 'estrella', costo: 2, max: 1, requiere: 'levantar' },
+  fortuna: { rama: 'equipo', fila: 3, nombre: 'Fortuna', texto: '+15 % de puntos y experiencia por nivel', icono: 'estrella', costo: 2, max: 2, requiere: 'generosa' },
+};
+export const CLAVES_HABILIDADES = Object.keys(HABILIDADES);
+
+/** Experiencia total para llegar a un nivel (nivel 1 = 0). */
+export function xpParaNivel(n) {
+  return n <= 1 ? 0 : Math.round(60 * (n - 1) + 35 * (n - 1) * (n - 1));
+}
+
+const CLAVE_ARBOL = 'villapug.arbol.v1';
+
+/** { xp, nivel, puntos, aprendidas: { clave: nivel } } */
+export function leerArbol() {
+  const vacio = { xp: 0, nivel: 1, puntos: 0, aprendidas: {} };
+  try {
+    const d = JSON.parse(window.localStorage.getItem(CLAVE_ARBOL) || 'null');
+    if (!d || typeof d !== 'object') return vacio;
+    return { ...vacio, ...d, aprendidas: { ...(d.aprendidas || {}) } };
+  } catch { return vacio; }
+}
+export function guardarArbol(a) {
+  try { window.localStorage.setItem(CLAVE_ARBOL, JSON.stringify(a)); } catch { /* sin almacenamiento */ }
+}
+
+/** Puede aprenderse (o subir) ahora: hay puntos, no está al máximo y la de arriba tiene nivel. */
+export function puedeAprender(a, clave) {
+  const H = HABILIDADES[clave];
+  const ya = a.aprendidas[clave] || 0;
+  if (ya >= H.max || a.puntos < H.costo) return false;
+  return !H.requiere || (a.aprendidas[H.requiere] || 0) > 0;
+}
+
+/** Suma experiencia y sube los niveles que toquen. Devuelve cuántos niveles subió. */
+export function ganarXp(a, n) {
+  a.xp += n;
+  let subio = 0;
+  while (a.xp >= xpParaNivel(a.nivel + 1)) { a.nivel++; a.puntos++; subio++; }
+  return subio;
+}
+
+/** Lo que el árbol aporta a una partida. */
+export function bonosArbol(a) {
+  const n = (k) => a.aprendidas[k] || 0;
+  return {
+    dano: 1 + n('colmillos') * 0.08,
+    critico: n('ojo') * 0.04,
+    critDano: n('lupa') ? 2.6 : null,
+    superMenos: n('ladrido'),
+    vel: 1 + n('patitas') * 0.05,
+    cadencia: Math.pow(0.94, n('reflejos')),
+    esquiva: n('esquiva') * 0.08,
+    arranque: n('arranque') > 0,
+    vida: n('estambre') * 10,
+    curaPollo: n('caldo') * 0.1,
+    probPollo: n('canasta') * 0.03,
+    escudoSala: n('abrazo'),
+    runaMenos: n('unidos'),
+    revivir: 1 + n('levantar') * 0.25,
+    cartas: n('generosa') ? 4 : 3,
+    fortuna: 1 + n('fortuna') * 0.15,
+  };
+}
+
 // ──────────────────────────────── Récord ────────────────────────────────────
 
 const CLAVE_RECORD = 'villapug.record.v1';

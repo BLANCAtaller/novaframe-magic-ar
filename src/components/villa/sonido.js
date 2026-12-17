@@ -144,6 +144,16 @@ export function crearSonido() {
         tono(1400, { dur: 0.7, tipo: 'sine', vol: 0.07, hasta: 500, vibrato: 10 });
         if (ev.salvacion) [0, 5, 9].forEach((s, i) => tono(hz(s + 12), { t: 0.1 + i * 0.08, dur: 0.3, tipo: 'triangle', vol: 0.12 }));
         break;
+      case 'nivel':
+        [0, 4, 7, 12, 16, 19, 24].forEach((st, i) => tono(hz(st + 5), { t: i * 0.07, dur: 0.5, tipo: 'triangle', vol: 0.15 }));
+        break;
+      case 'aprende':
+        tono(hz(12), { dur: 0.2, tipo: 'triangle', vol: 0.15, hasta: hz(19) });
+        tono(hz(24), { t: 0.08, dur: 0.35, tipo: 'sine', vol: 0.12 });
+        break;
+      case 'esquiva':
+        ruido({ dur: 0.12, vol: 0.1, filtro: 3500, tipo: 'highpass' });
+        break;
       case 'pollosuelo':
         tono(160, { dur: 0.12, tipo: 'sine', vol: 0.18, hasta: 90 });
         break;

@@ -7,7 +7,7 @@
  */
 
 import { crearJuego } from './motor.js';
-import { CARTAS, VIDEO_ID, MUNDOS, DIFICULTADES, CLAVES_DIFICULTAD, HABLANTES } from './datos.js';
+import { CARTAS, VIDEO_ID, MUNDOS, DIFICULTADES, CLAVES_DIFICULTAD, HABLANTES, RAMAS, HABILIDADES, puedeAprender } from './datos.js';
 
 const CSS = /* css */ `
 .vp{--tinta:#2a1b2e;--crema:#fff6e6;--oro:#ffc94d;--rosa:#ff8fb1;--lila:#b98cff;--verde:#6ee07a;
@@ -186,8 +186,114 @@ const CSS = /* css */ `
 .vp-carta.fuera{animation:vp-fuera .4s ease-in forwards}
 @keyframes vp-elegida{30%{transform:scale(1.08)}100%{transform:scale(1.04);box-shadow:0 0 0 3px #ffc94d inset,0 0 30px rgba(255,201,77,.9)}}
 @keyframes vp-fuera{to{transform:translateY(20px) scale(.9);opacity:0}}
+/* ── Diseño general: tema de tejido (puntadas, ovillos) ── */
+.vp-pantalla{background:radial-gradient(ellipse at 50% 30%,rgba(70,34,96,.6),rgba(16,9,24,.9)),
+  radial-gradient(circle,rgba(255,220,150,.16) 1.5px,transparent 2px) 0 0/28px 28px;animation:vp-entra .35s ease-out,vp-deriva 24s linear infinite}
+@keyframes vp-deriva{to{background-position:0 0,28px 280px}}
+.vp-panel{position:relative;background:
+  repeating-linear-gradient(45deg,rgba(214,180,120,.07) 0 6px,transparent 6px 12px),
+  repeating-linear-gradient(-45deg,rgba(214,180,120,.07) 0 6px,transparent 6px 12px),
+  linear-gradient(180deg,#fff9ee,#f6e5c8)}
+.vp-panel::before{content:'';position:absolute;inset:11px;border:2px dashed rgba(196,150,90,.55);border-radius:17px;pointer-events:none}
+.vp-panel::after{content:'';position:absolute;top:-14px;right:22px;width:34px;height:34px;border-radius:50%;
+  background:repeating-linear-gradient(60deg,transparent 0 4px,rgba(255,255,255,.35) 4px 6px),radial-gradient(circle at 35% 30%,#d9a8ff,#8a4ad8 70%);
+  box-shadow:0 3px 0 #5d2a9e,0 6px 12px rgba(0,0,0,.25);animation:vp-ovillo 4s ease-in-out infinite}
+@keyframes vp-ovillo{50%{transform:rotate(25deg) translateY(-3px)}}
+.vp-panel > *{position:relative}
+.vp-logo{margin:2px 0 2px;line-height:.9;font-weight:700;letter-spacing:-.02em}
+.vp-logo .vp-villa{display:block;font-size:20px;color:#c2456f;letter-spacing:.3em;text-transform:uppercase;margin-bottom:2px}
+.vp-logo .vp-pug{display:inline-flex;font-size:clamp(54px,16vw,72px)}
+.vp-logo .vp-pug span{display:inline-block;background:linear-gradient(180deg,#c49bff 10%,#7a3fb8 80%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:2px #4e1a8a;filter:drop-shadow(0 4px 0 #4e1a8a) drop-shadow(0 8px 10px rgba(78,26,138,.3));animation:vp-letra 2.8s ease-in-out infinite}
+.vp-logo .vp-pug span:nth-child(2){animation-delay:.15s}.vp-logo .vp-pug span:nth-child(3){animation-delay:.3s}
+@keyframes vp-letra{0%,70%,100%{transform:none}80%{transform:translateY(-8px) rotate(-4deg)}90%{transform:translateY(0) scaleY(.92)}}
+.vp-cinta-sub{display:inline-block;margin:8px 0 10px;padding:5px 16px;border-radius:999px;background:#7a3fb8;color:#fff;font-size:13px;font-weight:600;box-shadow:0 3px 0 #4e1a8a}
+.vp-btn{position:relative;overflow:hidden}
+.vp-btn::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%);transform:translateX(-120%);animation:vp-destello 3.4s 1s ease-in-out infinite;pointer-events:none}
+.vp-btn.suave::after{display:none}
+.vp-btn svg{width:30px;height:30px;flex:none}
+.vp-retrato .vp-cara{animation:vp-pop .5s cubic-bezier(.2,1.6,.4,1) backwards}
+.vp-retrato .vp-cara:nth-child(2){animation-delay:.1s}.vp-retrato .vp-cara:nth-child(3){animation-delay:.2s}.vp-retrato .vp-cara:nth-child(4){animation-delay:.3s}
+/* HUD */
+.vp-chip{background:linear-gradient(180deg,rgba(52,30,66,.82),rgba(30,16,40,.82))}
+.vp-marcador{display:flex;align-items:center;gap:6px}
+.vp-marcador svg{width:22px;height:22px;flex:none}
+.vp-marcador span{display:inline-block;font-size:16px;font-weight:700;color:var(--oro)}
+.vp-marcador.sube span{animation:vp-sube-num .35s cubic-bezier(.2,1.8,.4,1)}
+@keyframes vp-sube-num{40%{transform:scale(1.35);color:#fff}}
+.vp-tubo{position:relative;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.vp-tubo i{position:relative;background:linear-gradient(180deg,#9dff8a,#45c45a)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5)}
+.vp-tubo.bajo i{background:linear-gradient(180deg,#ff9a9a,#e8445a)!important}
+.vp-tubo s{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:#fff6e6;opacity:.75;transition:width .5s .35s ease-out}
+.vp-jefe .vp-tubo i{background:linear-gradient(180deg,#e09bff,#9b4be0 60%,#ff5fd2)!important}
+.vp-runa .vp-tubo i{background:linear-gradient(180deg,#fff0a8,#ffc94d)!important}
+.vp-jefe b::before{content:'👑 '}
+.vp-jefe{animation:vp-pop .5s cubic-bezier(.2,1.6,.4,1)}
+.vp-vida span{display:flex;justify-content:space-between;gap:6px}
+.vp-vida em{font-style:normal;opacity:.75;font-variant-numeric:tabular-nums}
+.vp-pausa-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 4px}
+.vp-pausa-stats div{background:#fffaf2;border-radius:12px;padding:8px 2px;box-shadow:0 0 0 1.5px #ecd6b4 inset}
+.vp-pausa-stats b{display:block;font-size:19px;color:#7a3fb8}
+.vp-pausa-stats span{font-size:11px;color:#8a7080;font-weight:600}
+.vp-triste .vp-cara{filter:saturate(.7);animation:vp-triste 2.4s ease-in-out infinite}
+@keyframes vp-triste{50%{transform:translateY(3px) rotate(-4deg)}}
+/* ── Árbol de habilidades ── */
+.vp-nivelbar{display:flex;align-items:center;gap:8px;margin:2px 0 8px;padding:6px 8px 6px 6px;border-radius:14px;background:#fffaf2;box-shadow:0 0 0 1.5px #ecd6b4 inset}
+.vp-insignia{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#c9a4ff,#7a3fb8);box-shadow:0 2px 0 #4e1a8a,inset 0 0 0 2px rgba(255,255,255,.35)}
+.vp-nivelbar .vp-col2{flex:1;min-width:0;text-align:left}
+.vp-nivelbar small{display:block;font-size:11px;color:#8a7080;font-weight:600;margin-bottom:3px}
+.vp-nivelbar .vp-tubo{height:8px;background:#ecdcc4}
+.vp-tubo.xp i{background:linear-gradient(180deg,#e0c0ff,#9a5ae8)!important}
+.vp-btn-arbol{flex:none;display:flex;align-items:center;gap:5px;padding:8px 11px;border-radius:12px;font-weight:700;font-size:13px;color:#fff;
+  background:linear-gradient(180deg,#7fd36a,#3f9e4a);box-shadow:0 3px 0 #2b7a35;position:relative}
+.vp-btn-arbol svg{width:18px;height:18px}
+.vp-btn-arbol em{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;border-radius:10px;background:#ff5b6b;color:#fff;font-style:normal;font-size:11px;
+  display:grid;place-items:center;padding:0 4px;box-shadow:0 0 0 2px #fff;animation:vp-latido 1.1s ease-in-out infinite}
+.vp-btn-arbol em:empty{display:none}
+.vp-arbol{width:min(100%,520px);padding:20px 14px 16px}
+.vp-pantalla > .vp-panel{margin:auto}
+.vp-pantalla{align-items:flex-start}
+.vp-fila-hud{display:flex;gap:8px;align-items:center}
+.vp-fila-hud .vp-heroes{flex-wrap:wrap;min-width:0}
+.vp-fila-hud .vp-nivel-hud{margin-left:auto;flex:none}
+.vp-ar-puntos{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#3f9e4a;font-size:14px;margin:0 0 8px}
+.vp-ar-puntos b{font-size:20px}
+.vp-ramas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.vp-rama{display:flex;flex-direction:column;align-items:center;gap:0;padding:6px 2px 8px;border-radius:14px;background:rgba(255,255,255,.45)}
+.vp-rama-cab{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:6px}
+.vp-rama-cab .vp-cara{width:38px;height:38px;box-shadow:0 0 0 2.5px var(--rama)}
+.vp-rama-cab b{font-size:12.5px;color:var(--rama);line-height:1.1}
+.vp-rama-cab span{font-size:9.5px;color:#8a7080;line-height:1.1}
+.vp-nodo{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0}
+.vp-nodo + .vp-nodo{margin-top:12px}
+.vp-nodo + .vp-nodo::before{content:'';position:absolute;top:-12px;left:50%;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:#e0ccae}
+.vp-nodo.conectado::before{background:var(--rama)}
+.vp-circulo{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#efe2cc;box-shadow:0 3px 0 #d2b690;transition:transform .15s}
+.vp-circulo svg{width:30px;height:30px}
+.vp-nodo.bloqueada .vp-circulo{filter:grayscale(1);opacity:.5}
+.vp-nodo.disponible .vp-circulo{background:#fffaf2;box-shadow:0 0 0 3px var(--rama),0 3px 0 #d2b690,0 0 14px var(--rama);animation:vp-latido 1.2s ease-in-out infinite}
+.vp-nodo.aprendida .vp-circulo{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.6),transparent 50%),var(--rama);box-shadow:0 3px 0 rgba(0,0,0,.25),inset 0 0 0 2px rgba(255,255,255,.4)}
+.vp-nodo.elegido .vp-circulo{transform:scale(1.12);outline:3px solid #2a1b2e;outline-offset:2px}
+.vp-nodo.recien .vp-circulo{animation:vp-aprende .6s cubic-bezier(.2,1.8,.4,1)}
+@keyframes vp-aprende{0%{transform:scale(.6)}50%{transform:scale(1.35) rotate(10deg)}100%{transform:scale(1.12)}}
+.vp-candado{position:absolute;top:30px;right:calc(50% - 30px);font-size:13px}
+.vp-nodo .vp-pips{margin-top:0}
+.vp-nodo .vp-pips i{width:8px;height:4px}
+.vp-nodo .vp-pips i.ya{background:var(--rama);opacity:1}
+.vp-ar-detalle{margin:12px 0 0;padding:12px;border-radius:16px;background:#fffdf8;box-shadow:0 0 0 2px var(--rama,#e6d2b6) inset;text-align:left;min-height:88px}
+.vp-ar-detalle h3{margin:0 0 2px;font-size:17px;color:var(--rama,#7a3fb8)}
+.vp-ar-detalle p{margin:0 0 8px!important;font-size:14px!important}
+.vp-ar-detalle .vp-fila{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.vp-ar-detalle small{font-size:12px;color:#8a7080;font-weight:600}
+.vp-aprender{border-radius:12px;padding:9px 14px;font-weight:700;font-size:14px;color:#fff;background:linear-gradient(180deg,#7fd36a,#3f9e4a);box-shadow:0 3px 0 #2b7a35}
+.vp-aprender:disabled{background:#d8c8b0;box-shadow:0 3px 0 #bba78a;color:#fff8ec;cursor:default}
+.vp-hud .vp-nivel-hud{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px}
+.vp-nivel-hud .vp-insignia{width:28px;height:28px;font-size:12px}
+.vp-nivel-hud .vp-tubo{width:46px;height:6px}
+@media (max-width:360px){.vp-circulo{width:42px;height:42px}.vp-circulo svg{width:24px;height:24px}}
 @media (min-width:700px){.vp-hud{padding:14px 16px}.vp-chip{font-size:14px}}
-@media (prefers-reduced-motion:reduce){.vp-rayos,.vp-carta::after{animation:none!important}.vp-confeti{display:none}}
+@media (prefers-reduced-motion:reduce){.vp-rayos,.vp-carta::after,.vp-btn::after,.vp-pantalla,.vp-logo span,.vp-panel::after{animation:none!important}.vp-confeti{display:none}}
 `;
 
 /** Caritas para el HUD y los paneles. */
@@ -265,6 +371,10 @@ const icono = (tipo, color = '#ff8fb1') =>
   `<g fill="#fffaf0">${ICONOS[tipo] || ''}</g><g fill="${color}" opacity=".85">${DETALLES[tipo] || ''}</g>` +
   '<path d="M6 5.5c1.5-1.2 3.4-1.6 5-1.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".9"/></svg>';
 
+const SVG_PATA = (c = '#4a2a10') => `<svg viewBox="0 0 24 24" fill="${c}"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></svg>`;
+const SVG_DOS_PATAS = `<svg viewBox="0 0 32 24" fill="#fff"><g transform="translate(0 4) scale(.7)"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g><g transform="translate(14 0) scale(.7)" opacity=".85"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g></svg>`;
+const SVG_HUESO = '<svg viewBox="0 0 24 24"><g fill="#fff3dc" stroke="#8a5a20" stroke-width="1.6"><rect x="6" y="10.2" width="12" height="3.6" rx="1.6"/><circle cx="6" cy="9.6" r="2.6"/><circle cx="6" cy="14.4" r="2.6"/><circle cx="18" cy="9.6" r="2.6"/><circle cx="18" cy="14.4" r="2.6"/></g></svg>';
+const SVG_ARBOL = '<svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="6"/><circle cx="7" cy="11" r="4"/><circle cx="17" cy="11" r="4"/><rect x="10.6" y="12" width="2.8" height="9" rx="1.2"/></svg>';
 const SVG_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
 const SVG_SONIDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
 const SVG_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m17 9 5 6M22 9l-5 6"/></svg>';
@@ -298,12 +408,13 @@ export function montarVillaPug(contenedor) {
     <div class="vp-hud" data-hud hidden>
       <div class="vp-barra">
         <div class="vp-chip vp-mundo"><b data-mundo></b><div class="vp-puntos" data-salas></div></div>
-        <div class="vp-chip vp-marcador"><small>PUNTOS</small><span data-puntos>0</span></div>
+        <div class="vp-chip vp-marcador" data-marcador aria-label="Puntos">${SVG_HUESO}<span data-puntos>0</span></div>
         <button class="vp-chip vp-boton-hud" data-mudo aria-label="Sonido"></button>
         <button class="vp-chip vp-boton-hud" data-pausa aria-label="Pausa">${SVG_PAUSA}</button>
       </div>
-      <div class="vp-heroes" data-heroes></div>
-      <div class="vp-chip vp-jefe" data-jefe hidden><b data-jefe-nombre></b><div class="vp-tubo"><i data-jefe-vida></i></div></div>
+      <div class="vp-fila-hud"><div class="vp-heroes" data-heroes></div>
+        <div class="vp-chip vp-nivel-hud" title="Nivel"><div class="vp-insignia" data-hud-nivel>1</div><div class="vp-tubo xp"><i data-hud-xp></i></div></div></div>
+      <div class="vp-chip vp-jefe" data-jefe hidden><b data-jefe-nombre></b><div class="vp-tubo"><s data-jefe-rastro></s><i data-jefe-vida></i></div></div>
       <div class="vp-abajo"><div class="vp-chip vp-runa" data-runa>${SVG_RUNA}<div><span data-runa-texto>Runa de las Patas</span><div class="vp-tubo"><i data-runa-vida></i></div></div></div></div>
     </div>
     <div class="vp-aviso" data-aviso></div>
@@ -312,14 +423,16 @@ export function montarVillaPug(contenedor) {
     <div class="vp-pantalla" data-p="inicio">
       <div class="vp-panel">
         <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
-        <h1>Villa Pug</h1>
-        <p class="vp-sub">Capítulo 1 · El Hechizo del Estambre Púrpura</p>
+        <h1 class="vp-logo"><span class="vp-villa">Villa</span><span class="vp-pug"><span>P</span><span>u</span><span>g</span></span></h1>
+        <span class="vp-cinta-sub">Capítulo 1 · El Hechizo del Estambre Púrpura</span>
         <p>La bruja embrujó a los gatos del barrio con su estambre. El detective <b>Matías</b> y la valiente <b>Gio</b> los van a liberar y a rescatar a las nietas de la Abuelita.</p>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
+          <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         <div class="vp-dif" role="radiogroup" aria-label="Dificultad">${CLAVES_DIFICULTAD.map((k) => `<button role="radio" data-dif="${k}">${DIFICULTADES[k].nombre}</button>`).join('')}</div>
         <p class="vp-dif-texto" data-dif-texto></p>
         <div class="vp-acciones" style="margin-top:8px">
-          <button class="vp-btn" data-jugar="1"><span class="vp-col">1 jugador<small>Tú eres Matías · Gio te acompaña</small></span></button>
-          <button class="vp-btn lila" data-jugar="2"><span class="vp-col">2 jugadores en este teléfono<small>Izquierda: Matías · Derecha: Gio</small></span></button>
+          <button class="vp-btn" data-jugar="1">${SVG_PATA()}<span class="vp-col">1 jugador<small>Tú eres Matías · Gio te acompaña</small></span></button>
+          <button class="vp-btn lila" data-jugar="2">${SVG_DOS_PATAS}<span class="vp-col">2 jugadores en este teléfono<small>Izquierda: Matías · Derecha: Gio</small></span></button>
         </div>
         <p class="vp-nota">Arrastra el dedo para moverte. <b>Quieto, disparas solo.</b><br>Teclado: <span class="vp-tecla">WASD</span> Matías · <span class="vp-tecla">←↑↓→</span> Gio · <span class="vp-tecla">P</span> pausa</p>
         <p class="vp-nota" data-record></p>
@@ -347,20 +460,35 @@ export function montarVillaPug(contenedor) {
       <div class="vp-panel">
         <div class="vp-retrato"><div class="vp-cara">${CARAS.abuelita}</div></div>
         <div class="vp-globo" data-globo>¡Les tejí algo especial!</div>
-        <h2>La Abuelita tejió tres regalos</h2>
+        <h2 data-cartas-titulo>La Abuelita tejió tres regalos</h2>
         <p class="vp-sub" style="margin:0">Elige uno para el equipo</p>
         <div class="vp-cartas" data-cartas></div>
       </div>
     </div>
+    <div class="vp-pantalla" data-p="arbol" hidden>
+      <div class="vp-panel vp-arbol">
+        <h2>Árbol de habilidades</h2>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
+        <div class="vp-ar-puntos">✦ <b data-ar-puntos>0</b> puntos para aprender</div>
+        <div class="vp-ramas" data-ramas></div>
+        <div class="vp-ar-detalle" data-ar-detalle></div>
+        <div class="vp-acciones"><button class="vp-btn" data-cerrar-arbol>Listo</button><button class="vp-btn suave" data-reiniciar-arbol>Devolver todos los puntos</button></div>
+        <p class="vp-nota">Liberar gatos da experiencia. Cada nivel da 1 punto. Lo aprendido se queda para siempre (en este teléfono).</p>
+      </div>
+    </div>
     <div class="vp-pantalla" data-p="pausa" hidden>
-      <div class="vp-panel"><h2>Pausa</h2><p data-pausa-info></p>
+      <div class="vp-panel"><h2>Pausa</h2><p data-pausa-info style="margin:0"></p>
+        <div class="vp-pausa-stats"><div><b data-pa-gatos>0</b><span>gatos libres</span></div><div><b data-pa-puntos>0</b><span>puntos</span></div><div><b data-pa-dif></b><span>dificultad</span></div></div>
         <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
     </div>
     <div class="vp-pantalla" data-p="fin" hidden>
       <div class="vp-panel">
-        <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
+        <div class="vp-retrato vp-triste"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
         <h2>¡Uy! El estambre ganó esta vez</h2>
         <p data-fin-texto></p>
+        <p class="vp-sub" data-xp-ganada></p>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
+          <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         <div class="vp-acciones"><button class="vp-btn" data-otra>Intentar otra vez</button><button class="vp-btn suave" data-salir>Volver al inicio</button></div>
       </div>
     </div>
@@ -370,6 +498,9 @@ export function montarVillaPug(contenedor) {
         <h1>¡Villa Pug está a salvo!</h1>
         <p>La runa brilló, la jaula se deshizo y las nietas volvieron a casa. La Abuelita terminó su bufanda… y tejió una para cada uno.</p>
         <p data-vic-texto></p>
+        <p class="vp-sub" data-xp-ganada></p>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
+          <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         <div class="vp-acciones"><button class="vp-btn" data-otra>Jugar de nuevo</button>
           <a class="vp-btn lila" href="${urlVideo(0)}" target="_blank" rel="noopener">Ver el cuento completo</a></div>
         <p class="vp-nota">Fin del Capítulo 1</p>
@@ -535,6 +666,8 @@ export function montarVillaPug(contenedor) {
     const firma = e.cartas.join(',');
     if (firma === firmaCartas) return;
     firmaCartas = firma;
+    const numeros = ['', 'un regalo', 'dos regalos', 'tres regalos', 'cuatro regalos'];
+    $('[data-cartas-titulo]').textContent = `La Abuelita tejió ${numeros[e.cartas.length] || 'regalos'}`;
     const caja = $('[data-cartas]');
     caja.innerHTML = '';
     e.cartas.forEach((clave, i) => {
@@ -571,7 +704,12 @@ export function montarVillaPug(contenedor) {
 
   function pintarHud(e) {
     fijar($('[data-mundo]'), `Mundo ${e.mundo + 1} · ${e.nombreMundo}`);
-    fijar($('[data-puntos]'), e.puntos);
+    const pts = $('[data-puntos]');
+    if (pts.textContent !== String(e.puntos)) {
+      pts.textContent = e.puntos;
+      const m = $('[data-marcador]');
+      m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube');
+    }
     const salas = $('[data-salas]');
     if (salas.childElementCount !== e.salasMundo) {
       salas.innerHTML = Array.from({ length: e.salasMundo }, (_, i) => `<i class="vp-punto${i === e.salasMundo - 1 ? ' jefe' : ''}"></i>`).join('');
@@ -587,7 +725,7 @@ export function montarVillaPug(contenedor) {
       firmaHeroes = firma;
       caja.innerHTML = e.heroes.map((h) => `
         <div class="vp-chip vp-heroe" data-h="${h.clave}"><div class="vp-cara">${CARAS[h.clave]}</div>
-          <div class="vp-vida"><span>${h.nombre}${h.ia ? ' · IA' : ''}</span><div class="vp-tubo"><i></i></div></div></div>`).join('') +
+          <div class="vp-vida"><span>${h.nombre}${h.ia ? ' · IA' : ''}<em></em></span><div class="vp-tubo"><s></s><i></i></div></div></div>`).join('') +
         e.ayudantes.map((a) => `<div class="vp-chip vp-heroe" style="padding:4px"><div class="vp-cara">${CARAS[a]}</div></div>`).join('');
     }
     for (const h of e.heroes) {
@@ -605,14 +743,18 @@ export function montarVillaPug(contenedor) {
       el.classList.toggle('peligro', !h.caido && k < 0.25);
       const barra = el.querySelector('i');
       barra.style.width = `${Math.round(k * 100)}%`;
-      barra.style.background = k > 0.35 ? '' : '#ff6b6b';
+      el.querySelector('s').style.width = `${Math.round(k * 100)}%`;
+      el.querySelector('.vp-tubo').classList.toggle('bajo', k <= 0.35);
+      fijar(el.querySelector('em'), h.caido ? '' : Math.ceil(h.vida));
     }
 
     const jefe = $('[data-jefe]');
     jefe.hidden = !e.jefe;
     if (e.jefe) {
       fijar($('[data-jefe-nombre]'), e.jefe.nombre.toUpperCase());
-      $('[data-jefe-vida]').style.width = `${Math.round((e.jefe.hp / e.jefe.hpMax) * 100)}%`;
+      const kj = `${Math.round((e.jefe.hp / e.jefe.hpMax) * 100)}%`;
+      $('[data-jefe-vida]').style.width = kj;
+      $('[data-jefe-rastro]').style.width = kj;
     }
 
     const runa = $('[data-runa]');
@@ -629,15 +771,26 @@ export function montarVillaPug(contenedor) {
     modoActual = e.modo;
     fijar($('[data-record]'), e.record ? `Récord: ${e.record} puntos` : '');
 
+    pintarNivel(e.arbol);
     if (e.fase === 'inicio') mostrar('inicio');
+    else if (e.fase === 'arbol') { pintarArbol(e.arbol); mostrar('arbol'); }
     else if (e.fase === 'historia') { pintarHistoria(e.historia); mostrar('historia'); }
     else if (e.fase === 'carta') { pintarCartas(e); mostrar('carta'); }
-    else if (e.fase === 'pausa') { fijar($('[data-pausa-info]'), `Mundo ${e.mundo + 1}, sala ${e.sala} · ${e.liberados} gatos liberados`); mostrar('pausa'); }
+    else if (e.fase === 'pausa') {
+      fijar($('[data-pausa-info]'), `Mundo ${e.mundo + 1} · ${e.nombreMundo} · sala ${e.sala}`);
+      fijar($('[data-pa-gatos]'), e.liberados);
+      fijar($('[data-pa-puntos]'), e.puntos);
+      fijar($('[data-pa-dif]'), DIFICULTADES[e.dificultad]?.nombre || '');
+      mostrar('pausa');
+    }
     else if (e.fase === 'fin') {
       fijar($('[data-fin-texto]'), `Liberaron ${e.liberados} gatos y llegaron al mundo ${e.mundo + 1}. Puntos: ${e.puntos}${e.puntos >= e.record && e.puntos ? ' · ¡nuevo récord!' : ''}`);
+      $$('[data-xp-ganada]').forEach((el) => fijar(el, e.xpPartida ? `+${e.xpPartida} de experiencia` : ''));
       mostrar('fin');
     } else if (e.fase === 'victoria') {
-      fijar($('[data-vic-texto]'), `Liberaron ${e.liberados} gatos · ${e.puntos} puntos.`);
+      fijar($('[data-vic-texto]'), `Liberaron ${e.liberados} gatos · ${e.puntos} puntos · ${DIFICULTADES[e.dificultad]?.nombre || ''}.`);
+      if (antes?.fase !== 'victoria') confeti(80);
+      $$('[data-xp-ganada]').forEach((el) => fijar(el, e.xpPartida ? `+${e.xpPartida} de experiencia` : ''));
       mostrar('victoria');
     } else mostrar(null);
 
@@ -655,6 +808,55 @@ export function montarVillaPug(contenedor) {
       else if (!antes.runa.lista && e.runa.lista) aviso('¡Runa lista!');
       else if (antes.ayudantes.length < e.ayudantes.length) aviso(`¡${e.ayudantes.at(-1) === 'mona' ? 'Mona' : 'Maya'} se une!`);
     }
+  }
+
+  // ── Nivel y árbol de habilidades ──
+  let habSel = null;
+  let recien = null;
+  function pintarNivel(a) {
+    if (!a) return;
+    const k = Math.max(0, Math.min(1, (a.xp - a.xpNivel) / Math.max(1, a.xpSiguiente - a.xpNivel)));
+    $$('[data-niv-n]').forEach((el) => fijar(el, a.nivel));
+    $$('[data-niv-texto]').forEach((el) => fijar(el, `Nivel ${a.nivel} · ${a.xp - a.xpNivel}/${a.xpSiguiente - a.xpNivel} XP`));
+    $$('[data-niv-xp]').forEach((el) => { el.style.width = `${Math.round(k * 100)}%`; });
+    $$('[data-niv-puntos]').forEach((el) => fijar(el, a.puntos > 0 ? a.puntos : ''));
+    fijar($('[data-hud-nivel]'), a.nivel);
+    $('[data-hud-xp]').style.width = `${Math.round(k * 100)}%`;
+  }
+
+  function pintarArbol(a) {
+    fijar($('[data-ar-puntos]'), a.puntos);
+    const caja = $('[data-ramas]');
+    caja.innerHTML = RAMAS.map((R) => {
+      const nodos = Object.entries(HABILIDADES).filter(([, H]) => H.rama === R.clave).sort((x, y) => x[1].fila - y[1].fila);
+      return `<div class="vp-rama" style="--rama:${R.color}"><div class="vp-rama-cab"><div class="vp-cara">${CARAS[R.quien]}</div><b>${R.nombre}</b><span>${R.texto}</span></div>` +
+        nodos.map(([clave, H]) => {
+          const n = a.aprendidas[clave] || 0;
+          const abierta = !H.requiere || (a.aprendidas[H.requiere] || 0) > 0;
+          const estado = n > 0 ? 'aprendida' : puedeAprender(a, clave) ? 'disponible' : abierta ? '' : 'bloqueada';
+          const pips = `<div class="vp-pips">${Array.from({ length: H.max }, (_, i) => `<i class="${i < n ? 'ya' : ''}"></i>`).join('')}</div>`;
+          return `<button class="vp-nodo ${estado} ${abierta && H.requiere ? 'conectado' : ''} ${habSel === clave ? 'elegido' : ''} ${recien === clave ? 'recien' : ''}" data-hab="${clave}" aria-label="${H.nombre}">
+            <div class="vp-circulo">${icono(H.icono, R.color)}</div>${abierta ? '' : '<span class="vp-candado">🔒</span>'}${pips}</button>`;
+        }).join('') + '</div>';
+    }).join('');
+    recien = null;
+    const det = $('[data-ar-detalle]');
+    if (!habSel) {
+      det.style.removeProperty('--rama');
+      det.innerHTML = '<p style="text-align:center;margin:18px 0!important">Toca una habilidad para ver qué hace.</p>';
+      return;
+    }
+    const H = HABILIDADES[habSel];
+    const R = RAMAS.find((r) => r.clave === H.rama);
+    const n = a.aprendidas[habSel] || 0;
+    let motivo = '';
+    if (n >= H.max) motivo = '¡Al máximo!';
+    else if (H.requiere && !(a.aprendidas[H.requiere] > 0)) motivo = `Primero aprende «${HABILIDADES[H.requiere].nombre}»`;
+    else if (a.puntos < H.costo) motivo = `Te ${H.costo - a.puntos === 1 ? 'falta 1 punto' : `faltan ${H.costo - a.puntos} puntos`}`;
+    det.style.setProperty('--rama', R.color);
+    det.innerHTML = `<h3>${H.nombre}</h3><p>${H.texto}</p>
+      <div class="vp-fila"><small>Nivel ${n} de ${H.max} · cuesta ${H.costo} ✦${motivo ? `<br>${motivo}` : ''}</small>
+      <button class="vp-aprender" data-aprender ${puedeAprender(a, habSel) ? '' : 'disabled'}>${n ? 'Mejorar' : 'Aprender'}</button></div>`;
   }
 
   function pintarDificultad(clave) {
@@ -683,6 +885,14 @@ export function montarVillaPug(contenedor) {
       return;
     }
     if (b.dataset.jugar) juego.empezar(Number(b.dataset.jugar));
+    else if (b.hasAttribute('data-abrir-arbol')) { habSel = null; juego.arbol(true); }
+    else if (b.hasAttribute('data-cerrar-arbol')) juego.arbol(false);
+    else if (b.dataset.hab) { habSel = b.dataset.hab; if (ultimo) pintarArbol(ultimo.arbol); }
+    else if (b.hasAttribute('data-aprender')) {
+      recien = habSel; // antes de aprender: el motor repinta al avisar
+      if (juego.aprender(habSel)) confeti(18); else recien = null;
+    }
+    else if (b.hasAttribute('data-reiniciar-arbol')) juego.reiniciarArbol();
     else if (b.dataset.dif) { juego.dificultad(b.dataset.dif); pintarDificultad(b.dataset.dif); }
     else if (b.hasAttribute('data-saltar')) { clearInterval(escribiendo); escribiendo = 0; mostrarLinea(lineas.length - 1); }
     else if (b.hasAttribute('data-continuar')) seguirCuento();
