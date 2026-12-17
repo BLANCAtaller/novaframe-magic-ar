@@ -201,7 +201,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       x, z, angulo: -Math.PI / 2, velAngulo: 0,
       vida: H.vida, vidaMax: H.vida,
       moviendo: false, andar: 0, invul: 0, escudo: 0,
-      desde: 0, carga: 0, retroceso: 0, golpe: 0,
+      desde: 0, carga: 0, retroceso: 0, golpe: 0, ataque: 0,
       caido: false, revivir: 0,
       rig: {
         cuerpo: muelle(-Math.PI / 2), estira: muelle(0), agacho: muelle(0),
@@ -464,6 +464,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     }
     const R = h.rig;
     h.retroceso = 1;
+    h.ataque = 1;
     R.estira.vel += 16;
     R.agacho.vel -= 12;
     R.orejaI.vel += 7;
@@ -553,6 +554,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const m = E.mejoras;
     const R = h.rig;
     h.retroceso = Math.max(0, h.retroceso - dt * 7);
+    h.ataque = Math.max(0, h.ataque - dt * 5.5);
     h.invul = Math.max(0, h.invul - dt);
     h.golpe = Math.max(0, h.golpe - dt * 4);
 
@@ -753,7 +755,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         vida: 3.2, salto: 0, angulo: Math.atan2(huye.z, huye.x), paso: g.paso,
       });
     }
-    E.eventos.push({ tipo: 'liberado', x: g.x, z: g.z, jefe: !!T.jefe, gatoTipo: g.tipo });
+    E.eventos.push({ tipo: 'liberado', x: g.x, z: g.z, jefe: !!T.jefe, gatoTipo: g.tipo, puntos: T.puntos });
     ensuciar();
   }
 
@@ -1075,6 +1077,9 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     pausar: () => { if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); } },
     silenciar: (s) => sonido.silenciar(s),
     silenciado: () => sonido.silenciado(),
+    /** Movimiento reducido: sin sacudida de cámara y destellos suaves. */
+    calma: (s) => escena.calma(s),
+    calmado: () => escena.calmado(),
     /** Solo para pruebas: salta a un mundo concreto. */
     irAMundo: (n, sala = 1) => {
       if (!E) return;

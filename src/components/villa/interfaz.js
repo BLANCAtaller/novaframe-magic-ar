@@ -89,8 +89,19 @@ const CSS = /* css */ `
   box-shadow:0 0 0 2px currentColor inset,0 4px 0 rgba(0,0,0,.08);transition:transform .1s;animation:vp-sube .45s cubic-bezier(.2,1.3,.4,1) backwards}
 .vp-carta:nth-child(2){animation-delay:.08s}.vp-carta:nth-child(3){animation-delay:.16s}
 .vp-carta:active{transform:scale(.97)}
-.vp-carta .vp-icono{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;background:currentColor}
-.vp-carta .vp-icono svg{width:28px;height:28px}
+.vp-carta .vp-icono{position:relative;width:54px;height:54px;flex:none;border-radius:16px;display:grid;place-items:center;
+  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.55),transparent 45%),currentColor;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 3px 8px rgba(0,0,0,.15);
+  animation:vp-flota 2.4s ease-in-out infinite}
+.vp-carta:nth-child(2) .vp-icono{animation-delay:-.8s}.vp-carta:nth-child(3) .vp-icono{animation-delay:-1.6s}
+.vp-carta .vp-icono svg{width:36px;height:36px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.2))}
+@keyframes vp-flota{50%{transform:translateY(-3px) rotate(-4deg)}}
+.vp-pips{display:flex;gap:3px;margin-top:5px}
+.vp-pips i{width:12px;height:5px;border-radius:3px;background:#ead8bf}
+.vp-pips i.ya{background:currentColor;opacity:.55}
+.vp-pips i.nuevo{background:currentColor;animation:vp-brilla .9s ease-in-out infinite}
+@keyframes vp-brilla{50%{opacity:.35}}
+.vp-heroe.golpe{animation:vp-sacude .35s}
+@keyframes vp-sacude{20%{transform:translateX(-4px);background:rgba(200,40,60,.8)}40%{transform:translateX(4px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
 .vp-carta b{display:block;color:var(--tinta);font-size:16px}
 .vp-carta span{display:block;color:#6a5262;font-size:13px;line-height:1.3}
 .vp-carta em{font-style:normal;font-size:11px;font-weight:700;color:#b0577a}
@@ -125,22 +136,35 @@ const CARAS = {
     <ellipse cx="30" cy="43" rx="9" ry="6" fill="#1e1a18"/><path d="M38 12 l-7 -5 v10 z M38 12 l7 -5 v10 z" fill="#ffd35c"/></svg>`,
 };
 
+/**
+ * Íconos de los regalos, estilo calcomanía: la figura se pinta dos veces,
+ * primero gruesa y oscura (el contorno) y encima en blanco, más un brillo.
+ */
 const ICONOS = {
-  hueso: '<path d="M7 12h10"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="5.5" cy="14" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><circle cx="18.5" cy="14" r="2.2"/>',
-  lados: '<path d="M12 4v16"/><path d="m4 12 4-3v6z"/><path d="m20 12-4-3v6z"/>',
-  atras: '<path d="M12 20V7"/><path d="m8 11 4-4 4 4"/><path d="M5 21h14"/>',
-  rebote: '<path d="M3 5v14"/><path d="M21 5v14"/><path d="m6 9 9 4-9 4"/>',
-  flecha: '<path d="M3 12h18"/><path d="m15 7 5 5-5 5"/><path d="M9 7v10"/>',
-  rayo: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
-  colmillo: '<path d="M5 4h14v5a7 7 0 0 1-7 7 7 7 0 0 1-7-7z"/><path d="M9 16v4M15 16v4"/>',
-  pata: '<ellipse cx="12" cy="15" rx="5" ry="4.5"/><circle cx="6" cy="9" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="9" r="2"/>',
-  croqueta: '<ellipse cx="12" cy="12" rx="8" ry="6"/><path d="M8 11h.01M12 13h.01M16 11h.01"/>',
-  olfato: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
-  escudo: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>',
-  corazon: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  hueso: '<rect x="6" y="10.4" width="12" height="3.2" rx="1.4"/><circle cx="6" cy="9.8" r="2.5"/><circle cx="6" cy="14.2" r="2.5"/><circle cx="18" cy="9.8" r="2.5"/><circle cx="18" cy="14.2" r="2.5"/>',
+  lados: '<path d="M2.5 12 8 7v3.2h8V7l5.5 5-5.5 5v-3.2H8V17z"/>',
+  atras: '<path d="M12 2.8 18 9h-3.8v6.6H9.8V9H6z"/><rect x="5.5" y="17.6" width="13" height="3.4" rx="1.7"/>',
+  rebote: '<rect x="2.6" y="3.5" width="3.2" height="17" rx="1.6"/><rect x="18.2" y="3.5" width="3.2" height="17" rx="1.6"/><path d="M7.5 6.5 16 12l-8.5 5.5 2.4-5.5z"/>',
+  flecha: '<path d="M2.5 10.4h11.2V6.6L21.5 12l-7.8 5.4v-3.8H2.5z"/><rect x="7" y="5" width="2.6" height="14" rx="1.3"/>',
+  rayo: '<path d="M14 1.8 4.6 13.6h6.2l-1.6 8.6L19.4 10h-6.6z"/>',
+  colmillo: '<path d="M3.8 4.5h16.4V9a8 8 0 0 1-3.8 6.8l-1.2 5.4-3.2-4.4-3.2 4.4-1.2-5.4A8 8 0 0 1 3.8 9z"/>',
+  pata: '<ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/>',
+  croqueta: '<path d="M12 3.2c4.6 0 8.4 3.6 8.4 8.6S16.4 20.8 12 20.8s-8.4-4-8.4-9S7.4 3.2 12 3.2z"/>',
+  olfato: '<circle cx="10" cy="10" r="6.8"/><rect x="13.6" y="15.4" width="8.4" height="3.6" rx="1.8" transform="rotate(45 17.8 17.2)"/>',
+  escudo: '<path d="M12 2.4 20.2 5.6v6.2c0 5-3.6 8.6-8.2 10-4.6-1.4-8.2-5-8.2-10V5.6z"/>',
+  corazon: '<path d="M12 21.2S3.2 15.8 3.2 9.6A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8.8 2.6c0 6.2-8.8 11.6-8.8 11.6z"/>',
 };
-const icono = (tipo, color = '#fff') =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONOS[tipo] || ''}</svg>`;
+/** Detalles de color encima del blanco. */
+const DETALLES = {
+  croqueta: '<circle cx="9" cy="10" r="1.3"/><circle cx="14.5" cy="9" r="1.3"/><circle cx="12" cy="14.5" r="1.3"/>',
+  olfato: '<circle cx="10" cy="10" r="4.2"/>',
+  escudo: '<path d="M12 6v12c-3-1.2-5-3.8-5-7V7.8z"/>',
+  corazon: '<circle cx="8.6" cy="10" r="1.6" fill="#fff"/>',
+};
+const icono = (tipo, color = '#ff8fb1') =>
+  `<svg viewBox="0 0 24 24"><g fill="#2a1b2e" stroke="#2a1b2e" stroke-width="3.4" stroke-linejoin="round">${ICONOS[tipo] || ''}</g>` +
+  `<g fill="#fffaf0">${ICONOS[tipo] || ''}</g><g fill="${color}" opacity=".85">${DETALLES[tipo] || ''}</g>` +
+  '<path d="M6 5.5c1.5-1.2 3.4-1.6 5-1.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".9"/></svg>';
 
 const SVG_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
 const SVG_SONIDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
@@ -221,7 +245,7 @@ export function montarVillaPug(contenedor) {
     </div>
     <div class="vp-pantalla" data-p="pausa" hidden>
       <div class="vp-panel"><h2>Pausa</h2><p data-pausa-info></p>
-        <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
+        <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
     </div>
     <div class="vp-pantalla" data-p="fin" hidden>
       <div class="vp-panel">
@@ -321,7 +345,10 @@ export function montarVillaPug(contenedor) {
       const b = document.createElement('button');
       b.className = 'vp-carta';
       b.style.color = c.color;
-      b.innerHTML = `<div class="vp-icono">${icono(c.icono, '#2a1b2e')}</div><div><b>${c.nombre}</b><span>${c.texto}</span>${nivel ? `<em>Ya tienen ×${nivel}</em>` : ''}</div>`;
+      const pips = c.max > 1
+        ? `<div class="vp-pips">${Array.from({ length: c.max }, (_, k) => `<i class="${k < nivel ? 'ya' : k === nivel ? 'nuevo' : ''}"></i>`).join('')}</div>`
+        : '';
+      b.innerHTML = `<div class="vp-icono">${icono(c.icono, c.color)}</div><div><b>${c.nombre}</b><span>${c.texto}</span>${pips}</div>`;
       b.addEventListener('click', () => juego.elegirCarta(i));
       caja.appendChild(b);
     });
@@ -352,6 +379,13 @@ export function montarVillaPug(contenedor) {
       const el = caja.querySelector(`[data-h="${h.clave}"]`);
       if (!el) continue;
       el.classList.toggle('caido', h.caido);
+      // Sacudida roja de la ficha cuando baja la vida.
+      if (el.dataset.vida && h.vida < Number(el.dataset.vida)) {
+        el.classList.remove('golpe');
+        void el.offsetWidth;
+        el.classList.add('golpe');
+      }
+      el.dataset.vida = h.vida;
       const k = h.vida / h.vidaMax;
       const barra = el.querySelector('i');
       barra.style.width = `${Math.round(k * 100)}%`;
@@ -406,6 +440,10 @@ export function montarVillaPug(contenedor) {
   }
 
   const juego = crearJuego(lienzo, { onEstado: alEstado, contenedor: raiz });
+  function textoCalma() {
+    $('[data-calma]').textContent = juego.calmado() ? 'Movimiento reducido: sí' : 'Movimiento reducido: no';
+  }
+  textoCalma();
 
   // Botones.
   raiz.addEventListener('click', (ev) => {
@@ -421,6 +459,7 @@ export function montarVillaPug(contenedor) {
     else if (b.hasAttribute('data-pausa') || b.hasAttribute('data-seguir')) juego.alternarPausa();
     else if (b.hasAttribute('data-otra')) juego.empezar(modoActual);
     else if (b.hasAttribute('data-salir')) location.reload();
+    else if (b.hasAttribute('data-calma')) { juego.calma(!juego.calmado()); textoCalma(); }
     else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $('[data-mudo]').innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }
   });
 

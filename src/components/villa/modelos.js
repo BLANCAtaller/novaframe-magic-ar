@@ -183,6 +183,14 @@ function enredar(padre, centro, radio, vueltas, mats, color = '#9b4be0') {
   return lista;
 }
 
+/** Cejas en V: la cara de enojo del hechizo. */
+function cejas(cabeza, x, y, z) {
+  const m = plano('#24102c');
+  for (const lado of [-1, 1]) {
+    pieza(cabeza, GEO.caja(), m, { p: [lado * x, y, z], s: [0.12, 0.028, 0.03], r: [-0.3, 0, lado * 0.45], borde: 0, sombra: false });
+  }
+}
+
 function partesBase() {
   return { patas: [], cola: [], ojos: [], hilos: [], extra: {} };
 }
@@ -258,6 +266,7 @@ export function crearPug(o = {}) {
   for (const x of [-0.15, 0.15]) {
     P.ojos.push(ojo(cabeza, x, 0.04, 0.24, { tam: 0.09, iris: irisOjo, brillo: hechizado ? 1.6 : 0, mats }));
   }
+  if (hechizado) cejas(cabeza, 0.15, 0.15, 0.29);
 
   // Orejas dobladas.
   for (const lado of [-1, 1]) {
@@ -274,6 +283,15 @@ export function crearPug(o = {}) {
     pieza(gorro, GEO.esfera(), mGorro, { p: [0, -0.02, 0.27], s: [0.2, 0.03, 0.14], r: [0.25, 0, 0], borde: 0.012 });
     pieza(gorro, GEO.esfera(), mGorro, { p: [0, -0.02, -0.27], s: [0.2, 0.03, 0.14], r: [-0.25, 0, 0], borde: 0.012 });
     pieza(gorro, GEO.esfera(), toon('#7c5530'), { p: [0, 0.22, 0], s: 0.04, borde: 0.01 });
+    // Capa de detective: se ve desde arriba y lo distingue de lejos.
+    const mCapa = toon('#9a6a40');
+    const capa = eje(cuerpo, [0, 0.66, 0.08]);
+    P.extra.capa = capa;
+    pieza(capa, GEO.esfera(), mCapa, { p: [0, -0.01, -0.02], s: [0.41, 0.12, 0.3], r: [-0.15, 0, 0], borde: 0.018 });
+    pieza(capa, GEO.toroFino(), toon('#e8c890'), { p: [0, -0.03, -0.02], s: [0.36, 0.27, 1], r: [Math.PI / 2 - 0.15, 0, 0], borde: 0, sombra: false });
+    for (const lado of [-1, 1]) {
+      pieza(capa, GEO.esfera(), mCapa, { p: [lado * 0.14, 0.05, 0.15], s: [0.13, 0.045, 0.09], r: [0.3, 0, lado * 0.5], borde: 0.012 });
+    }
     // Collar rojo con placa dorada.
     pieza(cuerpo, GEO.toro(), toon('#c93a3a'), { p: [0, 0.62, 0.2], s: [0.24, 0.24, 0.24], r: [Math.PI / 2 - 0.5, 0, 0], borde: 0.012 });
     P.extra.placa = pieza(cuerpo, GEO.cilindro(), toon('#ffcf4a', { brillo: 0.25 }), { p: [0, 0.52, 0.42], s: [0.055, 0.015, 0.055], r: [Math.PI / 2 - 0.35, 0, 0], borde: 0.01 });
@@ -354,8 +372,8 @@ export function crearGato(o = {}) {
   P.torso = pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.4, -0.04], s: [ancho, 0.28, 0.44] });
   pieza(cuerpo, GEO.esfera(), mPecho, { p: [0, 0.4, 0.2], s: [ancho * 0.72, 0.24, 0.22], borde: 0 });
   // Rayas del lomo.
-  for (let i = 0; i < 3; i++) {
-    pieza(cuerpo, GEO.esfera(), mRaya, { p: [0, 0.66, -0.2 + i * 0.16], s: [ancho * 0.85, 0.035, 0.045], r: [0.15 - i * 0.12, 0, 0], borde: 0, sombra: false });
+  for (let i = 0; i < 5; i++) {
+    pieza(cuerpo, GEO.esfera(), mRaya, { p: [0, 0.665 - Math.abs(i - 2) * 0.012, -0.3 + i * 0.12], s: [ancho * 0.9, 0.04, 0.05], r: [0.2 - i * 0.1, 0, 0], borde: 0, sombra: false });
   }
 
   // Patas largas con calcetines.
@@ -407,6 +425,7 @@ export function crearGato(o = {}) {
   for (const x of [-0.12, 0.12]) {
     P.ojos.push(ojo(cabeza, x, 0.03, 0.22, { tam: 0.085, iris: irisOjo, pupila: 'rendija', brillo: hechizado ? 1.8 : 0.15, mats }));
   }
+  if (hechizado) cejas(cabeza, 0.12, 0.13, 0.27);
 
   // Orejas puntiagudas.
   for (const lado of [-1, 1]) {

@@ -281,7 +281,7 @@ export const CARTAS = {
   lateral: { nombre: 'A los lados', texto: 'También disparan a los costados', color: '#58c6e8', icono: 'lados', max: 1 },
   trasero: { nombre: 'Cola de ojo', texto: 'También disparan hacia atrás', color: '#58c6e8', icono: 'atras', max: 1 },
   rebote: { nombre: 'Rebote', texto: 'Los disparos rebotan en los muros', color: '#a8e063', icono: 'rebote', max: 3 },
-  perfora: { nombre: 'Aguja fina', texto: 'Atraviesan a un gato más', color: '#f2ece0', icono: 'flecha', max: 3 },
+  perfora: { nombre: 'Aguja fina', texto: 'Atraviesan a un gato más', color: '#8fd3ff', icono: 'flecha', max: 3 },
   rafaga: { nombre: 'Patitas veloces', texto: 'Disparan un 16 % más rápido', color: '#ffc14d', icono: 'rayo', max: 5 },
   mordida: { nombre: 'Mordisco', texto: '+22 % de daño', color: '#ff7b6b', icono: 'colmillo', max: 5 },
   patas: { nombre: 'Zapatitos', texto: '+11 % de velocidad', color: '#a8e063', icono: 'pata', max: 4 },

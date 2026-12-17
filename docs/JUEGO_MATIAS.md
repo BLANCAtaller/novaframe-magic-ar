@@ -158,6 +158,24 @@ como mucho ~12 veces por segundo, solo cuando algo cambió.
   luz, normal para polvo). Ráfagas al disparar, liberar, aparecer, la runa…
 - **Capa 2D:** barras sobre los gatos dañados, vida bajo cada héroe, P1/P2,
   aro para levantar al compañero, línea "¡Junten sus patas!" y joysticks.
+- **Ataques:** Matías ladra (estira el cuello y abre el hocico) y Gio lanza el
+  ovillo con un zarpazo de la pata delantera (`h.ataque`, 0.18 s). Fogonazo,
+  chispas y aro en la boca del disparo; estela continua en cada proyectil.
+- **Ondas:** 28 aros reciclados en el piso (`onda()`): impactos, liberaciones,
+  la runa, el escudo, al levantar al compañero y al despejar la sala. Al
+  aparecer un gato, el aro se **cierra** (portal de estambre).
+- **Números que saltan:** `+10` al liberar, "¡Bloqueado!", "¡Arriba!",
+  "¡Runa de las Patas!", con entrada en rebote (ease-out-back).
+- **Avisos de peligro:** línea roja con flecha donde va a embestir el pug y
+  aro punteado alrededor del jefe antes de su ráfaga.
+- **Movimiento:** se inclinan hacia dentro en las curvas, polvito en cada
+  pisada (del color del piso del mundo), capa del detective que ondea, ojos
+  entrecerrados de gusto en los gatos liberados y cejas de enojo en los hechizados.
+- **Golpes:** viñeta roja en la pantalla, la ficha del HUD tiembla, burbuja
+  azul mientras queda Bufanda mágica. La sacudida de cámara usa trauma² con
+  senos (no ruido por cuadro, que zumba).
+- **Movimiento reducido:** botón en la pausa (se guarda en `localStorage`):
+  sin sacudida y con destellos y viñeta suaves.
 
 ### Detalles que conviene no romper
 
@@ -202,6 +220,8 @@ Escala por sala: vida ×(1 + 0.11·sala), daño ×(1 + 0.05·sala). Gatos por sa
 Doble disparo (×4), A los lados, Cola de ojo, Rebote (×3), Aguja fina (×3),
 Patitas veloces (×5), Mordisco (×5), Zapatitos (×4), Croquetas (×9), Olfato de
 detective (×2), Bufanda mágica (×3), Abrazo (×3). Se aplican a los dos héroes.
+Los íconos son estilo calcomanía (contorno oscuro + relleno blanco + detalle de
+color) y la carta muestra en rayitas cuántos niveles llevan y cuál suma.
 
 ---
 
