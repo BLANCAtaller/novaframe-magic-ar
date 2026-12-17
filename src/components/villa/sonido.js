@@ -118,6 +118,11 @@ export function crearSonido() {
     if (!ctx || mudo) return;
     switch (ev.tipo) {
       case 'disparo':
+        if (ev.super) {
+          tono(hz(12), { dur: 0.25, tipo: 'triangle', vol: 0.14, hasta: hz(24) });
+          tono(hz(19), { t: 0.04, dur: 0.3, tipo: 'sine', vol: 0.1, hasta: hz(31) });
+          ruido({ dur: 0.15, vol: 0.12, filtro: 4000, tipo: 'highpass' });
+        }
         if (ev.heroe === 'gio') {
           if (limitar('dg', 70)) tono(880 + Math.random() * 120, { dur: 0.08, tipo: 'triangle', vol: 0.12, hasta: 1300 });
         } else if (limitar('dm', 70)) {
@@ -127,7 +132,29 @@ export function crearSonido() {
         }
         break;
       case 'impacto':
-        if (limitar('imp', 45)) ruido({ dur: 0.06, vol: 0.12, filtro: 1800 });
+        if (ev.critico || ev.super) {
+          if (limitar('crit', 60)) {
+            ruido({ dur: 0.1, vol: 0.2, filtro: 2600 });
+            tono(hz(ev.super ? 19 : 24), { dur: 0.18, tipo: 'triangle', vol: 0.12, hasta: hz(31) });
+          }
+        } else if (limitar('imp', 45)) ruido({ dur: 0.06, vol: 0.12, filtro: 1800 });
+        break;
+      case 'pollocae':
+        // Silbidito que baja, como algo que cae del cielo.
+        tono(1400, { dur: 0.7, tipo: 'sine', vol: 0.07, hasta: 500, vibrato: 10 });
+        if (ev.salvacion) [0, 5, 9].forEach((s, i) => tono(hz(s + 12), { t: 0.1 + i * 0.08, dur: 0.3, tipo: 'triangle', vol: 0.12 }));
+        break;
+      case 'pollosuelo':
+        tono(160, { dur: 0.12, tipo: 'sine', vol: 0.18, hasta: 90 });
+        break;
+      case 'pollo':
+        // "¡Ñam!" y arpegio de curación.
+        tono(300, { dur: 0.08, tipo: 'square', vol: 0.06, hasta: 500 });
+        tono(420, { t: 0.09, dur: 0.1, tipo: 'square', vol: 0.06, hasta: 600 });
+        [0, 4, 7, 12, 16].forEach((s, i) => tono(hz(s + 7), { t: 0.15 + i * 0.06, dur: 0.35, tipo: 'triangle', vol: 0.13 }));
+        break;
+      case 'jefe':
+        [0, 1, 0, 1].forEach((s, i) => tono(hz(s - 17), { t: i * 0.22, dur: 0.25, tipo: 'sawtooth', vol: 0.06 }));
         break;
       case 'liberado':
         if (ev.jefe) {

@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { ARENA, PUERTA, MUNDOS, TIPOS, AYUDANTES, REVIVIR, RUNA_DISTANCIA, clamp, semilla, TAU } from './datos.js';
 import {
-  crearPug, crearGato, crearBruja, crearProyectil, crearObstaculo, soltarModelo,
+  crearPug, crearGato, crearBruja, crearProyectil, crearObstaculo, soltarModelo, crearEstela, crearHalo, crearPollo,
   casita, arbolRedondo, pino, farol, hongo, roca, cristalGrande, caldero, cabana, portal, banca, fuente, jaula,
   toon, plano, pieza, GEO, lienzoTextura,
 } from './modelos.js';
@@ -353,15 +353,17 @@ export function crearEscena(lienzo, caja) {
     }
   }
 
+  /** grande: true | false | 'chico' (números de daño). */
   function saltar(x, y, z, texto, color, grande = false) {
-    saltos.push({ x, y, z, texto, color, t0: tiempo, grande });
-    if (saltos.length > 24) saltos.shift();
+    saltos.push({ x, y, z, texto, color, t0: tiempo, grande, dx: grande === 'chico' ? (Math.random() - 0.5) * 30 : 0 });
+    if (saltos.length > 40) saltos.shift();
   }
 
   // Capa 2D encima.
   const capa = document.createElement('canvas');
   Object.assign(capa.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
-  caja.appendChild(capa);
+  // Justo encima del 3D y debajo del HUD y las pantallas.
+  if (lienzo.parentElement === caja) lienzo.after(capa); else caja.appendChild(capa);
   const c2 = capa.getContext('2d');
 
   let ancho = 1, alto = 1, dpr = 1;
@@ -732,6 +734,13 @@ export function crearEscena(lienzo, caja) {
     burbuja.add(aro);
     m.add(burbuja);
     m.userData.burbuja = burbuja;
+    // Aro dorado a los pies: el siguiente disparo es súper.
+    const aroSuper = new THREE.Mesh(GEO.anillo(), new THREE.MeshBasicMaterial({ color: '#ffd36a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    aroSuper.rotation.x = -Math.PI / 2;
+    aroSuper.position.y = 0.03;
+    aroSuper.scale.setScalar(0.5);
+    m.add(aroSuper);
+    m.userData.aroSuper = aroSuper;
     return m;
   }
 
@@ -754,6 +763,23 @@ export function crearEscena(lienzo, caja) {
     aura.scale.setScalar(g.tipo === 'bruja' ? 0.9 : 0.55);
     m.add(aura);
     m.userData.aura = aura;
+    if (g.elite) {
+      // Campeón: más grande, aura roja y una estrella flotando encima.
+      m.scale.multiplyScalar(1.25);
+      aura.material.color.set('#ff3b6b');
+      aura.scale.setScalar(0.7);
+      const aro2 = new THREE.Mesh(GEO.anillo(), aura.material);
+      aro2.rotation.x = -Math.PI / 2;
+      aro2.position.y = 0.04;
+      aro2.scale.setScalar(0.8);
+      m.add(aro2);
+      const estrella = new THREE.Group();
+      const mat = toon('#ffd36a', { brillo: 0.8, emisivo: '#ff9a00' });
+      pieza(estrella, GEO.octa(), mat, { s: [0.12, 0.16, 0.05], borde: 0.012, sombra: false });
+      estrella.position.y = 1.35;
+      m.add(estrella);
+      m.userData.estrella = estrella;
+    }
     return m;
   }
 
@@ -892,14 +918,27 @@ export function crearEscena(lienzo, caja) {
           brillo.emitir(bx, 0.62, bz, { n: 1, vel: 0, vy: 0, vida: 0.09, tam: 1.1, gravedad: 0, colores: [cols[1]] });
           brillo.emitir(bx, 0.6, bz, { n: 5, vel: 4, vy: 0.6, vida: 0.22, tam: 0.3, dir: ev.a, abanico: 0.9, gravedad: 0, colores: cols });
           onda(bx, bz, { color: cols[0], r: 0.55, dur: 0.22, y: 0.4, alfa: 0.7 });
+          if (ev.super) {
+            // Súper: destello dorado grande, abanico de estrellas y dos aros.
+            brillo.emitir(bx, 0.62, bz, { n: 1, vel: 0, vy: 0, vida: 0.16, tam: 2.4, gravedad: 0, colores: ['#fff4c4'] });
+            brillo.emitir(bx, 0.6, bz, { n: 14, vel: 7, vy: 1, vida: 0.4, tam: 0.42, dir: ev.a, abanico: 0.6, gravedad: 0, arrastre: 3, colores: ['#ffd36a', '#ffffff', '#ffb84d'] });
+            onda(ev.x, ev.z, { color: '#ffd36a', r: 1.6, dur: 0.35, y: 0.08 });
+            onda(bx, bz, { color: '#fff4c4', r: 1, dur: 0.3, y: 0.6 });
+          }
           break;
         }
-        case 'impacto':
-          brillo.emitir(ev.x, 0.6, ev.z, { n: 1, vel: 0, vy: 0, vida: 0.08, tam: 1.3, gravedad: 0, colores: ['#ffffff'] });
-          brillo.emitir(ev.x, 0.55, ev.z, { n: 8, vel: 4, vy: 2.2, vida: 0.35, tam: 0.3, colores: ['#ffffff', '#ffe08a', '#e0b4ff'] });
-          polvo.emitir(ev.x, 0.6, ev.z, { n: 3, vel: 2.5, vy: 2, vida: 0.5, tam: 0.18, colores: ['#b25cff', '#d9a8ff'], gravedad: 8 });
-          onda(ev.x, ev.z, { color: '#e0b4ff', r: 0.8, dur: 0.25, y: 0.5, alfa: 0.6 });
+        case 'impacto': {
+          const fuerte = ev.critico || ev.super;
+          const col = ev.super ? '#ffd36a' : ev.critico ? '#ff9a4a' : '#ffffff';
+          brillo.emitir(ev.x, 0.6, ev.z, { n: 1, vel: 0, vy: 0, vida: fuerte ? 0.14 : 0.08, tam: fuerte ? 2.2 : 1.3, gravedad: 0, colores: [col] });
+          // Chispas que salen en la dirección del golpe.
+          brillo.emitir(ev.x, 0.55, ev.z, { n: fuerte ? 16 : 8, vel: fuerte ? 6 : 4, vy: 2.2, vida: 0.35, tam: 0.3, dir: ev.a, abanico: 1.4, colores: ['#ffffff', '#ffe08a', '#e0b4ff'] });
+          polvo.emitir(ev.x, 0.6, ev.z, { n: fuerte ? 6 : 3, vel: 2.5, vy: 2, vida: 0.5, tam: 0.18, colores: ['#b25cff', '#d9a8ff'], gravedad: 8 });
+          onda(ev.x, ev.z, { color: fuerte ? col : '#e0b4ff', r: fuerte ? 1.4 : 0.8, dur: 0.25, y: 0.5, alfa: 0.6 });
+          if (ev.critico) saltar(ev.x, 1.5, ev.z, `¡${ev.dano}!`, '#ffb84d', true);
+          else if (ev.dano) saltar(ev.x, 1.3, ev.z, String(ev.dano), ev.super ? '#ffd36a' : '#fff4e6', 'chico');
           break;
+        }
         case 'choque':
           polvo.emitir(ev.x, 0.4, ev.z, { n: 4, vel: 1.6, vy: 1.5, vida: 0.3, tam: 0.2, colores: ev.proyectil === 'estambre' ? ['#b25cff'] : ['#f2e6d0', '#d9c3a0'] });
           break;
@@ -911,10 +950,26 @@ export function crearEscena(lienzo, caja) {
           brillo.emitir(ev.x, 0.7, ev.z, { n: 1, vel: 0, vy: 0, vida: 0.14, tam: ev.jefe ? 5 : 2.2, gravedad: 0, colores: ['#fff4d0'] });
           onda(ev.x, ev.z, { color: '#ffd36a', r: ev.jefe ? 5 : 1.7, dur: ev.jefe ? 0.8 : 0.45 });
           onda(ev.x, ev.z, { color: '#c27bff', r: ev.jefe ? 3.5 : 1.1, dur: ev.jefe ? 0.6 : 0.35, alfa: 0.7 });
-          saltar(ev.x, 1.4, ev.z, `+${ev.puntos || 10}`, ev.jefe ? '#ffd36a' : '#fff4d0', ev.jefe);
+          saltar(ev.x, 1.4, ev.z, `+${ev.puntos || 10}`, ev.jefe || ev.elite ? '#ffd36a' : '#fff4d0', ev.jefe || ev.elite);
           if (ev.jefe) saltar(ev.x, 2.4, ev.z, '¡Libre!', '#ff8fb1', true);
+          if (ev.elite) { saltar(ev.x, 2.2, ev.z, '¡Campeón libre!', '#ff8fb1', true); onda(ev.x, ev.z, { color: '#ff3b6b', r: 2.6, dur: 0.6 }); }
           break;
         }
+        case 'pollocae':
+          saltar(ev.x, 3, ev.z, ev.salvacion ? '¡Pollito salvador!' : '¡Pollito!', '#9dff8a', !!ev.salvacion);
+          brillo.emitir(ev.x, 5, ev.z, { n: 20, vel: 1.5, vy: -1, vida: 0.9, tam: 0.4, gravedad: 0, colores: ['#c8ffb8', '#ffffff', '#ffe08a'] });
+          break;
+        case 'pollosuelo':
+          polvo.emitir(ev.x, 0.1, ev.z, { n: 10, vel: 2, vy: 1, vida: 0.5, tam: 0.3, colores: ambiente.polvo || ['#d8c8a8'], gravedad: 5 });
+          onda(ev.x, ev.z, { color: '#9dff8a', r: 1.3, dur: 0.4 });
+          break;
+        case 'pollo':
+          // Curación: espiral verde que sube, corazones y el número.
+          brillo.emitir(ev.x, 0.2, ev.z, { n: 36, vel: 1.4, vy: 4.5, vida: 1, tam: 0.42, gravedad: -0.5, arrastre: 1.2, colores: ['#9dff8a', '#ffffff', '#ffe08a', '#ff8fb1'] });
+          onda(ev.x, ev.z, { color: '#9dff8a', r: 2.2, dur: 0.5 });
+          onda(ev.x, ev.z, { color: '#ffffff', r: 1.2, dur: 0.35, y: 0.5 });
+          saltar(ev.x, 2.2, ev.z, `+${ev.cura} ❤`, '#9dff8a', true);
+          break;
         case 'aparece':
           brillo.emitir(ev.x, 0.1, ev.z, { n: ev.jefe ? 40 : 14, vel: 1.4, vy: 3, vida: 0.8, tam: 0.35, colores: ['#b25cff', '#e0b4ff'], gravedad: -1 });
           // Portal de estambre que se cierra mientras el gato sale.
@@ -956,7 +1011,18 @@ export function crearEscena(lienzo, caja) {
           polvo.emitir(ev.x, 0.15, ev.z, { n: 10, vel: 2.5, vy: 0.8, vida: 0.5, tam: 0.4, colores: ['#c9b8a0', '#a89a8a'] });
           break;
         case 'despejada':
-          for (const h of E.heroes) if (!h.caido) onda(h.x, h.z, { color: '#ffd36a', r: 6, dur: 0.9, alfa: 0.6 });
+          for (const h of E.heroes) if (!h.caido) {
+            onda(h.x, h.z, { color: '#ffd36a', r: 6, dur: 0.9, alfa: 0.6 });
+            onda(h.x, h.z, { color: '#ffffff', r: 3.5, dur: 0.6, alfa: 0.5 });
+            // Fuegos artificiales de estambre de colores.
+            for (let k = 0; k < 3; k++) {
+              const ax = h.x + (Math.random() - 0.5) * 6, az = h.z - 2 - Math.random() * 4;
+              brillo.emitir(ax, 3 + Math.random() * 2, az, { n: 26, vel: 4, vy: 1, vida: 1.1, tam: 0.38, gravedad: 3, arrastre: 1.5, colores: [['#ffd36a', '#ff8fb1', '#9fe0ff', '#9dff8a'][k], '#ffffff'] });
+            }
+          }
+          break;
+        case 'jefe':
+          for (let k = 0; k < 3; k++) onda(0, -3.5, { color: '#b25cff', r: 3 + k * 2, dur: 0.6 + k * 0.2, alfa: 0.7 });
           break;
         default:
       }
@@ -1056,6 +1122,11 @@ export function crearEscena(lienzo, caja) {
           inclina: h.moviendo ? clamp(-h.velAngulo * 0.05, -0.3, 0.3) : 0,
         });
         pisadas(m, h.andar, h.moviendo, h.x, h.z, 1);
+        const AS = m.userData.aroSuper;
+        const objSuper = h.superListo && !h.moviendo ? 0.85 : 0;
+        AS.material.opacity += (objSuper - AS.material.opacity) * Math.min(1, dt * 10);
+        AS.scale.setScalar(0.5 + Math.sin(t * 10) * 0.04);
+        if (objSuper && Math.random() < dt * 14) brillo.emitir(h.x + (Math.random() - 0.5) * 0.8, 0.1, h.z + (Math.random() - 0.5) * 0.8, { n: 1, vel: 0, vy: 2, vida: 0.5, tam: 0.25, gravedad: 0, colores: ['#ffd36a', '#fff4c4'] });
         const B = m.userData.burbuja;
         B.visible = h.escudo > 0;
         if (B.visible) { B.material.opacity = 0.13 + Math.sin(t * 5) * 0.04; B.rotation.y = t; }
@@ -1121,6 +1192,10 @@ export function crearEscena(lienzo, caja) {
       destellar(m, g.golpe, '#ffffff');
       if (m.userData.aura) m.userData.aura.material.opacity = 0.28 + Math.sin(t * 4 + g.id) * 0.1 + g.cargando * 0.3;
       if (T.jefe) m.userData.jefe = true;
+      if (m.userData.estrella) {
+        m.userData.estrella.rotation.y = t * 3;
+        m.userData.estrella.position.y = 1.35 + Math.sin(t * 4 + g.id) * 0.06;
+      }
     }
 
     // Gatos liberados: color natural, saltitos de alegría y se van.
@@ -1137,14 +1212,49 @@ export function crearEscena(lienzo, caja) {
 
     // Proyectiles.
     for (const d of E.disparos) {
-      const m = obtener(d.id, () => crearProyectil(d.tipo));
+      const m = obtener(d.id, () => {
+        const x = crearProyectil(d.tipo);
+        if (d.super) { x.scale.setScalar(1.8); x.add(crearHalo('#ffd36a', 0.32)); }
+        return x;
+      });
       m.position.set(d.x, 0.62, d.z);
       m.rotation.y = d.tipo === 'hueso' ? d.giro : -Math.atan2(d.vz, d.vx);
       if (d.tipo !== 'hueso') m.rotation.x = d.giro;
-      const estela = d.tipo === 'ovillo' ? ['#ffb46a', '#ffd9a3'] : d.tipo === 'corazon' ? ['#ff8fb1', '#ffc8da'] : ['#fff2c4', '#ffd36a'];
-      brillo.emitir(d.x, 0.62, d.z, { n: 1, vel: 0.1, vy: 0, vida: 0.25, tam: 0.42, gravedad: 0, colores: estela });
+      const estela = d.super ? ['#ffd36a', '#fff4c4'] : d.tipo === 'ovillo' ? ['#ffb46a', '#ffd9a3'] : d.tipo === 'corazon' ? ['#ff8fb1', '#ffc8da'] : ['#fff2c4', '#ffd36a'];
+      // Cinta de luz detrás del proyectil, más larga cuanto más rápido va.
+      const cinta = obtener(d.id + '-e', () => crearEstela(estela[0]));
+      const v = Math.hypot(d.vx, d.vz);
+      cinta.position.set(d.x, 0.6, d.z);
+      cinta.rotation.y = -Math.atan2(d.vz, d.vx);
+      cinta.scale.set(Math.min(1.6, v * 0.09) * (d.super ? 1.7 : 1), 1, d.super ? 0.5 : d.tipo === 'corazon' ? 0.2 : 0.28);
+      brillo.emitir(d.x, 0.62, d.z, { n: 1, vel: 0.1, vy: 0, vida: 0.25, tam: d.super ? 0.7 : 0.42, gravedad: 0, colores: estela });
+      if (d.super && Math.random() < 0.6) brillo.emitir(d.x, 0.62, d.z, { n: 1, vel: 1.2, vy: 0.8, vida: 0.4, tam: 0.25, gravedad: 1, colores: ['#ffffff', '#ffd36a'] });
       if (d.tipo === 'ovillo' && Math.random() < 0.5) polvo.emitir(d.x, 0.6, d.z, { n: 1, vel: 0.3, vy: 0.2, vida: 0.4, tam: 0.12, colores: ['#ffb46a'], gravedad: 3 });
     }
+    // Pollitos: bajan en paracaídas con una columna de luz, y en el piso brillan.
+    for (const p of E.premios || []) {
+      const m = obtener(p.id, () => crearPollo());
+      const P = m.userData.partesPollo;
+      const enAire = p.alto > 0.01;
+      m.position.set(p.x + (enAire ? Math.sin(t * 2.2 + p.id) * 0.25 * Math.min(1, p.alto) : 0), p.alto, p.z);
+      P.paracaidas.visible = enAire;
+      P.paracaidas.rotation.z = Math.sin(t * 2.2 + p.id) * 0.15;
+      P.rayo.visible = enAire;
+      P.rayo.position.y = 7 - p.alto;
+      P.rayo.material.opacity = 0.18 + Math.sin(t * 8) * 0.06;
+      P.sombra.position.y = 0.02 - p.alto;
+      P.sombra.scale.setScalar(0.25 + 0.3 * (1 - Math.min(1, p.alto / 7)));
+      P.aro.position.y = 0.04 - p.alto;
+      P.aro.material.opacity = enAire ? 0.35 : 0.5 + Math.sin(t * 6) * 0.3;
+      P.aro.scale.setScalar(0.85 + (enAire ? 0 : Math.sin(t * 6) * 0.08));
+      P.pollo.rotation.y = p.giro;
+      P.pollo.position.y = enAire ? 0.45 : 0.45 + Math.abs(Math.sin(t * 3.5)) * 0.18;
+      P.pollo.rotation.z = enAire ? Math.sin(t * 3) * 0.3 : 0;
+      // Parpadea los últimos 3 segundos.
+      m.visible = enAire || p.vida > 3 || Math.floor(t * 8) % 2 === 0;
+      if (!enAire && Math.random() < dt * 5) brillo.emitir(p.x, 0.5, p.z, { n: 1, vel: 0.5, vy: 1.2, vida: 0.6, tam: 0.25, gravedad: -0.3, colores: ['#9dff8a', '#ffffff'] });
+    }
+
     for (const b of E.balas) {
       const m = obtener(b.id, () => crearProyectil('estambre'));
       m.position.set(b.x, 0.55 + Math.sin(t * 10 + b.id) * 0.05, b.z);
@@ -1258,7 +1368,7 @@ export function crearEscena(lienzo, caja) {
   function pintarCapa(E, ui, t) {
     c2.setTransform(dpr, 0, 0, dpr, 0, 0);
     c2.clearRect(0, 0, ancho, alto);
-    if (!E || ui.fase === 'historia' || ui.fase === 'inicio') return;
+    if (!E || ui.fase !== 'jugando') return;
 
     // Viñeta roja cuando un héroe recibe un golpe.
     const dolor = Math.max(...E.heroes.map((h) => h.golpe || 0));
@@ -1360,7 +1470,8 @@ export function crearEscena(lienzo, caja) {
     // Números y palabras que saltan: suben con rebote y se desvanecen.
     for (let i = saltos.length - 1; i >= 0; i--) {
       const s = saltos[i];
-      const k = (t - s.t0) / (s.grande ? 1.3 : 0.9);
+      const chico = s.grande === 'chico';
+      const k = (t - s.t0) / (chico ? 0.6 : s.grande ? 1.3 : 0.9);
       if (k >= 1 || k < 0) { saltos.splice(i, 1); continue; }
       const p = aPantalla(s.x, s.y, s.z);
       const sube = 1 - Math.pow(1 - Math.min(1, k * 1.6), 3);
@@ -1369,9 +1480,9 @@ export function crearEscena(lienzo, caja) {
       const escala = 1 + 2.7 * Math.pow(e - 1, 3) + 1.7 * Math.pow(e - 1, 2);
       c2.save();
       c2.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-      c2.translate(p.x, p.y - sube * 34);
+      c2.translate(p.x + s.dx * k, p.y - sube * (chico ? 26 : 34));
       c2.scale(escala, escala);
-      c2.font = `800 ${s.grande ? 22 : 15}px Fredoka, system-ui, sans-serif`;
+      c2.font = `800 ${chico ? 13 : s.grande ? 22 : 15}px Fredoka, system-ui, sans-serif`;
       c2.textAlign = 'center';
       c2.lineJoin = 'round';
       c2.lineWidth = 4;

@@ -48,7 +48,14 @@ el gato recupera su color y se va dando saltitos).
 | 4 | El Cristal y el Portal | Pugs rígidos que embisten | Gran Gato Ovillo | **Rescatan a Maya**, se une | 338–486 |
 | 5 | La Guarida de la Bruja | Juntar las patas en la runa | **La Bruja del Estambre** | Villa Pug a salvo | 486–520 |
 
-Los textos están en `MUNDOS` (`datos.js`). Los segundos del video salieron de
+Los textos están en `MUNDOS` (`datos.js`). Cada mundo tiene `dialogo` (al
+entrar) y `dialogoCierre` (al vencer al jefe): listas de `[quién, texto]` que se
+muestran como novela visual, una línea a la vez, con retrato, nombre en el color
+de quien habla y texto escrito letra por letra (tocar completa la línea; volver a
+tocar pasa a la siguiente; "Saltar" va a la última). Hablan el cuento, Matías,
+Gio, la Abuelita, Mona, Maya y la Bruja (`HABLANTES`). Al cerrar un mundo se
+muestran **estrellas** (1-3 según los golpes recibidos) y las cifras del mundo:
+gatos liberados, golpes, pollitos y tiempo. Los segundos del video salieron de
 la transcripción con tiempos; **el fragmento de cada mundo se desbloquea al
 terminarlo** (botón "▶ Ver esta parte del cuento" en el panel de cierre). El
 video se incrusta desde `youtube-nocookie.com` con `start`/`end`; siempre hay un
@@ -85,6 +92,20 @@ el volumen que tenía.
 - **Runa de las Patas:** tras liberar 8 gatos, si Matías y Gio se juntan y se
   quedan quietos 1.6 s, la runa estalla y libera a todos los gatos de la
   pantalla (a los jefes les quita 30–34 %). Es el ataque en pareja.
+- **Dificultad** (se elige en la pantalla de inicio y se recuerda):
+  **Cuento** (tranquilo), **Aventura** (la de siempre, ahora más dura) y
+  **Leyenda** (hordas). Ver la tabla en Equilibrio.
+- **Disparo súper:** cada 6.º disparo (menos con *Disparo estelar*) sale dorado,
+  grande, con 2.5× de daño y atraviesa 2 gatos más. Un aro dorado a los pies
+  avisa que el siguiente es súper. Además, cada golpe tiene 10 % de **crítico** (×2).
+- **Pollito que cura:** una pierna de pollo asada que baja en paracaídas rosa con
+  una columna de luz. Se recoge pisándola: cura 40 % al que la toma y 15 % al
+  compañero. Cae al azar al liberar gatos (7 % en Aventura, 40 % de los
+  campeones, 2 de cada jefe) y como **última salvación**: si un héroe baja de
+  25 % de vida, la Abuelita lanza uno cerca (1 por sala; 2 en Cuento). Dura 14 s
+  en el piso y parpadea los últimos 3.
+- **Campeones:** gatos más grandes, con aura roja y estrella dorada encima;
+  2.3× de vida, 1.3× de daño y 3× de puntos.
 - **Caer y levantarse:** si uno cae, el otro se acerca y en 1.8 s lo levanta.
   Si caen los dos, se acaba la partida.
 
@@ -125,17 +146,20 @@ para lanzar partículas y sonidos.
 
 | Método | Qué hace |
 |---|---|
-| `empezar(modo)` | `1` solo (Gio IA) o `2` pareja |
+| `empezar(modo, dificultad?)` | `1` solo (Gio IA) o `2` pareja; `cuento · aventura · leyenda` |
+| `dificultad(clave?)` | Cambia y devuelve la dificultad (se guarda en `localStorage`) |
 | `continuar()` | Cierra el panel de historia |
 | `elegirCarta(i)` | Regalo 0-2 |
 | `alternarPausa()`, `pausar()` | |
 | `silenciar(bool)`, `silenciado()` | Se guarda en `localStorage` |
 | `destruir()` | Quita listeners, WebGL y audio |
 | `fase()` | `inicio · historia · jugando · pausa · carta · fin · victoria` |
-| `irAMundo(n, sala)`, `estado()` | **Solo pruebas** |
+| `irAMundo(n, sala)`, `estado()`, `pollo()` | **Solo pruebas** |
 
 `onEstado` recibe un resumen (`fase, modo, puntos, mundo, sala, heroes[], ayudantes[], runa, jefe, cartas, historia…`)
-como mucho ~12 veces por segundo, solo cuando algo cambió.
+como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
+(`{ id, tipo, titulo, sub }`): la interfaz lo muestra cuando cambia el `id`
+("¡Sala liberada!", el nombre del jefe al aparecer, "¡Jefe liberado!").
 
 ### Render (escena.js)
 
@@ -174,6 +198,18 @@ como mucho ~12 veces por segundo, solo cuando algo cambió.
 - **Golpes:** viñeta roja en la pantalla, la ficha del HUD tiembla, burbuja
   azul mientras queda Bufanda mágica. La sacudida de cámara usa trauma² con
   senos (no ruido por cuadro, que zumba).
+- **Estelas:** cada proyectil arrastra una cinta de luz plana (textura de
+  lágrima, aditiva) que se alarga con la velocidad; la del súper es dorada y
+  el doble de ancha, con halo y chispas.
+- **Impactos:** número de daño pequeño en cada golpe; el crítico sale grande
+  ("¡20!") con destello naranja, más chispas en la dirección del golpe y un
+  pequeño hit-stop. Los gatos reciben un empujón hacia atrás (los jefes no).
+- **Al despejar:** cartel "¡Sala liberada!" con rayos que giran y confeti, aros
+  dorados y fuegos artificiales de estambre de colores.
+- **Regalos:** la Abuelita dice una frase en un globo; las cartas entran
+  volteándose; las **raras** (borde azul) y **épicas** (borde morado) tienen un
+  brillo que las cruza. La elegida crece con un borde dorado, las otras caen y
+  sale confeti antes de aplicarse.
 - **Movimiento reducido:** botón en la pausa (se guarda en `localStorage`):
   sin sacudida y con destellos y viñeta suaves.
 
@@ -186,6 +222,11 @@ como mucho ~12 veces por segundo, solo cuando algo cambió.
   un gato que recibe disparos seguidos se queda blanco todo el rato.
 - **Nombres únicos entre módulos:** el artifact junta todo en un mismo ámbito;
   `armar-artifact.mjs` falla si dos módulos declaran el mismo nombre.
+- **La capa 2D va justo encima del lienzo 3D** y **debajo** del HUD y las
+  pantallas, y solo pinta en fase `jugando`: antes las barras de vida salían
+  encima del panel de regalos.
+- **El cartel se esconde con `animationend`**, no con un reloj fijo: con
+  WebGL por software la animación CSS arranca tarde y un reloj la cortaba.
 - **Ningún módulo re-exporta** (`export { X } from`): no sobrevive al aplanado.
 
 ---
@@ -212,14 +253,32 @@ como mucho ~12 veces por segundo, solo cuando algo cambió.
 | Gran Gato Ovillo | 420 (+35 %/mundo) | 0.95 | 180 | Ráfagas de 10 ovillos |
 | Bruja | 900 | flota en ocho | 600 | Ráfagas de 14 + 3 dirigidos; llama refuerzos al 66 % y 33 % |
 
-Escala por sala: vida ×(1 + 0.11·sala), daño ×(1 + 0.05·sala). Gatos por sala:
-`min(13, 4 + round(sala·0.75) + salaEnMundo)`.
+Escala por sala: vida ×(1 + 0.12·sala), daño ×(1 + 0.06·sala). Gatos por sala:
+`min(34, round((5 + 0.8·sala + salaEnMundo) · cantidad))`. Escolta del jefe:
+`round((3 + 1.5·mundo) · cantidad)`.
+
+### Dificultad (`DIFICULTADES`)
+
+| | Cuento | Aventura | Leyenda |
+|---|---|---|---|
+| Gatos por sala (×) | 1 | 1.45 | 1.9 |
+| A la vez (máx.) | 6 | 9 | 12 |
+| Segundos entre apariciones | 0.75 | 0.5 | 0.36 |
+| Vida / daño / velocidad de gatos | ×0.9 / ×0.75 / ×0.95 | ×1.15 / ×1.1 / ×1.08 | ×1.4 / ×1.35 / ×1.16 |
+| Recarga de los que disparan | ×1.15 | ×0.88 | ×0.72 |
+| Campeones | no | 7 % + 0.4 %/sala | 14 % + 0.4 %/sala |
+| Pollito al liberar | 10 % | 7 % | 5 % |
+| Pollitos de salvación por sala | 2 | 1 | 1 |
+
+Antes de este cambio el juego equivalía más o menos a *Cuento* con 4-13 gatos
+por sala y 6 a la vez; ahora la primera sala de *Aventura* ya trae 10.
 
 ### Regalos de la Abuelita
 
-Doble disparo (×4), A los lados, Cola de ojo, Rebote (×3), Aguja fina (×3),
-Patitas veloces (×5), Mordisco (×5), Zapatitos (×4), Croquetas (×9), Olfato de
-detective (×2), Bufanda mágica (×3), Abrazo (×3). Se aplican a los dos héroes.
+Doble disparo (×4, épica), A los lados (rara), Cola de ojo (rara), Rebote (×3,
+rara), Aguja fina (×3), Patitas veloces (×5), Mordisco (×5), Zapatitos (×4),
+Croquetas (×9), Olfato de detective (×2, épica), Bufanda mágica (×3), Abrazo
+(×3), Disparo estelar (×3, rara: el súper sale cada 5.º, 4.º y 3.º disparo). Se aplican a los dos héroes.
 Los íconos son estilo calcomanía (contorno oscuro + relleno blanco + detalle de
 color) y la carta muestra en rayitas cuántos niveles llevan y cuál suma.
 
@@ -240,7 +299,16 @@ lienzo no llena la pantalla. Deja capturas en `artifact/capturas/` (ignorado
 por git). Los FPS se informan pero no se exigen: el Chromium sin GPU dibuja
 WebGL por software (5–10 fps); en un teléfono real va a la tasa de la pantalla.
 
-Última pasada: móvil 60 s → 128 puntos, 1 regalo, sin errores. Next.js en
+El cuento va por líneas, así que el bot toca "Siguiente" hasta que el panel
+se cierra, y tras elegir carta espera a que termine su animación.
+
+Última pasada (Aventura): móvil 60 s → 128 puntos y escritorio 30 s → 104,
+sin errores; con la dificultad nueva el bot ya no despeja la primera sala en
+ese tiempo. Con capturas se revisaron: selector de dificultad, diálogos,
+pollito en paracaídas y de salvación, cartel de sala, regalos con rareza,
+cartel del jefe y panel de mundo superado con estrellas.
+
+Pasada anterior: móvil 60 s → 128 puntos, 1 regalo, sin errores. Next.js en
 móvil y escritorio → sin errores, sin desborde. Los 5 mundos y las salas de
 jefe se revisaron con capturas.
 

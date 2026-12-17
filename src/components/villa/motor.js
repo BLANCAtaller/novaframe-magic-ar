@@ -20,6 +20,7 @@ import {
   INVUL, ZONA_MUERTA, RUNA_CARGA, RUNA_LIBERADOS, RUNA_DISTANCIA, REVIVIR,
   plantillaSala, escoltaJefe, escalaSala, mejorasVacias, repartirCartas,
   leerRecord, guardarRecord, guardarProgreso, semilla, SALAS_TOTALES,
+  DIFICULTADES, ELITE, POLLO, SUPER_CADA, CRITICO,
 } from './datos.js';
 import { crearEscena } from './escena.js';
 import { crearSonido } from './sonido.js';
@@ -48,6 +49,10 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   let fase = 'inicio';
   let modo = 1;
   let record = leerRecord();
+  let claveDif = 'aventura';
+  try { const d = localStorage.getItem('villapug.dificultad.v1'); if (DIFICULTADES[d]) claveDif = d; } catch { /* sin almacenamiento */ }
+  let dif = DIFICULTADES[claveDif];
+  let contadorBanner = 0;
   let rafId = 0;
   let vivo = true;
   let hudSucio = true;
@@ -186,6 +191,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       cartas: E ? [...E.cartas] : [],
       historia: E ? E.historia : null,
       liberados: E ? E.liberadosTotal : 0,
+      dificultad: claveDif,
+      banner: E ? E.banner : null,
     };
   }
 
@@ -201,7 +208,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       x, z, angulo: -Math.PI / 2, velAngulo: 0,
       vida: H.vida, vidaMax: H.vida,
       moviendo: false, andar: 0, invul: 0, escudo: 0,
-      desde: 0, carga: 0, retroceso: 0, golpe: 0, ataque: 0,
+      desde: 0, carga: 0, retroceso: 0, golpe: 0, ataque: 0, tiros: 0, superListo: false,
       caido: false, revivir: 0,
       rig: {
         cuerpo: muelle(-Math.PI / 2), estira: muelle(0), agacho: muelle(0),
@@ -214,7 +221,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E = {
       heroes: [crearHeroe('matias', -0.9, ARENA.z - 2.2, false), crearHeroe('gio', 0.9, ARENA.z - 2.2, modo === 1)],
       ayudantes: [],
-      enemigos: [], disparos: [], balas: [], libres: [], obstaculos: [],
+      enemigos: [], disparos: [], balas: [], libres: [], obstaculos: [], premios: [],
       eventos: [],
       cola: [], desdeSpawn: 0,
       mejoras: mejorasVacias(), cartas: [],
@@ -224,13 +231,33 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       runa: { liberados: 0, carga: 0, onda: 0 },
       cautiva: null,
       historia: null,
+      banner: null,
+      salvaciones: 0,
+      liberadosSala: 0,
+      stats: nuevasStats(),
       sacudida: 0, congelado: 0, reloj: 0, transicion: 0,
       semilla: 1,
     };
   }
 
-  function empezar(modoElegido = modo) {
+  function nuevasStats() { return { liberados: 0, golpes: 0, pollos: 0, tiempo: 0, criticos: 0 }; }
+
+  function lanzarBanner(tipo, titulo, sub) {
+    E.banner = { id: ++contadorBanner, tipo, titulo, sub };
+    ensuciar();
+  }
+
+  function fijarDificultad(clave) {
+    if (!DIFICULTADES[clave]) return;
+    claveDif = clave;
+    dif = DIFICULTADES[clave];
+    try { localStorage.setItem('villapug.dificultad.v1', clave); } catch { /* sin almacenamiento */ }
+    notificar();
+  }
+
+  function empezar(modoElegido = modo, claveElegida) {
     modo = modoElegido === 2 ? 2 : 1;
+    if (claveElegida) fijarDificultad(claveElegida);
     sonido.despertar();
     nuevaPartida();
     prepararSala();
@@ -245,11 +272,21 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       mundo: E.mundo,
       titulo: tipo === 'intro' ? `Mundo ${E.mundo + 1} · ${M.nombre}` : M.nombre,
       parrafos: tipo === 'intro' ? M.historia : [M.cierre],
+      dialogo: (tipo === 'intro' ? M.dialogo : M.dialogoCierre) || [],
       video: M.video,
+      stats: tipo === 'cierre' ? { ...E.stats, estrellas: estrellas(E.stats) } : null,
     };
     fase = 'historia';
     alSoltar(null);
     notificar();
+  }
+
+  /** 3 estrellas si casi no recibieron golpes; el pollito no cuenta en contra. */
+  function estrellas(st) {
+    const limite = claveDif === 'leyenda' ? 1.4 : claveDif === 'cuento' ? 0.8 : 1;
+    if (st.golpes <= 4 * limite) return 3;
+    if (st.golpes <= 11 * limite) return 2;
+    return 1;
   }
 
   /** Cierra el panel de historia y sigue con lo que tocaba. */
@@ -259,6 +296,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.historia = null;
     if (tipo === 'intro') {
       fase = 'jugando';
+      E.stats = nuevasStats();
       guardarProgreso(E.mundo);
       E.eventos.push({ tipo: 'aviso', texto: MUNDOS[E.mundo].nombre });
     } else if (E.mundo === MUNDOS.length - 1) {
@@ -310,6 +348,9 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.disparos.length = 0;
     E.balas.length = 0;
     E.libres.length = 0;
+    E.premios.length = 0;
+    E.salvaciones = dif.salvaciones;
+    E.liberadosSala = 0;
     E.runa.carga = 0;
     E.semilla = E.mundo * 97 + E.salaEnMundo * 13 + 7;
 
@@ -325,10 +366,10 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     generarObstaculos();
 
     if (E.esJefe) {
-      E.cola = [M.jefe, ...escoltaJefe(E.mundo)];
+      E.cola = [M.jefe, ...escoltaJefe(E.mundo, dif)];
       E.cautiva = M.cautiva ? { clave: M.cautiva, x: 0, z: -ARENA.z + 1.6, libre: false, salto: 0 } : null;
     } else {
-      E.cola = plantillaSala(E.mundo, E.salaEnMundo, E.salaGlobal);
+      E.cola = plantillaSala(E.mundo, E.salaEnMundo, E.salaGlobal, dif);
       E.cautiva = null;
     }
     E.desdeSpawn = 0.6;
@@ -371,10 +412,11 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (T.jefe) x = 0;
 
     const esc = escalaSala(E.salaGlobal);
-    const hp = Math.round(T.hp * (T.jefe ? 1 + E.mundo * 0.35 : esc.vida));
+    const elite = !T.jefe && Math.random() < dif.elite + E.salaGlobal * 0.004 * (dif.elite > 0 ? 1 : 0);
+    const hp = Math.round(T.hp * (T.jefe ? 1 + E.mundo * 0.35 : esc.vida) * dif.vida * (elite ? ELITE.vida : 1));
     E.enemigos.push({
-      id: nuevoId(), tipo, x, z, r: T.r,
-      vel: T.vel, hp, hpMax: hp, dano: T.dano * esc.dano,
+      id: nuevoId(), tipo, x, z, r: T.r * (elite ? ELITE.radio : 1), elite,
+      vel: T.vel * dif.vel, hp, hpMax: hp, dano: T.dano * esc.dano * dif.dano * (elite ? ELITE.dano : 1),
       angulo: Math.PI / 2, paso: Math.random() * 10, golpe: 0,
       recarga: (T.recarga || 0) * rnd(0.5, 1), cargando: 0,
       aparece: APARICION,
@@ -384,7 +426,11 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       llamo: 0,
     });
     E.eventos.push({ tipo: 'aparece', x, z, jefe: !!T.jefe });
-    if (T.jefe) E.eventos.push({ tipo: 'jefe', nombre: T.nombre });
+    if (T.jefe) {
+      E.eventos.push({ tipo: 'jefe', nombre: T.nombre });
+      lanzarBanner('jefe', T.nombre, tipo === 'bruja' ? '¡La jefa final!' : '¡Prepárense!');
+      E.sacudida = Math.max(E.sacudida, 0.6);
+    }
   }
 
   function ofrecerCartas() {
@@ -445,10 +491,15 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     return HEROES[h.clave].cadencia * Math.pow(0.84, E.mejoras.rafaga);
   }
 
+  function cadaSuper() { return Math.max(3, SUPER_CADA - E.mejoras.estrella); }
+
   function disparar(h) {
     const H = HEROES[h.clave];
     const m = E.mejoras;
-    const dano = H.dano * (1 + m.mordida * 0.22);
+    h.tiros++;
+    const esSuper = h.tiros % cadaSuper() === 0;
+    h.superListo = (h.tiros + 1) % cadaSuper() === 0;
+    const dano = H.dano * (1 + m.mordida * 0.22) * (esSuper ? 2.5 : 1);
     const n = 1 + m.multi;
     const angulos = [];
     for (let i = 0; i < n; i++) angulos.push(h.angulo + (i - (n - 1) / 2) * 0.16);
@@ -459,7 +510,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         id: nuevoId(), tipo: H.proyectil,
         x: h.x + Math.cos(a) * 0.55, z: h.z + Math.sin(a) * 0.55,
         vx: Math.cos(a) * H.velProyectil, vz: Math.sin(a) * H.velProyectil,
-        dano, perfora: m.perfora, rebotes: m.rebote, tocados: [], vida: 2.2, giro: 0,
+        dano, perfora: m.perfora + (esSuper ? 2 : 0), rebotes: m.rebote, tocados: [], vida: 2.2, giro: 0,
+        super: esSuper, heroe: h.clave,
       });
     }
     const R = h.rig;
@@ -469,7 +521,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     R.agacho.vel -= 12;
     R.orejaI.vel += 7;
     R.orejaD.vel += 7;
-    E.eventos.push({ tipo: 'disparo', heroe: h.clave, x: h.x, z: h.z, a: h.angulo });
+    E.eventos.push({ tipo: 'disparo', heroe: h.clave, x: h.x, z: h.z, a: h.angulo, super: esSuper });
+    if (esSuper) E.sacudida = Math.max(E.sacudida, 0.25);
   }
 
   // ── Colisiones de apoyo ───────────────────────────────────────────────────
@@ -720,6 +773,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     }
     h.vida -= dano;
     h.golpe = 1;
+    E.stats.golpes++;
     E.sacudida = Math.max(E.sacudida, 0.7);
     h.rig.estira.vel -= 22;
     h.rig.orejaI.vel -= 12;
@@ -739,8 +793,14 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   /** El gato queda libre: suelta el estambre, recupera su color y se va. */
   function liberar(g, dir, porRuna = false) {
     const T = TIPOS[g.tipo];
-    E.puntos += T.puntos;
+    const puntos = T.puntos * (g.elite ? ELITE.puntos : 1);
+    E.puntos += puntos;
     E.liberadosTotal++;
+    E.liberadosSala++;
+    E.stats.liberados++;
+    // A veces cae un pollito; los campeones y los jefes sueltan más.
+    if (T.jefe) { soltarPollo(g.x - 1, g.z); soltarPollo(g.x + 1, g.z); }
+    else if (Math.random() < (g.elite ? ELITE.pollo : dif.pollo)) soltarPollo(g.x, g.z);
     if (!porRuna) E.runa.liberados++;
     if (E.mejoras.abrazo) for (const h of E.heroes) curar(h, 3 * E.mejoras.abrazo);
     congelar(T.jefe ? 0.3 : 0.05);
@@ -750,13 +810,61 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       // Huye hacia el borde más cercano dando saltitos de alegría.
       const huye = Math.abs(g.x) > Math.abs(g.z) * 0.6 ? { x: Math.sign(g.x || 1), z: 0 } : { x: 0, z: Math.sign(g.z || 1) };
       E.libres.push({
-        id: nuevoId(), tipo: g.tipo, x: g.x, z: g.z, r: g.r, pelaje: g.pelaje,
+        id: nuevoId(), tipo: g.tipo, x: g.x, z: g.z, r: g.r, pelaje: g.pelaje, elite: g.elite,
         vx: huye.x * 3.2 + Math.cos(dir) * 1.5, vz: huye.z * 3.2 + Math.sin(dir) * 1.5,
         vida: 3.2, salto: 0, angulo: Math.atan2(huye.z, huye.x), paso: g.paso,
       });
     }
-    E.eventos.push({ tipo: 'liberado', x: g.x, z: g.z, jefe: !!T.jefe, gatoTipo: g.tipo, puntos: T.puntos });
+    E.eventos.push({ tipo: 'liberado', x: g.x, z: g.z, jefe: !!T.jefe, gatoTipo: g.tipo, puntos, elite: !!g.elite });
     ensuciar();
+  }
+
+  // ── Pollitos que curan ────────────────────────────────────────────────────
+
+  function soltarPollo(x, z, salvacion = false) {
+    x = clamp(x, -ARENA.x + 0.8, ARENA.x - 0.8);
+    z = clamp(z, -ARENA.z + 1.2, ARENA.z - 0.8);
+    for (let k = 0; k < 8 && chocaObstaculo(x, z, 0.5); k++) { x += rnd(-1, 1); z += rnd(-1, 1); }
+    E.premios.push({ id: nuevoId(), x, z, alto: POLLO.altura, cae: 0, vida: POLLO.dura, salvacion, giro: Math.random() * TAU });
+    E.eventos.push({ tipo: 'pollocae', x, z, salvacion });
+    if (salvacion) E.eventos.push({ tipo: 'aviso', texto: '¡La Abuelita lanza un pollito!' });
+  }
+
+  function avanzarPremios(dt) {
+    // Última salvación: si alguien está a punto de caer, la Abuelita lanza uno cerca.
+    if (E.salvaciones > 0 && E.estadoSala === 'luchando') {
+      for (const h of E.heroes) {
+        if (h.caido || h.vida > h.vidaMax * 0.25) continue;
+        if (E.premios.some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 4)) continue;
+        E.salvaciones--;
+        const a = Math.random() * TAU;
+        soltarPollo(h.x + Math.cos(a) * 1.6, h.z + Math.sin(a) * 1.6, true);
+        break;
+      }
+    }
+    for (let i = E.premios.length - 1; i >= 0; i--) {
+      const p = E.premios[i];
+      p.giro += dt * 2;
+      if (p.alto > 0) {
+        p.cae += dt;
+        const k = Math.min(1, p.cae / POLLO.caida);
+        p.alto = POLLO.altura * (1 - k) * (1 - k);
+        if (k >= 1) { p.alto = 0; E.eventos.push({ tipo: 'pollosuelo', x: p.x, z: p.z }); }
+        continue;
+      }
+      p.vida -= dt;
+      if (p.vida <= 0) { E.premios.splice(i, 1); continue; }
+      const h = E.heroes.find((o) => !o.caido && Math.hypot(o.x - p.x, o.z - p.z) < POLLO.radio + HEROES[o.clave].radio);
+      if (!h) continue;
+      const antes = h.vida;
+      curar(h, h.vidaMax * POLLO.cura);
+      for (const o of E.heroes) if (o !== h) curar(o, o.vidaMax * POLLO.curaCompanero);
+      h.rig.salto.vel += 8;
+      E.stats.pollos++;
+      E.premios.splice(i, 1);
+      E.eventos.push({ tipo: 'pollo', x: p.x, z: p.z, heroe: h.clave, cura: Math.round(h.vida - antes) });
+      ensuciar();
+    }
   }
 
   function rafaga(g, T, n) {
@@ -849,7 +957,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       g.recarga -= dt;
       g.cargando = clamp(1 - g.recarga / 0.45, 0, 1);
       if (g.recarga <= 0) {
-        g.recarga = T.recarga * (g.tipo === 'bruja' && g.hp < g.hpMax * 0.5 ? 0.7 : 1);
+        g.recarga = T.recarga * dif.recarga * (g.tipo === 'bruja' && g.hp < g.hpMax * 0.5 ? 0.7 : 1);
         g.cargando = 0;
         if (T.rafaga) {
           rafaga(g, T, T.rafaga);
@@ -884,6 +992,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (fase !== 'jugando') return; // cruzar la puerta puede abrir la historia
     avanzarAyudantes(dt, t);
     avanzarRuna(dt);
+    avanzarPremios(dt);
+    E.stats.tiempo += dt;
 
     // ── Disparos de los héroes ──
     const m = E.mejoras;
@@ -919,10 +1029,19 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         if (g.aparece > 0 || d.tocados.includes(g)) continue;
         if (Math.hypot(d.x - g.x, d.z - g.z) > g.r + 0.15) continue;
         d.tocados.push(g);
-        g.hp -= d.dano;
+        const critico = !d.super && Math.random() < CRITICO.prob;
+        const golpeDano = d.dano * (critico ? CRITICO.dano : 1);
+        g.hp -= golpeDano;
         g.golpe = 1;
-        g.aplaste.vel -= 12;
-        E.eventos.push({ tipo: 'impacto', x: d.x, z: d.z, proyectil: d.tipo });
+        g.aplaste.vel -= critico || d.super ? 20 : 12;
+        // Empujón hacia atrás (los jefes casi no se mueven).
+        const vd = Math.hypot(d.vx, d.vz) || 1;
+        const emp = TIPOS[g.tipo].jefe ? 0.02 : (d.super ? 0.35 : critico ? 0.25 : 0.12) / (g.elite ? 1.6 : 1);
+        g.x = clamp(g.x + (d.vx / vd) * emp, -ARENA.x + g.r, ARENA.x - g.r);
+        g.z = clamp(g.z + (d.vz / vd) * emp, -ARENA.z + g.r, ARENA.z - g.r);
+        if (critico) { E.stats.criticos++; congelar(0.035); }
+        if (d.super) congelar(0.03);
+        E.eventos.push({ tipo: 'impacto', x: d.x, z: d.z, proyectil: d.tipo, dano: Math.round(golpeDano), critico, super: !!d.super, a: Math.atan2(d.vz, d.vx) });
         if (g.hp <= 0) {
           E.enemigos.splice(j, 1);
           liberar(g, Math.atan2(d.vz, d.vx));
@@ -987,8 +1106,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     // ── Aparición escalonada y fin de sala ──
     if (E.cola.length > 0) {
       E.desdeSpawn += dt;
-      const max = E.esJefe ? 7 : 6;
-      if (E.desdeSpawn >= 0.75 && E.enemigos.length < max) {
+      const max = dif.simultaneos + (E.esJefe ? 1 : 0);
+      if (E.desdeSpawn >= dif.ritmo && E.enemigos.length < max) {
         E.desdeSpawn = 0;
         soltarGato(E.cola.shift());
         ensuciar();
@@ -997,6 +1116,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       E.estadoSala = 'despejada';
       E.relojSala = 0;
       E.eventos.push({ tipo: 'despejada' });
+      if (E.esJefe) lanzarBanner('jefe-vencido', '¡Jefe liberado!', MUNDOS[E.mundo].cautiva ? '¡Rescataron a alguien!' : 'El estambre se deshace');
+      else lanzarBanner('sala', '¡Sala liberada!', `${E.liberadosSala} gatos libres · sala ${E.salaEnMundo} de ${MUNDOS[E.mundo].salas}`);
       if (E.cautiva) {
         E.cautiva.libre = true;
         E.eventos.push({ tipo: 'rescate', clave: E.cautiva.clave, x: E.cautiva.x, z: E.cautiva.z });
@@ -1072,8 +1193,11 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     continuar,
     alternarPausa,
     elegirCarta,
+    /** Solo para pruebas: deja caer un pollito junto a Matías. */
+    pollo: () => { if (E) soltarPollo(E.heroes[0].x + 1.2, E.heroes[0].z); },
     destruir,
     fase: () => fase,
+    dificultad: (clave) => { if (clave) fijarDificultad(clave); return claveDif; },
     pausar: () => { if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); } },
     silenciar: (s) => sonido.silenciar(s),
     silenciado: () => sonido.silenciado(),

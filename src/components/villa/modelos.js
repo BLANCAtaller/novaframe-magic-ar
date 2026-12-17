@@ -587,6 +587,113 @@ export function crearProyectil(tipo) {
   return o;
 }
 
+// ─────────────────────────── Estelas y pollito ─────────────────────────────
+
+let texEstela = null;
+/** Lágrima de luz: transparente en la cola y brillante en la punta (+x). */
+function texturaEstela() {
+  if (!texEstela) {
+    texEstela = lienzoTextura(128, 32, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.7, 'rgba(255,255,255,0.55)');
+      g.addColorStop(1, 'rgba(255,255,255,1)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, h / 2);
+      c.quadraticCurveTo(w * 0.7, 2, w, h / 2);
+      c.quadraticCurveTo(w * 0.7, h - 2, 0, h / 2);
+      c.fill();
+    });
+    texEstela.wrapS = texEstela.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return texEstela;
+}
+let geoEstela = null;
+
+/**
+ * Estela plana (sobre el piso, a la altura del proyectil) que apunta a +x.
+ * Se escala a lo largo con la velocidad y se gira con rotation.y.
+ */
+export function crearEstela(color) {
+  if (!geoEstela) {
+    geoEstela = new THREE.PlaneGeometry(1, 1);
+    geoEstela.rotateX(-Math.PI / 2);
+    geoEstela.translate(-0.5, 0, 0); // la punta queda en el origen
+  }
+  const m = new THREE.Mesh(geoEstela, new THREE.MeshBasicMaterial({
+    map: texturaEstela(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  m.userData.propio = true;
+  return m;
+}
+
+/** Halo brillante para el disparo súper. */
+export function crearHalo(color, tam = 0.5) {
+  const m = new THREE.Mesh(GEO.esferaBaja(), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.scale.setScalar(tam);
+  return m;
+}
+
+/**
+ * Pierna de pollo asada que baja en un paracaídas de cuadritos rosas. Partes:
+ * `pollo` (la pieza que gira), `paracaidas`, `rayo` (columna de luz mientras
+ * cae) y `aro` (marca verde en el piso).
+ */
+export function crearPollo() {
+  const o = new THREE.Group();
+  const pollo = new THREE.Group();
+  pollo.position.y = 0.45;
+  o.add(pollo);
+  const carne = toon('#c8742e', { brillo: 0.25, emisivo: '#5a2a08' });
+  const dorado = toon('#e8a04a', { brillo: 0.35 });
+  const hueso = toon('#fff3dc', { brillo: 0.2 });
+  pieza(pollo, GEO.esfera(), carne, { p: [0.08, 0, 0], s: [0.3, 0.24, 0.24], borde: 0.02 });
+  pieza(pollo, GEO.esferaBaja(), dorado, { p: [0.14, 0.1, 0.04], s: [0.16, 0.08, 0.12], borde: 0, sombra: false });
+  pieza(pollo, GEO.cilindro(), hueso, { p: [-0.24, 0, 0], s: [0.06, 0.22, 0.06], r: [0, 0, Math.PI / 2], borde: 0.012 });
+  pieza(pollo, GEO.esferaBaja(), hueso, { p: [-0.37, 0.04, 0.03], s: 0.065, borde: 0.012 });
+  pieza(pollo, GEO.esferaBaja(), hueso, { p: [-0.37, -0.04, -0.03], s: 0.065, borde: 0.012 });
+  // Brillito de "recién horneado".
+  pieza(pollo, GEO.esferaBaja(), plano('#fff6d0', 0.9), { p: [0.02, 0.16, 0.12], s: [0.06, 0.03, 0.04], borde: 0, sombra: false });
+
+  const paracaidas = new THREE.Group();
+  paracaidas.position.y = 1.35;
+  const tela = lienzoTextura(64, 64, (c, w) => {
+    c.fillStyle = '#ff8fb1';
+    c.fillRect(0, 0, w, w);
+    c.fillStyle = '#fff4f7';
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) c.fillRect(x * 16, y * 16, 16, 16);
+  }, [3, 1]);
+  const cupula = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon('#ffffff', { mapa: tela }));
+  cupula.scale.set(0.62, 0.38, 0.62);
+  cupula.material.side = THREE.DoubleSide;
+  paracaidas.add(cupula);
+  const cuerda = plano('#6a4a3a');
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const c = new THREE.Mesh(GEO.cilindroBajo(), cuerda);
+    c.scale.set(0.012, 0.9, 0.012);
+    c.position.set(Math.cos(a) * 0.3, -0.42, Math.sin(a) * 0.3);
+    c.rotation.set(Math.sin(a) * -0.32, 0, Math.cos(a) * 0.32);
+    paracaidas.add(c);
+  }
+  o.add(paracaidas);
+
+  const rayo = new THREE.Mesh(GEO.cilindroBajo(), new THREE.MeshBasicMaterial({ color: '#b8ffb0', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+  rayo.scale.set(0.45, 14, 0.45);
+  rayo.position.y = 7;
+  const aro = new THREE.Mesh(GEO.anillo(), new THREE.MeshBasicMaterial({ color: '#7dff8a', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+  aro.rotation.x = -Math.PI / 2;
+  aro.position.y = 0.04;
+  aro.scale.setScalar(0.85);
+  const sombra = new THREE.Mesh(GEO.disco(), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.25, depthWrite: false }));
+  sombra.rotation.x = -Math.PI / 2;
+  sombra.position.y = 0.02;
+  o.add(rayo, aro, sombra);
+  o.userData.partesPollo = { pollo, paracaidas, rayo, aro, sombra };
+  return o;
+}
+
 // ───────────────────────────── Obstáculos ───────────────────────────────────
 
 /** Obstáculos dentro de la arena. Su radio de choque es 1 a escala 1. */

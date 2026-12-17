@@ -7,7 +7,7 @@
  */
 
 import { crearJuego } from './motor.js';
-import { CARTAS, VIDEO_ID, MUNDOS } from './datos.js';
+import { CARTAS, VIDEO_ID, MUNDOS, DIFICULTADES, CLAVES_DIFICULTAD, HABLANTES } from './datos.js';
 
 const CSS = /* css */ `
 .vp{--tinta:#2a1b2e;--crema:#fff6e6;--oro:#ffc94d;--rosa:#ff8fb1;--lila:#b98cff;--verde:#6ee07a;
@@ -106,7 +106,88 @@ const CSS = /* css */ `
 .vp-carta span{display:block;color:#6a5262;font-size:13px;line-height:1.3}
 .vp-carta em{font-style:normal;font-size:11px;font-weight:700;color:#b0577a}
 .vp-tecla{display:inline-block;min-width:20px;padding:0 5px;border-radius:6px;background:#efe0c8;font-size:12px;font-weight:700;color:#6a4a3a}
+.vp-heroe.peligro{box-shadow:0 0 0 2px #ff5b6b,0 0 16px rgba(255,70,90,.7);animation:vp-peligro .7s ease-in-out infinite}
+@keyframes vp-peligro{50%{box-shadow:0 0 0 2px #ff5b6b,0 0 4px rgba(255,70,90,.2)}}
+/* Dificultad */
+.vp-dif{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 6px;padding:4px;border-radius:16px;background:#efdcc0}
+.vp-dif button{border-radius:12px;padding:8px 4px;font-weight:700;font-size:14px;color:#7a5a46;transition:background .15s,transform .1s}
+.vp-dif button.si{background:#fff8ec;color:#7a3fb8;box-shadow:0 2px 0 #d2b690}
+.vp-dif button[data-dif=leyenda].si{color:#c2245a}
+.vp-dif-texto{font-size:12.5px;color:#7a6272;margin:0 0 4px;min-height:1.3em}
+/* Cuento con diálogos */
+.vp-cuento{padding-top:18px}
+.vp-cuento h2{margin-bottom:6px}
+.vp-dialogo{position:relative;text-align:left;margin:38px 0 4px;padding:14px 14px 12px 14px;border-radius:18px;background:#fffdf8;
+  box-shadow:0 0 0 2.5px var(--quien,#7a3fb8) inset,0 6px 0 rgba(0,0,0,.06);cursor:pointer;min-height:132px}
+.vp-quien{display:flex;align-items:center;gap:10px;margin:-36px 0 8px -4px}
+.vp-quien .vp-cara{width:64px;height:64px;box-shadow:0 0 0 3px #fff,0 0 0 5.5px var(--quien,#7a3fb8),0 6px 14px rgba(0,0,0,.2);animation:vp-pop .4s cubic-bezier(.2,1.6,.4,1)}
+.vp-quien b{background:var(--quien,#7a3fb8);color:#fff;font-size:14px;padding:4px 12px;border-radius:999px;margin-top:22px;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.vp-quien.bruja .vp-cara{animation:vp-pop .4s cubic-bezier(.2,1.6,.4,1),vp-tiembla .25s .4s 2}
+@keyframes vp-pop{from{transform:scale(.4) rotate(-12deg);opacity:0}}
+@keyframes vp-tiembla{25%{transform:translateX(-3px) rotate(-3deg)}75%{transform:translateX(3px) rotate(3deg)}}
+.vp-linea{font-size:16.5px!important;line-height:1.45!important;color:#3a2638!important;margin:0!important;min-height:3em}
+.vp-linea.narra{font-style:italic;color:#5a4060!important}
+.vp-pasos{display:flex;gap:5px;justify-content:center;margin-top:10px}
+.vp-pasos i{width:7px;height:7px;border-radius:50%;background:#e6d2b6;transition:all .2s}
+.vp-pasos i.ya{background:var(--quien,#7a3fb8);opacity:.45}
+.vp-pasos i.ahora{background:var(--quien,#7a3fb8);width:18px;border-radius:4px}
+.vp-sigue{position:absolute;right:12px;bottom:8px;font-size:12px;color:#b09080;animation:vp-flota 1s ease-in-out infinite}
+.vp-saltar{position:absolute;top:10px;right:12px;font-size:12px;font-weight:600;color:#a08070;padding:4px 8px;border-radius:8px;background:#f4e6d0}
+.vp-premio{margin:2px 0 14px}
+.vp-estrellas{display:flex;justify-content:center;gap:6px;margin:0 0 8px}
+.vp-estrellas svg{width:54px;height:54px;opacity:0;animation:vp-estrella .55s cubic-bezier(.2,1.8,.4,1) forwards;filter:drop-shadow(0 3px 0 rgba(0,0,0,.15))}
+.vp-estrellas svg:nth-child(2){width:66px;height:66px;margin-top:-10px;animation-delay:.25s}.vp-estrellas svg:nth-child(3){animation-delay:.5s}
+@keyframes vp-estrella{from{opacity:0;transform:scale(2.4) rotate(-40deg)}to{opacity:1;transform:none}}
+.vp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.vp-stats div{background:#fffaf2;border-radius:12px;padding:6px 2px;box-shadow:0 0 0 1.5px #ecd6b4 inset;animation:vp-sube .4s .7s backwards}
+.vp-stats b{display:block;font-size:18px;color:#7a3fb8}
+.vp-stats span{font-size:10.5px;color:#8a7080;font-weight:600}
+/* Banner de sala liberada / jefe */
+.vp-banner{position:absolute;left:0;right:0;top:24%;display:grid;place-items:center;pointer-events:none;z-index:3}
+.vp-banner[hidden]{display:none}
+.vp-rayos{position:absolute;width:340px;height:340px;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(255,216,107,.35) 0 10deg,transparent 10deg 20deg);
+  -webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%);
+  animation:vp-gira 6s linear infinite,vp-aparece 1.9s ease-out forwards}
+.vp-cinta{position:relative;text-align:center;padding:10px 34px 12px;color:#4a2a10;
+  background:linear-gradient(180deg,#ffe28a,#ffb92e);border-radius:14px;box-shadow:0 5px 0 #c9871b,0 12px 30px rgba(0,0,0,.35);
+  animation:vp-cinta 1.9s cubic-bezier(.2,1.5,.4,1) forwards}
+.vp-cinta::before,.vp-cinta::after{content:'';position:absolute;top:12px;width:30px;height:100%;background:#e8a020;z-index:-1;border-radius:4px}
+.vp-cinta::before{left:-18px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,30% 50%)}
+.vp-cinta::after{right:-18px;clip-path:polygon(0 0,100% 0,70% 50%,100% 100%,0 100%)}
+.vp-cinta b{display:block;font-size:clamp(24px,7.5vw,36px);line-height:1.05;letter-spacing:-.01em;text-shadow:0 2px 0 rgba(255,255,255,.5)}
+.vp-cinta small{display:block;font-size:13px;font-weight:600;opacity:.85;margin-top:2px}
+.vp-banner.jefe .vp-cinta{background:linear-gradient(180deg,#c98bff,#7b2cc9);color:#fff;box-shadow:0 5px 0 #4e1a8a,0 12px 30px rgba(0,0,0,.4)}
+.vp-banner.jefe .vp-cinta::before,.vp-banner.jefe .vp-cinta::after{background:#5a1f9e}
+.vp-banner.jefe .vp-cinta b{text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.vp-banner.jefe .vp-rayos{background:repeating-conic-gradient(from 0deg,rgba(200,80,255,.35) 0 10deg,transparent 10deg 20deg)}
+@keyframes vp-cinta{0%{transform:scale(.2) rotate(-8deg);opacity:0}14%{transform:scale(1.12) rotate(2deg);opacity:1}24%{transform:scale(1) rotate(0)}82%{transform:scale(1);opacity:1}100%{transform:scale(.9) translateY(-30px);opacity:0}}
+@keyframes vp-aparece{0%{opacity:0;transform:scale(.3)}15%{opacity:1}80%{opacity:1}100%{opacity:0;transform:scale(1.2)}}
+@keyframes vp-gira{to{rotate:360deg}}
+.vp-confeti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.vp-confeti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:vp-cae linear forwards}
+@keyframes vp-cae{to{transform:translate(var(--dx),110vh) rotate(var(--r));opacity:.9}}
+/* Regalos de la Abuelita: entran volteándose, con rareza */
+.vp-globo{position:relative;display:inline-block;background:#fff;border-radius:14px;padding:6px 12px;font-size:14px;font-weight:600;color:#c2456f;
+  box-shadow:0 2px 0 #ecd6b4;margin:0 0 8px;animation:vp-pop .4s .1s cubic-bezier(.2,1.6,.4,1) backwards}
+.vp-globo::before{content:'';position:absolute;top:-7px;left:50%;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom-color:#fff}
+.vp-cartas{perspective:900px}
+.vp-carta{position:relative;overflow:hidden;animation:vp-voltea .55s cubic-bezier(.2,1.3,.4,1) backwards;transform-origin:50% 50%}
+.vp-carta:nth-child(2){animation-delay:.12s}.vp-carta:nth-child(3){animation-delay:.24s}
+@keyframes vp-voltea{from{transform:rotateY(100deg) scale(.8);opacity:0}}
+.vp-carta.rara{box-shadow:0 0 0 2.5px #58a8ff inset,0 0 16px rgba(88,168,255,.45),0 4px 0 rgba(0,0,0,.08)}
+.vp-carta.epica{box-shadow:0 0 0 2.5px #b05cff inset,0 0 22px rgba(176,92,255,.6),0 4px 0 rgba(0,0,0,.08);background:linear-gradient(160deg,#fffaf2 60%,#f4e4ff)}
+.vp-carta.rara::after,.vp-carta.epica::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);transform:translateX(-120%);animation:vp-destello 2.6s 0.7s ease-in-out infinite}
+@keyframes vp-destello{40%,100%{transform:translateX(120%)}}
+.vp-rareza{position:absolute;top:6px;right:8px;font-size:9.5px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:6px;color:#fff;background:#58a8ff}
+.vp-carta.epica .vp-rareza{background:linear-gradient(90deg,#b05cff,#ff5fd2)}
+.vp-carta.elegida{animation:vp-elegida .6s cubic-bezier(.2,1.5,.4,1) forwards;z-index:2}
+.vp-carta.fuera{animation:vp-fuera .4s ease-in forwards}
+@keyframes vp-elegida{30%{transform:scale(1.08)}100%{transform:scale(1.04);box-shadow:0 0 0 3px #ffc94d inset,0 0 30px rgba(255,201,77,.9)}}
+@keyframes vp-fuera{to{transform:translateY(20px) scale(.9);opacity:0}}
 @media (min-width:700px){.vp-hud{padding:14px 16px}.vp-chip{font-size:14px}}
+@media (prefers-reduced-motion:reduce){.vp-rayos,.vp-carta::after{animation:none!important}.vp-confeti{display:none}}
 `;
 
 /** Caritas para el HUD y los paneles. */
@@ -134,7 +215,24 @@ const CARAS = {
     <ellipse cx="12" cy="26" rx="7" ry="9" fill="#1e1a18" transform="rotate(-30 12 26)"/><ellipse cx="48" cy="26" rx="7" ry="9" fill="#1e1a18" transform="rotate(30 48 26)"/>
     <circle cx="22" cy="32" r="6" fill="#fff"/><circle cx="38" cy="32" r="6" fill="#fff"/><circle cx="23" cy="33" r="4" fill="#1a1210"/><circle cx="39" cy="33" r="4" fill="#1a1210"/>
     <ellipse cx="30" cy="43" rx="9" ry="6" fill="#1e1a18"/><path d="M38 12 l-7 -5 v10 z M38 12 l7 -5 v10 z" fill="#ffd35c"/></svg>`,
+  bruja: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#3a1d52"/><ellipse cx="30" cy="40" rx="18" ry="16" fill="#9a8ab0"/>
+    <path d="M14 30 L22 14 L28 28 Z M46 30 L38 14 L32 28 Z" fill="#9a8ab0"/><path d="M4 24 Q30 30 56 24 L30 -2 Z" fill="#5a2d8a"/><rect x="12" y="20" width="36" height="5" rx="2" fill="#ffb347"/>
+    <ellipse cx="23" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="37" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="23" cy="38" rx="1.3" ry="4" fill="#120c10"/><ellipse cx="37" cy="38" rx="1.3" ry="4" fill="#120c10"/>
+    <path d="M18 31 l8 3 M42 31 l-8 3" stroke="#24102c" stroke-width="2.4" stroke-linecap="round"/><path d="M25 48 q5 3 10 0" stroke="#24102c" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="7" fill="#c05cff"/><path d="M44 48 q6 -4 12 2 M45 53 q6 -3 11 1" stroke="#f3d6ff" stroke-width="1.4" fill="none"/></svg>`,
+  narra: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#f4e4ff"/><path d="M8 18 Q19 13 30 19 L30 48 Q19 42 8 47 Z" fill="#fff" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M52 18 Q41 13 30 19 L30 48 Q41 42 52 47 Z" fill="#fffaf0" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M13 24 h11 M13 29 h11 M13 34 h8 M36 24 h11 M36 29 h11 M36 34 h8" stroke="#c9a4ff" stroke-width="2" stroke-linecap="round"/>
+    <path d="M44 6 l2 4 4 1 -4 2 -2 4 -2 -4 -4 -2 4 -1z" fill="#ffc94d"/><path d="M14 8 l1.3 2.6 2.6.7 -2.6 1.3 -1.3 2.6 -1.3 -2.6 -2.6 -1.3 2.6 -.7z" fill="#ff8fb1"/></svg>`,
 };
+
+const SVG_ESTRELLA = (llena) => `<svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.4 6.6L12 17.1l-6 3.3 1.4-6.6-5-4.6 6.7-.8z"
+  fill="${llena ? '#ffc94d' : '#e6d2b6'}" stroke="${llena ? '#c9871b' : '#cdb594'}" stroke-width="1.6" stroke-linejoin="round"/>${llena ? '<path d="M8.5 8.8l2-.3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>' : ''}</svg>`;
+
+const FRASES_ABUELITA = [
+  '¡Les tejí algo especial!', 'Recién salidos de mis agujas', 'Escojan con cariño, mis niños',
+  'Un regalito para mis valientes', '¡Con esto la bruja no podrá!', 'Punto por punto, con amor',
+];
 
 /**
  * Íconos de los regalos, estilo calcomanía: la figura se pinta dos veces,
@@ -153,6 +251,7 @@ const ICONOS = {
   olfato: '<circle cx="10" cy="10" r="6.8"/><rect x="13.6" y="15.4" width="8.4" height="3.6" rx="1.8" transform="rotate(45 17.8 17.2)"/>',
   escudo: '<path d="M12 2.4 20.2 5.6v6.2c0 5-3.6 8.6-8.2 10-4.6-1.4-8.2-5-8.2-10V5.6z"/>',
   corazon: '<path d="M12 21.2S3.2 15.8 3.2 9.6A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8.8 2.6c0 6.2-8.8 11.6-8.8 11.6z"/>',
+  estrella: '<path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.4 6.6L12 17.1l-6 3.3 1.4-6.6-5-4.6 6.7-.8z"/>',
 };
 /** Detalles de color encima del blanco. */
 const DETALLES = {
@@ -208,13 +307,17 @@ export function montarVillaPug(contenedor) {
       <div class="vp-abajo"><div class="vp-chip vp-runa" data-runa>${SVG_RUNA}<div><span data-runa-texto>Runa de las Patas</span><div class="vp-tubo"><i data-runa-vida></i></div></div></div></div>
     </div>
     <div class="vp-aviso" data-aviso></div>
+    <div class="vp-banner" data-banner hidden><div class="vp-rayos"></div><div class="vp-cinta"><b data-banner-titulo></b><small data-banner-sub></small></div></div>
+    <div class="vp-confeti" data-confeti></div>
     <div class="vp-pantalla" data-p="inicio">
       <div class="vp-panel">
         <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
         <h1>Villa Pug</h1>
         <p class="vp-sub">Capítulo 1 · El Hechizo del Estambre Púrpura</p>
         <p>La bruja embrujó a los gatos del barrio con su estambre. El detective <b>Matías</b> y la valiente <b>Gio</b> los van a liberar y a rescatar a las nietas de la Abuelita.</p>
-        <div class="vp-acciones">
+        <div class="vp-dif" role="radiogroup" aria-label="Dificultad">${CLAVES_DIFICULTAD.map((k) => `<button role="radio" data-dif="${k}">${DIFICULTADES[k].nombre}</button>`).join('')}</div>
+        <p class="vp-dif-texto" data-dif-texto></p>
+        <div class="vp-acciones" style="margin-top:8px">
           <button class="vp-btn" data-jugar="1"><span class="vp-col">1 jugador<small>Tú eres Matías · Gio te acompaña</small></span></button>
           <button class="vp-btn lila" data-jugar="2"><span class="vp-col">2 jugadores en este teléfono<small>Izquierda: Matías · Derecha: Gio</small></span></button>
         </div>
@@ -223,10 +326,15 @@ export function montarVillaPug(contenedor) {
       </div>
     </div>
     <div class="vp-pantalla" data-p="historia" hidden>
-      <div class="vp-panel">
-        <div class="vp-retrato" data-h-caras></div>
+      <div class="vp-panel vp-cuento">
         <h2 data-h-titulo></h2>
-        <div data-h-texto></div>
+        <div class="vp-premio" data-h-premio hidden></div>
+        <div class="vp-dialogo" data-dialogo>
+          <button class="vp-saltar" data-saltar>Saltar ▸▸</button>
+          <div class="vp-quien" data-quien><div class="vp-cara" data-quien-cara></div><b data-quien-nombre></b></div>
+          <p class="vp-linea" data-linea></p>
+          <div class="vp-pasos" data-pasos></div>
+        </div>
         <div data-h-video hidden></div>
         <div class="vp-acciones">
           <button class="vp-btn" data-continuar>Continuar</button>
@@ -238,6 +346,7 @@ export function montarVillaPug(contenedor) {
     <div class="vp-pantalla" data-p="carta" hidden>
       <div class="vp-panel">
         <div class="vp-retrato"><div class="vp-cara">${CARAS.abuelita}</div></div>
+        <div class="vp-globo" data-globo>¡Les tejí algo especial!</div>
         <h2>La Abuelita tejió tres regalos</h2>
         <p class="vp-sub" style="margin:0">Elige uno para el equipo</p>
         <div class="vp-cartas" data-cartas></div>
@@ -297,26 +406,115 @@ export function montarVillaPug(contenedor) {
     avisoReloj = setTimeout(() => el.classList.remove('ver'), 1400);
   }
 
+  // ── Cuento con diálogos: una línea a la vez, escrita letra por letra ──
+  let lineas = [];
+  let lineaActual = 0;
+  let escribiendo = 0;
+  let textoCompleto = '';
+
+  function escribir(texto) {
+    clearInterval(escribiendo);
+    const el = $('[data-linea]');
+    textoCompleto = texto;
+    let n = 0;
+    el.textContent = '';
+    if (ultimoCalma()) { el.textContent = texto; escribiendo = 0; return; }
+    escribiendo = setInterval(() => {
+      n += 2;
+      el.textContent = texto.slice(0, n);
+      if (n >= texto.length) { clearInterval(escribiendo); escribiendo = 0; }
+    }, 22);
+  }
+  const ultimoCalma = () => { try { return juego.calmado(); } catch { return false; } };
+
+  function mostrarLinea(i) {
+    lineaActual = i;
+    const [quien, texto] = lineas[i];
+    const H = HABLANTES[quien] || HABLANTES.narra;
+    const caja = $('[data-dialogo]');
+    caja.style.setProperty('--quien', H.color);
+    const q = $('[data-quien]');
+    q.className = `vp-quien ${quien}`;
+    const cara = $('[data-quien-cara]');
+    cara.innerHTML = CARAS[quien] || CARAS.narra;
+    // Reinicia la animación de entrada del retrato.
+    cara.style.animation = 'none'; void cara.offsetWidth; cara.style.animation = '';
+    $('[data-quien-nombre]').textContent = H.nombre;
+    $('[data-linea]').className = `vp-linea ${quien === 'narra' ? 'narra' : ''}`;
+    escribir(texto);
+    $('[data-pasos]').innerHTML = lineas.map((_, k) => `<i class="${k < i ? 'ya' : k === i ? 'ahora' : ''}"></i>`).join('');
+    const ultima = i === lineas.length - 1;
+    $('[data-saltar]').hidden = ultima;
+    const h = ultimo?.historia;
+    $('[data-continuar]').textContent = !ultima ? 'Siguiente ▸'
+      : h?.tipo === 'intro' ? '¡Vamos!' : (h?.mundo === MUNDOS.length - 1 ? 'Ver el final' : 'Seguir la aventura');
+    const fin = ultima && h?.tipo === 'cierre';
+    $('[data-ver-video]').hidden = !fin || !$('[data-h-video]').hidden;
+    $('[data-h-enlace]').hidden = !fin;
+  }
+
+  /** Avanza el cuento. Devuelve true si ya no quedan líneas. */
+  function avanzarCuento() {
+    if (escribiendo) { clearInterval(escribiendo); escribiendo = 0; $('[data-linea]').textContent = textoCompleto; return false; }
+    if (lineaActual < lineas.length - 1) { mostrarLinea(lineaActual + 1); return false; }
+    return true;
+  }
+
   function pintarHistoria(h) {
     const firma = `${h.tipo}-${h.mundo}`;
     if (firma === firmaHistoria) return;
     firmaHistoria = firma;
     $('[data-h-titulo]').textContent = h.tipo === 'intro' ? h.titulo : '¡Mundo superado!';
-    const caras = h.tipo === 'intro'
-      ? (h.mundo === 1 ? ['abuelita', 'matias', 'gio'] : ['matias', 'gio'])
-      : (MUNDOS[h.mundo].cautiva ? [MUNDOS[h.mundo].cautiva, 'matias', 'gio'] : ['matias', 'gio']);
-    $('[data-h-caras]').innerHTML = caras.map((c) => `<div class="vp-cara">${CARAS[c]}</div>`).join('');
-    $('[data-h-texto]').innerHTML = h.parrafos.map((p, i) => `<p class="aparece" style="animation-delay:${0.15 + i * 0.5}s">${p}</p>`).join('');
+    lineas = h.dialogo?.length ? h.dialogo : h.parrafos.map((p) => ['narra', p]);
+    const premio = $('[data-h-premio]');
+    premio.hidden = !h.stats;
+    if (h.stats) {
+      const st = h.stats;
+      const min = Math.floor(st.tiempo / 60), seg = String(Math.floor(st.tiempo % 60)).padStart(2, '0');
+      premio.innerHTML = `<div class="vp-estrellas">${[1, 2, 3].map((k) => SVG_ESTRELLA(k <= st.estrellas)).join('')}</div>
+        <div class="vp-stats"><div><b>${st.liberados}</b><span>gatos libres</span></div><div><b>${st.golpes}</b><span>golpes</span></div>
+        <div><b>${st.pollos}</b><span>pollitos</span></div><div><b>${min}:${seg}</b><span>tiempo</span></div></div>`;
+      if (st.estrellas === 3) confeti(40);
+    }
     const vid = $('[data-h-video]');
     vid.hidden = true;
     vid.innerHTML = '';
     // El video de cada mundo se ofrece al terminarlo, como premio.
-    const verBtn = $('[data-ver-video]');
-    verBtn.hidden = h.tipo !== 'cierre';
-    const enlace = $('[data-h-enlace]');
-    enlace.hidden = h.tipo !== 'cierre';
-    enlace.href = urlVideo(h.video[0]);
-    $('[data-continuar]').textContent = h.tipo === 'intro' ? '¡Vamos!' : (h.mundo === MUNDOS.length - 1 ? 'Ver el final' : 'Seguir la aventura');
+    $('[data-h-enlace]').href = urlVideo(h.video[0]);
+    mostrarLinea(0);
+  }
+
+  // ── Banner y confeti ──
+  let firmaBanner = 0;
+  let relojBanner = 0;
+  function banner(b) {
+    if (!b || b.id === firmaBanner) return;
+    firmaBanner = b.id;
+    const el = $('[data-banner]');
+    el.className = `vp-banner ${b.tipo === 'jefe' ? 'jefe' : ''}`;
+    $('[data-banner-titulo]').textContent = b.titulo;
+    $('[data-banner-sub]').textContent = b.sub || '';
+    el.hidden = true; void el.offsetWidth; el.hidden = false;
+    // Se esconde al terminar su animación (con respaldo por si no corre).
+    clearTimeout(relojBanner);
+    const id = b.id;
+    const esconder = () => { if (firmaBanner === id) el.hidden = true; };
+    el.querySelector('.vp-cinta').addEventListener('animationend', esconder, { once: true });
+    relojBanner = setTimeout(esconder, 3500);
+    if (b.tipo !== 'jefe') confeti(b.tipo === 'jefe-vencido' ? 60 : 30);
+  }
+
+  function confeti(n) {
+    if (ultimoCalma()) return;
+    const caja = $('[data-confeti]');
+    const colores = ['#ffc94d', '#ff8fb1', '#9fe0ff', '#9dff8a', '#c79bf0', '#fff6e6'];
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('i');
+      const dur = 1.4 + Math.random() * 1.2;
+      c.style.cssText = `left:${Math.random() * 100}%;background:${colores[i % colores.length]};--dx:${(Math.random() - 0.5) * 160}px;--r:${(Math.random() - 0.5) * 1080}deg;animation-duration:${dur}s;animation-delay:${Math.random() * 0.3}s;${Math.random() < 0.4 ? 'border-radius:50%;width:9px;height:9px;' : ''}`;
+      caja.appendChild(c);
+      setTimeout(() => c.remove(), (dur + 0.4) * 1000);
+    }
   }
 
   function verVideo() {
@@ -343,15 +541,32 @@ export function montarVillaPug(contenedor) {
       const c = CARTAS[clave];
       const nivel = e.mejoras[clave] || 0;
       const b = document.createElement('button');
-      b.className = 'vp-carta';
+      b.className = `vp-carta ${c.rareza || ''}`;
       b.style.color = c.color;
       const pips = c.max > 1
         ? `<div class="vp-pips">${Array.from({ length: c.max }, (_, k) => `<i class="${k < nivel ? 'ya' : k === nivel ? 'nuevo' : ''}"></i>`).join('')}</div>`
         : '';
-      b.innerHTML = `<div class="vp-icono">${icono(c.icono, c.color)}</div><div><b>${c.nombre}</b><span>${c.texto}</span>${pips}</div>`;
-      b.addEventListener('click', () => juego.elegirCarta(i));
+      const tag = c.rareza ? `<i class="vp-rareza">${c.rareza === 'epica' ? 'ÉPICA' : 'RARA'}</i>` : '';
+      b.innerHTML = `${tag}<div class="vp-icono">${icono(c.icono, c.color)}</div><div><b>${c.nombre}</b><span>${c.texto}</span>${pips}</div>`;
+      b.addEventListener('click', () => elegir(i));
       caja.appendChild(b);
     });
+    const globo = $('[data-globo]');
+    globo.textContent = FRASES_ABUELITA[Math.floor(Math.random() * FRASES_ABUELITA.length)];
+    globo.style.animation = 'none'; void globo.offsetWidth; globo.style.animation = '';
+    eligiendo = false;
+  }
+
+  /** La carta elegida brilla, las otras se van, confeti, y luego se aplica. */
+  let eligiendo = false;
+  function elegir(i) {
+    if (eligiendo) return;
+    const cartas = $$('.vp-carta');
+    if (!cartas[i]) return;
+    eligiendo = true;
+    cartas.forEach((c, k) => c.classList.add(k === i ? 'elegida' : 'fuera'));
+    confeti(26);
+    setTimeout(() => juego.elegirCarta(i), ultimoCalma() ? 120 : 560);
   }
 
   function pintarHud(e) {
@@ -387,6 +602,7 @@ export function montarVillaPug(contenedor) {
       }
       el.dataset.vida = h.vida;
       const k = h.vida / h.vidaMax;
+      el.classList.toggle('peligro', !h.caido && k < 0.25);
       const barra = el.querySelector('i');
       barra.style.width = `${Math.round(k * 100)}%`;
       barra.style.background = k > 0.35 ? '' : '#ff6b6b';
@@ -428,15 +644,22 @@ export function montarVillaPug(contenedor) {
     if (e.fase !== 'carta') firmaCartas = '';
     if (e.fase !== 'historia') firmaHistoria = '';
     if (e.fase === 'jugando' || e.fase === 'carta' || e.fase === 'pausa') pintarHud(e);
+    if (e.fase === 'jugando') banner(e.banner);
+    if (e.fase === 'inicio') pintarDificultad(e.dificultad);
 
     // Avisos grandes.
     if (antes && e.fase === 'jugando') {
       if (antes.fase === 'historia') aviso(e.nombreMundo);
-      else if (antes.salaGlobal !== e.salaGlobal) aviso(e.esJefe ? '¡Cuidado!' : `Sala ${e.sala}`);
+      else if (antes.salaGlobal !== e.salaGlobal && !e.esJefe) aviso(`Sala ${e.sala}`);
       else if (!antes.puerta && e.puerta) aviso('¡La puerta se abrió!');
       else if (!antes.runa.lista && e.runa.lista) aviso('¡Runa lista!');
       else if (antes.ayudantes.length < e.ayudantes.length) aviso(`¡${e.ayudantes.at(-1) === 'mona' ? 'Mona' : 'Maya'} se une!`);
     }
+  }
+
+  function pintarDificultad(clave) {
+    $$('[data-dif]').forEach((b) => { b.classList.toggle('si', b.dataset.dif === clave); b.setAttribute('aria-checked', String(b.dataset.dif === clave)); });
+    fijar($('[data-dif-texto]'), DIFICULTADES[clave]?.texto || '');
   }
 
   const juego = crearJuego(lienzo, { onEstado: alEstado, contenedor: raiz });
@@ -446,15 +669,23 @@ export function montarVillaPug(contenedor) {
   textoCalma();
 
   // Botones.
+  function seguirCuento() {
+    if (!avanzarCuento()) return;
+    if (mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; }
+    $('[data-h-video]').innerHTML = '';
+    juego.continuar();
+  }
+
   raiz.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
-    if (!b) return;
-    if (b.dataset.jugar) juego.empezar(Number(b.dataset.jugar));
-    else if (b.hasAttribute('data-continuar')) {
-      if (mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; }
-      $('[data-h-video]').innerHTML = '';
-      juego.continuar();
+    if (!b) {
+      if (ev.target.closest('[data-dialogo]')) seguirCuento();
+      return;
     }
+    if (b.dataset.jugar) juego.empezar(Number(b.dataset.jugar));
+    else if (b.dataset.dif) { juego.dificultad(b.dataset.dif); pintarDificultad(b.dataset.dif); }
+    else if (b.hasAttribute('data-saltar')) { clearInterval(escribiendo); escribiendo = 0; mostrarLinea(lineas.length - 1); }
+    else if (b.hasAttribute('data-continuar')) seguirCuento();
     else if (b.hasAttribute('data-ver-video')) verVideo();
     else if (b.hasAttribute('data-pausa') || b.hasAttribute('data-seguir')) juego.alternarPausa();
     else if (b.hasAttribute('data-otra')) juego.empezar(modoActual);
@@ -469,11 +700,11 @@ export function montarVillaPug(contenedor) {
     if (k === 'p' || k === 'escape') { if (f === 'jugando' || f === 'pausa') { ev.preventDefault(); juego.alternarPausa(); } return; }
     if (k === ' ' || k === 'enter') {
       if (f === 'inicio') { ev.preventDefault(); juego.empezar(1); }
-      else if (f === 'historia') { ev.preventDefault(); juego.continuar(); }
+      else if (f === 'historia') { ev.preventDefault(); seguirCuento(); }
       else if (f === 'fin' || f === 'victoria') { ev.preventDefault(); juego.empezar(modoActual); }
       return;
     }
-    if (f === 'carta' && ['1', '2', '3'].includes(k)) juego.elegirCarta(Number(k) - 1);
+    if (f === 'carta' && ['1', '2', '3'].includes(k)) elegir(Number(k) - 1);
   }
   window.addEventListener('keydown', alTecla);
   const alOcultar = () => { if (document.hidden) juego.pausar(); };
@@ -484,6 +715,8 @@ export function montarVillaPug(contenedor) {
       window.removeEventListener('keydown', alTecla);
       document.removeEventListener('visibilitychange', alOcultar);
       clearTimeout(avisoReloj);
+      clearTimeout(relojBanner);
+      clearInterval(escribiendo);
       juego.destruir();
       raiz.remove();
     },

@@ -57,7 +57,11 @@ await pagina.screenshot({ path: join(OUT, '01-inicio.png') });
 await pagina.click('[data-jugar="1"]');
 await pagina.waitForTimeout(1200);
 await pagina.screenshot({ path: join(OUT, '02-historia.png') });
-await pagina.click('[data-continuar]');
+// El cuento va línea por línea: se toca "Siguiente" hasta que se cierra.
+for (let i = 0; i < 20 && await pagina.locator('[data-p="historia"]').isVisible(); i++) {
+  await pagina.click('[data-continuar]');
+  await pagina.waitForTimeout(150);
+}
 await pagina.waitForTimeout(1000);
 
 const fps = await pagina.evaluate(() => new Promise((r) => {
@@ -76,10 +80,12 @@ const teclas = ['a', 'd', 'w', 's'];
 for (let i = 0; Date.now() - t0 < segundos * 1000; i++) {
   if (await visible('[data-p="carta"]')) {
     if (!cartas++) await pagina.screenshot({ path: join(OUT, `${String(foto++).padStart(2, '0')}-regalos.png`) });
-    await pagina.click('.vp-carta >> nth=0');
+    // La carta elegida se anima medio segundo antes de aplicarse.
+    await pagina.click('.vp-carta >> nth=0', { timeout: 3000 }).catch(() => {});
+    await pagina.waitForTimeout(900);
     continue;
   }
-  if (await visible('[data-p="historia"]')) { await pagina.click('[data-continuar]'); continue; }
+  if (await visible('[data-p="historia"]')) { await pagina.click('[data-continuar]', { timeout: 3000 }).catch(() => {}); continue; }
   if (await visible('[data-p="fin"]') || await visible('[data-p="victoria"]')) break;
   const puerta = await juego(() => window.__villa?.juego.estado().estadoSala === 'puerta');
   if (puerta) {
