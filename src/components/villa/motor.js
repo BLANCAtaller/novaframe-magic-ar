@@ -25,6 +25,8 @@ import {
 } from './datos.js';
 import { crearEscena } from './escena.js';
 import { crearSonido } from './sonido.js';
+import { crearAldea } from './aldea.js';
+import { crearVistaAldea } from './aldea-escena.js';
 
 /** Pausa tras despejar una sala antes de que la Abuelita traiga regalos. */
 const PAUSA_SALA = 1.2;
@@ -63,6 +65,14 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   let vivo = true;
   let hudSucio = true;
   let relojHud = 0;
+  /** Mundo abierto: el pueblo, y la expedición en curso si se cruzó un portal. */
+  const aldea = crearAldea({ alXp: xpDeAldea });
+  const vistaAldea = crearVistaAldea({ render: escena.render, lienzo, caja, aldea });
+  let expedicion = null;
+  let ultimaExpedicion = null;
+  let idCharla = 0;
+  const FASES_ALDEA = ['aldea', 'charla', 'diario'];
+  const enAldea = () => FASES_ALDEA.includes(fase) || (fase === 'arbol' && faseAntesArbol === 'diario');
 
   // ── Entrada ───────────────────────────────────────────────────────────────
 
@@ -89,7 +99,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   }
 
   function alPulsar(ev) {
-    if (fase !== 'jugando') return;
+    if (fase !== 'jugando' && fase !== 'aldea') return;
     const p = puntoLocal(ev);
     // Solo: cualquier toque mueve a Matías. Dos jugadores: mitad izquierda
     // para Matías, mitad derecha para Gio.
@@ -201,6 +211,9 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       arbol: { ...arbol, aprendidas: { ...arbol.aprendidas }, xpNivel: xpParaNivel(arbol.nivel), xpSiguiente: xpParaNivel(arbol.nivel + 1) },
       xpPartida: E ? E.xpPartida : 0,
       banner: E ? E.banner : null,
+      aldea: enAldea() ? aldea.hud() : null,
+      charla: fase === 'charla' && aldea.A.charla ? { id: idCharla, lineas: aldea.A.charla.lineas, zona: aldea.A.zona.nombre } : null,
+      expedicion: expedicion ? expedicion.mundo : null,
     };
   }
 
@@ -265,18 +278,75 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     notificar();
   }
 
-  function empezar(modoElegido = modo, claveElegida) {
+  function empezar(modoElegido = modo, claveElegida, mundoInicial = 0) {
     modo = modoElegido === 2 ? 2 : 1;
     if (claveElegida) fijarDificultad(claveElegida);
+    if (!expedicion) ultimaExpedicion = null;
     sonido.despertar();
+    vistaAldea.mostrar(false);
     arbol = leerArbol();
     B = bonosArbol(arbol);
     nuevaPartida();
+    E.mundo = clamp(mundoInicial, 0, MUNDOS.length - 1);
     if (B.arranque) E.mejoras.multi = 1;
     prepararSala();
     mostrarHistoria('intro');
-    sonido.musica(0);
+    sonido.musica(E.mundo);
   }
+
+  // ── Mundo abierto ────────────────────────────────────────────────────────
+
+  /** Entra al pueblo; `desde` es el mundo del que se vuelve (si se vuelve). */
+  function explorar(desde) {
+    sonido.despertar();
+    arbol = leerArbol();
+    B = bonosArbol(arbol);
+    E = null;
+    aldea.entrar(B, desde);
+    fase = aldea.A.charla ? 'charla' : 'aldea';
+    escena.limpiarCapa();
+    vistaAldea.mostrar(true);
+    alSoltar(null);
+    sonido.musica(0);
+    notificar();
+  }
+
+  function xpDeAldea(n) {
+    arbol = leerArbol();
+    const subio = ganarXp(arbol, n);
+    guardarArbol(arbol);
+    if (subio) {
+      B = bonosArbol(arbol);
+      const A = aldea.A;
+      A.eventos.push({ tipo: 'nivel' });
+      A.banner = { id: 90000 + arbol.nivel, tipo: 'nivel', titulo: `¡Nivel ${arbol.nivel}!`, sub: `+${subio} punto${subio > 1 ? 's' : ''} de habilidad para el árbol` };
+      if (A.heroe) A.heroe.vida = Math.min(A.heroe.vidaMax, A.heroe.vida + A.heroe.vidaMax * 0.25);
+    }
+  }
+
+  /** Botón de acción del pueblo: hablar o cruzar un portal. */
+  function interactuar() {
+    if (fase !== 'aldea') return;
+    const r = aldea.interactuar();
+    if (r && r.expedicion !== undefined) { iniciarExpedicion(r.expedicion); return; }
+    if (aldea.A.charla) { idCharla++; fase = 'charla'; alSoltar(null); }
+    notificar();
+  }
+
+  function iniciarExpedicion(mundo) {
+    expedicion = { mundo };
+    ultimaExpedicion = mundo;
+    empezar(modo, undefined, mundo);
+  }
+
+  /** Al terminar (o perder) una expedición se vuelve al pueblo, junto al portal. */
+  function regresarAldea(exito) {
+    const m = expedicion ? expedicion.mundo : ultimaExpedicion;
+    expedicion = null;
+    if (m !== null && m !== undefined) aldea.volverDeExpedicion(m, exito);
+    explorar(m ?? undefined);
+  }
+
 
   function mostrarHistoria(tipo) {
     const M = MUNDOS[E.mundo];
@@ -304,8 +374,23 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
   /** Cierra el panel de historia y sigue con lo que tocaba. */
   function continuar() {
+    if (fase === 'charla') {
+      aldea.cerrarCharla();
+      if (aldea.A.charla) idCharla++;
+      fase = aldea.A.charla ? 'charla' : 'aldea';
+      notificar();
+      return;
+    }
     if (fase !== 'historia' || !E) return;
     const tipo = E.historia?.tipo;
+    if (tipo === 'cierre' && expedicion) {
+      E.historia = null;
+      guardarArbol(arbol);
+      if (E.puntos > record) { record = E.puntos; guardarRecord(record); }
+      if (expedicion.mundo === MUNDOS.length - 1) guardarProgreso(MUNDOS.length);
+      regresarAldea(true);
+      return;
+    }
     E.historia = null;
     if (tipo === 'intro') {
       fase = 'jugando';
@@ -326,6 +411,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   function alternarPausa() {
     if (fase === 'jugando') fase = 'pausa';
     else if (fase === 'pausa') fase = 'jugando';
+    else if (fase === 'aldea') fase = 'diario';
+    else if (fase === 'diario') fase = 'aldea';
     else return;
     alSoltar(null);
     notificar();
@@ -1219,6 +1306,19 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (!vivo) return;
     const dt = Math.min(0.05, (ahora - anterior) / 1000);
     anterior = ahora;
+    if (enAldea()) {
+      if (fase === 'aldea') {
+        aldea.avanzar(dt, [direccion(0), direccion(1)], modo === 2);
+        if (aldea.A.charla) { idCharla++; fase = 'charla'; alSoltar(null); notificar(); }
+      }
+      for (const ev of aldea.A.eventos) sonido.evento(ev);
+      vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
+      aldea.A.eventos.length = 0;
+      relojHud += dt;
+      if (relojHud > 0.1) notificar();
+      rafId = requestAnimationFrame(cuadro);
+      return;
+    }
     if (fase === 'jugando' && E) avanzar(dt);
     if (E && E.eventos.length) {
       for (const ev of E.eventos) sonido.evento(ev);
@@ -1242,13 +1342,29 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     window.removeEventListener('keydown', alTecla);
     window.removeEventListener('keyup', alSoltarTecla);
     window.removeEventListener('blur', alPerderFoco);
+    vistaAldea.destruir();
     escena.destruir();
     sonido.destruir();
   }
 
   return {
-    empezar,
+    empezar: (m, d) => { expedicion = null; ultimaExpedicion = null; empezar(m, d); },
     continuar,
+    explorar: () => explorar(),
+    interactuar,
+    /** Volver al pueblo tras perder una expedición. */
+    volverAldea: () => { if (fase === 'fin' && ultimaExpedicion !== null) regresarAldea(false); },
+    /** "Otra vez": repite la expedición si venía de una, si no, partida nueva. */
+    otra: () => {
+      if (ultimaExpedicion !== null) iniciarExpedicion(ultimaExpedicion);
+      else { expedicion = null; empezar(modo); }
+    },
+    /** Sale del pueblo a la pantalla de inicio. */
+    salirAldea: () => { if (enAldea()) { aldea.guardar(); fase = 'inicio'; vistaAldea.mostrar(false); alSoltar(null); notificar(); } },
+    /** Solo pruebas: da por superado el mundo actual (abre su cierre). */
+    terminarMundo: () => { if (E && fase === 'jugando') mostrarHistoria('cierre'); },
+    /** Solo pruebas: el pueblo crudo. */
+    aldea: () => aldea,
     alternarPausa,
     elegirCarta,
     /** Solo para pruebas: deja caer un pollito junto a Matías. */
@@ -1259,13 +1375,16 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     reiniciarArbol,
     /** Abre o cierra la pantalla del árbol (solo desde el inicio o al terminar). */
     arbol: (abrir) => {
-      if (abrir && ['inicio', 'fin', 'victoria'].includes(fase)) { faseAntesArbol = fase; fase = 'arbol'; arbol = leerArbol(); notificar(); }
+      if (abrir && ['inicio', 'fin', 'victoria', 'diario'].includes(fase)) { faseAntesArbol = fase; fase = 'arbol'; arbol = leerArbol(); notificar(); }
       else if (!abrir && fase === 'arbol') { fase = faseAntesArbol; notificar(); }
     },
     /** Solo para pruebas: suma experiencia. */
     xp: (n) => { arbol = leerArbol(); ganarXp(arbol, n); guardarArbol(arbol); notificar(); },
     dificultad: (clave) => { if (clave) fijarDificultad(clave); return claveDif; },
-    pausar: () => { if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); } },
+    pausar: () => {
+      if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); }
+      else if (fase === 'aldea') { fase = 'diario'; alSoltar(null); notificar(); }
+    },
     silenciar: (s) => sonido.silenciar(s),
     silenciado: () => sonido.silenciado(),
     /** Movimiento reducido: sin sacudida de cámara y destellos suaves. */

@@ -19,7 +19,7 @@ const local = process.argv.includes('--local');
 const THREE_URL = local ? '/three.module.js' : 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
 /** En orden de dependencias. */
-const ORDEN = ['datos', 'modelos', 'escena', 'sonido', 'motor', 'interfaz'];
+const ORDEN = ['datos', 'modelos', 'escena', 'sonido', 'aldea', 'aldea-escena', 'motor', 'interfaz'];
 
 const aplanar = (n) =>
   leer(`src/components/villa/${n}.js`)

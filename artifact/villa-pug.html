@@ -397,6 +397,7 @@ const HABLANTES = {
   mona: { nombre: 'Mona', color: '#d06a8c' },
   maya: { nombre: 'Maya', color: '#a07a10' },
   bruja: { nombre: 'La Bruja del Estambre', color: '#7b2cc9' },
+  pelusa: { nombre: 'Pelusa', color: '#6a7d9a' },
 };
 
 // ───────────────────────── Regalos de la Abuelita ───────────────────────────
@@ -1724,6 +1725,72 @@ function crearParticulas(max, aditivo) {
 
 // ───────────────────────────── Escena ───────────────────────────────────────
 
+/** Pose de un personaje de cuatro patas: trote, respiración, cola, orejas y ataque. */
+function posar(m, a) {
+  const P = m.userData.partes;
+  const paso = Math.sin(a.andar);
+  const mov = a.moviendo ? 1 : 0;
+  // Rebote al andar y respiración en reposo.
+  const rebote = mov * Math.abs(paso) * 0.07 + (1 - mov) * Math.sin(a.t * 2.4) * 0.012;
+  const estira = clamp(a.estira * 0.12, -0.25, 0.3);
+  const agacho = a.agacho * 0.08;
+  P.cuerpo.position.y = rebote + (a.salto || 0);
+  P.cuerpo.scale.y = P.cuerpo.scale.x * (1 + estira - agacho);
+  // Inclinarse hacia delante al correr y hacia dentro en las curvas.
+  P.cuerpo.rotation.x = mov * 0.12 + agacho * 0.6;
+  P.cuerpo.rotation.z = a.inclina || 0;
+  // Patas en diagonal (trote).
+  P.patas.forEach((pt, i) => {
+    const fase = i === 0 || i === 3 ? 0 : Math.PI;
+    pt.rotation.x = mov * Math.sin(a.andar + fase) * 0.75;
+  });
+  if (P.cabeza) {
+    P.cabeza.rotation.x = -mov * 0.08 + Math.sin(a.t * 1.7) * 0.03 * (1 - mov) - a.golpe * 0.3;
+    P.cabeza.rotation.z = Math.sin(a.t * 1.1) * 0.04 * (1 - mov);
+    P.cabeza.position.y = P.cabeza.userData.y0 ?? (P.cabeza.userData.y0 = P.cabeza.position.y);
+    P.cabeza.position.y = P.cabeza.userData.y0 + mov * Math.abs(Math.cos(a.andar)) * 0.02;
+  }
+  if (P.orejaI) P.orejaI.rotation.x = clamp(a.orejaI, -0.9, 0.9) * 0.6;
+  if (P.orejaD) P.orejaD.rotation.x = clamp(a.orejaD, -0.9, 0.9) * 0.6;
+  // Cola: la del pug se menea; la del gato ondula segmento a segmento.
+  if (P.cola.length === 1) {
+    P.cola[0].rotation.y = a.cola * 0.6;
+  } else {
+    P.cola.forEach((s, i) => {
+      if (i === 0) { s.rotation.z = a.cola * 0.35; return; }
+      s.rotation.z = Math.sin(a.t * (mov ? 9 : 3.2) - i * 0.7) * (0.14 + mov * 0.1);
+    });
+  }
+  // Ataque: Matías ladra (estira el cuello y abre el hocico); Gio lanza el
+  // ovillo con un zarpazo de la pata delantera.
+  const atk = a.ataque || 0;
+  if (atk > 0 && P.cabeza) {
+    const golpe = Math.sin(Math.min(1, (1 - atk) * 1.6) * Math.PI);
+    if (a.estilo === 'zarpazo') {
+      const pata = P.patas[1];
+      pata.rotation.x = -2.3 * golpe;
+      pata.rotation.z = -0.5 * golpe;
+      P.cuerpo.rotation.y = -0.25 * golpe;
+    } else {
+      P.cabeza.rotation.x -= 0.35 * golpe;
+      if (P.cabeza.userData.z0 === undefined) P.cabeza.userData.z0 = P.cabeza.position.z;
+      P.cabeza.position.z = P.cabeza.userData.z0 + 0.1 * golpe;
+    }
+  } else {
+    P.cuerpo.rotation.y = 0;
+    if (P.cabeza?.userData.z0 !== undefined) P.cabeza.position.z = P.cabeza.userData.z0;
+  }
+  if (P.lengua) {
+    P.lengua.visible = mov > 0 || a.feliz || atk > 0;
+    P.lengua.scale.y = 0.02 * (1 + atk * 2.5);
+  }
+  if (P.extra.capa) P.extra.capa.rotation.x = -mov * 0.18 - Math.abs(Math.sin(a.andar)) * 0.08 * mov;
+  // Parpadeo; los gatos liberados entrecierran los ojos de gusto.
+  const parpado = a.contento ? 0.3 : (a.t + (a.desfase || 0)) % 3.6 < 0.12 ? 0.15 : 1;
+  for (const o of P.ojos) o.scale.y = parpado;
+  if (P.extra.bufanda) P.extra.bufanda.rotation.y = Math.sin(a.t * 6) * 0.2 * (0.3 + mov);
+}
+
 function crearEscena(lienzo, caja) {
   const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
   render.outputColorSpace = THREE.SRGBColorSpace;
@@ -2259,71 +2326,6 @@ function crearEscena(lienzo, caja) {
    * Postura de pug o gato. `a` = { andar, moviendo, estira, agacho, orejaI,
    * orejaD, cola, golpe, salto, t, ritmo }.
    */
-  function posar(m, a) {
-    const P = m.userData.partes;
-    const paso = Math.sin(a.andar);
-    const mov = a.moviendo ? 1 : 0;
-    // Rebote al andar y respiración en reposo.
-    const rebote = mov * Math.abs(paso) * 0.07 + (1 - mov) * Math.sin(a.t * 2.4) * 0.012;
-    const estira = clamp(a.estira * 0.12, -0.25, 0.3);
-    const agacho = a.agacho * 0.08;
-    P.cuerpo.position.y = rebote + (a.salto || 0);
-    P.cuerpo.scale.y = P.cuerpo.scale.x * (1 + estira - agacho);
-    // Inclinarse hacia delante al correr y hacia dentro en las curvas.
-    P.cuerpo.rotation.x = mov * 0.12 + agacho * 0.6;
-    P.cuerpo.rotation.z = a.inclina || 0;
-    // Patas en diagonal (trote).
-    P.patas.forEach((pt, i) => {
-      const fase = i === 0 || i === 3 ? 0 : Math.PI;
-      pt.rotation.x = mov * Math.sin(a.andar + fase) * 0.75;
-    });
-    if (P.cabeza) {
-      P.cabeza.rotation.x = -mov * 0.08 + Math.sin(a.t * 1.7) * 0.03 * (1 - mov) - a.golpe * 0.3;
-      P.cabeza.rotation.z = Math.sin(a.t * 1.1) * 0.04 * (1 - mov);
-      P.cabeza.position.y = P.cabeza.userData.y0 ?? (P.cabeza.userData.y0 = P.cabeza.position.y);
-      P.cabeza.position.y = P.cabeza.userData.y0 + mov * Math.abs(Math.cos(a.andar)) * 0.02;
-    }
-    if (P.orejaI) P.orejaI.rotation.x = clamp(a.orejaI, -0.9, 0.9) * 0.6;
-    if (P.orejaD) P.orejaD.rotation.x = clamp(a.orejaD, -0.9, 0.9) * 0.6;
-    // Cola: la del pug se menea; la del gato ondula segmento a segmento.
-    if (P.cola.length === 1) {
-      P.cola[0].rotation.y = a.cola * 0.6;
-    } else {
-      P.cola.forEach((s, i) => {
-        if (i === 0) { s.rotation.z = a.cola * 0.35; return; }
-        s.rotation.z = Math.sin(a.t * (mov ? 9 : 3.2) - i * 0.7) * (0.14 + mov * 0.1);
-      });
-    }
-    // Ataque: Matías ladra (estira el cuello y abre el hocico); Gio lanza el
-    // ovillo con un zarpazo de la pata delantera.
-    const atk = a.ataque || 0;
-    if (atk > 0 && P.cabeza) {
-      const golpe = Math.sin(Math.min(1, (1 - atk) * 1.6) * Math.PI);
-      if (a.estilo === 'zarpazo') {
-        const pata = P.patas[1];
-        pata.rotation.x = -2.3 * golpe;
-        pata.rotation.z = -0.5 * golpe;
-        P.cuerpo.rotation.y = -0.25 * golpe;
-      } else {
-        P.cabeza.rotation.x -= 0.35 * golpe;
-        if (P.cabeza.userData.z0 === undefined) P.cabeza.userData.z0 = P.cabeza.position.z;
-        P.cabeza.position.z = P.cabeza.userData.z0 + 0.1 * golpe;
-      }
-    } else {
-      P.cuerpo.rotation.y = 0;
-      if (P.cabeza?.userData.z0 !== undefined) P.cabeza.position.z = P.cabeza.userData.z0;
-    }
-    if (P.lengua) {
-      P.lengua.visible = mov > 0 || a.feliz || atk > 0;
-      P.lengua.scale.y = 0.02 * (1 + atk * 2.5);
-    }
-    if (P.extra.capa) P.extra.capa.rotation.x = -mov * 0.18 - Math.abs(Math.sin(a.andar)) * 0.08 * mov;
-    // Parpadeo; los gatos liberados entrecierran los ojos de gusto.
-    const parpado = a.contento ? 0.3 : (a.t + (a.desfase || 0)) % 3.6 < 0.12 ? 0.15 : 1;
-    for (const o of P.ojos) o.scale.y = parpado;
-    if (P.extra.bufanda) P.extra.bufanda.rotation.y = Math.sin(a.t * 6) * 0.2 * (0.3 + mov);
-  }
-
   /** Polvito en el piso cada vez que una pata toca el suelo al correr. */
   function pisadas(m, andar, moviendo, x, z, fuerza) {
     const fase = Math.floor(andar / Math.PI);
@@ -3188,7 +3190,13 @@ function crearEscena(lienzo, caja) {
     try { localStorage.setItem('villapug.calma.v1', calma ? '1' : '0'); } catch { /* sin almacenamiento */ }
   }
 
-  return { medir, montarSala, pintar, destruir, calma: fijarCalma, calmado: () => calma };
+  /** Borra la capa 2D (al pasar al pueblo, que tiene la suya). */
+  function limpiarCapa() {
+    c2.setTransform(1, 0, 0, 1, 0, 0);
+    c2.clearRect(0, 0, capa.width, capa.height);
+  }
+
+  return { medir, montarSala, pintar, destruir, limpiarCapa, render, calma: fijarCalma, calmado: () => calma };
 }
 
 /**
@@ -3485,6 +3493,1584 @@ function crearSonido() {
 }
 
 /**
+ * Mundo abierto de Villa Pug: el pueblo que se explora entre aventuras.
+ *
+ * Solo simula (no dibuja): mapa, vecinos, misiones encadenadas, objetos que
+ * se recogen, gatos hechizados que andan sueltos y un combate ligero con la
+ * misma regla de siempre (quieto, Matías dispara solo). Los portales llevan a
+ * los mundos de combate del motor; al volver, la misión avanza.
+ *
+ * El progreso se guarda en localStorage (`villapug.aldea.v1`).
+ */
+
+
+/** Medio ancho y medio fondo del pueblo. */
+const ALDEA = { x: 34, z: 34 };
+const CLAVE_ALDEA = 'villapug.aldea.v1';
+const R_HEROE = 0.42;
+const R_GATO = 0.4;
+const DISTANCIA_HABLAR = 2.3;
+
+// ───────────────────────────── Mapa ─────────────────────────────────────────
+
+const ZONAS_ALDEA = [
+  { clave: 'plaza', nombre: 'Plaza de Villa Pug', x: 0, z: 0, r: 9 },
+  { clave: 'casa', nombre: 'Casa de la Abuelita', x: -17, z: 14, r: 8 },
+  { clave: 'callejon', nombre: 'El Callejón', x: 24, z: 2, r: 9 },
+  { clave: 'bosque', nombre: 'Orilla del Bosque', x: 0, z: -26, r: 11 },
+  { clave: 'raices', nombre: 'Camino de Raíces', x: -25, z: -20, r: 9 },
+  { clave: 'cristal', nombre: 'Colina de Cristal', x: 25, z: -24, r: 9 },
+  { clave: 'guarida', nombre: 'Pantano Púrpura', x: 23, z: 25, r: 9 },
+];
+const CAMPO = { clave: 'campo', nombre: 'Campos de Villa Pug' };
+
+function zonaAldea(x, z) {
+  let mejor = null;
+  let dm = Infinity;
+  for (const Z of ZONAS_ALDEA) {
+    const d = Math.hypot(x - Z.x, z - Z.z) / Z.r;
+    if (d < 1 && d < dm) { dm = d; mejor = Z; }
+  }
+  return mejor || CAMPO;
+}
+
+/** Caminos de tierra: de la plaza a cada rincón. */
+const CAMINOS_ALDEA = [
+  [[0, 0], [-8, 7], [-15, 12]],
+  [[0, 0], [9, 1], [18, 2], [31, 2]],
+  [[0, 0], [0, -12], [0, -27]],
+  [[0, -12], [-12, -16], [-24, -21]],
+  [[0, -12], [12, -18], [25, -25]],
+  [[0, 0], [8, 10], [16, 19], [22, 26]],
+  [[0, 0], [5, -6], [9, -12]],
+];
+
+/** Portales a los mundos de combate. */
+const PORTALES_ALDEA = [
+  { mundo: 0, x: 9.5, z: -13.5 },
+  { mundo: 1, x: 0, z: -30 },
+  { mundo: 2, x: -27, z: -23 },
+  { mundo: 3, x: 28, z: -28 },
+  { mundo: 4, x: 25.5, z: 29 },
+];
+
+/** Vecinos. `aparece` decide si ya están en el pueblo. */
+const VECINOS = {
+  abuelita: { x: -13.5, z: 15.5, mira: -2.2 },
+  pelusa: { x: 0.2, z: 4.3, mira: -1.6 },
+  mona: { x: -11.2, z: 12.8, mira: -2.6 },
+  maya: { x: -15.8, z: 18.6, mira: -1.6 },
+};
+
+function distSeg(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az;
+  const k = clamp(((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz || 1), 0, 1);
+  return Math.hypot(px - (ax + vx * k), pz - (az + vz * k));
+}
+function cercaDeCamino(x, z, margen) {
+  for (const c of CAMINOS_ALDEA) {
+    for (let i = 0; i < c.length - 1; i++) {
+      if (distSeg(x, z, c[i][0], c[i][1], c[i + 1][0], c[i + 1][1]) < margen) return true;
+    }
+  }
+  return false;
+}
+
+/** Objetos que se recogen en las misiones. */
+const OBJETOS_ALDEA = {
+  ovillo: [[-6, 9], [14, 14], [-9, -8], [27, 10], [-28, 3], [6, 19]].map(([x, z], i) => ({ id: `ov${i}`, x, z, color: ['#ff8fb1', '#7fd8ff', '#ffd35c', '#9be07a', '#c99bff', '#ff9a3d'][i] })),
+  huella: [[19, -5.5], [16, -8.5], [13.5, -10.5], [11.5, -12]].map(([x, z], i) => ({ id: `hu${i}`, x, z, rot: Math.atan2(-2.5, -2.5) + i * 0.15 })),
+  hongo: [[-8, -21], [7, -24], [-14, -29], [15, -20], [3, -32.5]].map(([x, z], i) => ({ id: `ho${i}`, x, z })),
+};
+
+/**
+ * Decoración del pueblo, la misma para la simulación (choques) y la escena.
+ * Cada pieza: { tipo, x, z, r (radio de choque, 0 si se atraviesa), rot, tam, … }.
+ */
+function construirDecorAldea() {
+  const al = semilla(20240611);
+  const lista = [];
+  const libre = (x, z, r) =>
+    Math.abs(x) < ALDEA.x - 1 && Math.abs(z) < ALDEA.z - 1 &&
+    !lista.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r || 0.6) + r + 0.4) &&
+    !PORTALES_ALDEA.some((p) => Math.hypot(p.x - x, p.z - z) < r + 2.6) &&
+    !Object.values(VECINOS).some((v) => Math.hypot(v.x - x, v.z - z) < r + 1.6) &&
+    !Object.values(OBJETOS_ALDEA).flat().some((o) => Math.hypot(o.x - x, o.z - z) < r + 1.2);
+  const poner = (o) => { lista.push({ rot: 0, tam: 1, ...o }); };
+
+  // Plaza: fuente al centro, bancas y faroles alrededor.
+  poner({ tipo: 'fuente', x: 0, z: 0, r: 1.7 });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + TAU / 8;
+    poner({ tipo: 'banca', x: Math.cos(a) * 4.6, z: Math.sin(a) * 4.6, r: 0.6, rot: -a + Math.PI / 2 });
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU;
+    poner({ tipo: 'farol', x: Math.cos(a) * 7.4, z: Math.sin(a) * 7.4, r: 0.3 });
+  }
+  // Casitas alrededor de la plaza, sin tapar los caminos.
+  const colores = [['#ffe1b8', '#e0583c'], ['#ffd6e6', '#7b5ce0'], ['#d9f1ff', '#3a8fd8'], ['#fff2c2', '#e89a2c'], ['#e5ffd9', '#4caf6a'], ['#ffe0d0', '#c2456f']];
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * TAU;
+    const x = Math.cos(a) * 12.5, z = Math.sin(a) * 12.5;
+    if (cercaDeCamino(x, z, 3.2) || !libre(x, z, 1.9)) continue;
+    const [pared, techo] = colores[i % colores.length];
+    poner({ tipo: 'casa', x, z, r: 1.9, rot: -a - Math.PI / 2, color: pared, techo });
+  }
+  // Casa de la Abuelita (cabaña) con su jardín.
+  poner({ tipo: 'cabana', x: -18.5, z: 13, r: 2.4, rot: 0.6 });
+  for (const [x, z] of [[-22, 17], [-21, 9], [-15, 20], [-24, 12]]) poner({ tipo: 'arbol', x, z, r: 0.9, tam: 1 + al() * 0.3 });
+  // El Callejón: dos filas de casas con la calle en medio.
+  for (let x = 17; x <= 31; x += 4.2) {
+    poner({ tipo: 'casa', x, z: -3.4, r: 1.8, rot: 0, color: colores[Math.floor(x) % 6][0], techo: '#8a5a9a' });
+    poner({ tipo: 'casa', x: x + 2, z: 7.4, r: 1.8, rot: Math.PI, color: colores[(Math.floor(x) + 3) % 6][0], techo: '#6a4a8a' });
+  }
+  for (let x = 18; x <= 31; x += 6) poner({ tipo: 'farol', x, z: 2 + (x % 12 ? 2.6 : -2.4), r: 0.3 });
+  // Bosque al norte: pinos espesos con un claro para el portal.
+  for (let i = 0; i < 420 && lista.filter((o) => o.tipo === 'pino').length < 95; i++) {
+    const x = (al() * 2 - 1) * (ALDEA.x - 1.5);
+    const z = -17 - al() * (ALDEA.z - 18.5);
+    if (cercaDeCamino(x, z, 2.4) || !libre(x, z, 0.9)) continue;
+    poner({ tipo: 'pino', x, z, r: 0.8, tam: 0.9 + al() * 0.6 });
+  }
+  for (let i = 0; i < 40; i++) {
+    const x = (al() * 2 - 1) * 20, z = -16 - al() * 16;
+    if (!libre(x, z, 0.3)) continue;
+    poner({ tipo: 'hongo', x, z, r: 0, tam: 0.6 + al() * 0.6, color: al() < 0.5 ? '#e84b4b' : '#4bc8e8', brillo: 0.6 });
+  }
+  // Camino de Raíces: árboles oscuros y rocas.
+  for (let i = 0; i < 60; i++) {
+    const x = -16 - al() * 17, z = -9 - al() * 20;
+    if (cercaDeCamino(x, z, 2.2) || !libre(x, z, 0.9)) continue;
+    poner(al() < 0.6 ? { tipo: 'arbol', x, z, r: 0.9, tam: 1 + al() * 0.5, verde: '#3f6e3a' } : { tipo: 'roca', x, z, r: 0.8, tam: 0.8 + al() * 0.7 });
+  }
+  poner({ tipo: 'caldero', x: -22, z: -16, r: 0.7 });
+  // Colina de Cristal.
+  for (let i = 0; i < 40; i++) {
+    const x = 15 + al() * 18, z = -12 - al() * 20;
+    if (cercaDeCamino(x, z, 2.2) || !libre(x, z, 0.8)) continue;
+    poner(al() < 0.55 ? { tipo: 'cristal', x, z, r: 0.7, tam: 0.7 + al() * 0.8, color: al() < 0.5 ? '#a9b8ff' : '#e0a9ff' } : { tipo: 'roca', x, z, r: 0.7, tam: 0.7 + al() * 0.5, color: '#7d7aa0' });
+  }
+  // Pantano Púrpura.
+  for (let i = 0; i < 40; i++) {
+    const x = 13 + al() * 20, z = 15 + al() * 18;
+    if (cercaDeCamino(x, z, 2.2) || !libre(x, z, 0.6)) continue;
+    poner(al() < 0.55 ? { tipo: 'hongo', x, z, r: 0, tam: 0.8 + al() * 0.9, color: '#b04cff', brillo: 1 } : { tipo: 'roca', x, z, r: 0.7, tam: 0.7 + al() * 0.6, color: '#6a5a7a' });
+  }
+  poner({ tipo: 'jaula', x: 29, z: 23, r: 0.9 });
+  // Campos: árboles sueltos.
+  for (let i = 0; i < 160 && lista.filter((o) => o.tipo === 'arbol').length < 80; i++) {
+    const x = (al() * 2 - 1) * (ALDEA.x - 2), z = (al() * 2 - 1) * (ALDEA.z - 2);
+    if (z < -16 || Math.hypot(x, z) < 15 || cercaDeCamino(x, z, 2.6) || !libre(x, z, 0.9)) continue;
+    if (zonaAldea(x, z).clave !== 'campo') continue;
+    poner({ tipo: 'arbol', x, z, r: 0.9, tam: 0.9 + al() * 0.5 });
+  }
+  // Borde: una fila de pinos que cierra el pueblo.
+  for (let k = -ALDEA.x; k <= ALDEA.x; k += 2.6) {
+    for (const [x, z] of [[k, -ALDEA.z], [k, ALDEA.z], [-ALDEA.x, k], [ALDEA.x, k]]) {
+      poner({ tipo: 'pino', x: x + (al() - 0.5), z: z + (al() - 0.5), r: 0, tam: 1.2 + al() * 0.5, borde: true });
+    }
+  }
+  return lista;
+}
+const DECOR_ALDEA = construirDecorAldea();
+const CHOQUES = DECOR_ALDEA.filter((o) => o.r > 0);
+
+// ───────────────────────────── Misiones ─────────────────────────────────────
+
+/**
+ * Cadena de misiones. Tipos: hablar · recoger (objeto, meta) · liberar (zona,
+ * meta) · expedicion (mundo). `da` es quien la ofrece ('auto' si empieza sola)
+ * y `entrega` a quién se le reporta (null: se cumple al terminar el objetivo).
+ */
+const MISIONES = [
+  {
+    clave: 'bienvenida', titulo: 'Bienvenido a Villa Pug', tipo: 'hablar', da: 'abuelita', xp: 30,
+    texto: 'Habla con la Abuelita en su casa',
+    dar: [
+      ['abuelita', '¡Matías, Gio! Qué bueno que llegaron. Algo raro pasa en Villa Pug.'],
+      ['abuelita', 'Estaba tejiendo una bufanda mágica… y mi estambre púrpura desapareció. Desde entonces los gatos del barrio andan con los ojos brillando.'],
+      ['matias', 'Un caso para el detective Matías. Lo vamos a resolver, Abuelita.'],
+      ['abuelita', 'Mis nietas, Mona y Maya, salieron a buscar el estambre y no han vuelto. Empiecen por el pueblo, por favor.'],
+    ],
+  },
+  {
+    clave: 'ovillos', titulo: 'Hilos sueltos', tipo: 'recoger', objeto: 'ovillo', meta: 6, da: 'abuelita', entrega: 'abuelita', xp: 90,
+    texto: 'Recoge los ovillos que el viento regó por el pueblo',
+    dar: [
+      ['abuelita', 'El viento regó mis ovillos de colores por todo el pueblo. Sin ellos no puedo tejer nada.'],
+      ['gio', '¡Yo los huelo desde aquí! Hay uno cerca de la plaza.'],
+    ],
+    entregar: [
+      ['abuelita', '¡Mis ovillos! Con esto puedo tejerles algo calientito.'],
+      ['abuelita', 'Pelusa, el gatito de la plaza, vio algo anoche. Vayan a preguntarle.'],
+    ],
+  },
+  {
+    clave: 'callejon', titulo: 'Ojos brillantes', tipo: 'liberar', zona: 'callejon', meta: 5, da: 'pelusa', entrega: 'pelusa', xp: 120,
+    texto: 'Libera a los gatos hechizados del Callejón',
+    dar: [
+      ['narra', 'Pelusa tiembla junto a la fuente. Tiene un hilo púrpura enredado en la cola.'],
+      ['pelusa', 'Miau… mis amigos del Callejón se volvieron raros. Tienen estambre en las patas y no me reconocen.'],
+      ['matias', 'Un hueso bien lanzado rompe el estambre. Quédate aquí, Pelusa.'],
+    ],
+    entregar: [
+      ['pelusa', '¡Volvieron a ser ellos! Me dijeron que una señora con sombrero picudo se llevó el estambre…'],
+      ['pelusa', 'Dejó huellas púrpura detrás de las casas del Callejón. ¡Síguelas, detective!'],
+    ],
+  },
+  {
+    clave: 'huellas', titulo: 'Huellas púrpura', tipo: 'recoger', objeto: 'huella', meta: 4, da: 'auto', entrega: null, xp: 80,
+    texto: 'Sigue las huellas con la lupa del detective',
+    fin: [
+      ['matias', 'Las huellas terminan aquí… ¡en un portal tejido con estambre!'],
+      ['gio', 'Del otro lado se ve la plaza vieja. Está llena de gatos hechizados.'],
+    ],
+  },
+  {
+    clave: 'exp1', titulo: 'La Plaza hechizada', tipo: 'expedicion', mundo: 0, da: 'auto', entrega: 'abuelita', xp: 200,
+    texto: 'Entra al portal y libera la plaza vieja',
+    entregar: [
+      ['abuelita', '¿Un mensaje tejido? «Mientras la Abuela Pug teje mi bufanda mágica, sus nietas caen en mi trampa de estambre».'],
+      ['abuelita', '¡La bruja tiene a mis nietas! El portal del bosque acaba de encenderse. Mona fue hacia allá.'],
+    ],
+  },
+  {
+    clave: 'exp2', titulo: 'El Bosque Peligroso', tipo: 'expedicion', mundo: 1, da: 'abuelita', entrega: 'abuelita', xp: 250,
+    texto: 'Cruza el portal del bosque y rescata a Mona',
+    dar: [['abuelita', 'El bosque es oscuro, pero ustedes son valientes. Traigan a Mona a casa.']],
+    entregar: [
+      ['mona', '¡Abuelita! Me atraparon con una red de estambre, pero Matías y Gio me sacaron.'],
+      ['abuelita', 'Ay, mi niña. Quédate aquí conmigo un ratito, que estás temblando.'],
+    ],
+  },
+  {
+    clave: 'hongos', titulo: 'Luz del bosque', tipo: 'recoger', objeto: 'hongo', meta: 5, da: 'mona', entrega: 'mona', xp: 150,
+    texto: 'Busca los hongos luminosos en la orilla del bosque',
+    dar: [
+      ['mona', 'En el bosque vi hongos que brillan. Dicen que su luz deshace los hechizos.'],
+      ['mona', 'Si me traen cinco, la Abuelita puede encender el camino a la cabaña de raíces.'],
+    ],
+    entregar: [
+      ['mona', '¡Qué bonitos! Mira cómo se encendió el portal del camino de raíces.'],
+      ['narra', 'Entre las raíces se escucha un caldero burbujeando. Ahí trabaja la bruja.'],
+    ],
+  },
+  {
+    clave: 'exp3', titulo: 'La Cabaña de Raíces', tipo: 'expedicion', mundo: 2, da: 'auto', entrega: 'abuelita', xp: 280,
+    texto: 'Entra al portal del Camino de Raíces',
+    entregar: [
+      ['abuelita', 'Encontraron recetas de hechizos… y un mapa hacia la Colina de Cristal.'],
+      ['abuelita', 'Ahí debe estar Maya. ¡Vayan, rápido!'],
+    ],
+  },
+  {
+    clave: 'exp4', titulo: 'El Cristal y el Portal', tipo: 'expedicion', mundo: 3, da: 'auto', entrega: 'abuelita', xp: 320,
+    texto: 'Cruza el portal de la Colina de Cristal y rescata a Maya',
+    entregar: [
+      ['maya', '¡Llegaron! Esos pugs de mirada rara me tenían encerrada en un cristal.'],
+      ['abuelita', 'Mis dos nietas en casa… Solo falta la bruja.'],
+    ],
+  },
+  {
+    clave: 'bosque', titulo: 'Bosque libre', tipo: 'liberar', zona: 'bosque', meta: 8, da: 'maya', entrega: 'maya', xp: 200,
+    texto: 'Libera a los gatos que rondan la orilla del bosque',
+    dar: [
+      ['maya', 'Antes de ir por la bruja, hay gatos hechizados rondando el bosque. No los dejemos así.'],
+      ['gio', 'Yo te cubro, Matías. ¡Miau!'],
+    ],
+    entregar: [
+      ['maya', 'El bosque ya está tranquilo. El Pantano Púrpura brilla más que nunca: la bruja está ahí.'],
+    ],
+  },
+  {
+    clave: 'exp5', titulo: 'La Guarida de la Bruja', tipo: 'expedicion', mundo: 4, da: 'auto', entrega: 'abuelita', xp: 500,
+    texto: 'Entra a la guarida del Pantano Púrpura y vence a la bruja',
+    entregar: [
+      ['abuelita', '¡Lo lograron! El estambre púrpura volvió a ser estambre de verdad.'],
+      ['abuelita', 'Con él terminé la bufanda mágica… y tejí una para cada uno de ustedes.'],
+      ['mona', '¡Gracias, Matías! ¡Gracias, Gio!'],
+      ['maya', 'Villa Pug está a salvo otra vez.'],
+      ['narra', 'Fin del Capítulo 1. Puedes seguir explorando y volver a cualquier portal.'],
+    ],
+  },
+];
+const INDICE_EXP = Object.fromEntries(MISIONES.map((m, i) => [m.tipo === 'expedicion' ? m.mundo : -1, i]).filter(([k]) => k >= 0));
+
+const CHARLAS_SUELTAS = {
+  abuelita: [
+    [['abuelita', 'Punto por punto, con amor. Así se teje y así se arregla todo.']],
+    [['abuelita', 'Si te lastimas, ven a casa. Siempre tengo caldito de pollo.']],
+  ],
+  pelusa: [
+    [['pelusa', 'Miau. La fuente brilla bonito de noche.']],
+    [['pelusa', 'Desde que me liberaron, ya no me pica la cola.']],
+  ],
+  mona: [[['mona', 'La Abuelita dice que soy la más valiente. ¡Pero ustedes más!']]],
+  maya: [[['maya', 'Todavía me da cosa el brillo de los cristales.']]],
+};
+
+// ───────────────────────────── Guardado ─────────────────────────────────────
+
+function progresoVacio() {
+  return { mision: 0, paso: 'dar', cuenta: 0, recogidos: [], x: -11, z: 13, fin: false };
+}
+function leerAldea() {
+  try {
+    const d = JSON.parse(window.localStorage.getItem(CLAVE_ALDEA) || 'null');
+    if (d && typeof d.mision === 'number') return { ...progresoVacio(), ...d };
+  } catch { /* sin almacenamiento */ }
+  return progresoVacio();
+}
+function guardarAldea(P) {
+  try { window.localStorage.setItem(CLAVE_ALDEA, JSON.stringify(P)); } catch { /* sin almacenamiento */ }
+}
+
+// ───────────────────────────── Simulación ───────────────────────────────────
+
+/**
+ * @param {{ alXp: (n:number)=>void }} op El motor suma la experiencia al árbol.
+ */
+function crearAldea({ alXp } = {}) {
+  let P = leerAldea();
+  let B = { vida: 0, dano: 1, cadencia: 1, vel: 1, critico: 0, critDano: null };
+  let idBanner = 50000;
+  let relojGuardar = 0;
+  let siguienteId = 1;
+
+  const A = {
+    heroe: null, gio: null,
+    enemigos: [], libres: [], proyectiles: [],
+    eventos: [], banner: null, charla: null,
+    reloj: 0, desmayo: 0, zona: CAMPO, sacudida: 0,
+  };
+
+  function nuevoHeroe(clave, x, z) {
+    return { clave, x, z, dir: 0, vida: 100, vidaMax: 100, invul: 0, golpe: 0, recarga: 0.4, quieto: 0, andar: 0, moviendo: false, ataque: 0, vx: 0, vz: 0 };
+  }
+
+  function mision() { return MISIONES[P.mision] || null; }
+  function guardar() { P.x = A.heroe.x; P.z = A.heroe.z; guardarAldea(P); }
+  function banner(titulo, sub, tipo = 'mision') { A.banner = { id: ++idBanner, tipo, titulo, sub }; }
+
+  /** Entra al pueblo (al abrir el modo o al volver de una expedición). */
+  function entrar(bonos, desde) {
+    B = bonos || B;
+    P = leerAldea();
+    const vidaMax = 100 + (B.vida || 0);
+    let x = P.x, z = P.z;
+    if (desde !== undefined) {
+      const p = PORTALES_ALDEA.find((q) => q.mundo === desde);
+      if (p) { x = p.x; z = p.z + 2.6; }
+    }
+    A.heroe = nuevoHeroe('matias', x, z);
+    A.heroe.vida = A.heroe.vidaMax = vidaMax;
+    A.gio = nuevoHeroe('gio', x + 1.2, z + 0.8);
+    A.enemigos.length = 0; A.libres.length = 0; A.proyectiles.length = 0;
+    A.charla = null; A.desmayo = 0;
+    poblar(true);
+    A.zona = zonaAldea(x, z);
+    banner(A.zona.nombre, mision() ? `Misión: ${mision().titulo}` : 'Explora libremente', 'zona');
+  }
+
+  // ── Misiones ──
+  function completar() {
+    const M = mision();
+    if (!M) return;
+    alXp?.(M.xp);
+    A.eventos.push({ tipo: 'despejada' });
+    banner('¡Misión cumplida!', `${M.titulo} · +${M.xp} de experiencia`);
+    P.mision++;
+    P.cuenta = 0;
+    P.recogidos = [];
+    const sig = mision();
+    if (!sig) { P.fin = true; P.paso = 'hecha'; }
+    else P.paso = sig.da === 'auto' ? 'objetivo' : 'dar';
+    guardar();
+  }
+
+  function objetivoCumplido() {
+    const M = mision();
+    if (M.fin && !M.entrega) {
+      abrirCharla(M.fin, completar);
+      return;
+    }
+    if (M.entrega) {
+      P.paso = 'entregar';
+      banner('¡Objetivo cumplido!', `Vuelve con ${nombreVecino(M.entrega)}`);
+      A.eventos.push({ tipo: 'regalo' });
+      guardar();
+    } else completar();
+  }
+
+  function nombreVecino(clave) {
+    return { abuelita: 'la Abuelita', pelusa: 'Pelusa', mona: 'Mona', maya: 'Maya' }[clave] || clave;
+  }
+
+  /** Mona y Maya vuelven al pueblo al ser rescatadas. */
+  function presente(clave) {
+    if (clave === 'mona') return P.mision > INDICE_EXP[1] || (P.mision === INDICE_EXP[1] && P.paso === 'entregar');
+    if (clave === 'maya') return P.mision > INDICE_EXP[3] || (P.mision === INDICE_EXP[3] && P.paso === 'entregar');
+    return true;
+  }
+
+  function portalAbierto(mundo) {
+    const i = INDICE_EXP[mundo];
+    return P.mision > i || (P.mision === i && P.paso !== 'dar');
+  }
+
+  function abrirCharla(lineas, alTerminar) {
+    A.charla = { lineas, alTerminar };
+    detener();
+  }
+  function cerrarCharla() {
+    const c = A.charla;
+    A.charla = null;
+    c?.alTerminar?.();
+  }
+  function detener() {
+    for (const h of [A.heroe, A.gio]) { h.vx = 0; h.vz = 0; h.moviendo = false; }
+  }
+
+  /** Lo más cercano con lo que se puede interactuar. */
+  function cercano() {
+    const h = A.heroe;
+    if (!h) return null;
+    let mejor = null, dm = DISTANCIA_HABLAR;
+    for (const [clave, v] of Object.entries(VECINOS)) {
+      if (!presente(clave)) continue;
+      const d = Math.hypot(v.x - h.x, v.z - h.z);
+      if (d < dm) { dm = d; mejor = { tipo: 'vecino', clave }; }
+    }
+    for (const p of PORTALES_ALDEA) {
+      const d = Math.hypot(p.x - h.x, p.z - h.z);
+      if (d < dm + 0.4) { dm = d; mejor = { tipo: 'portal', mundo: p.mundo, abierto: portalAbierto(p.mundo) }; }
+    }
+    return mejor;
+  }
+
+  /** Hablar o entrar. Devuelve { expedicion: n } si hay que ir a un mundo. */
+  function interactuar() {
+    if (A.charla || A.desmayo > 0) return null;
+    const c = cercano();
+    if (!c) return null;
+    const M = mision();
+    if (c.tipo === 'portal') {
+      if (!c.abierto) {
+        abrirCharla([['narra', 'El portal está enredado en estambre púrpura. Todavía no se puede cruzar.']]);
+        return null;
+      }
+      guardar();
+      return { expedicion: c.mundo };
+    }
+    const quien = c.clave;
+    if (M && P.paso === 'dar' && M.da === quien) {
+      abrirCharla(M.dar || [], () => {
+        if (M.tipo === 'hablar') completar();
+        else { P.paso = 'objetivo'; banner('Nueva misión', M.titulo); A.eventos.push({ tipo: 'carta' }); guardar(); }
+      });
+    } else if (M && P.paso === 'entregar' && M.entrega === quien) {
+      abrirCharla(M.entregar || [], completar);
+    } else {
+      const opciones = CHARLAS_SUELTAS[quien] || [[['narra', '…']]];
+      const pista = M && P.paso !== 'dar' ? [[quien, `¿${M.titulo}? ${M.texto}.`]] : null;
+      abrirCharla(pista && Math.random() < 0.5 ? pista : opciones[Math.floor(Math.random() * opciones.length)]);
+    }
+    return null;
+  }
+
+  /** Al volver de un mundo de combate. */
+  function volverDeExpedicion(mundo, exito) {
+    const M = mision();
+    if (exito && M && M.tipo === 'expedicion' && M.mundo === mundo && P.paso === 'objetivo') {
+      P.paso = 'entregar';
+      guardar();
+      banner('¡Mundo superado!', `Vuelve con ${nombreVecino(M.entrega)}`);
+    }
+  }
+
+  // ── Objetos visibles según la misión ──
+  function objetosVisibles() {
+    const M = mision();
+    if (!M || M.tipo !== 'recoger' || P.paso !== 'objetivo') return [];
+    return OBJETOS_ALDEA[M.objeto].filter((o) => !P.recogidos.includes(o.id)).map((o) => ({ ...o, tipo: M.objeto }));
+  }
+
+  /** Hacia dónde apunta la flecha de la misión. */
+  function objetivo() {
+    const M = mision();
+    if (!M) return null;
+    if (P.paso === 'dar') return M.da === 'auto' ? null : { ...VECINOS[M.da], texto: nombreVecino(M.da) };
+    if (P.paso === 'entregar') return { ...VECINOS[M.entrega], texto: nombreVecino(M.entrega) };
+    if (M.tipo === 'recoger') {
+      const h = A.heroe;
+      const lista = objetosVisibles();
+      if (!lista.length) return null;
+      const o = lista.reduce((a, b) => (Math.hypot(a.x - h.x, a.z - h.z) < Math.hypot(b.x - h.x, b.z - h.z) ? a : b));
+      return { x: o.x, z: o.z, texto: { ovillo: 'Ovillo', huella: 'Huella', hongo: 'Hongo' }[M.objeto] };
+    }
+    if (M.tipo === 'liberar') {
+      const Z = ZONAS_ALDEA.find((q) => q.clave === M.zona);
+      const h = A.heroe;
+      const cerca = A.enemigos.filter((g) => g.zona === M.zona);
+      if (Math.hypot(h.x - Z.x, h.z - Z.z) < Z.r && cerca.length) {
+        const g = cerca.reduce((a, b) => (Math.hypot(a.x - h.x, a.z - h.z) < Math.hypot(b.x - h.x, b.z - h.z) ? a : b));
+        return { x: g.x, z: g.z, texto: 'Gato hechizado' };
+      }
+      return { x: Z.x, z: Z.z, texto: Z.nombre };
+    }
+    if (M.tipo === 'expedicion') {
+      const p = PORTALES_ALDEA.find((q) => q.mundo === M.mundo);
+      return { x: p.x, z: p.z, texto: MUNDOS[M.mundo].nombre };
+    }
+    return null;
+  }
+
+  // ── Gatos sueltos ──
+  /** Cuántos gatos ronda cada zona según el avance de la historia. */
+  function cupos() {
+    const c = { callejon: P.mision >= 1 ? 5 : 0, bosque: P.mision >= INDICE_EXP[1] ? 5 : 0, raices: P.mision >= INDICE_EXP[2] ? 3 : 0, cristal: P.mision >= INDICE_EXP[3] ? 3 : 0, guarida: P.mision >= INDICE_EXP[4] && !P.fin ? 4 : 0 };
+    const M = mision();
+    if (M?.tipo === 'liberar' && P.paso === 'objetivo') c[M.zona] = Math.max(c[M.zona], M.zona === 'bosque' ? 7 : 5);
+    return c;
+  }
+  let relojSpawn = 0;
+  function poblar(inmediato = false) {
+    const c = cupos();
+    for (const [zona, n] of Object.entries(c)) {
+      const hay = A.enemigos.filter((g) => g.zona === zona).length;
+      const faltan = inmediato ? n - hay : Math.min(1, n - hay);
+      for (let i = 0; i < faltan; i++) soltarGatoAldea(zona);
+    }
+  }
+  function soltarGatoAldea(zona) {
+    const Z = ZONAS_ALDEA.find((q) => q.clave === zona);
+    for (let k = 0; k < 20; k++) {
+      const a = Math.random() * TAU, r = Math.random() * Z.r * 0.8;
+      const x = Z.x + Math.cos(a) * r, z = Z.z + Math.sin(a) * r;
+      if (choca(x, z, R_GATO + 0.2)) continue;
+      if (A.heroe && Math.hypot(x - A.heroe.x, z - A.heroe.z) < 7) continue;
+      const veloz = zona !== 'callejon' && Math.random() < 0.3;
+      const hp = (veloz ? 16 : 24) * (1 + Object.keys(cupos()).indexOf(zona) * 0.25);
+      A.enemigos.push({
+        id: siguienteId++, tipo: veloz ? 'veloz' : 'normal', zona, x, z, dir: a, hp, hpMax: hp,
+        vel: veloz ? 3.3 : 2.4, estado: 'pasea', meta: null, reloj: Math.random() * 2, golpe: 0, recarga: 0, andar: 0, moviendo: false, vx: 0, vz: 0, aparece: 1,
+      });
+      A.eventos.push({ tipo: 'aparece', x, z });
+      return;
+    }
+  }
+
+  // ── Choques ──
+  function choca(x, z, r) {
+    for (const o of CHOQUES) if (Math.hypot(o.x - x, o.z - z) < o.r + r) return true;
+    return false;
+  }
+  function empujar(a, r) {
+    for (const o of CHOQUES) {
+      const dx = a.x - o.x, dz = a.z - o.z;
+      const d = Math.hypot(dx, dz);
+      const min = o.r + r;
+      if (d < min && d > 0.0001) { a.x = o.x + (dx / d) * min; a.z = o.z + (dz / d) * min; }
+    }
+    a.x = clamp(a.x, -ALDEA.x + 1.5, ALDEA.x - 1.5);
+    a.z = clamp(a.z, -ALDEA.z + 1.5, ALDEA.z - 1.5);
+  }
+
+  function masCercano(x, z, rango) {
+    let mejor = null, dm = rango;
+    for (const g of A.enemigos) {
+      if (g.aparece > 0.6) continue;
+      const d = Math.hypot(g.x - x, g.z - z);
+      if (d < dm) { dm = d; mejor = g; }
+    }
+    return mejor;
+  }
+
+  function lanzar(h, g, tipo) {
+    const a = Math.atan2(g.z - h.z, g.x - h.x);
+    h.dir = a;
+    h.ataque = 1;
+    const critico = tipo === 'hueso' && Math.random() < 0.08 + (B.critico || 0);
+    const dano = (tipo === 'hueso' ? 10 * (B.dano || 1) : 6) * (critico ? (B.critDano || 2) : 1);
+    A.proyectiles.push({ tipo, x: h.x + Math.cos(a) * 0.5, z: h.z + Math.sin(a) * 0.5, vx: Math.cos(a) * 13, vz: Math.sin(a) * 13, vida: 0.9, dano, critico, de: h.clave, giro: 0 });
+    A.eventos.push({ tipo: 'disparo', heroe: h.clave, x: h.x, z: h.z, a });
+  }
+
+  function liberarGato(g, a) {
+    A.enemigos.splice(A.enemigos.indexOf(g), 1);
+    A.libres.push({ id: g.id, tipo: g.tipo, x: g.x, z: g.z, dir: a, vida: 2.6, salto: 0 });
+    A.eventos.push({ tipo: 'liberado', x: g.x, z: g.z });
+    alXp?.(g.tipo === 'veloz' ? 14 : 10);
+    const M = mision();
+    if (M?.tipo === 'liberar' && P.paso === 'objetivo' && g.zona === M.zona) {
+      P.cuenta++;
+      A.eventos.push({ tipo: 'texto', x: g.x, z: g.z, texto: `${P.cuenta}/${M.meta}` });
+      if (P.cuenta >= M.meta) objetivoCumplido();
+      else guardar();
+    }
+  }
+
+  function herirHeroe(h, dano, desdeX, desdeZ) {
+    if (h.invul > 0 || A.desmayo > 0) return;
+    h.vida -= dano;
+    h.invul = 1;
+    h.golpe = 1;
+    A.sacudida = Math.min(1, A.sacudida + 0.45);
+    const a = Math.atan2(h.z - desdeZ, h.x - desdeX);
+    h.x += Math.cos(a) * 0.8; h.z += Math.sin(a) * 0.8;
+    A.eventos.push({ tipo: 'herido', x: h.x, z: h.z });
+    if (h.vida <= 0) {
+      h.vida = 0;
+      A.desmayo = 2.2;
+      A.eventos.push({ tipo: 'caido' });
+      banner('Matías se desmayó…', 'La Abuelita lo cuidará en casa', 'jefe');
+    }
+  }
+
+  // ── Movimiento ──
+  function mover(h, d, dt, vel) {
+    const quiere = d && d.mag > 0;
+    const objetivoVx = quiere ? d.x * vel * d.mag : 0;
+    const objetivoVz = quiere ? d.z * vel * d.mag : 0;
+    const k = Math.min(1, dt * (quiere ? 12 : 16));
+    h.vx += (objetivoVx - h.vx) * k;
+    h.vz += (objetivoVz - h.vz) * k;
+    h.x += h.vx * dt;
+    h.z += h.vz * dt;
+    const rapidez = Math.hypot(h.vx, h.vz);
+    h.moviendo = rapidez > 0.4;
+    if (h.moviendo) { h.dir = Math.atan2(h.vz, h.vx); h.andar += dt * rapidez * 3.2; h.quieto = 0; } else h.quieto += dt;
+  }
+
+  /**
+   * Un paso de simulación. `dirs[0]` mueve a Matías; `dirs[1]` a Gio si lo
+   * controla una persona (si no, Gio lo sigue solo).
+   */
+  function avanzar(dt, dirs, gioManual) {
+    A.reloj += dt;
+    A.sacudida = Math.max(0, A.sacudida - dt * 2.4);
+    const h = A.heroe, gi = A.gio;
+    if (A.charla) return;
+
+    // Desmayo: volver a casa con la vida llena.
+    if (A.desmayo > 0) {
+      A.desmayo -= dt;
+      if (A.desmayo <= 0) {
+        h.x = VECINOS.abuelita.x + 1.6; h.z = VECINOS.abuelita.z - 1.2;
+        gi.x = h.x + 1; gi.z = h.z + 0.8;
+        h.vida = h.vidaMax; h.invul = 2;
+        A.enemigos = A.enemigos.filter((g) => Math.hypot(g.x - h.x, g.z - h.z) > 10);
+      }
+      return;
+    }
+
+    const vel = 4.6 * (B.vel || 1);
+    mover(h, dirs[0], dt, vel);
+    empujar(h, R_HEROE);
+    for (const q of [h, gi]) {
+      q.invul = Math.max(0, q.invul - dt);
+      q.golpe = Math.max(0, q.golpe - dt * 3);
+      q.ataque = Math.max(0, q.ataque - dt * 4);
+      q.recarga -= dt;
+    }
+
+    // Gio: la controla una persona o sigue a Matías y lo cubre.
+    if (gioManual) mover(gi, dirs[1], dt, vel);
+    else {
+      const tx = h.x - Math.cos(h.dir) * 1.3 + Math.cos(h.dir + Math.PI / 2) * 0.9;
+      const tz = h.z - Math.sin(h.dir) * 1.3 + Math.sin(h.dir + Math.PI / 2) * 0.9;
+      const dx = tx - gi.x, dz = tz - gi.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 12) { gi.x = tx; gi.z = tz; }
+      mover(gi, d > 0.5 ? { x: dx / d, z: dz / d, mag: clamp(d / 2.2, 0, 1) } : null, dt, vel * 1.08);
+    }
+    empujar(gi, R_HEROE);
+
+    // Disparo automático: quieto y con un gato cerca.
+    const objetivoH = masCercano(h.x, h.z, 7.5);
+    if (objetivoH && h.quieto > 0.12 && h.recarga <= 0) { lanzar(h, objetivoH, 'hueso'); h.recarga = 0.5 * (B.cadencia || 1); }
+    const objetivoG = masCercano(gi.x, gi.z, 6.5);
+    if (objetivoG && gi.quieto > 0.12 && gi.recarga <= 0) { lanzar(gi, objetivoG, 'ovillo'); gi.recarga = 0.85; }
+
+    // Proyectiles.
+    for (let i = A.proyectiles.length - 1; i >= 0; i--) {
+      const p = A.proyectiles[i];
+      p.vida -= dt;
+      p.x += p.vx * dt; p.z += p.vz * dt;
+      p.giro += dt * 18;
+      let fuera = p.vida <= 0 || choca(p.x, p.z, 0.05);
+      if (!fuera) {
+        for (const g of A.enemigos) {
+          if (Math.hypot(g.x - p.x, g.z - p.z) > R_GATO + 0.2) continue;
+          g.hp -= p.dano;
+          g.golpe = 1;
+          const a = Math.atan2(p.vz, p.vx);
+          g.x += Math.cos(a) * 0.35; g.z += Math.sin(a) * 0.35;
+          g.estado = 'persigue';
+          A.eventos.push({ tipo: 'impacto', x: g.x, z: g.z, critico: p.critico, arma: p.tipo, a });
+          A.eventos.push({ tipo: 'numero', x: g.x, z: g.z, n: Math.round(p.dano), critico: p.critico });
+          if (g.hp <= 0) liberarGato(g, a);
+          fuera = true;
+          break;
+        }
+      }
+      if (fuera) A.proyectiles.splice(i, 1);
+    }
+
+    // Gatos hechizados: pasean por su zona y persiguen a Matías si lo ven.
+    for (const g of A.enemigos) {
+      g.aparece = Math.max(0, g.aparece - dt * 1.5);
+      g.golpe = Math.max(0, g.golpe - dt * 4);
+      g.recarga = Math.max(0, g.recarga - dt);
+      const Z = ZONAS_ALDEA.find((q) => q.clave === g.zona);
+      const dh = Math.hypot(h.x - g.x, h.z - g.z);
+      const lejosCasa = Math.hypot(g.x - Z.x, g.z - Z.z) > Z.r + 6;
+      if (dh < 6.5 && !lejosCasa) g.estado = 'persigue';
+      else if (g.estado === 'persigue' && (dh > 11 || lejosCasa)) { g.estado = 'pasea'; g.meta = null; }
+      let tx, tz, v;
+      if (g.estado === 'persigue') { tx = h.x; tz = h.z; v = g.vel; }
+      else {
+        g.reloj -= dt;
+        if (!g.meta || g.reloj <= 0 || Math.hypot(g.meta.x - g.x, g.meta.z - g.z) < 0.5) {
+          const a = Math.random() * TAU, r = Math.random() * Z.r * 0.8;
+          g.meta = { x: Z.x + Math.cos(a) * r, z: Z.z + Math.sin(a) * r };
+          g.reloj = 2 + Math.random() * 3;
+        }
+        tx = g.meta.x; tz = g.meta.z; v = g.vel * 0.45;
+      }
+      if (g.aparece > 0.4) v = 0;
+      const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz) || 1;
+      mover(g, { x: dx / d, z: dz / d, mag: d > 0.6 ? 1 : 0 }, dt, v);
+      empujar(g, R_GATO);
+      if (dh < R_HEROE + R_GATO + 0.15 && g.recarga <= 0) {
+        herirHeroe(h, g.tipo === 'veloz' ? 7 : 9, g.x, g.z);
+        g.recarga = 0.9;
+      }
+    }
+    // Que no se encimen.
+    for (let i = 0; i < A.enemigos.length; i++) {
+      for (let j = i + 1; j < A.enemigos.length; j++) {
+        const a = A.enemigos[i], b = A.enemigos[j];
+        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+        if (d > 0 && d < R_GATO * 2) { const k = (R_GATO * 2 - d) / 2; a.x -= (dx / d) * k; a.z -= (dz / d) * k; b.x += (dx / d) * k; b.z += (dz / d) * k; }
+      }
+    }
+
+    // Gatos liberados: se van brincando.
+    for (let i = A.libres.length - 1; i >= 0; i--) {
+      const l = A.libres[i];
+      l.vida -= dt;
+      l.salto += dt;
+      l.x += Math.cos(l.dir) * dt * 2.4; l.z += Math.sin(l.dir) * dt * 2.4;
+      if (l.vida <= 0) A.libres.splice(i, 1);
+    }
+
+    // Vida: se recupera lejos del peligro.
+    if (!A.enemigos.some((g) => Math.hypot(g.x - h.x, g.z - h.z) < 9)) h.vida = Math.min(h.vidaMax, h.vida + dt * 7);
+
+    // Recoger objetos.
+    const M = mision();
+    if (M?.tipo === 'recoger' && P.paso === 'objetivo') {
+      for (const o of objetosVisibles()) {
+        if (Math.hypot(o.x - h.x, o.z - h.z) > 1.1) continue;
+        P.recogidos.push(o.id);
+        P.cuenta = P.recogidos.length;
+        A.eventos.push({ tipo: 'recoge', x: o.x, z: o.z, objeto: o.tipo, color: o.color });
+        A.eventos.push({ tipo: 'aprende' });
+        A.eventos.push({ tipo: 'texto', x: o.x, z: o.z, texto: `${P.cuenta}/${M.meta}` });
+        if (P.cuenta >= M.meta) objetivoCumplido();
+        else guardar();
+      }
+    }
+
+    // Zona actual (cambia el letrero).
+    const zona = zonaAldea(h.x, h.z);
+    if (zona.clave !== A.zona.clave) { A.zona = zona; banner(zona.nombre, '', 'zona'); }
+
+    relojSpawn -= dt;
+    if (relojSpawn <= 0) { relojSpawn = 6; poblar(); }
+    relojGuardar += dt;
+    if (relojGuardar > 5) { relojGuardar = 0; guardar(); }
+  }
+
+  /** Lo que la interfaz necesita para el HUD del pueblo. */
+  function hud() {
+    const M = mision();
+    const c = cercano();
+    let accion = null;
+    if (c?.tipo === 'vecino') accion = { texto: `Hablar con ${nombreVecino(c.clave).replace(/^la /, '')}`, clave: c.clave };
+    else if (c?.tipo === 'portal') accion = { texto: c.abierto ? `Entrar: ${MUNDOS[c.mundo].nombre}` : 'Portal enredado', portal: true, abierto: c.abierto };
+    let progreso = '';
+    if (M && P.paso === 'objetivo' && (M.tipo === 'recoger' || M.tipo === 'liberar')) progreso = `${P.cuenta}/${M.meta}`;
+    const pasoTexto = !M ? '' : P.paso === 'dar' ? `Habla con ${nombreVecino(M.da)}` : P.paso === 'entregar' ? `Vuelve con ${nombreVecino(M.entrega)}` : M.texto;
+    return {
+      zona: A.zona.nombre,
+      vida: Math.ceil(A.heroe?.vida || 0), vidaMax: A.heroe?.vidaMax || 100,
+      mision: M ? { titulo: M.titulo, texto: pasoTexto, progreso, paso: P.paso, numero: P.mision + 1 } : null,
+      total: MISIONES.length,
+      fin: P.fin,
+      accion,
+      banner: A.banner,
+      charla: A.charla ? A.charla.lineas : null,
+      diario: MISIONES.map((m, i) => ({
+        titulo: m.titulo, texto: m.texto,
+        estado: i < P.mision ? 'hecha' : i === P.mision ? (P.paso === 'dar' ? 'nueva' : 'activa') : 'bloqueada',
+      })),
+    };
+  }
+
+  return {
+    A, entrar, avanzar, interactuar, cerrarCharla, volverDeExpedicion, hud,
+    objetosVisibles, objetivo, presente, portalAbierto, guardar,
+    /** '!' si tiene misión para dar, '?' si espera una entrega. */
+    marcador: (clave) => {
+      const M = mision();
+      if (!M) return null;
+      if (P.paso === 'dar' && M.da === clave) return '!';
+      if (P.paso === 'entregar' && M.entrega === clave) return '?';
+      return null;
+    },
+    progreso: () => P,
+    /** Solo pruebas: salta a una misión. */
+    saltar: (i, paso = 'objetivo') => { P.mision = clamp(i, 0, MISIONES.length); P.paso = paso; P.cuenta = 0; P.recogidos = []; guardar(); poblar(true); },
+    /** Solo pruebas: lleva a Matías a un punto. */
+    teletransportar: (x, z) => { A.heroe.x = x; A.heroe.z = z; A.gio.x = x + 1; A.gio.z = z + 0.8; },
+    reiniciar: () => { P = progresoVacio(); guardarAldea(P); },
+  };
+}
+
+/**
+ * Escena 3D del pueblo (mundo abierto). Usa el mismo WebGLRenderer que el
+ * combate, pero con su propia escena, cámara que sigue a Matías y una capa 2D
+ * con nombres, marcadores de misión, flecha al objetivo y minimapa.
+ *
+ * Solo dibuja: lee el estado de `crearAldea` y nunca decide nada del juego.
+ */
+
+
+const ESCALA_PERSONAJE = 1.55;
+const INCLINA_ALDEA = (54 * Math.PI) / 180;
+const FOV_ALDEA = 34;
+/** Lado del piso: el pueblo más un margen de pasto. */
+const LADO_PISO = (ALDEA.x + 8) * 2;
+
+const COLOR_ZONA = {
+  bosque: '#3d7448', raices: '#7d6a45', cristal: '#8c92cf', guarida: '#7a5a9e', casa: '#9fd27a', callejon: '#c9b89a',
+};
+
+/** Piso pintado a mano: pasto, tintes de cada zona, la plaza y los caminos. */
+function pintarPisoAldea(c, w) {
+  const k = w / LADO_PISO;
+  const px = (x) => (x + LADO_PISO / 2) * k;
+  c.fillStyle = '#5f9a48';
+  c.fillRect(0, 0, w, w);
+  c.fillStyle = '#7fbf5a';
+  c.fillRect(px(-ALDEA.x), px(-ALDEA.z), ALDEA.x * 2 * k, ALDEA.z * 2 * k);
+  // Tintes de zona, con borde suave.
+  for (const Z of ZONAS_ALDEA) {
+    const col = COLOR_ZONA[Z.clave];
+    if (!col || Z.clave === 'callejon') continue;
+    const g = c.createRadialGradient(px(Z.x), px(Z.z), 0, px(Z.x), px(Z.z), Z.r * 1.5 * k);
+    g.addColorStop(0, col);
+    g.addColorStop(0.6, `${col}cc`);
+    g.addColorStop(1, `${col}00`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, w);
+  }
+  // El bosque entero, más oscuro hacia el norte.
+  const gb = c.createLinearGradient(0, px(-14), 0, px(-ALDEA.z));
+  gb.addColorStop(0, 'rgba(47,105,62,0)');
+  gb.addColorStop(1, 'rgba(38,88,52,0.85)');
+  c.fillStyle = gb;
+  c.fillRect(0, 0, w, px(-14));
+  // Motitas de pasto.
+  const al = (() => { let x = 7; return () => ((x = (x * 16807) % 2147483647) / 2147483647); })();
+  for (let i = 0; i < 9000; i++) {
+    c.fillStyle = al() < 0.5 ? 'rgba(255,255,220,0.10)' : 'rgba(20,60,20,0.10)';
+    c.fillRect(al() * w, al() * w, 2 + al() * 3, 2 + al() * 3);
+  }
+  // Caminos de tierra con orilla.
+  const trazo = (ancho, color) => {
+    c.strokeStyle = color;
+    c.lineWidth = ancho * k;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (const cam of CAMINOS_ALDEA) {
+      c.beginPath();
+      cam.forEach(([x, z], i) => (i ? c.lineTo(px(x), px(z)) : c.moveTo(px(x), px(z))));
+      c.stroke();
+    }
+  };
+  trazo(3.1, '#b38f62');
+  trazo(2.5, '#dcbf8f');
+  // Calle del Callejón.
+  c.fillStyle = '#b8a487';
+  c.fillRect(px(15), px(-1.4), 18 * k, 6.6 * k);
+  // Plaza empedrada.
+  c.fillStyle = '#c9b38f';
+  c.beginPath(); c.arc(px(0), px(0), 8.6 * k, 0, TAU); c.fill();
+  c.fillStyle = '#e2d2b2';
+  c.beginPath(); c.arc(px(0), px(0), 8.1 * k, 0, TAU); c.fill();
+  for (let i = 0; i < 900; i++) {
+    const a = al() * TAU, r = Math.sqrt(al()) * 7.9;
+    c.fillStyle = al() < 0.5 ? 'rgba(160,130,95,0.35)' : 'rgba(255,250,235,0.45)';
+    c.beginPath();
+    c.roundRect(px(Math.cos(a) * r) - 4, px(Math.sin(a) * r) - 3, 8 + al() * 5, 6 + al() * 3, 3);
+    c.fill();
+  }
+  // Rosa de los vientos en el centro.
+  c.strokeStyle = 'rgba(190,120,80,0.55)';
+  c.lineWidth = 0.35 * k;
+  c.beginPath(); c.arc(px(0), px(0), 3.2 * k, 0, TAU); c.stroke();
+  // Jardín de la Abuelita.
+  for (let i = 0; i < 26; i++) {
+    const a = al() * TAU, r = 3 + al() * 4;
+    c.fillStyle = ['#ff8fb1', '#ffd35c', '#ffffff', '#c99bff'][i % 4];
+    c.beginPath(); c.arc(px(-17 + Math.cos(a) * r), px(15 + Math.sin(a) * r), 0.22 * k, 0, TAU); c.fill();
+  }
+  // Charcos del pantano.
+  for (let i = 0; i < 9; i++) {
+    c.fillStyle = 'rgba(120,60,190,0.55)';
+    c.beginPath();
+    c.ellipse(px(16 + al() * 16), px(19 + al() * 13), (1 + al() * 1.6) * k, (0.7 + al()) * k, al() * 3, 0, TAU);
+    c.fill();
+  }
+}
+
+function texturaHuella() {
+  return lienzoTextura(128, 128, (c) => {
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.ellipse(64, 82, 26, 22, 0, 0, TAU); c.fill();
+    for (const [x, y] of [[30, 50], [50, 30], [78, 30], [98, 50]]) { c.beginPath(); c.ellipse(x, y, 11, 14, 0, 0, TAU); c.fill(); }
+  });
+}
+
+/** Lo que se ve del pueblo. */
+function crearVistaAldea({ render, lienzo, caja, aldea }) {
+  const escena = new THREE.Scene();
+  escena.background = new THREE.Color('#bfe3a5');
+  escena.fog = new THREE.Fog('#bfe3a5', 30, 70);
+  const camara = new THREE.PerspectiveCamera(FOV_ALDEA, 1, 1, 200);
+
+  const hemi = new THREE.HemisphereLight('#fff3dc', '#6a7a5a', 1.15);
+  escena.add(hemi);
+  const sol = new THREE.DirectionalLight('#fff1d6', 2.6);
+  sol.castShadow = true;
+  sol.shadow.mapSize.set(1536, 1536);
+  Object.assign(sol.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 });
+  sol.shadow.bias = -0.0008;
+  sol.shadow.normalBias = 0.02;
+  escena.add(sol, sol.target);
+
+  // ── Piso ──
+  const texPiso = lienzoTextura(1536, 1536, pintarPisoAldea);
+  texPiso.wrapS = texPiso.wrapT = THREE.ClampToEdgeWrapping;
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(LADO_PISO, LADO_PISO), toon('#ffffff', { mapa: texPiso }));
+  piso.rotation.x = -Math.PI / 2;
+  piso.receiveShadow = true;
+  escena.add(piso);
+
+  // ── Decoración ──
+  const animables = [];
+  for (const o of DECOR_ALDEA) {
+    let m;
+    switch (o.tipo) {
+      case 'fuente': m = fuente(); animables.push(m); break;
+      case 'banca': m = banca(); break;
+      case 'farol': m = farol(); break;
+      case 'casa': m = casita(o.color, o.techo); break;
+      case 'cabana': m = cabana(); break;
+      case 'arbol': m = arbolRedondo(o.verde || '#5cae4f', '#7a5233', o.tam); break;
+      case 'pino': m = pino(o.borde ? '#2a6a4a' : '#2f7a55', o.tam); break;
+      case 'hongo': m = hongo(o.tam, o.color, o.brillo); break;
+      case 'roca': m = roca(o.color, o.tam); break;
+      case 'cristal': m = cristalGrande(o.color, o.tam); break;
+      case 'caldero': m = caldero(); animables.push(m); break;
+      case 'jaula': m = jaula(); break;
+      default: continue;
+    }
+    m.position.set(o.x, 0, o.z);
+    m.rotation.y = o.rot || 0;
+    escena.add(m);
+  }
+
+  // ── Portales ──
+  const portales = PORTALES_ALDEA.map((p) => {
+    const m = portal();
+    m.position.set(p.x, 0, p.z);
+    // Estambre que lo tapa mientras está cerrado.
+    const enredo = new THREE.Group();
+    const mat = toon('#9b4be0', { brillo: 0.9, emisivo: '#7a1fd6' });
+    for (let i = 0; i < 5; i++) pieza(enredo, GEO.toroFino(), mat, { p: [0, 1.6, 0.05], s: [1.1 - i * 0.12, 1.3 - i * 0.1, 1], r: [0, 0, i * 0.7], borde: 0, sombra: false });
+    m.add(enredo);
+    const halo = crearHalo('#c9a4ff', 1.6);
+    halo.position.y = 1.6;
+    halo.scale.set(1.6, 2, 0.4);
+    m.add(halo);
+    escena.add(m);
+    return { ...p, m, enredo, halo };
+  });
+
+  // ── Vecinos ──
+  const vecinos = {
+    abuelita: crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44' }),
+    pelusa: crearGato({ pelo: '#d8dce6', raya: '#9aa4b8', ojos: '#7fc8ff', tam: 0.9 }),
+    mona: crearPug({ pelo: '#e7bd86', lazo: '#ff8fb1', cachorro: true }),
+    maya: crearPug({ pelo: '#3a3330', mascara: '#1e1a18', lazo: '#ffd35c', cachorro: true }),
+  };
+  for (const [clave, m] of Object.entries(vecinos)) {
+    const v = VECINOS[clave];
+    m.scale.setScalar(ESCALA_PERSONAJE);
+    m.position.set(v.x, 0, v.z);
+    m.rotation.y = Math.PI / 2 - v.mira;
+    escena.add(m);
+  }
+
+  // ── Héroes ──
+  const matias = crearPug({ pelo: '#e0b077', detective: true });
+  const gio = crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
+  for (const m of [matias, gio]) { m.scale.setScalar(ESCALA_PERSONAJE); escena.add(m); }
+
+  // ── Actores que van y vienen ──
+  const actores = new THREE.Group();
+  escena.add(actores);
+  const mapaActores = new Map();
+  function obtenerActor(id, crear) {
+    let m = mapaActores.get(id);
+    if (!m) { m = crear(); actores.add(m); mapaActores.set(id, m); }
+    m.userData.visto = true;
+    return m;
+  }
+
+  const brillo = crearParticulas(500, true);
+  const polvo = crearParticulas(300, false);
+  escena.add(brillo.objeto, polvo.objeto);
+
+  // Aros que se abren en el piso.
+  const ondas = [];
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(GEO.anillo(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    m.userData = { t: 1, dur: 1, r: 1 };
+    escena.add(m);
+    ondas.push(m);
+  }
+  function onda(x, z, color, r = 1.4, dur = 0.5) {
+    const m = ondas.find((o) => !o.visible) || ondas[0];
+    m.visible = true;
+    m.position.set(x, 0.06, z);
+    m.material.color.set(color);
+    Object.assign(m.userData, { t: 0, dur, r });
+  }
+
+  // Marca del objetivo en el piso.
+  const marca = new THREE.Mesh(GEO.anillo(), new THREE.MeshBasicMaterial({ color: '#ffd36a', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+  marca.rotation.x = -Math.PI / 2;
+  escena.add(marca);
+  const texPata = texturaHuella();
+
+  // ── Capa 2D ──
+  const capa = document.createElement('canvas');
+  Object.assign(capa.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', display: 'none' });
+  if (lienzo.parentElement === caja) lienzo.after(capa); else caja.appendChild(capa);
+  const c2 = capa.getContext('2d');
+  let ancho = 1, alto = 1, dpr = 1;
+
+  // Minimapa pre-pintado.
+  const mini = document.createElement('canvas');
+  mini.width = mini.height = 220;
+  pintarPisoAldea(mini.getContext('2d'), 220);
+
+  const textos = [];
+  const tmp = new THREE.Vector3();
+  const tamRender = new THREE.Vector2();
+  let camX = 0, camZ = 0, primera = true;
+
+  function aPantalla(x, y, z) {
+    tmp.set(x, y, z).project(camara);
+    return { x: (tmp.x * 0.5 + 0.5) * ancho, y: (-tmp.y * 0.5 + 0.5) * alto, delante: tmp.z < 1 };
+  }
+
+  function distanciaAldea() {
+    const tv = Math.tan((FOV_ALDEA * Math.PI) / 360);
+    const dAncho = 13 / (2 * tv * camara.aspect);
+    // En pantallas altas (tablet, PC) se ve más pueblo; en el teléfono manda el ancho.
+    const fondo = clamp(alto / 40, 17, 26);
+    const dFondo = (fondo * Math.sin(INCLINA_ALDEA)) / (2 * tv);
+    return clamp(Math.max(dAncho, dFondo), 18, 46);
+  }
+
+  function medir() {
+    render.getSize(tamRender);
+    ancho = Math.max(1, tamRender.x);
+    alto = Math.max(1, tamRender.y);
+    dpr = render.getPixelRatio();
+    const w = Math.round(ancho * dpr), h = Math.round(alto * dpr);
+    if (capa.width !== w || capa.height !== h) { capa.width = w; capa.height = h; }
+    camara.aspect = ancho / alto;
+    camara.updateProjectionMatrix();
+    brillo.material.uniforms.escala.value = alto * dpr * 0.9;
+    polvo.material.uniforms.escala.value = alto * dpr * 0.9;
+  }
+
+  // ── Efectos por evento ──
+  function efectos(A) {
+    for (const ev of A.eventos) {
+      switch (ev.tipo) {
+        case 'disparo':
+          polvo.emitir(ev.x, 0.1, ev.z, { n: 3, vel: 1, vy: 0.6, vida: 0.4, tam: 0.3, colores: ['#e3cfb0'], gravedad: 0.5 });
+          break;
+        case 'impacto':
+          brillo.emitir(ev.x, 0.6, ev.z, { n: ev.critico ? 16 : 8, vel: ev.critico ? 5 : 3, vy: 2, vida: 0.4, tam: ev.critico ? 0.4 : 0.28, colores: ev.arma === 'ovillo' ? ['#ffb35c', '#ffe1b0'] : ['#fff4c4', '#ffffff', '#ffd36a'], dir: ev.a, abanico: 2.4 });
+          if (ev.critico) onda(ev.x, ev.z, '#ffb03a', 1.2, 0.35);
+          break;
+        case 'numero':
+          textos.push({ x: ev.x, z: ev.z, y: 1.3, texto: String(ev.n), color: ev.critico ? '#ffb03a' : '#ffffff', t: 0, dur: 0.8, grande: ev.critico });
+          break;
+        case 'liberado':
+          brillo.emitir(ev.x, 0.6, ev.z, { n: 22, vel: 4, vy: 3.5, vida: 0.8, tam: 0.35, colores: ['#ff8fb1', '#ffd36a', '#b8f0ff', '#ffffff'] });
+          onda(ev.x, ev.z, '#ff8fb1', 1.8, 0.5);
+          textos.push({ x: ev.x, z: ev.z, y: 1.6, texto: '♥', color: '#ff6f9f', t: 0, dur: 1, grande: true });
+          break;
+        case 'aparece':
+          brillo.emitir(ev.x, 0.4, ev.z, { n: 14, vel: 2.5, vy: 2, vida: 0.6, tam: 0.35, colores: ['#c05cff', '#7a2cff', '#f3d6ff'] });
+          onda(ev.x, ev.z, '#b04cff', 1.2, 0.6);
+          break;
+        case 'herido':
+          brillo.emitir(ev.x, 0.6, ev.z, { n: 10, vel: 3, vy: 2, vida: 0.4, tam: 0.3, colores: ['#ff6b6b', '#ffd0d0'] });
+          break;
+        case 'recoge':
+          brillo.emitir(ev.x, 0.6, ev.z, { n: 26, vel: 3, vy: 4.5, vida: 0.9, tam: 0.38, colores: [ev.color || '#ffd36a', '#ffffff', '#ffd36a'], gravedad: 3 });
+          onda(ev.x, ev.z, ev.color || '#ffd36a', 1.6, 0.5);
+          break;
+        case 'texto':
+          textos.push({ x: ev.x, z: ev.z, y: 2, texto: ev.texto, color: '#ffd36a', t: 0, dur: 1.3, grande: true });
+          break;
+        case 'despejada':
+          if (A.heroe) for (let i = 0; i < 4; i++) brillo.emitir(A.heroe.x, 1, A.heroe.z, { n: 18, vel: 5, vy: 6, vida: 1.2, tam: 0.4, colores: ['#ffd36a', '#ff8fb1', '#7fd8ff', '#9be07a'], gravedad: 4 });
+          break;
+        case 'nivel':
+          if (A.heroe) { brillo.emitir(A.heroe.x, 0.2, A.heroe.z, { n: 40, vel: 1.5, vy: 7, vida: 1.2, tam: 0.4, colores: ['#ffd36a', '#fff4c4'], gravedad: -1 }); onda(A.heroe.x, A.heroe.z, '#ffd36a', 2.6, 0.7); }
+          break;
+        default:
+      }
+    }
+  }
+
+  function poseDe(q, t, i) {
+    return {
+      andar: q.andar, moviendo: q.moviendo, estira: 0, agacho: 0, orejaI: q.moviendo ? -0.4 : 0.3, orejaD: q.moviendo ? -0.4 : -0.3,
+      cola: Math.sin(t * (q.moviendo ? 9 : 3)) * 0.8, golpe: q.golpe || 0, t, desfase: i * 1.7,
+      ataque: q.ataque || 0, estilo: q.clave === 'gio' ? 'zarpazo' : 'ladrido',
+    };
+  }
+
+  function sincronizar(A, dt, t) {
+    const h = A.heroe, gi = A.gio;
+    for (const [m, q, i] of [[matias, h, 0], [gio, gi, 1]]) {
+      m.position.set(q.x, 0, q.z);
+      const objetivo = Math.PI / 2 - q.dir;
+      let d = objetivo - m.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      m.rotation.y += d * Math.min(1, dt * 12);
+      posar(m, poseDe(q, t, i));
+      m.visible = q.invul <= 0 || Math.floor(t * 20) % 2 === 0;
+      if (q.moviendo && Math.random() < dt * 8) polvo.emitir(q.x, 0.08, q.z, { n: 1, vel: 0.6, vy: 0.4, vida: 0.45, tam: 0.3, colores: ['#e3cfb0', '#cdb38f'], gravedad: 0.6, arrastre: 3 });
+    }
+    // Desmayado: Matías se acuesta.
+    matias.rotation.z = A.desmayo > 0 ? Math.PI / 2 * 0.85 : 0;
+
+    // Vecinos: miran a Matías si está cerca y respiran.
+    for (const [clave, m] of Object.entries(vecinos)) {
+      m.visible = aldea.presente(clave);
+      if (!m.visible) continue;
+      const v = VECINOS[clave];
+      const dh = Math.hypot(h.x - v.x, h.z - v.z);
+      const meta = dh < 5 ? Math.PI / 2 - Math.atan2(h.z - v.z, h.x - v.x) : Math.PI / 2 - v.mira;
+      let d = meta - m.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      m.rotation.y += d * Math.min(1, dt * 4);
+      posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.3, orejaD: -0.3, cola: Math.sin(t * 2.5) * 0.6, golpe: 0, t, desfase: clave.length, feliz: dh < 3 });
+    }
+
+    // Gatos hechizados.
+    for (const g of A.enemigos) {
+      const m = obtenerActor(`g${g.id}`, () => {
+        const o = crearGato({ hechizado: true, delgado: g.tipo === 'veloz', tam: g.tipo === 'veloz' ? 0.9 : 1 });
+        o.scale.setScalar(ESCALA_PERSONAJE * 0.95);
+        const aura = new THREE.Mesh(GEO.disco(), new THREE.MeshBasicMaterial({ color: '#b04cff', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+        aura.rotation.x = -Math.PI / 2;
+        aura.position.y = 0.03;
+        aura.scale.setScalar(0.55);
+        o.add(aura);
+        return o;
+      });
+      m.position.set(g.x, 0, g.z);
+      m.rotation.y = Math.PI / 2 - g.dir;
+      const k = 1 - g.aparece;
+      m.scale.setScalar(ESCALA_PERSONAJE * 0.95 * Math.max(0.05, k));
+      posar(m, { andar: g.andar, moviendo: g.moviendo, estira: g.golpe * 0.8, agacho: 0, orejaI: -0.6, orejaD: -0.6, cola: Math.sin(t * 6 + g.id) * 0.5, golpe: g.golpe, t, desfase: g.id });
+    }
+    // Liberados: brincan y se desvanecen.
+    for (const l of A.libres) {
+      const m = obtenerActor(`l${l.id}`, () => {
+        const pal = [['#f29a4a', '#c0621f'], ['#e9e3d8', '#b8ad9c'], ['#3a3330', '#1e1a18'], ['#d8b48a', '#a5825a']][l.id % 4];
+        const o = crearGato({ pelo: pal[0], raya: pal[1], ojos: '#f2d14a', tam: 0.95 });
+        o.scale.setScalar(ESCALA_PERSONAJE * 0.95);
+        return o;
+      });
+      m.position.set(l.x, Math.abs(Math.sin(l.salto * 9)) * 0.35, l.z);
+      m.rotation.y = Math.PI / 2 - l.dir;
+      m.scale.setScalar(ESCALA_PERSONAJE * 0.95 * Math.min(1, l.vida * 1.2));
+      posar(m, { andar: l.salto * 14, moviendo: true, estira: 0, agacho: 0, orejaI: 0.5, orejaD: 0.5, cola: 0.8, golpe: 0, t, desfase: l.id, contento: true, feliz: true });
+    }
+    // Proyectiles.
+    A.proyectiles.forEach((p, i) => {
+      const m = obtenerActor(`p${p.de}${i}`, () => { const o = crearProyectil(p.tipo); o.scale.setScalar(1.4); return o; });
+      m.position.set(p.x, 0.65, p.z);
+      m.rotation.y = p.giro;
+    });
+    // Objetos de misión.
+    for (const o of aldea.objetosVisibles()) {
+      const m = obtenerActor(`o${o.id}`, () => {
+        const g = new THREE.Group();
+        if (o.tipo === 'ovillo') {
+          const mat = toon(o.color, { brillo: 0.5, emisivo: o.color });
+          pieza(g, GEO.esfera(), mat, { p: [0, 0.6, 0], s: 0.3, borde: 0.025 });
+          const hilo = toon('#ffffff', { brillo: 0.6 });
+          pieza(g, GEO.toroFino(), hilo, { p: [0, 0.6, 0], s: 0.31, r: [0.5, 0.2, 0], borde: 0, sombra: false });
+          pieza(g, GEO.toroFino(), hilo, { p: [0, 0.6, 0], s: 0.31, r: [1.4, 1.1, 0], borde: 0, sombra: false });
+        } else if (o.tipo === 'hongo') {
+          const h2 = hongo(1.5, '#5ef0ff', 1.6);
+          g.add(h2);
+        } else {
+          const pata = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: texPata, color: '#c05cff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+          pata.rotation.x = -Math.PI / 2;
+          pata.rotation.z = o.rot || 0;
+          pata.position.y = 0.05;
+          g.add(pata);
+          g.userData.plana = true;
+        }
+        const halo = crearHalo(o.tipo === 'huella' ? '#c05cff' : '#ffe9a8', 0.5);
+        halo.position.y = 0.6;
+        g.add(halo);
+        // Columna de luz: se ve desde lejos.
+        const rayo = new THREE.Mesh(GEO.cilindro(), new THREE.MeshBasicMaterial({ color: o.tipo === 'huella' ? '#c05cff' : '#ffe9a8', transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending }));
+        rayo.scale.set(0.35, 6, 0.35);
+        rayo.position.y = 3;
+        g.add(rayo);
+        g.position.set(o.x, 0, o.z);
+        return g;
+      });
+      if (!m.userData.plana) { m.children[0].position.y = Math.sin(t * 3 + o.x) * 0.12; m.rotation.y = t * 1.5; }
+      if (Math.random() < dt * 3) brillo.emitir(o.x + (Math.random() - 0.5) * 0.6, 0.3, o.z + (Math.random() - 0.5) * 0.6, { n: 1, vel: 0, vy: 1.6, vida: 0.8, tam: 0.22, gravedad: 0, colores: o.tipo === 'huella' ? ['#c05cff', '#f3d6ff'] : ['#ffd36a', '#ffffff'] });
+    }
+    // Quitar lo que ya no existe.
+    for (const [id, m] of mapaActores) {
+      if (m.userData.visto) { m.userData.visto = false; continue; }
+      actores.remove(m);
+      mapaActores.delete(id);
+    }
+
+    // Portales: abiertos giran y brillan; cerrados, enredados.
+    for (const p of portales) {
+      const abierto = aldea.portalAbierto(p.mundo);
+      p.enredo.visible = !abierto;
+      p.enredo.rotation.z = Math.sin(t * 0.8 + p.mundo) * 0.1;
+      p.halo.material.opacity = abierto ? 0.32 + Math.sin(t * 3 + p.mundo) * 0.12 : 0.06;
+      if (p.m.userData.velo) p.m.userData.velo.rotation.z = abierto ? t * 1.5 : 0;
+      if (abierto && Math.random() < dt * 6) brillo.emitir(p.x + (Math.random() - 0.5) * 2, 0.3 + Math.random() * 2.6, p.z, { n: 1, vel: 0.3, vy: 0.6, vida: 0.9, tam: 0.3, gravedad: 0, colores: ['#c9a4ff', '#ffffff', '#7fd8ff'] });
+    }
+
+    // Marca del objetivo.
+    const obj = aldea.objetivo();
+    marca.visible = !!obj;
+    if (obj) {
+      marca.position.set(obj.x, 0.05, obj.z);
+      marca.scale.setScalar(1.1 + Math.sin(t * 4) * 0.12);
+      marca.material.opacity = 0.45 + Math.sin(t * 4) * 0.2;
+    }
+  }
+
+  function animarDecor(t, dt) {
+    for (const m of animables) {
+      if (m.userData.chorro) m.userData.chorro.scale.y = 0.3 + Math.sin(t * 6) * 0.05;
+      if (m.userData.sopa) m.userData.sopa.rotation.z = t;
+    }
+    if (Math.random() < dt * 4) brillo.emitir((Math.random() - 0.5) * 0.6, 1.7, (Math.random() - 0.5) * 0.6, { n: 1, vel: 0.8, vy: 1.5, vida: 0.6, tam: 0.2, colores: ['#a8e6ff', '#ffffff'], gravedad: 4 });
+    for (const m of ondas) {
+      if (!m.visible) continue;
+      const U = m.userData;
+      U.t += dt / U.dur;
+      if (U.t >= 1) { m.visible = false; continue; }
+      m.scale.setScalar(0.2 + U.r * U.t);
+      m.material.opacity = (1 - U.t) * 0.9;
+    }
+  }
+
+  // ── Capa 2D ──
+  let eu = 1;
+  function burbuja(x0, y0, texto, color) {
+    c2.save();
+    c2.translate(x0, y0);
+    c2.scale(eu, eu);
+    const x = 0, y = 0;
+    c2.fillStyle = color;
+    c2.strokeStyle = '#2a1b2e';
+    c2.lineWidth = 3;
+    c2.beginPath();
+    c2.arc(x, y, 15, 0, TAU);
+    c2.fill();
+    c2.stroke();
+    c2.beginPath();
+    c2.moveTo(x - 6, y + 12); c2.lineTo(x, y + 22); c2.lineTo(x + 6, y + 12);
+    c2.fill();
+    c2.fillStyle = '#2a1b2e';
+    c2.font = '700 20px Fredoka, system-ui, sans-serif';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.fillText(texto, x, y + 1);
+    c2.restore();
+  }
+
+  function etiqueta(x0, y0, texto, fondo = 'rgba(32,18,40,0.72)', color = '#fff6e6') {
+    c2.save();
+    c2.translate(x0, y0);
+    c2.scale(eu, eu);
+    const x = 0, y = 0;
+    c2.font = '600 12px Fredoka, system-ui, sans-serif';
+    const w = c2.measureText(texto).width + 14;
+    c2.fillStyle = fondo;
+    c2.beginPath();
+    c2.roundRect(x - w / 2, y - 10, w, 20, 10);
+    c2.fill();
+    c2.fillStyle = color;
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.fillText(texto, x, y + 0.5);
+    c2.restore();
+  }
+
+  function barraVida(x, y, w, k, color) {
+    c2.fillStyle = 'rgba(30,18,40,0.75)';
+    c2.beginPath(); c2.roundRect(x - w / 2 - 1.5, y - 1.5, w + 3, 8, 4); c2.fill();
+    c2.fillStyle = color;
+    c2.beginPath(); c2.roundRect(x - w / 2, y, Math.max(0, w * k), 5, 3); c2.fill();
+  }
+
+  function pintarCapaAldea(A, ui, t, dt) {
+    c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c2.clearRect(0, 0, ancho, alto);
+    const h = A.heroe;
+    if (!h) return;
+    const escalaUi = clamp(Math.min(ancho, alto) / 420, 1, 1.5);
+    eu = escalaUi;
+
+    // Viñeta roja al recibir un golpe; negro al desmayarse.
+    if (h.golpe > 0.02) {
+      const v = c2.createRadialGradient(ancho / 2, alto / 2, Math.min(ancho, alto) * 0.35, ancho / 2, alto / 2, Math.max(ancho, alto) * 0.75);
+      v.addColorStop(0, 'rgba(255,40,60,0)');
+      v.addColorStop(1, `rgba(255,40,60,${h.golpe * 0.35})`);
+      c2.fillStyle = v;
+      c2.fillRect(0, 0, ancho, alto);
+    }
+
+    // Vecinos: nombre y marcador de misión.
+    for (const [clave, m] of Object.entries(vecinos)) {
+      if (!m.visible) continue;
+      const v = VECINOS[clave];
+      const p = aPantalla(v.x, 2.2, v.z);
+      if (!p.delante || p.x < -40 || p.x > ancho + 40 || p.y < -40 || p.y > alto + 40) continue;
+      const nombre = { abuelita: 'Abuelita', pelusa: 'Pelusa', mona: 'Mona', maya: 'Maya' }[clave];
+      const pie = aPantalla(v.x, 0, v.z + 0.9);
+      etiqueta(pie.x, pie.y, nombre);
+      const mk = aldea.marcador(clave);
+      if (mk) burbuja(p.x, p.y - 8 + Math.sin(t * 4) * 4, mk, mk === '!' ? '#ffc94d' : '#7be08a');
+    }
+    // Portales: nombre del mundo o candado.
+    for (const P of PORTALES_ALDEA) {
+      const p = aPantalla(P.x, 3.7, P.z);
+      if (!p.delante || p.x < -60 || p.x > ancho + 60 || p.y < -40 || p.y > alto + 40) continue;
+      const abierto = aldea.portalAbierto(P.mundo);
+      etiqueta(p.x, p.y, `${abierto ? '' : '🔒 '}${MUNDOS[P.mundo].nombre}`, abierto ? 'rgba(122,63,184,0.85)' : 'rgba(32,18,40,0.6)');
+    }
+    // Vida de los gatos tocados y de Matías.
+    for (const g of A.enemigos) {
+      if (g.hp >= g.hpMax) continue;
+      const p = aPantalla(g.x, 1.5, g.z);
+      barraVida(p.x, p.y, 34, g.hp / g.hpMax, '#c05cff');
+    }
+    if (h.vida < h.vidaMax) {
+      const p = aPantalla(h.x, 0, h.z + 0.75);
+      const k = h.vida / h.vidaMax;
+      barraVida(p.x, p.y, 40, k, k < 0.3 ? '#ff5a6a' : '#6ee07a');
+    }
+    // Textos que flotan.
+    for (let i = textos.length - 1; i >= 0; i--) {
+      const x = textos[i];
+      x.t += dt / x.dur;
+      if (x.t >= 1) { textos.splice(i, 1); continue; }
+      const p = aPantalla(x.x, x.y + x.t * 1.2, x.z);
+      c2.globalAlpha = Math.min(1, (1 - x.t) * 2);
+      c2.font = `700 ${x.grande ? 24 : 16}px Fredoka, system-ui, sans-serif`;
+      c2.textAlign = 'center';
+      c2.lineWidth = 4;
+      c2.strokeStyle = 'rgba(42,27,46,0.85)';
+      c2.strokeText(x.texto, p.x, p.y);
+      c2.fillStyle = x.color;
+      c2.fillText(x.texto, p.x, p.y);
+      c2.globalAlpha = 1;
+    }
+
+    // Flecha al objetivo cuando está fuera de la pantalla.
+    const obj = aldea.objetivo();
+    if (obj) {
+      const p = aPantalla(obj.x, 0.5, obj.z);
+      const margen = 46 * escalaUi;
+      const dentro = p.delante && p.x > margen && p.x < ancho - margen && p.y > margen + 110 && p.y < alto - margen;
+      const dist = Math.round(Math.hypot(obj.x - h.x, obj.z - h.z));
+      if (!dentro) {
+        const cx = ancho / 2, cy = alto / 2;
+        let dx = p.x - cx, dy = p.y - cy;
+        if (!p.delante) { dx = -dx; dy = -dy; }
+        const a = Math.atan2(dy, dx);
+        const kx = (ancho / 2 - margen) / Math.abs(Math.cos(a) || 1e-3);
+        const ky = (alto / 2 - margen - 40) / Math.abs(Math.sin(a) || 1e-3);
+        const r = Math.min(kx, ky);
+        const fx = cx + Math.cos(a) * r, fy = cy + 20 + Math.sin(a) * r;
+        c2.save();
+        c2.translate(fx, fy);
+        c2.scale(escalaUi, escalaUi);
+        c2.rotate(a);
+        c2.fillStyle = '#ffc94d';
+        c2.strokeStyle = '#2a1b2e';
+        c2.lineWidth = 3;
+        const pulso = 1 + Math.sin(t * 6) * 0.08;
+        c2.scale(pulso, pulso);
+        c2.beginPath();
+        c2.moveTo(20, 0); c2.lineTo(-8, -14); c2.lineTo(-2, 0); c2.lineTo(-8, 14); c2.closePath();
+        c2.fill(); c2.stroke();
+        c2.restore();
+        etiqueta(fx - Math.cos(a) * 34 * escalaUi, fy - Math.sin(a) * 30 * escalaUi, `${obj.texto} · ${dist} m`, 'rgba(255,201,77,0.92)', '#2a1b2e');
+      } else if (dist > 2.5) {
+        const q = aPantalla(obj.x, 2.4 + Math.sin(t * 5) * 0.2, obj.z);
+        c2.fillStyle = '#ffc94d';
+        c2.strokeStyle = '#2a1b2e';
+        c2.lineWidth = 3;
+        c2.beginPath();
+        c2.moveTo(q.x, q.y + 14); c2.lineTo(q.x - 11, q.y - 2); c2.lineTo(q.x + 11, q.y - 2); c2.closePath();
+        c2.fill(); c2.stroke();
+      }
+    }
+
+    // Minimapa.
+    const lado = Math.round(clamp(Math.min(ancho, alto) * 0.24, 88, 150));
+    const mx = ancho - lado - 12, my = 112 * escalaUi;
+    c2.save();
+    c2.beginPath();
+    c2.roundRect(mx - 4, my - 4, lado + 8, lado + 8, 14);
+    c2.fillStyle = 'rgba(32,18,40,0.72)';
+    c2.fill();
+    c2.beginPath();
+    c2.roundRect(mx, my, lado, lado, 10);
+    c2.clip();
+    c2.drawImage(mini, mx, my, lado, lado);
+    const aMini = (x, z) => [mx + ((x + LADO_PISO / 2) / LADO_PISO) * lado, my + ((z + LADO_PISO / 2) / LADO_PISO) * lado];
+    for (const P of PORTALES_ALDEA) {
+      const [x, y] = aMini(P.x, P.z);
+      c2.fillStyle = aldea.portalAbierto(P.mundo) ? '#c98cff' : 'rgba(80,60,100,0.8)';
+      c2.beginPath(); c2.arc(x, y, 3.2, 0, TAU); c2.fill();
+    }
+    for (const [clave] of Object.entries(vecinos)) {
+      if (!aldea.presente(clave)) continue;
+      const v = VECINOS[clave];
+      const [x, y] = aMini(v.x, v.z);
+      c2.fillStyle = aldea.marcador(clave) ? '#ffc94d' : '#fff6e6';
+      c2.beginPath(); c2.arc(x, y, 2.6, 0, TAU); c2.fill();
+    }
+    c2.fillStyle = '#ff5a8a';
+    for (const g of A.enemigos) { const [x, y] = aMini(g.x, g.z); c2.fillRect(x - 1.2, y - 1.2, 2.4, 2.4); }
+    if (obj) {
+      const [x, y] = aMini(obj.x, obj.z);
+      c2.fillStyle = '#ffc94d';
+      c2.strokeStyle = '#2a1b2e';
+      c2.lineWidth = 1.5;
+      c2.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 2.6 : 6 + Math.sin(t * 5); const a = (i / 10) * TAU - Math.PI / 2; c2.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+      c2.closePath(); c2.fill(); c2.stroke();
+    }
+    const [hx, hy] = aMini(h.x, h.z);
+    c2.translate(hx, hy);
+    c2.rotate(h.dir);
+    c2.fillStyle = '#ffffff';
+    c2.strokeStyle = '#2a1b2e';
+    c2.lineWidth = 1.5;
+    c2.beginPath(); c2.moveTo(6, 0); c2.lineTo(-4, -4); c2.lineTo(-2, 0); c2.lineTo(-4, 4); c2.closePath(); c2.fill(); c2.stroke();
+    c2.restore();
+
+    // Joysticks.
+    for (const s of ui.sticks) {
+      if (!s.activo) continue;
+      const r = ui.radioStick;
+      c2.fillStyle = 'rgba(255,246,230,0.14)';
+      c2.strokeStyle = 'rgba(255,246,230,0.45)';
+      c2.lineWidth = 2;
+      c2.beginPath(); c2.arc(s.ox, s.oy, r, 0, TAU); c2.fill(); c2.stroke();
+      c2.fillStyle = 'rgba(255,201,77,0.85)';
+      c2.beginPath(); c2.arc(s.ox + s.dx * s.mag * r, s.oy + s.dy * s.mag * r, r * 0.42, 0, TAU); c2.fill();
+    }
+
+    if (A.desmayo > 0) {
+      c2.fillStyle = `rgba(20,10,26,${clamp((2.2 - A.desmayo) / 1.2, 0, 0.85)})`;
+      c2.fillRect(0, 0, ancho, alto);
+    }
+  }
+
+  /** Un cuadro del pueblo. */
+  function pintar(dt, t, ui) {
+    const A = aldea.A;
+    if (!A.heroe) return;
+    medir();
+    sincronizar(A, dt, t);
+    efectos(A);
+    animarDecor(t, dt);
+    brillo.avanzar(dt);
+    polvo.avanzar(dt);
+
+    // Cámara: sigue a Matías con suavidad.
+    const h = A.heroe;
+    if (primera) { camX = h.x; camZ = h.z; primera = false; }
+    const k = Math.min(1, dt * 5);
+    camX += (h.x - camX) * k;
+    camZ += (h.z - camZ) * k;
+    const d = distanciaAldea();
+    const s = A.sacudida * A.sacudida * 0.35;
+    const sx = s * Math.sin(t * 41), sz = s * Math.sin(t * 33 + 1.3);
+    camara.position.set(camX + sx, Math.sin(INCLINA_ALDEA) * d, camZ + 1 + Math.cos(INCLINA_ALDEA) * d + sz);
+    camara.lookAt(camX + sx * 0.5, 0, camZ + 1);
+    sol.position.set(camX - 9, 20, camZ + 9);
+    sol.target.position.set(camX, 0, camZ);
+    escena.fog.near = d + 6;
+    escena.fog.far = d + 40;
+
+    render.render(escena, camara);
+    pintarCapaAldea(A, ui, t, dt);
+  }
+
+  return {
+    pintar,
+    mostrar(si) {
+      capa.style.display = si ? 'block' : 'none';
+      if (si) primera = true;
+      else { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, capa.width, capa.height); }
+    },
+    destruir() { capa.remove(); texPiso.dispose(); },
+  };
+}
+
+/**
  * Motor de "Villa Pug: El Hechizo del Estambre Púrpura".
  *
  * Simulación pura en unidades de mundo (ver ARENA en datos.js). No dibuja
@@ -3538,6 +5124,14 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   let vivo = true;
   let hudSucio = true;
   let relojHud = 0;
+  /** Mundo abierto: el pueblo, y la expedición en curso si se cruzó un portal. */
+  const aldea = crearAldea({ alXp: xpDeAldea });
+  const vistaAldea = crearVistaAldea({ render: escena.render, lienzo, caja, aldea });
+  let expedicion = null;
+  let ultimaExpedicion = null;
+  let idCharla = 0;
+  const FASES_ALDEA = ['aldea', 'charla', 'diario'];
+  const enAldea = () => FASES_ALDEA.includes(fase) || (fase === 'arbol' && faseAntesArbol === 'diario');
 
   // ── Entrada ───────────────────────────────────────────────────────────────
 
@@ -3564,7 +5158,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   }
 
   function alPulsar(ev) {
-    if (fase !== 'jugando') return;
+    if (fase !== 'jugando' && fase !== 'aldea') return;
     const p = puntoLocal(ev);
     // Solo: cualquier toque mueve a Matías. Dos jugadores: mitad izquierda
     // para Matías, mitad derecha para Gio.
@@ -3676,6 +5270,9 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       arbol: { ...arbol, aprendidas: { ...arbol.aprendidas }, xpNivel: xpParaNivel(arbol.nivel), xpSiguiente: xpParaNivel(arbol.nivel + 1) },
       xpPartida: E ? E.xpPartida : 0,
       banner: E ? E.banner : null,
+      aldea: enAldea() ? aldea.hud() : null,
+      charla: fase === 'charla' && aldea.A.charla ? { id: idCharla, lineas: aldea.A.charla.lineas, zona: aldea.A.zona.nombre } : null,
+      expedicion: expedicion ? expedicion.mundo : null,
     };
   }
 
@@ -3740,18 +5337,75 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     notificar();
   }
 
-  function empezar(modoElegido = modo, claveElegida) {
+  function empezar(modoElegido = modo, claveElegida, mundoInicial = 0) {
     modo = modoElegido === 2 ? 2 : 1;
     if (claveElegida) fijarDificultad(claveElegida);
+    if (!expedicion) ultimaExpedicion = null;
     sonido.despertar();
+    vistaAldea.mostrar(false);
     arbol = leerArbol();
     B = bonosArbol(arbol);
     nuevaPartida();
+    E.mundo = clamp(mundoInicial, 0, MUNDOS.length - 1);
     if (B.arranque) E.mejoras.multi = 1;
     prepararSala();
     mostrarHistoria('intro');
-    sonido.musica(0);
+    sonido.musica(E.mundo);
   }
+
+  // ── Mundo abierto ────────────────────────────────────────────────────────
+
+  /** Entra al pueblo; `desde` es el mundo del que se vuelve (si se vuelve). */
+  function explorar(desde) {
+    sonido.despertar();
+    arbol = leerArbol();
+    B = bonosArbol(arbol);
+    E = null;
+    aldea.entrar(B, desde);
+    fase = aldea.A.charla ? 'charla' : 'aldea';
+    escena.limpiarCapa();
+    vistaAldea.mostrar(true);
+    alSoltar(null);
+    sonido.musica(0);
+    notificar();
+  }
+
+  function xpDeAldea(n) {
+    arbol = leerArbol();
+    const subio = ganarXp(arbol, n);
+    guardarArbol(arbol);
+    if (subio) {
+      B = bonosArbol(arbol);
+      const A = aldea.A;
+      A.eventos.push({ tipo: 'nivel' });
+      A.banner = { id: 90000 + arbol.nivel, tipo: 'nivel', titulo: `¡Nivel ${arbol.nivel}!`, sub: `+${subio} punto${subio > 1 ? 's' : ''} de habilidad para el árbol` };
+      if (A.heroe) A.heroe.vida = Math.min(A.heroe.vidaMax, A.heroe.vida + A.heroe.vidaMax * 0.25);
+    }
+  }
+
+  /** Botón de acción del pueblo: hablar o cruzar un portal. */
+  function interactuar() {
+    if (fase !== 'aldea') return;
+    const r = aldea.interactuar();
+    if (r && r.expedicion !== undefined) { iniciarExpedicion(r.expedicion); return; }
+    if (aldea.A.charla) { idCharla++; fase = 'charla'; alSoltar(null); }
+    notificar();
+  }
+
+  function iniciarExpedicion(mundo) {
+    expedicion = { mundo };
+    ultimaExpedicion = mundo;
+    empezar(modo, undefined, mundo);
+  }
+
+  /** Al terminar (o perder) una expedición se vuelve al pueblo, junto al portal. */
+  function regresarAldea(exito) {
+    const m = expedicion ? expedicion.mundo : ultimaExpedicion;
+    expedicion = null;
+    if (m !== null && m !== undefined) aldea.volverDeExpedicion(m, exito);
+    explorar(m ?? undefined);
+  }
+
 
   function mostrarHistoria(tipo) {
     const M = MUNDOS[E.mundo];
@@ -3779,8 +5433,23 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
   /** Cierra el panel de historia y sigue con lo que tocaba. */
   function continuar() {
+    if (fase === 'charla') {
+      aldea.cerrarCharla();
+      if (aldea.A.charla) idCharla++;
+      fase = aldea.A.charla ? 'charla' : 'aldea';
+      notificar();
+      return;
+    }
     if (fase !== 'historia' || !E) return;
     const tipo = E.historia?.tipo;
+    if (tipo === 'cierre' && expedicion) {
+      E.historia = null;
+      guardarArbol(arbol);
+      if (E.puntos > record) { record = E.puntos; guardarRecord(record); }
+      if (expedicion.mundo === MUNDOS.length - 1) guardarProgreso(MUNDOS.length);
+      regresarAldea(true);
+      return;
+    }
     E.historia = null;
     if (tipo === 'intro') {
       fase = 'jugando';
@@ -3801,6 +5470,8 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   function alternarPausa() {
     if (fase === 'jugando') fase = 'pausa';
     else if (fase === 'pausa') fase = 'jugando';
+    else if (fase === 'aldea') fase = 'diario';
+    else if (fase === 'diario') fase = 'aldea';
     else return;
     alSoltar(null);
     notificar();
@@ -4694,6 +6365,19 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (!vivo) return;
     const dt = Math.min(0.05, (ahora - anterior) / 1000);
     anterior = ahora;
+    if (enAldea()) {
+      if (fase === 'aldea') {
+        aldea.avanzar(dt, [direccion(0), direccion(1)], modo === 2);
+        if (aldea.A.charla) { idCharla++; fase = 'charla'; alSoltar(null); notificar(); }
+      }
+      for (const ev of aldea.A.eventos) sonido.evento(ev);
+      vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
+      aldea.A.eventos.length = 0;
+      relojHud += dt;
+      if (relojHud > 0.1) notificar();
+      rafId = requestAnimationFrame(cuadro);
+      return;
+    }
     if (fase === 'jugando' && E) avanzar(dt);
     if (E && E.eventos.length) {
       for (const ev of E.eventos) sonido.evento(ev);
@@ -4717,13 +6401,29 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     window.removeEventListener('keydown', alTecla);
     window.removeEventListener('keyup', alSoltarTecla);
     window.removeEventListener('blur', alPerderFoco);
+    vistaAldea.destruir();
     escena.destruir();
     sonido.destruir();
   }
 
   return {
-    empezar,
+    empezar: (m, d) => { expedicion = null; ultimaExpedicion = null; empezar(m, d); },
     continuar,
+    explorar: () => explorar(),
+    interactuar,
+    /** Volver al pueblo tras perder una expedición. */
+    volverAldea: () => { if (fase === 'fin' && ultimaExpedicion !== null) regresarAldea(false); },
+    /** "Otra vez": repite la expedición si venía de una, si no, partida nueva. */
+    otra: () => {
+      if (ultimaExpedicion !== null) iniciarExpedicion(ultimaExpedicion);
+      else { expedicion = null; empezar(modo); }
+    },
+    /** Sale del pueblo a la pantalla de inicio. */
+    salirAldea: () => { if (enAldea()) { aldea.guardar(); fase = 'inicio'; vistaAldea.mostrar(false); alSoltar(null); notificar(); } },
+    /** Solo pruebas: da por superado el mundo actual (abre su cierre). */
+    terminarMundo: () => { if (E && fase === 'jugando') mostrarHistoria('cierre'); },
+    /** Solo pruebas: el pueblo crudo. */
+    aldea: () => aldea,
     alternarPausa,
     elegirCarta,
     /** Solo para pruebas: deja caer un pollito junto a Matías. */
@@ -4734,13 +6434,16 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     reiniciarArbol,
     /** Abre o cierra la pantalla del árbol (solo desde el inicio o al terminar). */
     arbol: (abrir) => {
-      if (abrir && ['inicio', 'fin', 'victoria'].includes(fase)) { faseAntesArbol = fase; fase = 'arbol'; arbol = leerArbol(); notificar(); }
+      if (abrir && ['inicio', 'fin', 'victoria', 'diario'].includes(fase)) { faseAntesArbol = fase; fase = 'arbol'; arbol = leerArbol(); notificar(); }
       else if (!abrir && fase === 'arbol') { fase = faseAntesArbol; notificar(); }
     },
     /** Solo para pruebas: suma experiencia. */
     xp: (n) => { arbol = leerArbol(); ganarXp(arbol, n); guardarArbol(arbol); notificar(); },
     dificultad: (clave) => { if (clave) fijarDificultad(clave); return claveDif; },
-    pausar: () => { if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); } },
+    pausar: () => {
+      if (fase === 'jugando') { fase = 'pausa'; alSoltar(null); notificar(); }
+      else if (fase === 'aldea') { fase = 'diario'; alSoltar(null); notificar(); }
+    },
     silenciar: (s) => sonido.silenciar(s),
     silenciado: () => sonido.silenciado(),
     /** Movimiento reducido: sin sacudida de cámara y destellos suaves. */
@@ -5052,8 +6755,39 @@ const CSS = /* css */ `
 .vp-nivel-hud .vp-tubo{width:46px;height:6px}
 @media (max-width:360px){.vp-circulo{width:42px;height:42px}.vp-circulo svg{width:24px;height:24px}}
 @media (min-width:700px){.vp-hud{padding:14px 16px}.vp-chip{font-size:14px}}
+/* ── Mundo abierto ── */
+.vp-btn.verde{background:linear-gradient(180deg,#8ee07a,#4caf6a);color:#fff;box-shadow:0 4px 0 #2f8a4a,0 8px 16px rgba(47,138,74,.3)}
+.vp-btn.verde:active{box-shadow:0 1px 0 #2f8a4a}
+.vp-btn .vp-nuevo{position:absolute;top:6px;right:10px;font-size:10px;font-weight:700;letter-spacing:.08em;background:#fff;color:#2f8a4a;border-radius:999px;padding:1px 7px}
+.vp-hud-aldea .vp-mundo small{font-size:11px;opacity:.8;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vp-mision{pointer-events:auto;cursor:pointer;align-self:flex-start;max-width:min(58%,300px);text-align:left;background:rgba(32,18,40,.78);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1.5px solid rgba(255,246,230,.16);border-left:4px solid var(--oro);
+  border-radius:14px;padding:7px 12px 8px;box-shadow:0 4px 14px rgba(0,0,0,.25);color:var(--crema);margin-inline:max(0px,calc((100% - 620px)/2)) 0}
+.vp-mision small{display:block;font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--oro);opacity:.9}
+.vp-mision b{display:block;font-size:14px;line-height:1.2}
+.vp-mision span{display:block;font-size:12px;opacity:.85;line-height:1.3;margin-top:2px}
+.vp-mision em{display:inline-block;margin-top:5px;font-style:normal;font-weight:700;font-size:12px;background:var(--oro);color:var(--tinta);border-radius:999px;padding:1px 9px}
+.vp-mision.nueva{animation:vp-pop .5s cubic-bezier(.2,1.6,.4,1)}
+.vp-accion{pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:54px;padding:10px 22px;border-radius:999px;font-weight:700;font-size:17px;
+  background:linear-gradient(180deg,#ffd76a,#ffb43a);color:var(--tinta);box-shadow:0 4px 0 #c98a1a,0 10px 24px rgba(0,0,0,.35);
+  margin-bottom:max(6px,env(safe-area-inset-bottom));animation:vp-latido 1.4s ease-in-out infinite}
+.vp-accion svg{width:22px;height:22px}
+.vp-accion.cerrado{background:linear-gradient(180deg,#cdbfdc,#a594bc);box-shadow:0 4px 0 #7a6a92,0 10px 24px rgba(0,0,0,.35);animation:none}
+.vp-accion:active{transform:translateY(3px);box-shadow:0 1px 0 #c98a1a}
+@keyframes vp-latido{50%{transform:scale(1.05)}}
+.vp-diario{list-style:none;margin:10px 0 4px;padding:0;display:grid;gap:6px;text-align:left;max-height:46vh;overflow-y:auto}
+.vp-diario li{display:flex;gap:10px;align-items:flex-start;background:#fffaf0;border:1.5px solid #ecd9b8;border-radius:12px;padding:8px 10px}
+.vp-diario li i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:#efe0c8;color:#9a7a5a}
+.vp-diario li b{display:block;font-size:14px;color:var(--tinta)}
+.vp-diario li span{display:block;font-size:12px;color:#6a5262;line-height:1.3}
+.vp-diario li.hecha{opacity:.7}.vp-diario li.hecha i{background:#6ee07a;color:#fff}
+.vp-diario li.activa,.vp-diario li.nueva{border-color:var(--oro);box-shadow:0 0 0 3px rgba(255,201,77,.3)}
+.vp-diario li.activa i,.vp-diario li.nueva i{background:var(--oro);color:var(--tinta)}
+.vp-diario li.bloqueada b{color:#a89484}.vp-diario li.bloqueada span{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.vp-accion{animation:none}}
 /* En pantallas anchas las filas del HUD se quedan del ancho de un teléfono, centradas sobre la arena. */
 .vp-barra,.vp-fila-hud{width:100%;max-width:620px;margin-inline:auto}
+.vp-hud-aldea .vp-fila-hud{padding-right:0}
 /* Tablet, laptop y PC: el juego ocupa toda la pantalla, así que los paneles y el HUD crecen con ella. */
 @media (min-width:700px) and (min-height:700px){.vp-hud>*{zoom:1.15}}
 @media (min-width:700px) and (min-height:940px){.vp-panel{zoom:1.15}.vp-hud>*{zoom:1.25}}
@@ -5098,6 +6832,10 @@ const CARAS = {
     <ellipse cx="23" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="37" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="23" cy="38" rx="1.3" ry="4" fill="#120c10"/><ellipse cx="37" cy="38" rx="1.3" ry="4" fill="#120c10"/>
     <path d="M18 31 l8 3 M42 31 l-8 3" stroke="#24102c" stroke-width="2.4" stroke-linecap="round"/><path d="M25 48 q5 3 10 0" stroke="#24102c" stroke-width="2" fill="none" stroke-linecap="round"/>
     <circle cx="50" cy="50" r="7" fill="#c05cff"/><path d="M44 48 q6 -4 12 2 M45 53 q6 -3 11 1" stroke="#f3d6ff" stroke-width="1.4" fill="none"/></svg>`,
+  pelusa: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#e4ecf7"/><path d="M10 26 L14 6 L26 18 Z" fill="#d8dce6"/><path d="M50 26 L46 6 L34 18 Z" fill="#d8dce6"/>
+    <ellipse cx="30" cy="36" rx="21" ry="18" fill="#d8dce6"/><path d="M30 18 v8 M23 19 l2 6 M37 19 l-2 6" stroke="#9aa4b8" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="30" cy="44" rx="9" ry="6" fill="#fff"/><ellipse cx="22" cy="34" rx="4.6" ry="5.2" fill="#7fc8ff"/><ellipse cx="38" cy="34" rx="4.6" ry="5.2" fill="#7fc8ff"/>
+    <ellipse cx="22" cy="34" rx="1.4" ry="4" fill="#120c10"/><ellipse cx="38" cy="34" rx="1.4" ry="4" fill="#120c10"/><path d="M28 41 h4 l-2 2 z" fill="#ff9db4"/></svg>`,
   narra: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#f4e4ff"/><path d="M8 18 Q19 13 30 19 L30 48 Q19 42 8 47 Z" fill="#fff" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="M52 18 Q41 13 30 19 L30 48 Q41 42 52 47 Z" fill="#fffaf0" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="M13 24 h11 M13 29 h11 M13 34 h8 M36 24 h11 M36 29 h11 M36 34 h8" stroke="#c9a4ff" stroke-width="2" stroke-linecap="round"/>
@@ -5147,6 +6885,10 @@ const SVG_PATA = (c = '#4a2a10') => `<svg viewBox="0 0 24 24" fill="${c}"><ellip
 const SVG_DOS_PATAS = `<svg viewBox="0 0 32 24" fill="#fff"><g transform="translate(0 4) scale(.7)"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g><g transform="translate(14 0) scale(.7)" opacity=".85"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g></svg>`;
 const SVG_HUESO = '<svg viewBox="0 0 24 24"><g fill="#fff3dc" stroke="#8a5a20" stroke-width="1.6"><rect x="6" y="10.2" width="12" height="3.6" rx="1.6"/><circle cx="6" cy="9.6" r="2.6"/><circle cx="6" cy="14.4" r="2.6"/><circle cx="18" cy="9.6" r="2.6"/><circle cx="18" cy="14.4" r="2.6"/></g></svg>';
 const SVG_ARBOL = '<svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="6"/><circle cx="7" cy="11" r="4"/><circle cx="17" cy="11" r="4"/><rect x="10.6" y="12" width="2.8" height="9" rx="1.2"/></svg>';
+const SVG_LIBRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="currentColor" fill-opacity=".25"/><path d="M12 6v13.5"/></svg>';
+const SVG_MAPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#fff" fill-opacity=".25"/><path d="M9 4v14M15 6v14"/><circle cx="17.5" cy="9" r="1.6" fill="#fff"/></svg>';
+const SVG_HABLAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" opacity=".9"/><circle cx="8" cy="11" r="1.4" fill="#ffd76a"/><circle cx="12" cy="11" r="1.4" fill="#ffd76a"/><circle cx="16" cy="11" r="1.4" fill="#ffd76a"/></svg>';
+const SVG_PORTAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="12" cy="12" rx="7" ry="9"/><path d="M12 7c2.5 1 3 4 1 6s-4 1-3-1" stroke-linecap="round"/></svg>';
 const SVG_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
 const SVG_SONIDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
 const SVG_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m17 9 5 6M22 9l-5 6"/></svg>';
@@ -5189,6 +6931,19 @@ function montarVillaPug(contenedor) {
       <div class="vp-chip vp-jefe" data-jefe hidden><b data-jefe-nombre></b><div class="vp-tubo"><s data-jefe-rastro></s><i data-jefe-vida></i></div></div>
       <div class="vp-abajo"><div class="vp-chip vp-runa" data-runa>${SVG_RUNA}<div><span data-runa-texto>Runa de las Patas</span><div class="vp-tubo"><i data-runa-vida></i></div></div></div></div>
     </div>
+    <div class="vp-hud vp-hud-aldea" data-hud-aldea hidden>
+      <div class="vp-barra">
+        <div class="vp-chip vp-mundo"><b data-al-zona>Villa Pug</b><small data-al-sub></small></div>
+        <button class="vp-chip vp-boton-hud" data-diario aria-label="Diario de misiones">${SVG_LIBRO}</button>
+        <button class="vp-chip vp-boton-hud" data-mudo aria-label="Sonido"></button>
+      </div>
+      <div class="vp-fila-hud"><div class="vp-heroes">
+        <div class="vp-chip vp-heroe" data-al-heroe><div class="vp-cara">${CARAS.matias}</div>
+          <div class="vp-vida"><span>Matías<em data-al-vida></em></span><div class="vp-tubo"><s data-al-rastro></s><i data-al-barra></i></div></div></div></div>
+        <div class="vp-chip vp-nivel-hud" title="Nivel"><div class="vp-insignia" data-niv-n>1</div><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
+      <button class="vp-mision" data-al-mision data-diario><small data-al-num>MISIÓN</small><b data-al-titulo></b><span data-al-texto></span><em data-al-progreso hidden></em></button>
+      <div class="vp-abajo"><button class="vp-accion" data-interactuar hidden><span data-al-icono></span><span data-al-accion></span></button></div>
+    </div>
     <div class="vp-aviso" data-aviso></div>
     <div class="vp-banner" data-banner hidden><div class="vp-rayos"></div><div class="vp-cinta"><b data-banner-titulo></b><small data-banner-sub></small></div></div>
     <div class="vp-confeti" data-confeti></div>
@@ -5203,6 +6958,7 @@ function montarVillaPug(contenedor) {
         <div class="vp-dif" role="radiogroup" aria-label="Dificultad">${CLAVES_DIFICULTAD.map((k) => `<button role="radio" data-dif="${k}">${DIFICULTADES[k].nombre}</button>`).join('')}</div>
         <p class="vp-dif-texto" data-dif-texto></p>
         <div class="vp-acciones" style="margin-top:8px">
+          <button class="vp-btn verde" data-explorar>${SVG_MAPA}<span class="vp-col">Explorar Villa Pug<small>Mundo abierto · misiones · portales</small></span><span class="vp-nuevo">NUEVO</span></button>
           <button class="vp-btn" data-jugar="1">${SVG_PATA()}<span class="vp-col">1 jugador<small>Tú eres Matías · Gio te acompaña</small></span></button>
           <button class="vp-btn lila" data-jugar="2">${SVG_DOS_PATAS}<span class="vp-col">2 jugadores en este teléfono<small>Izquierda: Matías · Derecha: Gio</small></span></button>
         </div>
@@ -5253,6 +7009,16 @@ function montarVillaPug(contenedor) {
         <div class="vp-pausa-stats"><div><b data-pa-gatos>0</b><span>gatos libres</span></div><div><b data-pa-puntos>0</b><span>puntos</span></div><div><b data-pa-dif></b><span>dificultad</span></div></div>
         <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
     </div>
+    <div class="vp-pantalla" data-p="diario" hidden>
+      <div class="vp-panel">
+        <h2>Diario del detective</h2>
+        <p class="vp-sub" data-di-progreso></p>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
+          <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
+        <ol class="vp-diario" data-diario-lista></ol>
+        <div class="vp-acciones"><button class="vp-btn" data-cerrar-diario>Seguir explorando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir-aldea>Volver al inicio</button></div>
+      </div>
+    </div>
     <div class="vp-pantalla" data-p="fin" hidden>
       <div class="vp-panel">
         <div class="vp-retrato vp-triste"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
@@ -5261,7 +7027,7 @@ function montarVillaPug(contenedor) {
         <p class="vp-sub" data-xp-ganada></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
-        <div class="vp-acciones"><button class="vp-btn" data-otra>Intentar otra vez</button><button class="vp-btn suave" data-salir>Volver al inicio</button></div>
+        <div class="vp-acciones"><button class="vp-btn verde" data-volver-aldea hidden>Volver al pueblo</button><button class="vp-btn" data-otra data-otra-texto>Intentar otra vez</button><button class="vp-btn suave" data-salir>Volver al inicio</button></div>
       </div>
     </div>
     <div class="vp-pantalla" data-p="victoria" hidden>
@@ -5296,9 +7062,11 @@ function montarVillaPug(contenedor) {
 
   const fijar = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; };
 
+  let enPueblo = false;
   function mostrar(cual) {
     for (const [n, el] of Object.entries(pantallas)) el.hidden = n !== cual;
-    $('[data-hud]').hidden = !['jugando', 'carta', 'pausa'].includes(cual) && cual !== null;
+    $('[data-hud]').hidden = enPueblo || (!['jugando', 'carta', 'pausa'].includes(cual) && cual !== null);
+    $('[data-hud-aldea]').hidden = !enPueblo || cual !== null;
   }
 
   function aviso(texto) {
@@ -5348,9 +7116,11 @@ function montarVillaPug(contenedor) {
     $('[data-pasos]').innerHTML = lineas.map((_, k) => `<i class="${k < i ? 'ya' : k === i ? 'ahora' : ''}"></i>`).join('');
     const ultima = i === lineas.length - 1;
     $('[data-saltar]').hidden = ultima;
-    const h = ultimo?.historia;
+    const h = histActual;
+    const vuelta = ultimo?.expedicion !== null && ultimo?.expedicion !== undefined;
     $('[data-continuar]').textContent = !ultima ? 'Siguiente ▸'
-      : h?.tipo === 'intro' ? '¡Vamos!' : (h?.mundo === MUNDOS.length - 1 ? 'Ver el final' : 'Seguir la aventura');
+      : h?.tipo === 'charla' ? 'Entendido'
+      : h?.tipo === 'intro' ? '¡Vamos!' : vuelta ? 'Volver al pueblo' : (h?.mundo === MUNDOS.length - 1 ? 'Ver el final' : 'Seguir la aventura');
     const fin = ultima && h?.tipo === 'cierre';
     $('[data-ver-video]').hidden = !fin || !$('[data-h-video]').hidden;
     $('[data-h-enlace]').hidden = !fin;
@@ -5363,11 +7133,13 @@ function montarVillaPug(contenedor) {
     return true;
   }
 
+  let histActual = null;
   function pintarHistoria(h) {
     const firma = `${h.tipo}-${h.mundo}`;
     if (firma === firmaHistoria) return;
     firmaHistoria = firma;
-    $('[data-h-titulo]').textContent = h.tipo === 'intro' ? h.titulo : '¡Mundo superado!';
+    histActual = h;
+    $('[data-h-titulo]').textContent = h.tipo === 'intro' || h.tipo === 'charla' ? h.titulo : '¡Mundo superado!';
     lineas = h.dialogo?.length ? h.dialogo : h.parrafos.map((p) => ['narra', p]);
     const premio = $('[data-h-premio]');
     premio.hidden = !h.stats;
@@ -5393,6 +7165,8 @@ function montarVillaPug(contenedor) {
   function banner(b) {
     if (!b || b.id === firmaBanner) return;
     firmaBanner = b.id;
+    // Cambiar de zona en el pueblo: solo un aviso discreto.
+    if (b.tipo === 'zona') { aviso(b.titulo); return; }
     const el = $('[data-banner]');
     el.className = `vp-banner ${b.tipo === 'jefe' ? 'jefe' : ''}`;
     $('[data-banner-titulo]').textContent = b.titulo;
@@ -5544,7 +7318,13 @@ function montarVillaPug(contenedor) {
     fijar($('[data-record]'), e.record ? `Récord: ${e.record} puntos` : '');
 
     pintarNivel(e.arbol);
-    if (e.fase === 'inicio') mostrar('inicio');
+    enPueblo = !!e.aldea;
+    if (e.fase === 'aldea') { pintarAldea(e.aldea); mostrar(null); banner(e.aldea.banner); }
+    else if (e.fase === 'charla' && e.charla) {
+      pintarHistoria({ tipo: 'charla', mundo: e.charla.id, titulo: e.charla.zona, dialogo: e.charla.lineas, parrafos: [], video: [0, 0], stats: null });
+      mostrar('historia');
+    } else if (e.fase === 'diario') { pintarDiario(e.aldea); mostrar('diario'); }
+    else if (e.fase === 'inicio') mostrar('inicio');
     else if (e.fase === 'arbol') { pintarArbol(e.arbol); mostrar('arbol'); }
     else if (e.fase === 'historia') { pintarHistoria(e.historia); mostrar('historia'); }
     else if (e.fase === 'carta') { pintarCartas(e); mostrar('carta'); }
@@ -5557,6 +7337,9 @@ function montarVillaPug(contenedor) {
     }
     else if (e.fase === 'fin') {
       fijar($('[data-fin-texto]'), `Liberaron ${e.liberados} gatos y llegaron al mundo ${e.mundo + 1}. Puntos: ${e.puntos}${e.puntos >= e.record && e.puntos ? ' · ¡nuevo récord!' : ''}`);
+      const deExpedicion = e.expedicion !== null && e.expedicion !== undefined;
+      $('[data-volver-aldea]').hidden = !deExpedicion;
+      fijar($('[data-otra-texto]'), deExpedicion ? 'Reintentar el portal' : 'Intentar otra vez');
       $$('[data-xp-ganada]').forEach((el) => fijar(el, e.xpPartida ? `+${e.xpPartida} de experiencia` : ''));
       mostrar('fin');
     } else if (e.fase === 'victoria') {
@@ -5567,7 +7350,7 @@ function montarVillaPug(contenedor) {
     } else mostrar(null);
 
     if (e.fase !== 'carta') firmaCartas = '';
-    if (e.fase !== 'historia') firmaHistoria = '';
+    if (e.fase !== 'historia' && e.fase !== 'charla') firmaHistoria = '';
     if (e.fase === 'jugando' || e.fase === 'carta' || e.fase === 'pausa') pintarHud(e);
     if (e.fase === 'jugando') banner(e.banner);
     if (e.fase === 'inicio') pintarDificultad(e.dificultad);
@@ -5580,6 +7363,64 @@ function montarVillaPug(contenedor) {
       else if (!antes.runa.lista && e.runa.lista) aviso('¡Runa lista!');
       else if (antes.ayudantes.length < e.ayudantes.length) aviso(`¡${e.ayudantes.at(-1) === 'mona' ? 'Mona' : 'Maya'} se une!`);
     }
+  }
+
+  // ── Mundo abierto ──
+  let firmaMision = '';
+  let vidaAldea = null;
+  function pintarAldea(a) {
+    fijar($('[data-al-zona]'), a.zona);
+    fijar($('[data-al-sub]'), a.fin ? '¡Capítulo 1 completo!' : `Misión ${Math.min(a.mision?.numero || a.total, a.total)} de ${a.total}`);
+    const m = a.mision;
+    const tarjeta = $('[data-al-mision]');
+    tarjeta.hidden = !m;
+    if (m) {
+      fijar($('[data-al-num]'), m.paso === 'entregar' ? '¡LISTO! REPORTA' : m.paso === 'dar' ? 'NUEVA MISIÓN' : 'MISIÓN');
+      fijar($('[data-al-titulo]'), m.titulo);
+      fijar($('[data-al-texto]'), m.texto);
+      const pr = $('[data-al-progreso]');
+      pr.hidden = !m.progreso;
+      fijar(pr, m.progreso);
+      const firma = `${m.titulo}|${m.paso}`;
+      if (firma !== firmaMision) {
+        firmaMision = firma;
+        tarjeta.classList.remove('nueva'); void tarjeta.offsetWidth; tarjeta.classList.add('nueva');
+      }
+    }
+    const el = $('[data-al-heroe]');
+    const k = a.vida / a.vidaMax;
+    if (vidaAldea !== null && a.vida < vidaAldea) { el.classList.remove('golpe'); void el.offsetWidth; el.classList.add('golpe'); }
+    vidaAldea = a.vida;
+    $('[data-al-barra]').style.width = `${Math.round(k * 100)}%`;
+    $('[data-al-rastro]').style.width = `${Math.round(k * 100)}%`;
+    el.querySelector('.vp-tubo').classList.toggle('bajo', k <= 0.35);
+    el.classList.toggle('peligro', k < 0.25);
+    fijar($('[data-al-vida]'), a.vida);
+    const b = $('[data-interactuar]');
+    b.hidden = !a.accion;
+    if (a.accion) {
+      fijar($('[data-al-accion]'), a.accion.texto);
+      const icono = a.accion.portal ? SVG_PORTAL : SVG_HABLAR;
+      const ic = $('[data-al-icono]');
+      if (ic.dataset.tipo !== String(!!a.accion.portal)) { ic.innerHTML = icono; ic.dataset.tipo = String(!!a.accion.portal); }
+      b.classList.toggle('cerrado', a.accion.portal && !a.accion.abierto);
+    }
+    $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; });
+  }
+
+  function pintarDiario(a) {
+    if (!a) return;
+    const hechas = a.diario.filter((d) => d.estado === 'hecha').length;
+    fijar($('[data-di-progreso]'), a.fin ? '¡Capítulo 1 completo! Puedes seguir explorando.' : `${hechas} de ${a.total} misiones cumplidas`);
+    const lista = $('[data-diario-lista]');
+    const firma = a.diario.map((d) => d.estado).join();
+    if (lista.dataset.firma === firma) return;
+    lista.dataset.firma = firma;
+    lista.innerHTML = a.diario.map((d, i) => `<li class="${d.estado}"><i>${d.estado === 'hecha' ? '✓' : d.estado === 'bloqueada' ? '?' : i + 1}</i>
+      <div><b>${d.estado === 'bloqueada' ? '???' : d.titulo}</b><span>${d.texto}</span></div></li>`).join('');
+    const activa = lista.querySelector('.activa,.nueva');
+    if (activa) activa.scrollIntoView({ block: 'nearest' });
+    textoCalma();
   }
 
   // ── Nivel y árbol de habilidades ──
@@ -5638,7 +7479,7 @@ function montarVillaPug(contenedor) {
 
   const juego = crearJuego(lienzo, { onEstado: alEstado, contenedor: raiz });
   function textoCalma() {
-    $('[data-calma]').textContent = juego.calmado() ? 'Movimiento reducido: sí' : 'Movimiento reducido: no';
+    $$('[data-calma]').forEach((el) => { el.textContent = juego.calmado() ? 'Movimiento reducido: sí' : 'Movimiento reducido: no'; });
   }
   textoCalma();
 
@@ -5657,6 +7498,11 @@ function montarVillaPug(contenedor) {
       return;
     }
     if (b.dataset.jugar) juego.empezar(Number(b.dataset.jugar));
+    else if (b.hasAttribute('data-explorar')) juego.explorar();
+    else if (b.hasAttribute('data-interactuar')) juego.interactuar();
+    else if (b.hasAttribute('data-diario') || b.hasAttribute('data-cerrar-diario')) juego.alternarPausa();
+    else if (b.hasAttribute('data-salir-aldea')) juego.salirAldea();
+    else if (b.hasAttribute('data-volver-aldea')) juego.volverAldea();
     else if (b.hasAttribute('data-abrir-arbol')) { habSel = null; juego.arbol(true); }
     else if (b.hasAttribute('data-cerrar-arbol')) juego.arbol(false);
     else if (b.dataset.hab) { habSel = b.dataset.hab; if (ultimo) pintarArbol(ultimo.arbol); }
@@ -5670,20 +7516,21 @@ function montarVillaPug(contenedor) {
     else if (b.hasAttribute('data-continuar')) seguirCuento();
     else if (b.hasAttribute('data-ver-video')) verVideo();
     else if (b.hasAttribute('data-pausa') || b.hasAttribute('data-seguir')) juego.alternarPausa();
-    else if (b.hasAttribute('data-otra')) juego.empezar(modoActual);
+    else if (b.hasAttribute('data-otra')) juego.otra();
     else if (b.hasAttribute('data-salir')) location.reload();
     else if (b.hasAttribute('data-calma')) { juego.calma(!juego.calmado()); textoCalma(); }
-    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $('[data-mudo]').innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }
+    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }); }
   });
 
   function alTecla(ev) {
     const f = juego.fase();
     const k = ev.key.toLowerCase();
-    if (k === 'p' || k === 'escape') { if (f === 'jugando' || f === 'pausa') { ev.preventDefault(); juego.alternarPausa(); } return; }
+    if (k === 'p' || k === 'escape') { if (['jugando', 'pausa', 'aldea', 'diario'].includes(f)) { ev.preventDefault(); juego.alternarPausa(); } return; }
+    if (f === 'aldea' && (k === 'e' || k === ' ' || k === 'enter')) { ev.preventDefault(); juego.interactuar(); return; }
     if (k === ' ' || k === 'enter') {
       if (f === 'inicio') { ev.preventDefault(); juego.empezar(1); }
-      else if (f === 'historia') { ev.preventDefault(); seguirCuento(); }
-      else if (f === 'fin' || f === 'victoria') { ev.preventDefault(); juego.empezar(modoActual); }
+      else if (f === 'historia' || f === 'charla') { ev.preventDefault(); seguirCuento(); }
+      else if (f === 'fin' || f === 'victoria') { ev.preventDefault(); juego.otra(); }
       return;
     }
     if (f === 'carta' && ['1', '2', '3'].includes(k)) elegir(Number(k) - 1);

@@ -129,6 +129,8 @@ src/components/villa/
   escena.js    Render three.js: cámara, luces, mundos, partículas y capa 2D
   sonido.js    WebAudio: efectos y cajita musical por mundo (sin archivos)
   interfaz.js  HUD, historia, regalos y pantallas en DOM puro + CSS propio
+  aldea.js         Mundo abierto: mapa, vecinos, misiones, objetos, gatos sueltos, guardado
+  aldea-escena.js  Pueblo en 3D (mismo WebGLRenderer), cámara que sigue, capa 2D y minimapa
 src/components/VillaPug.jsx      Carcasa React: solo monta interfaz.js
 src/app/juego-matias/page.js     Ruta; esconde el botón de WhatsApp y el cursor dibujado
 scripts/armar-artifact.mjs       Aplana los módulos en un solo HTML
@@ -153,11 +155,15 @@ para lanzar partículas y sonidos.
 | `alternarPausa()`, `pausar()` | |
 | `silenciar(bool)`, `silenciado()` | Se guarda en `localStorage` |
 | `destruir()` | Quita listeners, WebGL y audio |
-| `fase()` | `inicio · historia · jugando · pausa · carta · fin · victoria · arbol` |
+| `fase()` | `inicio · historia · jugando · pausa · carta · fin · victoria · arbol · aldea · charla · diario` |
 | `arbol(abrir?)` | Abre/cierra el árbol de habilidades (solo desde inicio, fin o victoria) |
 | `aprender(clave)` | Gasta puntos en una habilidad; devuelve `false` si no se puede |
 | `reiniciarArbol()` | Devuelve todos los puntos gastados |
-| `irAMundo(n, sala)`, `estado()`, `pollo()`, `xp(n)` | **Solo pruebas** |
+| `explorar()` | Entra al pueblo (mundo abierto) |
+| `interactuar()` | Hablar con un vecino o cruzar un portal |
+| `volverAldea()`, `otra()` | Tras perder una expedición: volver al pueblo o reintentar el portal |
+| `salirAldea()` | Del pueblo a la pantalla de inicio |
+| `irAMundo(n, sala)`, `estado()`, `pollo()`, `xp(n)`, `aldea()`, `terminarMundo()` | **Solo pruebas** |
 
 `onEstado` recibe un resumen (`fase, modo, puntos, mundo, sala, heroes[], ayudantes[], runa, jefe, cartas, historia…`)
 como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
@@ -253,6 +259,53 @@ como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
 - **El cartel se esconde con `animationend`**, no con un reloj fijo: con
   WebGL por software la animación CSS arranca tarde y un reloj la cortaba.
 - **Ningún módulo re-exporta** (`export { X } from`): no sobrevive al aplanado.
+
+### Mundo abierto (aldea.js + aldea-escena.js)
+
+Botón **"Explorar Villa Pug"** en el inicio. Un pueblo de 68×68 unidades con
+siete zonas (Plaza, Casa de la Abuelita, El Callejón, Orilla del Bosque,
+Camino de Raíces, Colina de Cristal, Pantano Púrpura), caminos de tierra y
+**cinco portales**: cada uno lleva a uno de los mundos de combate. Al cruzar
+un portal el motor arranca una **expedición** a ese mundo
+(`empezar(modo, dif, mundo)`); al terminar su cierre vuelve al pueblo junto al
+portal y la misión pasa a "reportar". Si pierden, la pantalla de fin ofrece
+"Volver al pueblo" o "Reintentar el portal".
+
+- **Regla de combate igual:** quieto, Matías lanza huesos solo; Gio lo sigue
+  y lanza ovillos (en modo 2 lo maneja la segunda persona). Gatos hechizados
+  rondan cada zona según el avance y persiguen a Matías si lo ven. Si Matías
+  se desmaya, despierta en casa de la Abuelita. La vida se recupera lejos del
+  peligro.
+- **Experiencia:** gatos liberados (10-14) y misiones suman al mismo árbol de
+  habilidades; los bonos del árbol (vida, daño, velocidad, cadencia, crítico)
+  se aplican también en el pueblo.
+- **Guía:** marcador "!" (misión nueva) o "?" (reportar) sobre los vecinos,
+  aro dorado en el piso, flecha en el borde con la distancia y minimapa.
+- **Diálogos:** usan el mismo panel del cuento (`fase 'charla'`).
+- **Guardado:** `villapug.aldea.v1` = `{ mision, paso, cuenta, recogidos, x, z, fin }`.
+
+| # | Misión | Quién | Objetivo | XP |
+|---|---|---|---|---|
+| 1 | Bienvenido a Villa Pug | Abuelita | Hablar | 30 |
+| 2 | Hilos sueltos | Abuelita | Recoger 6 ovillos | 90 |
+| 3 | Ojos brillantes | Pelusa | Liberar 5 gatos en el Callejón | 120 |
+| 4 | Huellas púrpura | (sola) | Seguir 4 huellas hasta el portal | 80 |
+| 5 | La Plaza hechizada | (sola) | Expedición al mundo 1 | 200 |
+| 6 | El Bosque Peligroso | Abuelita | Expedición al mundo 2 (rescata a Mona) | 250 |
+| 7 | Luz del bosque | Mona | Recoger 5 hongos luminosos | 150 |
+| 8 | La Cabaña de Raíces | (sola) | Expedición al mundo 3 | 280 |
+| 9 | El Cristal y el Portal | (sola) | Expedición al mundo 4 (rescata a Maya) | 320 |
+| 10 | Bosque libre | Maya | Liberar 8 gatos en el bosque | 200 |
+| 11 | La Guarida de la Bruja | (sola) | Expedición al mundo 5 → final | 500 |
+
+Mona y Maya aparecen en el pueblo al ser rescatadas. Los portales ya abiertos
+se pueden repetir para ganar experiencia.
+
+**No romper:** el pueblo y el combate comparten el `WebGLRenderer`
+(`escena.render`); cada uno tiene su `Scene`, su cámara y su capa 2D, y al
+cambiar de modo la otra capa se limpia (`escena.limpiarCapa`,
+`vistaAldea.mostrar`). La decoración se genera con semilla fija y deja libres
+vecinos, portales y objetos de misión (lo comprueba la simulación de prueba).
 
 ---
 
@@ -383,6 +436,7 @@ archivo se revisó antes de copiarlo.
 
 ### Más adelante
 - Más ramas del árbol (una para Maya) y habilidades activas con botón.
+- Mundo abierto: misiones secundarias, tiendita de la Abuelita, día y noche.
 - Tabla de récords compartida.
 - Voz narrada del cuento en los paneles de historia.
 

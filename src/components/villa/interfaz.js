@@ -293,8 +293,39 @@ const CSS = /* css */ `
 .vp-nivel-hud .vp-tubo{width:46px;height:6px}
 @media (max-width:360px){.vp-circulo{width:42px;height:42px}.vp-circulo svg{width:24px;height:24px}}
 @media (min-width:700px){.vp-hud{padding:14px 16px}.vp-chip{font-size:14px}}
+/* ── Mundo abierto ── */
+.vp-btn.verde{background:linear-gradient(180deg,#8ee07a,#4caf6a);color:#fff;box-shadow:0 4px 0 #2f8a4a,0 8px 16px rgba(47,138,74,.3)}
+.vp-btn.verde:active{box-shadow:0 1px 0 #2f8a4a}
+.vp-btn .vp-nuevo{position:absolute;top:6px;right:10px;font-size:10px;font-weight:700;letter-spacing:.08em;background:#fff;color:#2f8a4a;border-radius:999px;padding:1px 7px}
+.vp-hud-aldea .vp-mundo small{font-size:11px;opacity:.8;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vp-mision{pointer-events:auto;cursor:pointer;align-self:flex-start;max-width:min(58%,300px);text-align:left;background:rgba(32,18,40,.78);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1.5px solid rgba(255,246,230,.16);border-left:4px solid var(--oro);
+  border-radius:14px;padding:7px 12px 8px;box-shadow:0 4px 14px rgba(0,0,0,.25);color:var(--crema);margin-inline:max(0px,calc((100% - 620px)/2)) 0}
+.vp-mision small{display:block;font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--oro);opacity:.9}
+.vp-mision b{display:block;font-size:14px;line-height:1.2}
+.vp-mision span{display:block;font-size:12px;opacity:.85;line-height:1.3;margin-top:2px}
+.vp-mision em{display:inline-block;margin-top:5px;font-style:normal;font-weight:700;font-size:12px;background:var(--oro);color:var(--tinta);border-radius:999px;padding:1px 9px}
+.vp-mision.nueva{animation:vp-pop .5s cubic-bezier(.2,1.6,.4,1)}
+.vp-accion{pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:54px;padding:10px 22px;border-radius:999px;font-weight:700;font-size:17px;
+  background:linear-gradient(180deg,#ffd76a,#ffb43a);color:var(--tinta);box-shadow:0 4px 0 #c98a1a,0 10px 24px rgba(0,0,0,.35);
+  margin-bottom:max(6px,env(safe-area-inset-bottom));animation:vp-latido 1.4s ease-in-out infinite}
+.vp-accion svg{width:22px;height:22px}
+.vp-accion.cerrado{background:linear-gradient(180deg,#cdbfdc,#a594bc);box-shadow:0 4px 0 #7a6a92,0 10px 24px rgba(0,0,0,.35);animation:none}
+.vp-accion:active{transform:translateY(3px);box-shadow:0 1px 0 #c98a1a}
+@keyframes vp-latido{50%{transform:scale(1.05)}}
+.vp-diario{list-style:none;margin:10px 0 4px;padding:0;display:grid;gap:6px;text-align:left;max-height:46vh;overflow-y:auto}
+.vp-diario li{display:flex;gap:10px;align-items:flex-start;background:#fffaf0;border:1.5px solid #ecd9b8;border-radius:12px;padding:8px 10px}
+.vp-diario li i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:#efe0c8;color:#9a7a5a}
+.vp-diario li b{display:block;font-size:14px;color:var(--tinta)}
+.vp-diario li span{display:block;font-size:12px;color:#6a5262;line-height:1.3}
+.vp-diario li.hecha{opacity:.7}.vp-diario li.hecha i{background:#6ee07a;color:#fff}
+.vp-diario li.activa,.vp-diario li.nueva{border-color:var(--oro);box-shadow:0 0 0 3px rgba(255,201,77,.3)}
+.vp-diario li.activa i,.vp-diario li.nueva i{background:var(--oro);color:var(--tinta)}
+.vp-diario li.bloqueada b{color:#a89484}.vp-diario li.bloqueada span{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.vp-accion{animation:none}}
 /* En pantallas anchas las filas del HUD se quedan del ancho de un teléfono, centradas sobre la arena. */
 .vp-barra,.vp-fila-hud{width:100%;max-width:620px;margin-inline:auto}
+.vp-hud-aldea .vp-fila-hud{padding-right:0}
 /* Tablet, laptop y PC: el juego ocupa toda la pantalla, así que los paneles y el HUD crecen con ella. */
 @media (min-width:700px) and (min-height:700px){.vp-hud>*{zoom:1.15}}
 @media (min-width:700px) and (min-height:940px){.vp-panel{zoom:1.15}.vp-hud>*{zoom:1.25}}
@@ -339,6 +370,10 @@ const CARAS = {
     <ellipse cx="23" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="37" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="23" cy="38" rx="1.3" ry="4" fill="#120c10"/><ellipse cx="37" cy="38" rx="1.3" ry="4" fill="#120c10"/>
     <path d="M18 31 l8 3 M42 31 l-8 3" stroke="#24102c" stroke-width="2.4" stroke-linecap="round"/><path d="M25 48 q5 3 10 0" stroke="#24102c" stroke-width="2" fill="none" stroke-linecap="round"/>
     <circle cx="50" cy="50" r="7" fill="#c05cff"/><path d="M44 48 q6 -4 12 2 M45 53 q6 -3 11 1" stroke="#f3d6ff" stroke-width="1.4" fill="none"/></svg>`,
+  pelusa: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#e4ecf7"/><path d="M10 26 L14 6 L26 18 Z" fill="#d8dce6"/><path d="M50 26 L46 6 L34 18 Z" fill="#d8dce6"/>
+    <ellipse cx="30" cy="36" rx="21" ry="18" fill="#d8dce6"/><path d="M30 18 v8 M23 19 l2 6 M37 19 l-2 6" stroke="#9aa4b8" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="30" cy="44" rx="9" ry="6" fill="#fff"/><ellipse cx="22" cy="34" rx="4.6" ry="5.2" fill="#7fc8ff"/><ellipse cx="38" cy="34" rx="4.6" ry="5.2" fill="#7fc8ff"/>
+    <ellipse cx="22" cy="34" rx="1.4" ry="4" fill="#120c10"/><ellipse cx="38" cy="34" rx="1.4" ry="4" fill="#120c10"/><path d="M28 41 h4 l-2 2 z" fill="#ff9db4"/></svg>`,
   narra: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#f4e4ff"/><path d="M8 18 Q19 13 30 19 L30 48 Q19 42 8 47 Z" fill="#fff" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="M52 18 Q41 13 30 19 L30 48 Q41 42 52 47 Z" fill="#fffaf0" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="M13 24 h11 M13 29 h11 M13 34 h8 M36 24 h11 M36 29 h11 M36 34 h8" stroke="#c9a4ff" stroke-width="2" stroke-linecap="round"/>
@@ -388,6 +423,10 @@ const SVG_PATA = (c = '#4a2a10') => `<svg viewBox="0 0 24 24" fill="${c}"><ellip
 const SVG_DOS_PATAS = `<svg viewBox="0 0 32 24" fill="#fff"><g transform="translate(0 4) scale(.7)"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g><g transform="translate(14 0) scale(.7)" opacity=".85"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g></svg>`;
 const SVG_HUESO = '<svg viewBox="0 0 24 24"><g fill="#fff3dc" stroke="#8a5a20" stroke-width="1.6"><rect x="6" y="10.2" width="12" height="3.6" rx="1.6"/><circle cx="6" cy="9.6" r="2.6"/><circle cx="6" cy="14.4" r="2.6"/><circle cx="18" cy="9.6" r="2.6"/><circle cx="18" cy="14.4" r="2.6"/></g></svg>';
 const SVG_ARBOL = '<svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="6"/><circle cx="7" cy="11" r="4"/><circle cx="17" cy="11" r="4"/><rect x="10.6" y="12" width="2.8" height="9" rx="1.2"/></svg>';
+const SVG_LIBRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="currentColor" fill-opacity=".25"/><path d="M12 6v13.5"/></svg>';
+const SVG_MAPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#fff" fill-opacity=".25"/><path d="M9 4v14M15 6v14"/><circle cx="17.5" cy="9" r="1.6" fill="#fff"/></svg>';
+const SVG_HABLAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" opacity=".9"/><circle cx="8" cy="11" r="1.4" fill="#ffd76a"/><circle cx="12" cy="11" r="1.4" fill="#ffd76a"/><circle cx="16" cy="11" r="1.4" fill="#ffd76a"/></svg>';
+const SVG_PORTAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="12" cy="12" rx="7" ry="9"/><path d="M12 7c2.5 1 3 4 1 6s-4 1-3-1" stroke-linecap="round"/></svg>';
 const SVG_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
 const SVG_SONIDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
 const SVG_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m17 9 5 6M22 9l-5 6"/></svg>';
@@ -430,6 +469,19 @@ export function montarVillaPug(contenedor) {
       <div class="vp-chip vp-jefe" data-jefe hidden><b data-jefe-nombre></b><div class="vp-tubo"><s data-jefe-rastro></s><i data-jefe-vida></i></div></div>
       <div class="vp-abajo"><div class="vp-chip vp-runa" data-runa>${SVG_RUNA}<div><span data-runa-texto>Runa de las Patas</span><div class="vp-tubo"><i data-runa-vida></i></div></div></div></div>
     </div>
+    <div class="vp-hud vp-hud-aldea" data-hud-aldea hidden>
+      <div class="vp-barra">
+        <div class="vp-chip vp-mundo"><b data-al-zona>Villa Pug</b><small data-al-sub></small></div>
+        <button class="vp-chip vp-boton-hud" data-diario aria-label="Diario de misiones">${SVG_LIBRO}</button>
+        <button class="vp-chip vp-boton-hud" data-mudo aria-label="Sonido"></button>
+      </div>
+      <div class="vp-fila-hud"><div class="vp-heroes">
+        <div class="vp-chip vp-heroe" data-al-heroe><div class="vp-cara">${CARAS.matias}</div>
+          <div class="vp-vida"><span>Matías<em data-al-vida></em></span><div class="vp-tubo"><s data-al-rastro></s><i data-al-barra></i></div></div></div></div>
+        <div class="vp-chip vp-nivel-hud" title="Nivel"><div class="vp-insignia" data-niv-n>1</div><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
+      <button class="vp-mision" data-al-mision data-diario><small data-al-num>MISIÓN</small><b data-al-titulo></b><span data-al-texto></span><em data-al-progreso hidden></em></button>
+      <div class="vp-abajo"><button class="vp-accion" data-interactuar hidden><span data-al-icono></span><span data-al-accion></span></button></div>
+    </div>
     <div class="vp-aviso" data-aviso></div>
     <div class="vp-banner" data-banner hidden><div class="vp-rayos"></div><div class="vp-cinta"><b data-banner-titulo></b><small data-banner-sub></small></div></div>
     <div class="vp-confeti" data-confeti></div>
@@ -444,6 +496,7 @@ export function montarVillaPug(contenedor) {
         <div class="vp-dif" role="radiogroup" aria-label="Dificultad">${CLAVES_DIFICULTAD.map((k) => `<button role="radio" data-dif="${k}">${DIFICULTADES[k].nombre}</button>`).join('')}</div>
         <p class="vp-dif-texto" data-dif-texto></p>
         <div class="vp-acciones" style="margin-top:8px">
+          <button class="vp-btn verde" data-explorar>${SVG_MAPA}<span class="vp-col">Explorar Villa Pug<small>Mundo abierto · misiones · portales</small></span><span class="vp-nuevo">NUEVO</span></button>
           <button class="vp-btn" data-jugar="1">${SVG_PATA()}<span class="vp-col">1 jugador<small>Tú eres Matías · Gio te acompaña</small></span></button>
           <button class="vp-btn lila" data-jugar="2">${SVG_DOS_PATAS}<span class="vp-col">2 jugadores en este teléfono<small>Izquierda: Matías · Derecha: Gio</small></span></button>
         </div>
@@ -494,6 +547,16 @@ export function montarVillaPug(contenedor) {
         <div class="vp-pausa-stats"><div><b data-pa-gatos>0</b><span>gatos libres</span></div><div><b data-pa-puntos>0</b><span>puntos</span></div><div><b data-pa-dif></b><span>dificultad</span></div></div>
         <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
     </div>
+    <div class="vp-pantalla" data-p="diario" hidden>
+      <div class="vp-panel">
+        <h2>Diario del detective</h2>
+        <p class="vp-sub" data-di-progreso></p>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
+          <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
+        <ol class="vp-diario" data-diario-lista></ol>
+        <div class="vp-acciones"><button class="vp-btn" data-cerrar-diario>Seguir explorando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir-aldea>Volver al inicio</button></div>
+      </div>
+    </div>
     <div class="vp-pantalla" data-p="fin" hidden>
       <div class="vp-panel">
         <div class="vp-retrato vp-triste"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
@@ -502,7 +565,7 @@ export function montarVillaPug(contenedor) {
         <p class="vp-sub" data-xp-ganada></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
-        <div class="vp-acciones"><button class="vp-btn" data-otra>Intentar otra vez</button><button class="vp-btn suave" data-salir>Volver al inicio</button></div>
+        <div class="vp-acciones"><button class="vp-btn verde" data-volver-aldea hidden>Volver al pueblo</button><button class="vp-btn" data-otra data-otra-texto>Intentar otra vez</button><button class="vp-btn suave" data-salir>Volver al inicio</button></div>
       </div>
     </div>
     <div class="vp-pantalla" data-p="victoria" hidden>
@@ -537,9 +600,11 @@ export function montarVillaPug(contenedor) {
 
   const fijar = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; };
 
+  let enPueblo = false;
   function mostrar(cual) {
     for (const [n, el] of Object.entries(pantallas)) el.hidden = n !== cual;
-    $('[data-hud]').hidden = !['jugando', 'carta', 'pausa'].includes(cual) && cual !== null;
+    $('[data-hud]').hidden = enPueblo || (!['jugando', 'carta', 'pausa'].includes(cual) && cual !== null);
+    $('[data-hud-aldea]').hidden = !enPueblo || cual !== null;
   }
 
   function aviso(texto) {
@@ -589,9 +654,11 @@ export function montarVillaPug(contenedor) {
     $('[data-pasos]').innerHTML = lineas.map((_, k) => `<i class="${k < i ? 'ya' : k === i ? 'ahora' : ''}"></i>`).join('');
     const ultima = i === lineas.length - 1;
     $('[data-saltar]').hidden = ultima;
-    const h = ultimo?.historia;
+    const h = histActual;
+    const vuelta = ultimo?.expedicion !== null && ultimo?.expedicion !== undefined;
     $('[data-continuar]').textContent = !ultima ? 'Siguiente ▸'
-      : h?.tipo === 'intro' ? '¡Vamos!' : (h?.mundo === MUNDOS.length - 1 ? 'Ver el final' : 'Seguir la aventura');
+      : h?.tipo === 'charla' ? 'Entendido'
+      : h?.tipo === 'intro' ? '¡Vamos!' : vuelta ? 'Volver al pueblo' : (h?.mundo === MUNDOS.length - 1 ? 'Ver el final' : 'Seguir la aventura');
     const fin = ultima && h?.tipo === 'cierre';
     $('[data-ver-video]').hidden = !fin || !$('[data-h-video]').hidden;
     $('[data-h-enlace]').hidden = !fin;
@@ -604,11 +671,13 @@ export function montarVillaPug(contenedor) {
     return true;
   }
 
+  let histActual = null;
   function pintarHistoria(h) {
     const firma = `${h.tipo}-${h.mundo}`;
     if (firma === firmaHistoria) return;
     firmaHistoria = firma;
-    $('[data-h-titulo]').textContent = h.tipo === 'intro' ? h.titulo : '¡Mundo superado!';
+    histActual = h;
+    $('[data-h-titulo]').textContent = h.tipo === 'intro' || h.tipo === 'charla' ? h.titulo : '¡Mundo superado!';
     lineas = h.dialogo?.length ? h.dialogo : h.parrafos.map((p) => ['narra', p]);
     const premio = $('[data-h-premio]');
     premio.hidden = !h.stats;
@@ -634,6 +703,8 @@ export function montarVillaPug(contenedor) {
   function banner(b) {
     if (!b || b.id === firmaBanner) return;
     firmaBanner = b.id;
+    // Cambiar de zona en el pueblo: solo un aviso discreto.
+    if (b.tipo === 'zona') { aviso(b.titulo); return; }
     const el = $('[data-banner]');
     el.className = `vp-banner ${b.tipo === 'jefe' ? 'jefe' : ''}`;
     $('[data-banner-titulo]').textContent = b.titulo;
@@ -785,7 +856,13 @@ export function montarVillaPug(contenedor) {
     fijar($('[data-record]'), e.record ? `Récord: ${e.record} puntos` : '');
 
     pintarNivel(e.arbol);
-    if (e.fase === 'inicio') mostrar('inicio');
+    enPueblo = !!e.aldea;
+    if (e.fase === 'aldea') { pintarAldea(e.aldea); mostrar(null); banner(e.aldea.banner); }
+    else if (e.fase === 'charla' && e.charla) {
+      pintarHistoria({ tipo: 'charla', mundo: e.charla.id, titulo: e.charla.zona, dialogo: e.charla.lineas, parrafos: [], video: [0, 0], stats: null });
+      mostrar('historia');
+    } else if (e.fase === 'diario') { pintarDiario(e.aldea); mostrar('diario'); }
+    else if (e.fase === 'inicio') mostrar('inicio');
     else if (e.fase === 'arbol') { pintarArbol(e.arbol); mostrar('arbol'); }
     else if (e.fase === 'historia') { pintarHistoria(e.historia); mostrar('historia'); }
     else if (e.fase === 'carta') { pintarCartas(e); mostrar('carta'); }
@@ -798,6 +875,9 @@ export function montarVillaPug(contenedor) {
     }
     else if (e.fase === 'fin') {
       fijar($('[data-fin-texto]'), `Liberaron ${e.liberados} gatos y llegaron al mundo ${e.mundo + 1}. Puntos: ${e.puntos}${e.puntos >= e.record && e.puntos ? ' · ¡nuevo récord!' : ''}`);
+      const deExpedicion = e.expedicion !== null && e.expedicion !== undefined;
+      $('[data-volver-aldea]').hidden = !deExpedicion;
+      fijar($('[data-otra-texto]'), deExpedicion ? 'Reintentar el portal' : 'Intentar otra vez');
       $$('[data-xp-ganada]').forEach((el) => fijar(el, e.xpPartida ? `+${e.xpPartida} de experiencia` : ''));
       mostrar('fin');
     } else if (e.fase === 'victoria') {
@@ -808,7 +888,7 @@ export function montarVillaPug(contenedor) {
     } else mostrar(null);
 
     if (e.fase !== 'carta') firmaCartas = '';
-    if (e.fase !== 'historia') firmaHistoria = '';
+    if (e.fase !== 'historia' && e.fase !== 'charla') firmaHistoria = '';
     if (e.fase === 'jugando' || e.fase === 'carta' || e.fase === 'pausa') pintarHud(e);
     if (e.fase === 'jugando') banner(e.banner);
     if (e.fase === 'inicio') pintarDificultad(e.dificultad);
@@ -821,6 +901,64 @@ export function montarVillaPug(contenedor) {
       else if (!antes.runa.lista && e.runa.lista) aviso('¡Runa lista!');
       else if (antes.ayudantes.length < e.ayudantes.length) aviso(`¡${e.ayudantes.at(-1) === 'mona' ? 'Mona' : 'Maya'} se une!`);
     }
+  }
+
+  // ── Mundo abierto ──
+  let firmaMision = '';
+  let vidaAldea = null;
+  function pintarAldea(a) {
+    fijar($('[data-al-zona]'), a.zona);
+    fijar($('[data-al-sub]'), a.fin ? '¡Capítulo 1 completo!' : `Misión ${Math.min(a.mision?.numero || a.total, a.total)} de ${a.total}`);
+    const m = a.mision;
+    const tarjeta = $('[data-al-mision]');
+    tarjeta.hidden = !m;
+    if (m) {
+      fijar($('[data-al-num]'), m.paso === 'entregar' ? '¡LISTO! REPORTA' : m.paso === 'dar' ? 'NUEVA MISIÓN' : 'MISIÓN');
+      fijar($('[data-al-titulo]'), m.titulo);
+      fijar($('[data-al-texto]'), m.texto);
+      const pr = $('[data-al-progreso]');
+      pr.hidden = !m.progreso;
+      fijar(pr, m.progreso);
+      const firma = `${m.titulo}|${m.paso}`;
+      if (firma !== firmaMision) {
+        firmaMision = firma;
+        tarjeta.classList.remove('nueva'); void tarjeta.offsetWidth; tarjeta.classList.add('nueva');
+      }
+    }
+    const el = $('[data-al-heroe]');
+    const k = a.vida / a.vidaMax;
+    if (vidaAldea !== null && a.vida < vidaAldea) { el.classList.remove('golpe'); void el.offsetWidth; el.classList.add('golpe'); }
+    vidaAldea = a.vida;
+    $('[data-al-barra]').style.width = `${Math.round(k * 100)}%`;
+    $('[data-al-rastro]').style.width = `${Math.round(k * 100)}%`;
+    el.querySelector('.vp-tubo').classList.toggle('bajo', k <= 0.35);
+    el.classList.toggle('peligro', k < 0.25);
+    fijar($('[data-al-vida]'), a.vida);
+    const b = $('[data-interactuar]');
+    b.hidden = !a.accion;
+    if (a.accion) {
+      fijar($('[data-al-accion]'), a.accion.texto);
+      const icono = a.accion.portal ? SVG_PORTAL : SVG_HABLAR;
+      const ic = $('[data-al-icono]');
+      if (ic.dataset.tipo !== String(!!a.accion.portal)) { ic.innerHTML = icono; ic.dataset.tipo = String(!!a.accion.portal); }
+      b.classList.toggle('cerrado', a.accion.portal && !a.accion.abierto);
+    }
+    $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; });
+  }
+
+  function pintarDiario(a) {
+    if (!a) return;
+    const hechas = a.diario.filter((d) => d.estado === 'hecha').length;
+    fijar($('[data-di-progreso]'), a.fin ? '¡Capítulo 1 completo! Puedes seguir explorando.' : `${hechas} de ${a.total} misiones cumplidas`);
+    const lista = $('[data-diario-lista]');
+    const firma = a.diario.map((d) => d.estado).join();
+    if (lista.dataset.firma === firma) return;
+    lista.dataset.firma = firma;
+    lista.innerHTML = a.diario.map((d, i) => `<li class="${d.estado}"><i>${d.estado === 'hecha' ? '✓' : d.estado === 'bloqueada' ? '?' : i + 1}</i>
+      <div><b>${d.estado === 'bloqueada' ? '???' : d.titulo}</b><span>${d.texto}</span></div></li>`).join('');
+    const activa = lista.querySelector('.activa,.nueva');
+    if (activa) activa.scrollIntoView({ block: 'nearest' });
+    textoCalma();
   }
 
   // ── Nivel y árbol de habilidades ──
@@ -879,7 +1017,7 @@ export function montarVillaPug(contenedor) {
 
   const juego = crearJuego(lienzo, { onEstado: alEstado, contenedor: raiz });
   function textoCalma() {
-    $('[data-calma]').textContent = juego.calmado() ? 'Movimiento reducido: sí' : 'Movimiento reducido: no';
+    $$('[data-calma]').forEach((el) => { el.textContent = juego.calmado() ? 'Movimiento reducido: sí' : 'Movimiento reducido: no'; });
   }
   textoCalma();
 
@@ -898,6 +1036,11 @@ export function montarVillaPug(contenedor) {
       return;
     }
     if (b.dataset.jugar) juego.empezar(Number(b.dataset.jugar));
+    else if (b.hasAttribute('data-explorar')) juego.explorar();
+    else if (b.hasAttribute('data-interactuar')) juego.interactuar();
+    else if (b.hasAttribute('data-diario') || b.hasAttribute('data-cerrar-diario')) juego.alternarPausa();
+    else if (b.hasAttribute('data-salir-aldea')) juego.salirAldea();
+    else if (b.hasAttribute('data-volver-aldea')) juego.volverAldea();
     else if (b.hasAttribute('data-abrir-arbol')) { habSel = null; juego.arbol(true); }
     else if (b.hasAttribute('data-cerrar-arbol')) juego.arbol(false);
     else if (b.dataset.hab) { habSel = b.dataset.hab; if (ultimo) pintarArbol(ultimo.arbol); }
@@ -911,20 +1054,21 @@ export function montarVillaPug(contenedor) {
     else if (b.hasAttribute('data-continuar')) seguirCuento();
     else if (b.hasAttribute('data-ver-video')) verVideo();
     else if (b.hasAttribute('data-pausa') || b.hasAttribute('data-seguir')) juego.alternarPausa();
-    else if (b.hasAttribute('data-otra')) juego.empezar(modoActual);
+    else if (b.hasAttribute('data-otra')) juego.otra();
     else if (b.hasAttribute('data-salir')) location.reload();
     else if (b.hasAttribute('data-calma')) { juego.calma(!juego.calmado()); textoCalma(); }
-    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $('[data-mudo]').innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }
+    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }); }
   });
 
   function alTecla(ev) {
     const f = juego.fase();
     const k = ev.key.toLowerCase();
-    if (k === 'p' || k === 'escape') { if (f === 'jugando' || f === 'pausa') { ev.preventDefault(); juego.alternarPausa(); } return; }
+    if (k === 'p' || k === 'escape') { if (['jugando', 'pausa', 'aldea', 'diario'].includes(f)) { ev.preventDefault(); juego.alternarPausa(); } return; }
+    if (f === 'aldea' && (k === 'e' || k === ' ' || k === 'enter')) { ev.preventDefault(); juego.interactuar(); return; }
     if (k === ' ' || k === 'enter') {
       if (f === 'inicio') { ev.preventDefault(); juego.empezar(1); }
-      else if (f === 'historia') { ev.preventDefault(); seguirCuento(); }
-      else if (f === 'fin' || f === 'victoria') { ev.preventDefault(); juego.empezar(modoActual); }
+      else if (f === 'historia' || f === 'charla') { ev.preventDefault(); seguirCuento(); }
+      else if (f === 'fin' || f === 'victoria') { ev.preventDefault(); juego.otra(); }
       return;
     }
     if (f === 'carta' && ['1', '2', '3'].includes(k)) elegir(Number(k) - 1);

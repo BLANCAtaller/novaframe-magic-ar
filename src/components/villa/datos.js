@@ -378,6 +378,7 @@ export const HABLANTES = {
   mona: { nombre: 'Mona', color: '#d06a8c' },
   maya: { nombre: 'Maya', color: '#a07a10' },
   bruja: { nombre: 'La Bruja del Estambre', color: '#7b2cc9' },
+  pelusa: { nombre: 'Pelusa', color: '#6a7d9a' },
 };
 
 // ───────────────────────── Regalos de la Abuelita ───────────────────────────
