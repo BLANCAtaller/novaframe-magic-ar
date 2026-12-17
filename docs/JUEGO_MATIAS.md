@@ -231,6 +231,15 @@ como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
 
 ### Detalles que conviene no romper
 
+- **Pantalla completa en todos los tamaños:** el marco ya no tiene `max-width`
+  (ni en el artifact ni en `VillaPug.jsx`). La cámara (`distanciaCamara`)
+  encuadra la arena por ancho o por fondo, así que en pantallas anchas se ve la
+  aldea a los lados. Los paneles y el HUD crecen con `zoom` según el alto
+  (tablet/laptop/PC); las filas del HUD miden como máximo 620 px y van
+  centradas. En celular acostado (alto ≤ 520 px) los paneles se compactan, se
+  oculta la descripción del inicio y los regalos van en dos columnas.
+  Probado en 1920×1080, 1366×768, 1180×820, 820×1180, 844×390 y 390×844.
+
 - **Sin `setPointerCapture`** en el lienzo: se tragaba el `click` de los botones.
 - **`:where(.vp) button`** en el CSS: con `.vp button` la regla base ganaba en
   especificidad a `.vp-btn` y los botones salían sin color.

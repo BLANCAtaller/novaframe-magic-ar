@@ -8,7 +8,7 @@
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #140c1c; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
-  #juego { position: relative; height: 100svh; width: 100%; max-width: 560px; margin: 0 auto; }
+  #juego { position: relative; height: 100svh; width: 100%; }
   #carga { position: absolute; inset: 0; display: grid; place-items: center; color: #ffc94d; font: 600 18px system-ui, sans-serif; }
 </style>
 </head>
@@ -5052,6 +5052,19 @@ const CSS = /* css */ `
 .vp-nivel-hud .vp-tubo{width:46px;height:6px}
 @media (max-width:360px){.vp-circulo{width:42px;height:42px}.vp-circulo svg{width:24px;height:24px}}
 @media (min-width:700px){.vp-hud{padding:14px 16px}.vp-chip{font-size:14px}}
+/* En pantallas anchas las filas del HUD se quedan del ancho de un teléfono, centradas sobre la arena. */
+.vp-barra,.vp-fila-hud{width:100%;max-width:620px;margin-inline:auto}
+/* Tablet, laptop y PC: el juego ocupa toda la pantalla, así que los paneles y el HUD crecen con ella. */
+@media (min-width:700px) and (min-height:700px){.vp-hud>*{zoom:1.15}}
+@media (min-width:700px) and (min-height:940px){.vp-panel{zoom:1.15}.vp-hud>*{zoom:1.25}}
+@media (min-width:1200px) and (min-height:1040px){.vp-panel{zoom:1.3}.vp-hud>*{zoom:1.35}}
+@media (min-width:1700px) and (min-height:1300px){.vp-panel{zoom:1.45}.vp-hud>*{zoom:1.5}}
+@media (min-width:900px) and (min-height:600px){.vp-panel{width:min(100%,480px)}}
+/* Celular acostado: poca altura, paneles más compactos y regalos en dos columnas. */
+@media (max-height:520px) and (orientation:landscape){
+  .vp-pantalla{padding:10px}.vp-panel{zoom:.82;width:min(100%,640px)}.vp-hud>*{zoom:.85}
+  .vp-cartas{grid-template-columns:1fr 1fr}.vp-desc{display:none}
+}
 @media (prefers-reduced-motion:reduce){.vp-rayos,.vp-carta::after,.vp-btn::after,.vp-pantalla,.vp-logo span,.vp-panel::after{animation:none!important}.vp-confeti{display:none}}
 `;
 
@@ -5184,7 +5197,7 @@ function montarVillaPug(contenedor) {
         <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
         <h1 class="vp-logo"><span class="vp-villa">Villa</span><span class="vp-pug"><span>P</span><span>u</span><span>g</span></span></h1>
         <span class="vp-cinta-sub">Capítulo 1 · El Hechizo del Estambre Púrpura</span>
-        <p>La bruja embrujó a los gatos del barrio con su estambre. El detective <b>Matías</b> y la valiente <b>Gio</b> los van a liberar y a rescatar a las nietas de la Abuelita.</p>
+        <p class="vp-desc">La bruja embrujó a los gatos del barrio con su estambre. El detective <b>Matías</b> y la valiente <b>Gio</b> los van a liberar y a rescatar a las nietas de la Abuelita.</p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         <div class="vp-dif" role="radiogroup" aria-label="Dificultad">${CLAVES_DIFICULTAD.map((k) => `<button role="radio" data-dif="${k}">${DIFICULTADES[k].nombre}</button>`).join('')}</div>

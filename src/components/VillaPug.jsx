@@ -26,7 +26,7 @@ export default function VillaPug() {
     <div className="flex w-full justify-center bg-[#140c1c]" style={{ minHeight: 'calc(100svh - 5rem)' }}>
       <div
         ref={marco}
-        className="relative w-full max-w-[560px] select-none overflow-hidden"
+        className="relative w-full select-none overflow-hidden"
         style={{ height: 'calc(100svh - 5rem)', touchAction: 'none', overscrollBehavior: 'none' }}
       />
     </div>

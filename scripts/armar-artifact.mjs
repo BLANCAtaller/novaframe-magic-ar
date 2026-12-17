@@ -46,7 +46,7 @@ const salida = `<!doctype html>
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #140c1c; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
-  #juego { position: relative; height: 100svh; width: 100%; max-width: 560px; margin: 0 auto; }
+  #juego { position: relative; height: 100svh; width: 100%; }
   #carga { position: absolute; inset: 0; display: grid; place-items: center; color: #ffc94d; font: 600 18px system-ui, sans-serif; }
 </style>
 </head>
