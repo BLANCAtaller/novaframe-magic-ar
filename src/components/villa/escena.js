@@ -9,6 +9,7 @@
  * gatos, joysticks, etiquetas P1/P2 y el aro para levantar al compañero.
  */
 
+import { crearPosproceso } from './posproceso.js';
 import * as THREE from 'three';
 import { ARENA, PUERTA, MUNDOS, TIPOS, AYUDANTES, REVIVIR, RUNA_DISTANCIA, clamp, semilla, TAU } from './datos.js';
 import {
@@ -350,6 +351,7 @@ export function posar(m, a) {
 
 export function crearEscena(lienzo, caja) {
   const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
+  const post = crearPosproceso(render);
   render.outputColorSpace = THREE.SRGBColorSpace;
   render.toneMapping = THREE.ACESFilmicToneMapping;
   render.toneMappingExposure = 0.98;
@@ -1112,7 +1114,7 @@ export function crearEscena(lienzo, caja) {
     sol.position.set(-7, 16, cz + 8);
     sol.target.position.set(0, 0, cz);
 
-    render.render(escena, camara);
+    post.dibujar(escena, camara);
     pintarCapa(E, ui, t);
   }
 
@@ -1735,6 +1737,7 @@ export function crearEscena(lienzo, caja) {
   }
 
   function destruir() {
+    post.destruir();
     limpiarGrupo(mundo);
     limpiarGrupo(actores);
     render.dispose();
@@ -1744,6 +1747,7 @@ export function crearEscena(lienzo, caja) {
   medir();
   function fijarCalma(s) {
     calma = !!s;
+    post.suavizar(calma);
     try { localStorage.setItem('villapug.calma.v1', calma ? '1' : '0'); } catch { /* sin almacenamiento */ }
   }
 
@@ -1753,5 +1757,5 @@ export function crearEscena(lienzo, caja) {
     c2.clearRect(0, 0, capa.width, capa.height);
   }
 
-  return { medir, montarSala, pintar, destruir, limpiarCapa, render, calma: fijarCalma, calmado: () => calma };
+  return { medir, montarSala, pintar, destruir, limpiarCapa, render, post, calma: fijarCalma, calmado: () => calma };
 }

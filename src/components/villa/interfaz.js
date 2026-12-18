@@ -82,7 +82,16 @@ const CSS = /* css */ `
 .vp-retrato{display:flex;justify-content:center;gap:10px;margin:4px 0 10px}
 .vp-retrato .vp-cara{width:58px;height:58px;box-shadow:0 0 0 3px #fff,0 0 0 5px #e9cf9f}
 .vp-video{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin:6px 0 4px}
-.vp-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vp-video iframe,.vp-video video{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain;background:#000}
+.vp-video{box-shadow:0 0 0 3px #ffc94d,0 10px 28px rgba(0,0,0,.45);animation:vp-cine-entra .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes vp-cine-entra{from{transform:scale(.86);opacity:0}to{transform:none;opacity:1}}
+.vp-cine{position:relative;width:100%;aspect-ratio:21/9;border-radius:14px;overflow:hidden;margin:2px 0 8px;background:#120a1c;box-shadow:inset 0 0 0 2px rgba(255,201,77,.55)}
+.vp-cine video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.15)}
+.vp-cine::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,10,28,.45),transparent 30%,transparent 70%,rgba(18,10,28,.6));pointer-events:none}
+.vp-cine span{position:absolute;left:10px;bottom:7px;z-index:1;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#ffd98a;text-shadow:0 1px 3px #000}
+.vp-fondo-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s;pointer-events:none}
+.vp-fondo-video.lista{opacity:.55}
+.vp-pantalla[data-p="inicio"] > .vp-panel{position:relative;z-index:1}
 .vp-enlace{font-size:13px;color:#7a3fb8;font-weight:600;text-decoration:underline}
 .vp-cartas{display:grid;gap:10px;margin-top:10px}
 .vp-carta{display:flex;align-items:center;gap:12px;text-align:left;border-radius:16px;padding:12px;background:#fffaf2;
@@ -462,6 +471,10 @@ const SVG_SONIDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const SVG_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m17 9 5 6M22 9l-5 6"/></svg>';
 const SVG_RUNA = '<svg viewBox="0 0 24 24" fill="#ffc94d"><ellipse cx="12" cy="15" rx="5" ry="4.5"/><circle cx="6" cy="9" r="2"/><circle cx="10" cy="5.5" r="2"/><circle cx="14" cy="5.5" r="2"/><circle cx="18" cy="9" r="2"/></svg>';
 
+/** Clips del cuento (del video del autor). En Next viven en /villa/clips; en el artifact, junto a la página. */
+const CLIPS = globalThis.VILLA_CLIPS ?? '/villa/clips/';
+const clip = (nombre) => `${CLIPS}${nombre}.mp4`;
+
 const urlVideo = (inicio) => `https://www.youtube.com/watch?v=${VIDEO_ID}&t=${inicio}s`;
 
 /**
@@ -516,6 +529,7 @@ export function montarVillaPug(contenedor) {
     <div class="vp-banner" data-banner hidden><div class="vp-rayos"></div><div class="vp-cinta"><b data-banner-titulo></b><small data-banner-sub></small></div></div>
     <div class="vp-confeti" data-confeti></div>
     <div class="vp-pantalla" data-p="inicio">
+      <video class="vp-fondo-video" data-fondo-video muted loop playsinline preload="none" aria-hidden="true"></video>
       <div class="vp-panel">
         <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
         <h1 class="vp-logo"><span class="vp-villa">Villa</span><span class="vp-pug"><span>P</span><span>u</span><span>g</span></span></h1>
@@ -544,11 +558,12 @@ export function montarVillaPug(contenedor) {
           <p class="vp-linea" data-linea></p>
           <div class="vp-pasos" data-pasos></div>
         </div>
+        <div class="vp-cine" data-h-cine hidden><video muted loop playsinline preload="none" aria-hidden="true"></video><span>Del cuento</span></div>
         <div data-h-video hidden></div>
         <div class="vp-acciones">
           <button class="vp-btn" data-continuar>Continuar</button>
           <button class="vp-btn suave" data-ver-video>▶ Ver esta parte del cuento</button>
-          <a class="vp-enlace" data-h-enlace target="_blank" rel="noopener">Abrir el cuento en YouTube</a>
+          <a class="vp-enlace" data-h-enlace target="_blank" rel="noopener">Verlo también en YouTube</a>
         </div>
       </div>
     </div>
@@ -604,11 +619,13 @@ export function montarVillaPug(contenedor) {
         <h1>¡De vuelta en Villa Pug!</h1>
         <p>Tejieron el camino a casa entre todos y la plaza estalló en una fiesta. Pero la Abuelita Mona sospecha: Matías, Chopper y Topper están demasiado callados…</p>
         <p data-vic-texto></p>
+        <div data-vic-video hidden></div>
+        <button class="vp-btn lila" data-ver-epilogo>▶ Ver el epílogo del cuento</button>
         <p class="vp-sub" data-xp-ganada></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         <div class="vp-acciones"><button class="vp-btn" data-otra>Jugar de nuevo</button>
-          <a class="vp-btn lila" href="${urlVideo(0)}" target="_blank" rel="noopener">Ver el cuento completo</a></div>
+          <a class="vp-btn suave" href="${urlVideo(0)}" target="_blank" rel="noopener">Cuento completo en YouTube</a></div>
         <div class="vp-avance" role="img" aria-label="Avance del Capítulo 2: un cañón minero al atardecer"><div><small>Próximamente · Capítulo 2</small><b>La Fuga y la Promesa</b><span>Los verdaderos Matías, Chopper y Topper escaparon bajo la luna llena. Villa Pug está lejos… y unos impostores viven sus vidas.</span></div></div>
         <p class="vp-nota">Fin del Capítulo 1</p>
       </div>
@@ -633,8 +650,27 @@ export function montarVillaPug(contenedor) {
   const fijar = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; };
 
   let enPueblo = false;
+  /** Reproduce un video mudo de ambiente solo si se ve y no se pidió movimiento reducido. */
+  function ambiente(video, src, activo) {
+    if (!video) return;
+    if (!activo || ultimoCalma()) { video.pause(); return; }
+    if (!video.src.endsWith(src)) {
+      video.classList.remove('lista');
+      video.src = src;
+      video.addEventListener('playing', () => video.classList.add('lista'), { once: true });
+    }
+    video.play().catch(() => {});
+  }
+  function pararVideos(caja) {
+    caja.querySelectorAll('video').forEach((v) => v.pause());
+    caja.innerHTML = '';
+    caja.hidden = true;
+  }
   function mostrar(cual) {
     for (const [n, el] of Object.entries(pantallas)) el.hidden = n !== cual;
+    ambiente($('[data-fondo-video]'), clip('fondo'), cual === 'inicio');
+    if (cual !== 'victoria') { pararVideos($('[data-vic-video]')); $('[data-ver-epilogo]').hidden = false; }
+    if (cual !== 'victoria' && cual !== 'historia' && mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; }
     $('[data-hud]').hidden = enPueblo || (!['jugando', 'carta', 'pausa'].includes(cual) && cual !== null);
     $('[data-hud-aldea]').hidden = !enPueblo || cual !== null;
   }
@@ -721,9 +757,12 @@ export function montarVillaPug(contenedor) {
         <div><b>${st.pollos}</b><span>pollitos</span></div><div><b>${min}:${seg}</b><span>tiempo</span></div></div>`;
       if (st.estrellas === 3) confeti(40);
     }
-    const vid = $('[data-h-video]');
-    vid.hidden = true;
-    vid.innerHTML = '';
+    pararVideos($('[data-h-video]'));
+    // Al empezar un mundo, un avance mudo del cuento acompaña la charla.
+    const cine = $('[data-h-cine]');
+    const conCine = h.tipo === 'intro' && h.mundo >= 0 && !ultimoCalma();
+    cine.hidden = !conCine;
+    ambiente(cine.querySelector('video'), clip(`mundo${h.mundo + 1}`), conCine);
     // El video de cada mundo se ofrece al terminarlo, como premio.
     $('[data-h-enlace]').href = urlVideo(h.video[0]);
     mostrarLinea(0);
@@ -769,13 +808,20 @@ export function montarVillaPug(contenedor) {
     if (!h) return;
     const vid = $('[data-h-video]');
     if (!vid.hidden) return;
-    const [a, b] = h.video;
-    vid.innerHTML = `<div class="vp-video"><iframe src="https://www.youtube-nocookie.com/embed/${VIDEO_ID}?start=${a}&end=${b}&rel=0&playsinline=1&autoplay=1"
-      title="Villa Pug: Un Cuento Mágico" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+    vid.innerHTML = `<div class="vp-video"><video src="${clip(`mundo${h.mundo + 1}`)}" controls autoplay playsinline preload="auto" title="Villa Pug: Un Cuento Mágico"></video></div>`;
     vid.hidden = false;
     if (mudoAntesVideo === null) mudoAntesVideo = juego.silenciado();
     juego.silenciar(true);
     $('[data-ver-video]').hidden = true;
+  }
+
+  function verEpilogo() {
+    const caja = $('[data-vic-video]');
+    caja.innerHTML = `<div class="vp-video"><video src="${clip('epilogo')}" controls autoplay playsinline preload="auto" title="Villa Pug: epílogo"></video></div>`;
+    caja.hidden = false;
+    if (mudoAntesVideo === null) mudoAntesVideo = juego.silenciado();
+    juego.silenciar(true);
+    $('[data-ver-epilogo]').hidden = true;
   }
 
   function pintarCartas(e) {
@@ -1085,6 +1131,7 @@ export function montarVillaPug(contenedor) {
     else if (b.hasAttribute('data-saltar')) { clearInterval(escribiendo); escribiendo = 0; mostrarLinea(lineas.length - 1); }
     else if (b.hasAttribute('data-continuar')) seguirCuento();
     else if (b.hasAttribute('data-ver-video')) verVideo();
+    else if (b.hasAttribute('data-ver-epilogo')) verEpilogo();
     else if (b.hasAttribute('data-pausa') || b.hasAttribute('data-seguir')) juego.alternarPausa();
     else if (b.hasAttribute('data-otra')) juego.otra();
     else if (b.hasAttribute('data-salir')) location.reload();

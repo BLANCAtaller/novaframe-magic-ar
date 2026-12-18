@@ -113,7 +113,7 @@ function texturaHuella() {
 }
 
 /** Lo que se ve del pueblo. */
-export function crearVistaAldea({ render, lienzo, caja, aldea }) {
+export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   const escena = new THREE.Scene();
   escena.background = new THREE.Color('#bfe3a5');
   escena.fog = new THREE.Fog('#bfe3a5', 30, 70);
@@ -724,7 +724,7 @@ export function crearVistaAldea({ render, lienzo, caja, aldea }) {
     escena.fog.near = d + 6;
     escena.fog.far = d + 40;
 
-    render.render(escena, camara);
+    (post ? post.dibujar(escena, camara) : render.render(escena, camara));
     pintarCapaAldea(A, ui, t, dt);
   }
 

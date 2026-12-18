@@ -67,7 +67,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   let relojHud = 0;
   /** Mundo abierto: el pueblo, y la expedición en curso si se cruzó un portal. */
   const aldea = crearAldea({ alXp: xpDeAldea });
-  const vistaAldea = crearVistaAldea({ render: escena.render, lienzo, caja, aldea });
+  const vistaAldea = crearVistaAldea({ render: escena.render, post: escena.post, lienzo, caja, aldea });
   let expedicion = null;
   let ultimaExpedicion = null;
   let idCharla = 0;

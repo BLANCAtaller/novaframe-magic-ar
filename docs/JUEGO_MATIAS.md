@@ -98,6 +98,37 @@ final). En Next se sirven desde `/villa/…`; el artifact las incrusta como
 referencias que mandó (sprites de pugs con lanzagalletas, mineros zombi,
 escenarios de minas y trenes) quedan como dirección de arte del Capítulo 2.
 
+### Clips del video dentro del juego
+
+El autor es dueño del video y autorizó usarlo completo en el juego. Los clips
+están en `public/villa/clips/` (H.264 + AAC, 640 px, `+faststart`, ≈19 MB en
+total; MP4 y no WebM para que funcionen en iPhone):
+
+| Archivo | Tramo del video | Dónde sale |
+|---|---|---|
+| `fondo.mp4` | 0:00–0:07 + 0:17–0:25, sin audio | Fondo animado de la pantalla de inicio |
+| `mundo1.mp4` … `mundo5.mp4` | el `video` de cada mundo en `datos.js` | Mudo y en bucle al empezar el mundo (franja «Del cuento»); completo con sonido al terminarlo («▶ Ver esta parte del cuento») |
+| `epilogo.mp4` | 7:17–8:25 | Botón «▶ Ver el epílogo del cuento» en la pantalla final |
+
+La ruta sale de `globalThis.VILLA_CLIPS` (`clips/` en el artifact, que los
+publica como archivos junto a la página) o `/villa/clips/` en Next. Con
+«Movimiento reducido» no se reproducen los videos de ambiente. Mientras suena un
+clip, el juego se silencia y al salir recupera su sonido.
+
+Regenerar (desde el original):
+`ffmpeg -ss A -to B -i villa.mp4 -vf "scale=640:-2,fps=24" -c:v libx264 -preset slow -crf 30 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 64k mundoN.mp4`
+
+### Acabado de imagen (posprocesado)
+
+`src/components/villa/posproceso.js`, sin `three/addons`: la escena se dibuja en
+HDR a una textura con MSAA ×4; lo que pasa del umbral de luz (magia, portales,
+chispas, faroles) se desenfoca a 1/4 y 1/8 de la pantalla y se suma como
+resplandor; luego un toque de color de cuento (sombras moradas, luces doradas,
++8 % de saturación) y una viñeta. El tone mapping ACES y sRGB se aplican al
+final, igual que sin posprocesado. Lo usan el combate y el pueblo. Con
+«Movimiento reducido» el resplandor baja a la mitad; si el navegador falla, se
+apaga solo y se dibuja directo.
+
 ### Cómo se sacó la historia del video (para próximos capítulos)
 
 1. Descargar el archivo (Drive) a una carpeta temporal.
@@ -453,7 +484,17 @@ archivo se revisó antes de copiarlo.
 | Juego | game-feel, level-design, input-systems, audio-design, roguelike |
 | three.js y rendimiento | threejs-scene-setup, threejs-materials-lighting, performance-optimization |
 | Verificar | webapp-testing, web-game-playtest, verification-before-completion, systematic-debugging |
-| Forma de trabajar | writing-plans, incremental-implementation, test-driven-development |
+| Forma de trabajar | writing-plans, incremental-implementation, test-driven-development, brainstorming, receiving-code-review |
+| Arquitectura y calidad | architecture, testing-strategy, documentation, tech-debt |
+| Revisión de diseño | design-critique, accessibility-review, design-system |
+| Juego (2.ª tanda) | camera-systems, shader-programming, dialogue-systems, visual-novel, create-game-assets, game-ai, rpg, threejs-gltf-loading, physics-tuning, save-systems |
+
+Estándar del equipo: la página «Skills» de Notion. De ahí se revisó
+`chaseai-yt/council` (MIT, sin riesgos) pero **no se instaló**: necesita las
+CLI de Codex y Gemini, que este entorno no tiene; sirve en la máquina propia.
+**Unreal Engine 5 no se usa**: su salida no corre en un navegador ni en el link
+de claude.ai, y su editor pide una GPU y decenas de GB. El salto de calidad se
+hizo dentro de three.js (posprocesado, clips, efectos).
 
 ---
 
