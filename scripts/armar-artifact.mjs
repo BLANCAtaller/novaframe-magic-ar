@@ -36,13 +36,18 @@ const nombres = [...cuerpo.matchAll(/^(?:async\s+)?(?:const|let|var|function\*?|
 const repetidos = nombres.filter((n, i) => nombres.indexOf(n) !== i);
 if (repetidos.length) throw new Error(`Nombres repetidos entre módulos: ${[...new Set(repetidos)].join(', ')}`);
 
+// Ilustraciones del autor, incrustadas para que el artifact no dependa de /public.
+const ARTE = Object.fromEntries(['portada', 'plaza', 'canon'].map((k) => [
+  k, 'data:image/webp;base64,' + readFileSync(join(RAIZ, `public/villa/${k}.webp`)).toString('base64'),
+]));
+
 const salida = `<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Villa Pug</title>
-<meta name="description" content="Matías el pug detective y la gata Gio liberan a los gatos hechizados de Villa Pug.">
+<meta name="description" content="Matías, el Alcalde Detective, y la gatita Gio siguen el rastro de la Abuelita Mona en Villa Pug.">
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #140c1c; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
@@ -52,6 +57,7 @@ const salida = `<!doctype html>
 </head>
 <body>
 <div id="juego"><div id="carga">Abriendo Villa Pug…</div></div>
+<script>window.VILLA_ARTE = ${JSON.stringify(ARTE)};</script>
 <script type="module">
 import * as THREE from '${THREE_URL}';
 

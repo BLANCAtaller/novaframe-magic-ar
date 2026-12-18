@@ -7,9 +7,9 @@
  */
 
 import * as THREE from 'three';
-import { clamp, TAU, MUNDOS } from './datos.js';
+import { clamp, TAU, MUNDOS, AYUDANTES } from './datos.js';
 import {
-  crearPug, crearGato, crearProyectil, casita, arbolRedondo, pino, farol, hongo, roca, cristalGrande,
+  crearPug, crearGato, crearNutria, crearProyectil, casita, arbolRedondo, pino, farol, hongo, roca, cristalGrande,
   caldero, cabana, portal, banca, fuente, jaula, toon, pieza, GEO, lienzoTextura, crearHalo,
 } from './modelos.js';
 import { posar, crearParticulas } from './escena.js';
@@ -181,9 +181,12 @@ export function crearVistaAldea({ render, lienzo, caja, aldea }) {
   // ── Vecinos ──
   const vecinos = {
     abuelita: crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44' }),
-    pelusa: crearGato({ pelo: '#d8dce6', raya: '#9aa4b8', ojos: '#7fc8ff', tam: 0.9 }),
-    mona: crearPug({ pelo: '#e7bd86', lazo: '#ff8fb1', cachorro: true }),
-    maya: crearPug({ pelo: '#3a3330', mascara: '#1e1a18', lazo: '#ffd35c', cachorro: true }),
+    chopper: crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true }),
+    topper: crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true }),
+    darwin: crearPug({ pelo: '#dcae76', oficio: 'chef' }),
+    chuy: crearPug({ pelo: '#d8a96f', oficio: 'minero' }),
+    jesus: crearNutria(),
+    maya: crearPug({ pelo: '#3a3330', mascara: '#1e1a18', lazo: '#ffd35c' }),
   };
   for (const [clave, m] of Object.entries(vecinos)) {
     const v = VECINOS[clave];
@@ -549,7 +552,7 @@ export function crearVistaAldea({ render, lienzo, caja, aldea }) {
       const v = VECINOS[clave];
       const p = aPantalla(v.x, 2.2, v.z);
       if (!p.delante || p.x < -40 || p.x > ancho + 40 || p.y < -40 || p.y > alto + 40) continue;
-      const nombre = { abuelita: 'Abuelita', pelusa: 'Pelusa', mona: 'Mona', maya: 'Maya' }[clave];
+      const nombre = { abuelita: 'Abuelita Mona', chopper: 'Chopper', topper: 'Topper', darwin: 'Darwin', chuy: 'Chuy', jesus: 'Jesús', maya: 'Maya' }[clave];
       const pie = aPantalla(v.x, 0, v.z + 0.9);
       etiqueta(pie.x, pie.y, nombre);
       const mk = aldea.marcador(clave);

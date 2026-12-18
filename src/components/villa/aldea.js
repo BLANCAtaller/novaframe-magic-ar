@@ -64,9 +64,18 @@ export const PORTALES_ALDEA = [
 /** Vecinos. `aparece` decide si ya están en el pueblo. */
 export const VECINOS = {
   abuelita: { x: -13.5, z: 15.5, mira: -2.2 },
-  pelusa: { x: 0.2, z: 4.3, mira: -1.6 },
-  mona: { x: -11.2, z: 12.8, mira: -2.6 },
+  chopper: { x: -11.2, z: 12.8, mira: -2.6 },
+  topper: { x: -9.8, z: 14.2, mira: -2.4 },
+  darwin: { x: 0.2, z: 4.3, mira: -1.6 },
+  chuy: { x: -4.2, z: -19.5, mira: 0.4 },
+  jesus: { x: 3.6, z: -19.8, mira: -0.4 },
   maya: { x: -15.8, z: 18.6, mira: -1.6 },
+};
+
+/** Nombres para los avisos ("Vuelve con…"). */
+const NOMBRES_VECINOS = {
+  abuelita: 'la Abuelita Mona', chopper: 'Chopper', topper: 'Topper', darwin: 'Darwin',
+  chuy: 'Chuy', jesus: 'Jesús', maya: 'Maya',
 };
 
 function distSeg(px, pz, ax, az, bx, bz) {
@@ -192,38 +201,39 @@ const CHOQUES = DECOR_ALDEA.filter((o) => o.r > 0);
  */
 export const MISIONES = [
   {
-    clave: 'bienvenida', titulo: 'Bienvenido a Villa Pug', tipo: 'hablar', da: 'abuelita', xp: 30,
-    texto: 'Habla con la Abuelita en su casa',
+    clave: 'bienvenida', titulo: 'La banca vacía', tipo: 'hablar', da: 'chopper', xp: 30,
+    texto: 'Habla con los gemelos junto a la casa de la Abuelita',
     dar: [
-      ['abuelita', '¡Matías, Gio! Qué bueno que llegaron. Algo raro pasa en Villa Pug.'],
-      ['abuelita', 'Estaba tejiendo una bufanda mágica… y mi estambre púrpura desapareció. Desde entonces los gatos del barrio andan con los ojos brillando.'],
-      ['matias', 'Un caso para el detective Matías. Lo vamos a resolver, Abuelita.'],
-      ['abuelita', 'Mis nietas, Mona y Maya, salieron a buscar el estambre y no han vuelto. Empiecen por el pueblo, por favor.'],
+      ['chopper', '¡Alcalde Detective! La Banca de la Abuelita está vacía. ¡Solo dejó una bufanda a medio terminar!'],
+      ['matias', '¿Y ese rastro de migas de galleta que sale de tu boca, Chopper?'],
+      ['topper', '¡No fuimos nosotros! Solo encontramos las galletas que dejó. …Bueno, nos comimos dos.'],
+      ['gio', '¡Miau! Y hay hilos púrpura por todo el pueblo. Esto huele a hechizo.'],
+      ['matias', 'Un caso para el Alcalde Detective. Lo vamos a resolver.'],
     ],
   },
   {
-    clave: 'ovillos', titulo: 'Hilos sueltos', tipo: 'recoger', objeto: 'ovillo', meta: 6, da: 'abuelita', entrega: 'abuelita', xp: 90,
-    texto: 'Recoge los ovillos que el viento regó por el pueblo',
+    clave: 'ovillos', titulo: 'La bufanda a medio terminar', tipo: 'recoger', objeto: 'ovillo', meta: 6, da: 'topper', entrega: 'topper', xp: 90,
+    texto: 'Recoge los ovillos de la Abuelita que el viento regó por el pueblo',
     dar: [
-      ['abuelita', 'El viento regó mis ovillos de colores por todo el pueblo. Sin ellos no puedo tejer nada.'],
+      ['topper', 'El viento regó los ovillos de la bufanda por todo el pueblo. Si los juntamos, la Abuelita podrá terminarla cuando vuelva.'],
       ['gio', '¡Yo los huelo desde aquí! Hay uno cerca de la plaza.'],
     ],
     entregar: [
-      ['abuelita', '¡Mis ovillos! Con esto puedo tejerles algo calientito.'],
-      ['abuelita', 'Pelusa, el gatito de la plaza, vio algo anoche. Vayan a preguntarle.'],
+      ['topper', '¡Todos! Los guardo en la canasta de la Abuelita.'],
+      ['chopper', 'Darwin, el chef de la plaza, estaba muy enojado esta mañana. Pregúntenle.'],
     ],
   },
   {
-    clave: 'callejon', titulo: 'Ojos brillantes', tipo: 'liberar', zona: 'callejon', meta: 5, da: 'pelusa', entrega: 'pelusa', xp: 120,
+    clave: 'callejon', titulo: 'Ojos púrpura', tipo: 'liberar', zona: 'callejon', meta: 5, da: 'darwin', entrega: 'darwin', xp: 120,
     texto: 'Libera a los gatos hechizados del Callejón',
     dar: [
-      ['narra', 'Pelusa tiembla junto a la fuente. Tiene un hilo púrpura enredado en la cola.'],
-      ['pelusa', 'Miau… mis amigos del Callejón se volvieron raros. Tienen estambre en las patas y no me reconocen.'],
-      ['matias', 'Un hueso bien lanzado rompe el estambre. Quédate aquí, Pelusa.'],
+      ['darwin', '¡Unos gatos con los ojos púrpura se llevaron mi bandeja de galletas! Se escondieron en el Callejón.'],
+      ['darwin', 'Tienen estambre enredado en las patas. Eso no es normal, ni siquiera para un gato.'],
+      ['matias', 'Un hueso bien lanzado rompe el estambre. Ahorita volvemos, Darwin.'],
     ],
     entregar: [
-      ['pelusa', '¡Volvieron a ser ellos! Me dijeron que una señora con sombrero picudo se llevó el estambre…'],
-      ['pelusa', 'Dejó huellas púrpura detrás de las casas del Callejón. ¡Síguelas, detective!'],
+      ['darwin', '¡Volvieron a ser ellos! Me contaron que una señora con sombrero picudo les dio galletas… y luego el hechizo.'],
+      ['darwin', 'Dejó huellas púrpura detrás de las casas del Callejón. ¡Síguelas, detective!'],
     ],
   },
   {
@@ -231,73 +241,72 @@ export const MISIONES = [
     texto: 'Sigue las huellas con la lupa del detective',
     fin: [
       ['matias', 'Las huellas terminan aquí… ¡en un portal tejido con estambre!'],
-      ['gio', 'Del otro lado se ve la plaza vieja. Está llena de gatos hechizados.'],
+      ['gio', 'Del otro lado se ve la Banca de la Abuelita, rodeada de gatos hechizados.'],
     ],
   },
   {
-    clave: 'exp1', titulo: 'La Plaza hechizada', tipo: 'expedicion', mundo: 0, da: 'auto', entrega: 'abuelita', xp: 200,
-    texto: 'Entra al portal y libera la plaza vieja',
+    clave: 'exp1', titulo: 'La Banca de la Abuelita', tipo: 'expedicion', mundo: 0, da: 'auto', entrega: 'chopper', xp: 200,
+    texto: 'Entra al portal y libera la Banca de la Abuelita',
     entregar: [
-      ['abuelita', '¿Un mensaje tejido? «Mientras la Abuela Pug teje mi bufanda mágica, sus nietas caen en mi trampa de estambre».'],
-      ['abuelita', '¡La bruja tiene a mis nietas! El portal del bosque acaba de encenderse. Mona fue hacia allá.'],
+      ['chopper', '¿Un hilo de lana púrpura en una rama espinosa? ¡Es el favorito de la Abuelita!'],
+      ['matias', 'El rastro va al Bosque de los Susurros. Su portal acaba de encenderse.'],
     ],
   },
   {
-    clave: 'exp2', titulo: 'El Bosque Peligroso', tipo: 'expedicion', mundo: 1, da: 'abuelita', entrega: 'abuelita', xp: 250,
-    texto: 'Cruza el portal del bosque y rescata a Mona',
-    dar: [['abuelita', 'El bosque es oscuro, pero ustedes son valientes. Traigan a Mona a casa.']],
+    clave: 'exp2', titulo: 'El Bosque de los Susurros', tipo: 'expedicion', mundo: 1, da: 'chopper', entrega: 'chuy', xp: 250,
+    texto: 'Cruza el portal del bosque y sigue el hilo de lana',
+    dar: [['topper', 'Nosotros vamos detrás de ustedes. ¡Somos expertos en encontrar grietas!']],
     entregar: [
-      ['mona', '¡Abuelita! Me atraparon con una red de estambre, pero Matías y Gio me sacaron.'],
-      ['abuelita', 'Ay, mi niña. Quédate aquí conmigo un ratito, que estás temblando.'],
+      ['chuy', 'Gracias por acompañarnos en el claro. Esa cabaña tejida de lana… huele a galletas, pero me da escalofríos.'],
+      ['jesus', 'Antes de entrar, hablen conmigo. Sé cómo debilitar una trampa de estambre.'],
     ],
   },
   {
-    clave: 'hongos', titulo: 'Luz del bosque', tipo: 'recoger', objeto: 'hongo', meta: 5, da: 'mona', entrega: 'mona', xp: 150,
+    clave: 'hongos', titulo: 'Luz del bosque', tipo: 'recoger', objeto: 'hongo', meta: 5, da: 'jesus', entrega: 'jesus', xp: 150,
     texto: 'Busca los hongos luminosos en la orilla del bosque',
     dar: [
-      ['mona', 'En el bosque vi hongos que brillan. Dicen que su luz deshace los hechizos.'],
-      ['mona', 'Si me traen cinco, la Abuelita puede encender el camino a la cabaña de raíces.'],
+      ['jesus', 'Los hongos que brillan tienen una luz que afloja el estambre de la bruja.'],
+      ['jesus', 'Tráiganme cinco y abriré el camino de raíces que lleva a la cabaña.'],
     ],
     entregar: [
-      ['mona', '¡Qué bonitos! Mira cómo se encendió el portal del camino de raíces.'],
-      ['narra', 'Entre las raíces se escucha un caldero burbujeando. Ahí trabaja la bruja.'],
-    ],
-  },
-  {
-    clave: 'exp3', titulo: 'La Cabaña de Raíces', tipo: 'expedicion', mundo: 2, da: 'auto', entrega: 'abuelita', xp: 280,
-    texto: 'Entra al portal del Camino de Raíces',
-    entregar: [
-      ['abuelita', 'Encontraron recetas de hechizos… y un mapa hacia la Colina de Cristal.'],
-      ['abuelita', 'Ahí debe estar Maya. ¡Vayan, rápido!'],
+      ['jesus', '¡Qué bonitos! Mira cómo se encendió el portal del Camino de Raíces.'],
+      ['narra', 'Desde la cabaña de lana se escucha un tarareo conocido. ¿La Abuelita?'],
     ],
   },
   {
-    clave: 'exp4', titulo: 'El Cristal y el Portal', tipo: 'expedicion', mundo: 3, da: 'auto', entrega: 'abuelita', xp: 320,
-    texto: 'Cruza el portal de la Colina de Cristal y rescata a Maya',
+    clave: 'exp3', titulo: 'La Cabaña de Lana', tipo: 'expedicion', mundo: 2, da: 'auto', entrega: 'abuelita', xp: 280,
+    texto: 'Entra a la cabaña, rescata a la Abuelita y libera a los gemelos de la red',
     entregar: [
-      ['maya', '¡Llegaron! Esos pugs de mirada rara me tenían encerrada en un cristal.'],
-      ['abuelita', 'Mis dos nietas en casa… Solo falta la bruja.'],
+      ['abuelita', '¡Mis niños! Sabía que vendrían. Mis agujas no son solo para bufandas.'],
+      ['abuelita', 'Pero esa bruja se volvió cuervo y la cabaña nos mandó lejos… ¡y Topper se perdió en la niebla!'],
+    ],
+  },
+  {
+    clave: 'exp4', titulo: 'El Bosque Lejano', tipo: 'expedicion', mundo: 3, da: 'auto', entrega: 'abuelita', xp: 320,
+    texto: 'Cruza el portal de la Colina de Cristal y encuentra a Topper',
+    entregar: [
+      ['topper', '¡Unas sombras con nuestra cara me rodearon! ¡Daban mucho miedo!'],
+      ['abuelita', 'Para volver del todo hay que regresar a la cabaña de la bruja. Raíces, runas… y su caldero.'],
     ],
   },
   {
     clave: 'bosque', titulo: 'Bosque libre', tipo: 'liberar', zona: 'bosque', meta: 8, da: 'maya', entrega: 'maya', xp: 200,
     texto: 'Libera a los gatos que rondan la orilla del bosque',
     dar: [
-      ['maya', 'Antes de ir por la bruja, hay gatos hechizados rondando el bosque. No los dejemos así.'],
+      ['maya', 'Antes de ir por el caldero, hay gatos hechizados rondando el bosque. No los dejemos así.'],
       ['gio', 'Yo te cubro, Matías. ¡Miau!'],
     ],
     entregar: [
-      ['maya', 'El bosque ya está tranquilo. El Pantano Púrpura brilla más que nunca: la bruja está ahí.'],
+      ['maya', 'El bosque ya está tranquilo. El Pantano Púrpura brilla más que nunca: ahí está el caldero de la bruja.'],
     ],
   },
   {
-    clave: 'exp5', titulo: 'La Guarida de la Bruja', tipo: 'expedicion', mundo: 4, da: 'auto', entrega: 'abuelita', xp: 500,
-    texto: 'Entra a la guarida del Pantano Púrpura y vence a la bruja',
+    clave: 'exp5', titulo: 'La Puerta de Raíces y el Caldero', tipo: 'expedicion', mundo: 4, da: 'auto', entrega: 'abuelita', xp: 500,
+    texto: 'Abre la puerta de raíces y teje el camino a casa',
     entregar: [
-      ['abuelita', '¡Lo lograron! El estambre púrpura volvió a ser estambre de verdad.'],
-      ['abuelita', 'Con él terminé la bufanda mágica… y tejí una para cada uno de ustedes.'],
-      ['mona', '¡Gracias, Matías! ¡Gracias, Gio!'],
-      ['maya', 'Villa Pug está a salvo otra vez.'],
+      ['abuelita', '¡Lo lograron! Tejimos el camino a casa entre todos, punto por punto.'],
+      ['darwin', '¡Estofado de bellotas para todo Villa Pug! ¡A celebrar!'],
+      ['abuelita', '…Aunque, Matías, Chopper, Topper… están muy callados hoy. ¿Les pasa algo?'],
       ['narra', 'Fin del Capítulo 1. Puedes seguir explorando y volver a cualquier portal.'],
     ],
   },
@@ -309,12 +318,15 @@ const CHARLAS_SUELTAS = {
     [['abuelita', 'Punto por punto, con amor. Así se teje y así se arregla todo.']],
     [['abuelita', 'Si te lastimas, ven a casa. Siempre tengo caldito de pollo.']],
   ],
-  pelusa: [
-    [['pelusa', 'Miau. La fuente brilla bonito de noche.']],
-    [['pelusa', 'Desde que me liberaron, ya no me pica la cola.']],
+  chopper: [[['chopper', '¡Soy Chopper el Intrépido! Topper es el inquieto. Bueno, los dos somos un poco las dos cosas.']]],
+  topper: [[['topper', '¿Tienes galletas? …Pregunto por una investigación.']]],
+  darwin: [
+    [['darwin', 'Un buen estofado lleva bellotas, paciencia y una pizca de valentía.']],
+    [['darwin', 'Mis especias anulan hasta la savia de luna. Pregúntale a cualquier bruja.']],
   ],
-  mona: [[['mona', 'La Abuelita dice que soy la más valiente. ¡Pero ustedes más!']]],
-  maya: [[['maya', 'Todavía me da cosa el brillo de los cristales.']]],
+  chuy: [[['chuy', 'Mis patas conocen la piedra y la tierra. Todo tiene un punto débil, como una mina.']]],
+  jesus: [[['jesus', 'Yo conozco el flujo del agua. La magia, a veces, corre igualito.']]],
+  maya: [[['maya', 'El Alcalde Detective siempre resuelve el caso. Yo le cuido la espalda.']]],
 };
 
 // ───────────────────────────── Guardado ─────────────────────────────────────
@@ -411,13 +423,24 @@ export function crearAldea({ alXp } = {}) {
   }
 
   function nombreVecino(clave) {
-    return { abuelita: 'la Abuelita', pelusa: 'Pelusa', mona: 'Mona', maya: 'Maya' }[clave] || clave;
+    return NOMBRES_VECINOS[clave] || clave;
   }
 
-  /** Mona y Maya vuelven al pueblo al ser rescatadas. */
+  /** ¿Ya terminó (o está por entregar) la expedición a ese mundo? */
+  function rescatado(mundo) {
+    return P.mision > INDICE_EXP[mundo] || (P.mision === INDICE_EXP[mundo] && P.paso === 'entregar');
+  }
+
+  /**
+   * Quién está en el pueblo. La Abuelita vuelve al rescatarla en la Cabaña de
+   * Lana; los gemelos se van con el grupo a la cabaña (Chopper vuelve con ella
+   * y Topper hasta que lo encuentran en el Bosque Lejano).
+   */
   function presente(clave) {
-    if (clave === 'mona') return P.mision > INDICE_EXP[1] || (P.mision === INDICE_EXP[1] && P.paso === 'entregar');
-    if (clave === 'maya') return P.mision > INDICE_EXP[3] || (P.mision === INDICE_EXP[3] && P.paso === 'entregar');
+    const enCabana = P.mision >= INDICE_EXP[2];
+    if (clave === 'abuelita') return rescatado(2);
+    if (clave === 'chopper') return !enCabana || rescatado(2);
+    if (clave === 'topper') return !enCabana || rescatado(3);
     return true;
   }
 

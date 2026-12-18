@@ -35,51 +35,81 @@ Local: `npm install --ignore-scripts && npm run dev` → http://localhost:3000/j
 
 ## 2. La historia (Capítulo 1)
 
-La bruja del estambre púrpura embrujó a los gatos del barrio y secuestró a las
-nietas de la Abuelita. Matías y Gio cruzan cinco lugares del cuento,
-**liberando** a los gatos hechizados (no se mata a nadie: el estambre se rompe,
-el gato recupera su color y se va dando saltitos).
+La historia sigue el video del autor, **"Villa Pug: Un Cuento Mágico"** (8:25
+min, libro ilustrado con narración). El texto completo de cada página, sacado
+del video, está en [`docs/HISTORIA_CAPITULO_1.md`](HISTORIA_CAPITULO_1.md).
+En resumen: la Banca de la Abuelita Mona está vacía; el Alcalde Detective Matías
+sigue un rastro de migas y lana púrpura hasta una cabaña tejida donde la Bruja
+Mala del Este tiene a la Abuelita; la bruja huye convertida en cuervo de tres
+ojos y los manda a un bosque lejano; para volver, todos juntan sus habilidades,
+abren la puerta de raíces y tejen un portal a casa. Epílogo: los Matías, Chopper
+y Topper de la fiesta son **dobles de sombra**; los verdaderos escapan de una
+jaula mágica bajo la luna llena (gancho del Capítulo 2).
+
+En el juego se **liberan** gatos hechizados (no se mata a nadie: el estambre se
+rompe, el gato recupera su color y se va dando saltitos).
 
 | # | Mundo | Qué pasa | Jefe | Al terminar | Video (s) |
 |---|---|---|---|---|---|
-| 1 | La Plaza de Villa Pug | La banca de la Abuelita está vacía; hilos por todas partes | Gran Gato Ovillo | Mensaje tejido de la bruja | 0–136 |
-| 2 | El Bosque Peligroso | La Abuelita abre el portal con sus agujas | Gran Gato Ovillo | **Rescatan a Mona**, se une | 136–272 |
-| 3 | La Cabaña de Raíces | La puerta está sellada con raíces y runas | Gran Gato Ovillo | El cristal mágico late | 272–338 |
-| 4 | El Cristal y el Portal | Pugs rígidos que embisten | Gran Gato Ovillo | **Rescatan a Maya**, se une | 338–486 |
-| 5 | La Guarida de la Bruja | Juntar las patas en la runa | **La Bruja del Estambre** | Villa Pug a salvo | 486–520 |
+| 1 | La Banca de la Abuelita | Banca vacía, migas, gemelos "culpables", gatos hechizados | Gran Gato Ovillo | Hilo púrpura hacia el Bosque de los Susurros | 0–60 |
+| 2 | El Bosque de los Susurros | Darwin, Chuy y Jesús en el claro; Gio guía | Gran Gato Ovillo | Aparece la cabaña de lana | 60–103 |
+| 3 | La Cabaña de Lana | La Bruja Mala del Este; red de estambre | Gran Gato Ovillo | **Rescatan a Chopper**; la bruja se vuelve cuervo | 103–240 |
+| 4 | El Bosque Lejano | Niebla y pugs de sombra que embisten | Gran Gato Ovillo | **Rescatan a Topper** | 240–290 |
+| 5 | La Puerta de Raíces y el Caldero | Runas, el círculo de habilidades, el caldero | **La Bruja Mala del Este** | Portal a casa + epílogo | 290–437 |
+
+Los segundos son los del archivo original del autor; el video de YouTube puede
+estar desfasado unos segundos (ajustar `video` en `MUNDOS` si hace falta).
 
 Los textos están en `MUNDOS` (`datos.js`). Cada mundo tiene `dialogo` (al
 entrar) y `dialogoCierre` (al vencer al jefe): listas de `[quién, texto]` que se
 muestran como novela visual, una línea a la vez, con retrato, nombre en el color
 de quien habla y texto escrito letra por letra (tocar completa la línea; volver a
-tocar pasa a la siguiente; "Saltar" va a la última). Hablan el cuento, Matías,
-Gio, la Abuelita, Mona, Maya y la Bruja (`HABLANTES`). Al cerrar un mundo se
-muestran **estrellas** (1-3 según los golpes recibidos) y las cifras del mundo:
-gatos liberados, golpes, pollitos y tiempo. Los segundos del video salieron de
-la transcripción con tiempos; **el fragmento de cada mundo se desbloquea al
-terminarlo** (botón "▶ Ver esta parte del cuento" en el panel de cierre). El
-video se incrusta desde `youtube-nocookie.com` con `start`/`end`; siempre hay un
-enlace de respaldo a YouTube por si el navegador o la página bloquean el
-reproductor. Mientras suena el video el juego se calla y, al seguir, recupera
-el volumen que tenía.
+tocar pasa a la siguiente; "Saltar" va a la última). Quién puede hablar está en
+`HABLANTES`. Al cerrar un mundo se muestran **estrellas** (1-3 según los golpes
+recibidos) y las cifras del mundo. El fragmento de video de cada mundo se
+desbloquea al terminarlo (`youtube-nocookie.com` con `start`/`end`, más un
+enlace de respaldo a YouTube).
 
 ### Personajes
 
 | Personaje | Rol | Modelo (`modelos.js`) |
 |---|---|---|
-| **Matías** | Jugador 1. Pug detective | `crearPug({ detective: true })`: gorro de cuadros, collar rojo con placa, lupa |
-| **Gio** | Jugador 2 o IA. Gata naranja atigrada | `crearGato({ bufanda: '#33c0b0' })`: ojos verdes, pecho blanco, bufanda turquesa |
-| **La Abuelita** | Da los regalos (cartas) | `crearPug({ abuelita: true })`: lentes, chal rosa, agujas y ovillo. Aparece en los paneles |
-| **Mona** | Nieta, se rescata en el mundo 2 | Cachorra pug color miel con moño rosa. Ayuda disparando corazones |
-| **Maya** | Nieta, se rescata en el mundo 4 | Cachorra pug negra con moño amarillo. Ayuda disparando corazones |
-| Gatos hechizados | Enemigos | Pelo gris lila, ojos púrpura brillantes, estambre enredado y aura en el piso |
+| **Matías, el Alcalde Detective** | Jugador 1 | `crearPug({ detective: true })`: gorro de cuadros, capa, lupa |
+| **Gio** | Jugador 2 o IA. La gatita naranja que guía | `crearGato({ bufanda: '#33c0b0' })` |
+| **La Abuelita Mona** | Da los regalos; capturada por la bruja hasta el mundo 3 | `crearPug({ abuelita: true })` |
+| **Chopper el Intrépido** | Gemelo; se rescata en el mundo 3 y ayuda con corazones | `crearPug({ cachorro: true, panoleta: '#e04b3c' })` |
+| **Topper el Inquieto** | Gemelo; se rescata en el mundo 4 | `crearPug({ cachorro: true, panoleta: '#3aa0e0' })` |
+| **Darwin, el Pug Chef** | Vecino de la plaza (misión del Callejón) | `crearPug({ oficio: 'chef' })`: gorro, mandil, cucharón |
+| **Chuy, el Pug Minero** | Vecino de la orilla del bosque | `crearPug({ oficio: 'minero' })`: casco con lámpara, pico |
+| **Jesús, la Nutria Minera** | Vecina del bosque (misión de los hongos) | `crearNutria()` |
+| **Maya** | Pug negra, amiga del detective (misión "Bosque libre"). No sale en el video: la pidió el autor | `crearPug({ pelo: '#3a3330', lazo })` |
+| Yoda, el Guardia Real | Solo en diálogo (revela su máscara en el final) | — |
+| Gatos hechizados / pugs de sombra | Enemigos | Ojos púrpura, estambre enredado |
 | Gran Gato Ovillo | Jefe de los mundos 1–4 | Gato envuelto en estambre, con corona |
-| La Bruja del Estambre | Jefe final | Túnica, sombrero doblado y tres ovillos que orbitan |
+| La Bruja Mala del Este | Jefe final | Piel verde, túnica, sombrero y ovillos que orbitan |
 
-> **Pendiente de confirmar con el dueño:** los colores reales de Mona y Maya
-> (se pusieron miel y negro), y si "Abuela Mona" del video es la Abuelita.
+### Arte del autor
 
----
+Ilustraciones propias del autor en `public/villa/` (WebP, redimensionadas):
+`portada.webp` (fondo de la pantalla de inicio), `plaza.webp` (fondo de los
+paneles de historia) y `canon.webp` (avance del Capítulo 2 en la pantalla
+final). En Next se sirven desde `/villa/…`; el artifact las incrusta como
+`data:` en `window.VILLA_ARTE` (ver `scripts/armar-artifact.mjs`). Otras
+referencias que mandó (sprites de pugs con lanzagalletas, mineros zombi,
+escenarios de minas y trenes) quedan como dirección de arte del Capítulo 2.
+
+### Cómo se sacó la historia del video (para próximos capítulos)
+
+1. Descargar el archivo (Drive) a una carpeta temporal.
+2. Audio → texto con tiempos: `ffmpeg -i video.mp4 -vn -ac 1 -ar 16000 audio.wav`
+   y `faster-whisper` (modelo `medium`, `language="es"`). Ojo: la versión de
+   PyAV del paquete falla al abrir archivos; pasarle el audio como arreglo.
+3. Escenas: `ffmpeg -vf "scale=320:-2,select='gt(scene,0.25)',showinfo"` y
+   juntar los cuadros en hojas de 5×4 con la marca de tiempo (≈1 500 tokens por
+   hoja; el capítulo 1 fueron 9 hojas).
+4. Texto de las páginas del libro: OCR con `tesseract -l spa` sobre cuadros a
+   2560 px en los momentos clave. La narración del audio es escasa; **el texto
+   del cuento está en las páginas**.
 
 ## 3. Cómo se juega
 
@@ -286,20 +316,22 @@ portal y la misión pasa a "reportar". Si pierden, la pantalla de fin ofrece
 
 | # | Misión | Quién | Objetivo | XP |
 |---|---|---|---|---|
-| 1 | Bienvenido a Villa Pug | Abuelita | Hablar | 30 |
-| 2 | Hilos sueltos | Abuelita | Recoger 6 ovillos | 90 |
-| 3 | Ojos brillantes | Pelusa | Liberar 5 gatos en el Callejón | 120 |
+| 1 | La banca vacía | Chopper | Hablar | 30 |
+| 2 | La bufanda a medio terminar | Topper | Recoger 6 ovillos | 90 |
+| 3 | Ojos púrpura | Darwin | Liberar 5 gatos en el Callejón | 120 |
 | 4 | Huellas púrpura | (sola) | Seguir 4 huellas hasta el portal | 80 |
-| 5 | La Plaza hechizada | (sola) | Expedición al mundo 1 | 200 |
-| 6 | El Bosque Peligroso | Abuelita | Expedición al mundo 2 (rescata a Mona) | 250 |
-| 7 | Luz del bosque | Mona | Recoger 5 hongos luminosos | 150 |
-| 8 | La Cabaña de Raíces | (sola) | Expedición al mundo 3 | 280 |
-| 9 | El Cristal y el Portal | (sola) | Expedición al mundo 4 (rescata a Maya) | 320 |
+| 5 | La Banca de la Abuelita | (sola) → Chopper | Expedición al mundo 1 | 200 |
+| 6 | El Bosque de los Susurros | Chopper → Chuy | Expedición al mundo 2 | 250 |
+| 7 | Luz del bosque | Jesús | Recoger 5 hongos luminosos | 150 |
+| 8 | La Cabaña de Lana | (sola) → Abuelita | Expedición al mundo 3 (rescata a la Abuelita y a Chopper) | 280 |
+| 9 | El Bosque Lejano | (sola) → Abuelita | Expedición al mundo 4 (rescata a Topper) | 320 |
 | 10 | Bosque libre | Maya | Liberar 8 gatos en el bosque | 200 |
-| 11 | La Guarida de la Bruja | (sola) | Expedición al mundo 5 → final | 500 |
+| 11 | La Puerta de Raíces y el Caldero | (sola) → Abuelita | Expedición al mundo 5 → final | 500 |
 
-Mona y Maya aparecen en el pueblo al ser rescatadas. Los portales ya abiertos
-se pueden repetir para ganar experiencia.
+Quién está en el pueblo (`presente` en `aldea.js`): la Abuelita vuelve al
+completar el mundo 3; los gemelos se van con el grupo al empezar la misión 8;
+Chopper vuelve con la Abuelita y Topper al completar el mundo 4. Los portales ya
+abiertos se pueden repetir para ganar experiencia.
 
 **No romper:** el pueblo y el combate comparten el `WebGLRenderer`
 (`escena.render`); cada uno tiene su `Scene`, su cámara y su capa 2D, y al
@@ -428,14 +460,16 @@ archivo se revisó antes de copiarlo.
 ## 8. Hoja de ruta
 
 ### Siguiente
-- **Mona y Maya reales:** colores y detalles según las perritas de verdad.
-- **Capítulo 2:** nuevos mundos siguiendo el siguiente video del cuento.
+- **Capítulo 2 · La Fuga y la Promesa:** Matías, Chopper y Topper escapan de la
+  jaula y buscan volver a Villa Pug; dirección de arte steampunk de cañones,
+  minas y trenes (referencias del autor). Enemigos: mineros hechizados.
+- **Maya:** confirmar su papel (¿es la pug negra de las ilustraciones?).
 - **Abuelita en escena:** que aparezca en 3D tejiendo junto a la puerta al repartir regalos.
 - **Rendimiento en teléfonos viejos:** bajar sombras y contornos si los FPS caen
   (cada pieza con contorno son dos dibujos).
 
 ### Más adelante
-- Más ramas del árbol (una para Maya) y habilidades activas con botón.
+- Más ramas del árbol y habilidades activas con botón.
 - Mundo abierto: misiones secundarias, tiendita de la Abuelita, día y noche.
 - Tabla de récords compartida.
 - Voz narrada del cuento en los paneles de historia.

@@ -198,7 +198,8 @@ function partesBase() {
 // ───────────────────────────── Pugs ─────────────────────────────────────────
 
 /**
- * Un pug. Sirve para Matías, la Abuelita, Mona, Maya y los pugs hechizados.
+ * Un pug. Sirve para Matías, la Abuelita Mona, los gemelos, Darwin, Chuy,
+ * Maya y los pugs hechizados.
  * @param {object} o
  * @param {string} o.pelo       Color del pelaje.
  * @param {string} [o.mascara]  Color de la máscara (hocico y orejas).
@@ -207,11 +208,14 @@ function partesBase() {
  * @param {boolean} [o.abuelita] Lentes, chal y agujas de tejer.
  * @param {boolean} [o.hechizado] Ojos púrpura y estambre enredado.
  * @param {boolean} [o.cachorro] Cabeza más grande y cuerpo más chico.
+ * @param {string|null} [o.panoleta] Color de la pañoleta al cuello (los gemelos).
+ * @param {'chef'|'minero'|null} [o.oficio] Gorro de chef y mandil, o casco con lámpara y pico.
  */
 export function crearPug(o = {}) {
   const {
     pelo = '#e0b077', mascara = '#2f2622', detective = false, lazo = null,
     abuelita = false, hechizado = false, cachorro = false, tam = 1,
+    panoleta = null, oficio = null,
   } = o;
   const raiz = new THREE.Group();
   const mats = [];
@@ -303,6 +307,35 @@ export function crearPug(o = {}) {
   }
 
   if (lazo) P.extra.lazo = mono(cabeza, [0.16, 0.27, 0.04], lazo, 1.1);
+  if (panoleta) panoletaAlCuello(cuerpo, panoleta);
+  if (oficio === 'chef') {
+    // Gorro alto de chef, mandil blanco y cucharón.
+    const mBlanco = toon('#fbf7ef');
+    const gorro = eje(cabeza, [0, 0.25, -0.02]);
+    pieza(gorro, GEO.cilindro(), mBlanco, { p: [0, 0.02, 0], s: [0.2, 0.09, 0.2], borde: 0.012 });
+    for (const [x, z] of [[0, 0], [-0.1, 0.05], [0.1, 0.05], [0, -0.1]]) {
+      pieza(gorro, GEO.esfera(), mBlanco, { p: [x, 0.19, z], s: [0.15, 0.13, 0.15], borde: 0.012 });
+    }
+    pieza(cuerpo, GEO.esfera(), mBlanco, { p: [0, 0.37, 0.24], s: [0.27, 0.27, 0.2], borde: 0.014 });
+    panoletaAlCuello(cuerpo, '#e04b3c');
+    const cuchara = eje(cuerpo, [0.34, 0.5, 0.12], [0.2, 0, -0.35]);
+    pieza(cuchara, GEO.cilindro(), toon('#b98a52'), { p: [0, 0.1, 0], s: [0.018, 0.16, 0.018], borde: 0.006 });
+    pieza(cuchara, GEO.esfera(), toon('#c7ccd4', { brillo: 0.3 }), { p: [0, -0.07, 0.02], s: [0.06, 0.03, 0.07], borde: 0.008 });
+    P.extra.herramienta = cuchara;
+  } else if (oficio === 'minero') {
+    // Casco amarillo con lámpara y pico al hombro.
+    const casco = eje(cabeza, [0, 0.2, -0.01]);
+    pieza(casco, GEO.esfera(), toon('#f2c230', { brillo: 0.15 }), { p: [0, 0.05, 0], s: [0.3, 0.2, 0.3] });
+    pieza(casco, GEO.cilindro(), toon('#d9a51c'), { p: [0, -0.04, 0.02], s: [0.34, 0.02, 0.36], borde: 0.01 });
+    pieza(casco, GEO.cilindro(), toon('#555'), { p: [0, 0.07, 0.29], s: [0.06, 0.04, 0.06], r: [Math.PI / 2, 0, 0], borde: 0.008 });
+    P.extra.lampara = pieza(casco, GEO.disco(), toon('#fff6b0', { emisivo: '#ffe066' }), { p: [0, 0.07, 0.315], s: 0.05, borde: 0, sombra: false });
+    panoletaAlCuello(cuerpo, '#3d6fd1');
+    const pico = eje(cuerpo, [-0.3, 0.62, -0.1], [0.4, 0, 0.5]);
+    pieza(pico, GEO.cilindro(), toon('#8a5a2b'), { s: [0.02, 0.22, 0.02], borde: 0.006 });
+    pieza(pico, GEO.cono(), toon('#9aa3ad', { brillo: 0.25 }), { p: [0.07, 0.2, 0], s: [0.035, 0.12, 0.035], r: [0, 0, -Math.PI / 2], borde: 0.008 });
+    pieza(pico, GEO.cono(), toon('#9aa3ad', { brillo: 0.25 }), { p: [-0.07, 0.2, 0], s: [0.035, 0.12, 0.035], r: [0, 0, Math.PI / 2], borde: 0.008 });
+    P.extra.herramienta = pico;
+  }
 
   if (abuelita) {
     // Lentes redondos.
@@ -331,6 +364,54 @@ export function crearPug(o = {}) {
   }
 
   raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', alturaCabeza: 1.15 * tam };
+  return raiz;
+}
+
+/** Pañoleta triangular al cuello, con el nudo atrás. */
+function panoletaAlCuello(cuerpo, color) {
+  const m = toon(color);
+  pieza(cuerpo, GEO.toro(), m, { p: [0, 0.62, 0.2], s: [0.25, 0.25, 0.32], r: [Math.PI / 2 - 0.5, 0, 0], borde: 0.012 });
+  pieza(cuerpo, GEO.cono(), m, { p: [0, 0.5, 0.39], s: [0.13, 0.13, 0.04], r: [Math.PI + 0.35, 0, 0], borde: 0.01 });
+}
+
+/**
+ * Jesús, la Nutria Minera: cuerpo largo, cabecita redonda, bigotes, cola
+ * gruesa y casco de minero.
+ */
+export function crearNutria() {
+  const raiz = new THREE.Group();
+  const mats = [];
+  const P = partesBase();
+  const mPelo = toon('#7a5536');
+  const mClaro = toon('#d9b48a');
+  const cuerpo = eje(raiz);
+  P.cuerpo = cuerpo;
+  P.torso = pieza(cuerpo, GEO.capsula(), mPelo, { p: [0, 0.38, -0.05], s: [0.26, 0.42, 0.26], r: [Math.PI / 2 - 0.25, 0, 0] });
+  pieza(cuerpo, GEO.esfera(), mClaro, { p: [0, 0.38, 0.17], s: [0.19, 0.22, 0.16], borde: 0 });
+  for (const [x, z] of [[-0.17, 0.22], [0.17, 0.22], [-0.17, -0.28], [0.17, -0.28]]) {
+    const cadera = eje(cuerpo, [x, 0.22, z]);
+    pieza(cadera, GEO.capsula(), mPelo, { p: [0, -0.1, 0], s: [0.07, 0.05, 0.07] });
+    P.patas.push(cadera);
+  }
+  const colaEje = eje(cuerpo, [0, 0.24, -0.5], [-0.5, 0, 0]);
+  pieza(colaEje, GEO.cono(), mPelo, { p: [0, 0, -0.18], s: [0.1, 0.32, 0.07], r: [-Math.PI / 2, 0, 0], borde: 0.012 });
+  P.cola.push(colaEje);
+  const cabeza = eje(cuerpo, [0, 0.82, 0.12]);
+  P.cabeza = cabeza;
+  pieza(cabeza, GEO.esfera(), mPelo, { s: [0.24, 0.21, 0.22] });
+  pieza(cabeza, GEO.esfera(), mClaro, { p: [0, -0.07, 0.15], s: [0.14, 0.09, 0.1], borde: 0.012 });
+  pieza(cabeza, GEO.esfera(), plano('#1a1210'), { p: [0, -0.03, 0.25], s: [0.05, 0.035, 0.03], borde: 0, sombra: false });
+  for (const x of [-0.1, 0.1]) {
+    P.ojos.push(ojo(cabeza, x, 0.05, 0.17, { tam: 0.05, iris: '#1d140f', mats }));
+    pieza(cabeza, GEO.esfera(), mPelo, { p: [x * 1.6, 0.15, -0.02], s: 0.05, borde: 0.01 });
+    for (const dy of [-0.07, -0.1]) {
+      pieza(cabeza, GEO.cilindro(), plano('#f4ead8'), { p: [x * 1.5, dy, 0.17], s: [0.004, 0.1, 0.004], r: [0, 0, Math.sign(x) * (Math.PI / 2 - 0.15)], borde: 0, sombra: false });
+    }
+  }
+  const casco = eje(cabeza, [0, 0.13, -0.01]);
+  pieza(casco, GEO.esfera(), toon('#f2c230', { brillo: 0.15 }), { p: [0, 0.03, 0], s: [0.2, 0.13, 0.2] });
+  P.extra.lampara = pieza(casco, GEO.disco(), toon('#fff6b0', { emisivo: '#ffe066' }), { p: [0, 0.04, 0.2], s: 0.035, borde: 0, sombra: false });
+  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', alturaCabeza: 1.05 };
   return raiz;
 }
 
@@ -494,7 +575,7 @@ export function crearBruja() {
 
   const mTunica = toon('#4b2a74');
   const mTunica2 = toon('#2f1a4d');
-  const mPiel = toon('#bfd3a8');
+  const mPiel = toon('#86bf5c');
   const mPelo = toon('#a7a0b8');
   mats.push(mTunica, mPiel);
 
@@ -558,7 +639,7 @@ export function crearBruja() {
 const matsProyectil = {};
 function mp(clave, f) { return matsProyectil[clave] || (matsProyectil[clave] = f()); }
 
-/** Proyectiles: hueso (Matías), ovillo (Gio), corazón (Mona/Maya), estambre (gatos). */
+/** Proyectiles: hueso (Matías), ovillo (Gio), corazón (los gemelos), estambre (gatos). */
 export function crearProyectil(tipo) {
   const o = new THREE.Group();
   if (tipo === 'hueso') {
@@ -866,7 +947,7 @@ export function fuente() {
   return o;
 }
 
-/** Jaula de estambre donde la bruja tiene a Mona o Maya. */
+/** Jaula de estambre donde la bruja tiene a Chopper o a Topper. */
 export function jaula() {
   const o = new THREE.Group();
   const m = toon('#a34ff0', { brillo: 0.9, emisivo: '#7a1fd6' });

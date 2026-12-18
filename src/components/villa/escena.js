@@ -777,7 +777,7 @@ export function crearEscena(lienzo, caja) {
     if (E.cautiva) {
       cautiva = new THREE.Group();
       const A = AYUDANTES[E.cautiva.clave];
-      const perrita = crearPug({ pelo: A.color, lazo: A.lazo, cachorro: true });
+      const perrita = crearPug({ pelo: A.color, panoleta: A.panoleta, cachorro: true });
       perrita.scale.setScalar(ESCALA_HEROE);
       cautiva.add(perrita);
       const j = jaula();
@@ -1180,7 +1180,7 @@ export function crearEscena(lienzo, caja) {
     for (const a of E.ayudantes) {
       const A = AYUDANTES[a.clave];
       const m = obtener('ayudante-' + a.clave, () => {
-        const x = crearPug({ pelo: A.color, lazo: A.lazo, cachorro: true });
+        const x = crearPug({ pelo: A.color, panoleta: A.panoleta, cachorro: true });
         x.scale.setScalar(ESCALA_HEROE);
         x.userData.persiste = true;
         return x;

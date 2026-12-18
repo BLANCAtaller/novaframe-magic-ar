@@ -7,7 +7,7 @@
  */
 
 import { crearJuego } from './motor.js';
-import { CARTAS, VIDEO_ID, MUNDOS, DIFICULTADES, CLAVES_DIFICULTAD, HABLANTES, RAMAS, HABILIDADES, puedeAprender } from './datos.js';
+import { AYUDANTES, CARTAS, VIDEO_ID, MUNDOS, DIFICULTADES, CLAVES_DIFICULTAD, HABLANTES, RAMAS, HABILIDADES, puedeAprender } from './datos.js';
 
 const CSS = /* css */ `
 .vp{--tinta:#2a1b2e;--crema:#fff6e6;--oro:#ffc94d;--rosa:#ff8fb1;--lila:#b98cff;--verde:#6ee07a;
@@ -190,6 +190,16 @@ const CSS = /* css */ `
 .vp-pantalla{background:radial-gradient(ellipse at 50% 30%,rgba(70,34,96,.6),rgba(16,9,24,.9)),
   radial-gradient(circle,rgba(255,220,150,.16) 1.5px,transparent 2px) 0 0/28px 28px;animation:vp-entra .35s ease-out,vp-deriva 24s linear infinite}
 @keyframes vp-deriva{to{background-position:0 0,28px 280px}}
+/* ── Arte del cuento (ilustraciones del autor) ── */
+.vp-pantalla[data-p="inicio"]{background:linear-gradient(180deg,rgba(16,9,24,.15),rgba(16,9,24,.55) 55%,rgba(16,9,24,.92)),var(--arte-portada) 62% 35%/cover no-repeat,#1a0f24;animation:vp-entra .35s ease-out}
+.vp-pantalla[data-p="historia"]{background:linear-gradient(180deg,rgba(22,12,34,.55),rgba(16,9,24,.88)),var(--arte-plaza) center/cover no-repeat,#1a0f24;animation:vp-entra .35s ease-out}
+.vp-pantalla[data-p="inicio"] > .vp-panel{background-color:rgba(255,248,236,.94)}
+.vp-avance{position:relative;margin:12px 0 4px;border-radius:16px;overflow:hidden;aspect-ratio:3/1;background:#2a1a10 var(--arte-canon) center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.35);text-align:left}
+.vp-avance::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,8,4,.85),rgba(20,8,4,.1) 70%)}
+.vp-avance > div{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:1;color:#fff3dc;max-width:62%}
+.vp-avance small{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#ffc14d}
+.vp-avance b{display:block;font-size:19px;line-height:1.1;margin:2px 0}
+.vp-avance span{font-size:12.5px;opacity:.9}
 .vp-panel{position:relative;background:
   repeating-linear-gradient(45deg,rgba(214,180,120,.07) 0 6px,transparent 6px 12px),
   repeating-linear-gradient(-45deg,rgba(214,180,120,.07) 0 6px,transparent 6px 12px),
@@ -357,23 +367,35 @@ const CARAS = {
     <circle cx="22" cy="31" r="6.5" fill="#e9f6ff" stroke="#c9a14a" stroke-width="2"/><circle cx="38" cy="31" r="6.5" fill="#e9f6ff" stroke="#c9a14a" stroke-width="2"/>
     <circle cx="22" cy="32" r="2.6" fill="#1a1210"/><circle cx="38" cy="32" r="2.6" fill="#1a1210"/><ellipse cx="30" cy="43" rx="9" ry="6" fill="#5a4a44"/>
     <path d="M6 60 Q30 44 54 60 Z" fill="#d4587f"/></svg>`,
-  mona: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#ffe0ea"/><ellipse cx="30" cy="34" rx="22" ry="20" fill="#e7bd86"/>
-    <ellipse cx="12" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(-30 12 26)"/><ellipse cx="48" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(30 48 26)"/>
-    <circle cx="22" cy="32" r="6" fill="#fff"/><circle cx="38" cy="32" r="6" fill="#fff"/><circle cx="23" cy="33" r="4" fill="#1a1210"/><circle cx="39" cy="33" r="4" fill="#1a1210"/>
-    <ellipse cx="30" cy="43" rx="9" ry="6" fill="#2f2622"/><path d="M38 12 l-7 -5 v10 z M38 12 l7 -5 v10 z" fill="#ff8fb1"/></svg>`,
   maya: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#fff3c4"/><ellipse cx="30" cy="34" rx="22" ry="20" fill="#3a3330"/>
     <ellipse cx="12" cy="26" rx="7" ry="9" fill="#1e1a18" transform="rotate(-30 12 26)"/><ellipse cx="48" cy="26" rx="7" ry="9" fill="#1e1a18" transform="rotate(30 48 26)"/>
     <circle cx="22" cy="32" r="6" fill="#fff"/><circle cx="38" cy="32" r="6" fill="#fff"/><circle cx="23" cy="33" r="4" fill="#1a1210"/><circle cx="39" cy="33" r="4" fill="#1a1210"/>
     <ellipse cx="30" cy="43" rx="9" ry="6" fill="#1e1a18"/><path d="M38 12 l-7 -5 v10 z M38 12 l7 -5 v10 z" fill="#ffd35c"/></svg>`,
+  chopper: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#ffe2dc"/><ellipse cx="30" cy="34" rx="22" ry="20" fill="#e3b47c"/>
+    <ellipse cx="12" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(-30 12 26)"/><ellipse cx="48" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(30 48 26)"/>
+    <circle cx="22" cy="32" r="6" fill="#fff"/><circle cx="38" cy="32" r="6" fill="#fff"/><circle cx="23" cy="33" r="4" fill="#1a1210"/><circle cx="39" cy="33" r="4" fill="#1a1210"/>
+    <ellipse cx="30" cy="43" rx="9" ry="6" fill="#2f2622"/><path d="M14 54 L30 60 L46 54 L30 50 Z" fill="#e04b3c"/></svg>`,
+  topper: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#dcefff"/><ellipse cx="30" cy="34" rx="22" ry="20" fill="#d9a873"/>
+    <ellipse cx="12" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(-30 12 26)"/><ellipse cx="48" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(30 48 26)"/>
+    <circle cx="22" cy="32" r="6" fill="#fff"/><circle cx="38" cy="32" r="6" fill="#fff"/><circle cx="23" cy="33" r="4" fill="#1a1210"/><circle cx="39" cy="33" r="4" fill="#1a1210"/>
+    <ellipse cx="30" cy="43" rx="9" ry="6" fill="#2f2622"/><path d="M14 54 L30 60 L46 54 L30 50 Z" fill="#3aa0e0"/></svg>`,
+  darwin: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#fff6e6"/><ellipse cx="30" cy="34" rx="22" ry="20" fill="#dcae76"/>
+    <ellipse cx="12" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(-30 12 26)"/><ellipse cx="48" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(30 48 26)"/>
+    <circle cx="22" cy="32" r="6" fill="#fff"/><circle cx="38" cy="32" r="6" fill="#fff"/><circle cx="23" cy="33" r="4" fill="#1a1210"/><circle cx="39" cy="33" r="4" fill="#1a1210"/>
+    <ellipse cx="30" cy="43" rx="9" ry="6" fill="#2f2622"/><path d="M16 16 Q12 2 24 4 Q30 -2 36 4 Q48 2 44 16 Z" fill="#fbf7ef" stroke="#d8d0c0"/><rect x="16" y="14" width="28" height="5" fill="#ece4d4"/></svg>`,
+  chuy: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#e8eefc"/><ellipse cx="30" cy="34" rx="22" ry="20" fill="#d8a96f"/>
+    <ellipse cx="12" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(-30 12 26)"/><ellipse cx="48" cy="26" rx="7" ry="9" fill="#2f2622" transform="rotate(30 48 26)"/>
+    <circle cx="22" cy="32" r="6" fill="#fff"/><circle cx="38" cy="32" r="6" fill="#fff"/><circle cx="23" cy="33" r="4" fill="#1a1210"/><circle cx="39" cy="33" r="4" fill="#1a1210"/>
+    <ellipse cx="30" cy="43" rx="9" ry="6" fill="#2f2622"/><path d="M10 20 Q30 0 50 20 Z" fill="#f2c230"/><rect x="8" y="18" width="44" height="4" rx="2" fill="#d9a51c"/><circle cx="30" cy="11" r="3.5" fill="#fff6b0"/></svg>`,
+  jesus: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#dff3ee"/><ellipse cx="30" cy="36" rx="19" ry="17" fill="#7a5536"/>
+    <circle cx="15" cy="24" r="5" fill="#7a5536"/><circle cx="45" cy="24" r="5" fill="#7a5536"/><ellipse cx="30" cy="44" rx="11" ry="7" fill="#d9b48a"/>
+    <circle cx="23" cy="33" r="3.2" fill="#1d140f"/><circle cx="37" cy="33" r="3.2" fill="#1d140f"/><ellipse cx="30" cy="40" rx="3.5" ry="2.5" fill="#1a1210"/>
+    <path d="M18 44 h-12 M18 47 h-11 M42 44 h12 M42 47 h11" stroke="#f4ead8" stroke-width="1"/><path d="M14 22 Q30 6 46 22 Z" fill="#f2c230"/></svg>`,
   bruja: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#3a1d52"/><ellipse cx="30" cy="40" rx="18" ry="16" fill="#9a8ab0"/>
     <path d="M14 30 L22 14 L28 28 Z M46 30 L38 14 L32 28 Z" fill="#9a8ab0"/><path d="M4 24 Q30 30 56 24 L30 -2 Z" fill="#5a2d8a"/><rect x="12" y="20" width="36" height="5" rx="2" fill="#ffb347"/>
     <ellipse cx="23" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="37" cy="38" rx="4.5" ry="5" fill="#d8ff5a"/><ellipse cx="23" cy="38" rx="1.3" ry="4" fill="#120c10"/><ellipse cx="37" cy="38" rx="1.3" ry="4" fill="#120c10"/>
     <path d="M18 31 l8 3 M42 31 l-8 3" stroke="#24102c" stroke-width="2.4" stroke-linecap="round"/><path d="M25 48 q5 3 10 0" stroke="#24102c" stroke-width="2" fill="none" stroke-linecap="round"/>
     <circle cx="50" cy="50" r="7" fill="#c05cff"/><path d="M44 48 q6 -4 12 2 M45 53 q6 -3 11 1" stroke="#f3d6ff" stroke-width="1.4" fill="none"/></svg>`,
-  pelusa: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#e4ecf7"/><path d="M10 26 L14 6 L26 18 Z" fill="#d8dce6"/><path d="M50 26 L46 6 L34 18 Z" fill="#d8dce6"/>
-    <ellipse cx="30" cy="36" rx="21" ry="18" fill="#d8dce6"/><path d="M30 18 v8 M23 19 l2 6 M37 19 l-2 6" stroke="#9aa4b8" stroke-width="3" stroke-linecap="round"/>
-    <ellipse cx="30" cy="44" rx="9" ry="6" fill="#fff"/><ellipse cx="22" cy="34" rx="4.6" ry="5.2" fill="#7fc8ff"/><ellipse cx="38" cy="34" rx="4.6" ry="5.2" fill="#7fc8ff"/>
-    <ellipse cx="22" cy="34" rx="1.4" ry="4" fill="#120c10"/><ellipse cx="38" cy="34" rx="1.4" ry="4" fill="#120c10"/><path d="M28 41 h4 l-2 2 z" fill="#ff9db4"/></svg>`,
   narra: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#f4e4ff"/><path d="M8 18 Q19 13 30 19 L30 48 Q19 42 8 47 Z" fill="#fff" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="M52 18 Q41 13 30 19 L30 48 Q41 42 52 47 Z" fill="#fffaf0" stroke="#7a3fb8" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="M13 24 h11 M13 29 h11 M13 34 h8 M36 24 h11 M36 29 h11 M36 34 h8" stroke="#c9a4ff" stroke-width="2" stroke-linecap="round"/>
@@ -422,6 +444,14 @@ const icono = (tipo, color = '#ff8fb1') =>
 const SVG_PATA = (c = '#4a2a10') => `<svg viewBox="0 0 24 24" fill="${c}"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></svg>`;
 const SVG_DOS_PATAS = `<svg viewBox="0 0 32 24" fill="#fff"><g transform="translate(0 4) scale(.7)"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g><g transform="translate(14 0) scale(.7)" opacity=".85"><ellipse cx="12" cy="15.6" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10.2" rx="2.2" ry="2.7"/><ellipse cx="9.4" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="14.6" cy="5.8" rx="2.2" ry="2.7"/><ellipse cx="18.8" cy="10.2" rx="2.2" ry="2.7"/></g></svg>`;
 const SVG_HUESO = '<svg viewBox="0 0 24 24"><g fill="#fff3dc" stroke="#8a5a20" stroke-width="1.6"><rect x="6" y="10.2" width="12" height="3.6" rx="1.6"/><circle cx="6" cy="9.6" r="2.6"/><circle cx="6" cy="14.4" r="2.6"/><circle cx="18" cy="9.6" r="2.6"/><circle cx="18" cy="14.4" r="2.6"/></g></svg>';
+/**
+ * Ilustraciones del autor. En Next salen de /public/villa; el artifact las trae
+ * incrustadas en `globalThis.VILLA_ARTE` (ver scripts/armar-artifact.mjs).
+ */
+function arte(clave) {
+  return globalThis.VILLA_ARTE?.[clave] || `/villa/${clave}.webp`;
+}
+
 const SVG_ARBOL = '<svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="6"/><circle cx="7" cy="11" r="4"/><circle cx="17" cy="11" r="4"/><rect x="10.6" y="12" width="2.8" height="9" rx="1.2"/></svg>';
 const SVG_LIBRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="currentColor" fill-opacity=".25"/><path d="M12 6v13.5"/></svg>';
 const SVG_MAPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#fff" fill-opacity=".25"/><path d="M9 4v14M15 6v14"/><circle cx="17.5" cy="9" r="1.6" fill="#fff"/></svg>';
@@ -490,7 +520,7 @@ export function montarVillaPug(contenedor) {
         <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
         <h1 class="vp-logo"><span class="vp-villa">Villa</span><span class="vp-pug"><span>P</span><span>u</span><span>g</span></span></h1>
         <span class="vp-cinta-sub">Capítulo 1 · El Hechizo del Estambre Púrpura</span>
-        <p class="vp-desc">La bruja embrujó a los gatos del barrio con su estambre. El detective <b>Matías</b> y la valiente <b>Gio</b> los van a liberar y a rescatar a las nietas de la Abuelita.</p>
+        <p class="vp-desc">La Banca de la Abuelita Mona está vacía y la Bruja Mala del Este hechizó a los gatos con su estambre. El Alcalde Detective <b>Matías</b> y la valiente gatita <b>Gio</b> siguen el rastro para rescatarla.</p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         <div class="vp-dif" role="radiogroup" aria-label="Dificultad">${CLAVES_DIFICULTAD.map((k) => `<button role="radio" data-dif="${k}">${DIFICULTADES[k].nombre}</button>`).join('')}</div>
@@ -570,18 +600,20 @@ export function montarVillaPug(contenedor) {
     </div>
     <div class="vp-pantalla" data-p="victoria" hidden>
       <div class="vp-panel">
-        <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div><div class="vp-cara">${CARAS.mona}</div><div class="vp-cara">${CARAS.maya}</div></div>
-        <h1>¡Villa Pug está a salvo!</h1>
-        <p>La runa brilló, la jaula se deshizo y las nietas volvieron a casa. La Abuelita terminó su bufanda… y tejió una para cada uno.</p>
+        <div class="vp-retrato"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div><div class="vp-cara">${CARAS.abuelita}</div><div class="vp-cara">${CARAS.chopper}</div><div class="vp-cara">${CARAS.topper}</div></div>
+        <h1>¡De vuelta en Villa Pug!</h1>
+        <p>Tejieron el camino a casa entre todos y la plaza estalló en una fiesta. Pero la Abuelita Mona sospecha: Matías, Chopper y Topper están demasiado callados…</p>
         <p data-vic-texto></p>
         <p class="vp-sub" data-xp-ganada></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         <div class="vp-acciones"><button class="vp-btn" data-otra>Jugar de nuevo</button>
           <a class="vp-btn lila" href="${urlVideo(0)}" target="_blank" rel="noopener">Ver el cuento completo</a></div>
+        <div class="vp-avance" role="img" aria-label="Avance del Capítulo 2: un cañón minero al atardecer"><div><small>Próximamente · Capítulo 2</small><b>La Fuga y la Promesa</b><span>Los verdaderos Matías, Chopper y Topper escaparon bajo la luna llena. Villa Pug está lejos… y unos impostores viven sus vidas.</span></div></div>
         <p class="vp-nota">Fin del Capítulo 1</p>
       </div>
     </div>`;
+  for (const k of ['portada', 'plaza', 'canon']) raiz.style.setProperty('--arte-' + k, `url("${arte(k)}")`);
   contenedor.appendChild(raiz);
 
   const $ = (s) => raiz.querySelector(s);
@@ -899,7 +931,7 @@ export function montarVillaPug(contenedor) {
       else if (antes.salaGlobal !== e.salaGlobal && !e.esJefe) aviso(`Sala ${e.sala}`);
       else if (!antes.puerta && e.puerta) aviso('¡La puerta se abrió!');
       else if (!antes.runa.lista && e.runa.lista) aviso('¡Runa lista!');
-      else if (antes.ayudantes.length < e.ayudantes.length) aviso(`¡${e.ayudantes.at(-1) === 'mona' ? 'Mona' : 'Maya'} se une!`);
+      else if (antes.ayudantes.length < e.ayudantes.length) aviso(`¡${AYUDANTES[e.ayudantes.at(-1)]?.nombre || 'Alguien'} se une!`);
     }
   }
 
