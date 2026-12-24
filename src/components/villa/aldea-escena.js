@@ -8,102 +8,17 @@
 
 import * as THREE from 'three';
 import { clamp, TAU, MUNDOS, AYUDANTES } from './datos.js';
-import {
-  crearPug, crearGato, crearNutria, crearProyectil, casita, arbolRedondo, pino, farol, hongo, roca, cristalGrande,
-  caldero, cabana, portal, banca, fuente, jaula, toon, pieza, GEO, lienzoTextura, crearHalo,
-} from './modelos.js';
+import { crearPug, crearGato, crearNutria, crearProyectil, toon, pieza, GEO, lienzoTextura, crearHalo, LUZ_BORDE } from './modelos.js';
 import { crearParticulas } from './escena.js';
 import { posar } from './animacion.js';
-import { ALDEA, ZONAS_ALDEA, CAMINOS_ALDEA, PORTALES_ALDEA, VECINOS, DECOR_ALDEA } from './aldea.js';
+import { PORTALES_ALDEA, DECOR_ALDEA, SITIOS } from './aldea.js';
+import { VIENTO, MIRILLA, LADO_PISO, crearArbolado, crearPasto, crearCempasuchil, crearMilpa, crearPiso, crearCerros, dibujarMapaPueblo, recortarPlantas, soltarPlantas } from './pueblo-natura.js';
+import { crearConstrucciones, crearPortalPueblo, crearBoton, crearAnimalito, hongoLindo } from './pueblo-arte.js';
 
 const ESCALA_PERSONAJE = 1.55;
-const INCLINA_ALDEA = (54 * Math.PI) / 180;
+const INCLINA_ALDEA = (48 * Math.PI) / 180;
 const FOV_ALDEA = 34;
-/** Lado del piso: el pueblo más un margen de pasto. */
-const LADO_PISO = (ALDEA.x + 8) * 2;
-
-const COLOR_ZONA = {
-  bosque: '#3d7448', raices: '#7d6a45', cristal: '#8c92cf', guarida: '#7a5a9e', casa: '#9fd27a', callejon: '#c9b89a',
-};
-
-/** Piso pintado a mano: pasto, tintes de cada zona, la plaza y los caminos. */
-function pintarPisoAldea(c, w) {
-  const k = w / LADO_PISO;
-  const px = (x) => (x + LADO_PISO / 2) * k;
-  c.fillStyle = '#5f9a48';
-  c.fillRect(0, 0, w, w);
-  c.fillStyle = '#7fbf5a';
-  c.fillRect(px(-ALDEA.x), px(-ALDEA.z), ALDEA.x * 2 * k, ALDEA.z * 2 * k);
-  // Tintes de zona, con borde suave.
-  for (const Z of ZONAS_ALDEA) {
-    const col = COLOR_ZONA[Z.clave];
-    if (!col || Z.clave === 'callejon') continue;
-    const g = c.createRadialGradient(px(Z.x), px(Z.z), 0, px(Z.x), px(Z.z), Z.r * 1.5 * k);
-    g.addColorStop(0, col);
-    g.addColorStop(0.6, `${col}cc`);
-    g.addColorStop(1, `${col}00`);
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, w);
-  }
-  // El bosque entero, más oscuro hacia el norte.
-  const gb = c.createLinearGradient(0, px(-14), 0, px(-ALDEA.z));
-  gb.addColorStop(0, 'rgba(47,105,62,0)');
-  gb.addColorStop(1, 'rgba(38,88,52,0.85)');
-  c.fillStyle = gb;
-  c.fillRect(0, 0, w, px(-14));
-  // Motitas de pasto.
-  const al = (() => { let x = 7; return () => ((x = (x * 16807) % 2147483647) / 2147483647); })();
-  for (let i = 0; i < 9000; i++) {
-    c.fillStyle = al() < 0.5 ? 'rgba(255,255,220,0.10)' : 'rgba(20,60,20,0.10)';
-    c.fillRect(al() * w, al() * w, 2 + al() * 3, 2 + al() * 3);
-  }
-  // Caminos de tierra con orilla.
-  const trazo = (ancho, color) => {
-    c.strokeStyle = color;
-    c.lineWidth = ancho * k;
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    for (const cam of CAMINOS_ALDEA) {
-      c.beginPath();
-      cam.forEach(([x, z], i) => (i ? c.lineTo(px(x), px(z)) : c.moveTo(px(x), px(z))));
-      c.stroke();
-    }
-  };
-  trazo(3.1, '#b38f62');
-  trazo(2.5, '#dcbf8f');
-  // Calle del Callejón.
-  c.fillStyle = '#b8a487';
-  c.fillRect(px(15), px(-1.4), 18 * k, 6.6 * k);
-  // Plaza empedrada.
-  c.fillStyle = '#c9b38f';
-  c.beginPath(); c.arc(px(0), px(0), 8.6 * k, 0, TAU); c.fill();
-  c.fillStyle = '#e2d2b2';
-  c.beginPath(); c.arc(px(0), px(0), 8.1 * k, 0, TAU); c.fill();
-  for (let i = 0; i < 900; i++) {
-    const a = al() * TAU, r = Math.sqrt(al()) * 7.9;
-    c.fillStyle = al() < 0.5 ? 'rgba(160,130,95,0.35)' : 'rgba(255,250,235,0.45)';
-    c.beginPath();
-    c.roundRect(px(Math.cos(a) * r) - 4, px(Math.sin(a) * r) - 3, 8 + al() * 5, 6 + al() * 3, 3);
-    c.fill();
-  }
-  // Rosa de los vientos en el centro.
-  c.strokeStyle = 'rgba(190,120,80,0.55)';
-  c.lineWidth = 0.35 * k;
-  c.beginPath(); c.arc(px(0), px(0), 3.2 * k, 0, TAU); c.stroke();
-  // Jardín de la Abuelita.
-  for (let i = 0; i < 26; i++) {
-    const a = al() * TAU, r = 3 + al() * 4;
-    c.fillStyle = ['#ff8fb1', '#ffd35c', '#ffffff', '#c99bff'][i % 4];
-    c.beginPath(); c.arc(px(-17 + Math.cos(a) * r), px(15 + Math.sin(a) * r), 0.22 * k, 0, TAU); c.fill();
-  }
-  // Charcos del pantano.
-  for (let i = 0; i < 9; i++) {
-    c.fillStyle = 'rgba(120,60,190,0.55)';
-    c.beginPath();
-    c.ellipse(px(16 + al() * 16), px(19 + al() * 13), (1 + al() * 1.6) * k, (0.7 + al()) * k, al() * 3, 0, TAU);
-    c.fill();
-  }
-}
+const TONO_PORTAL = ['#ffb347', '#4fd08a', '#ff7fb0', '#6fa8ff', '#b562f0'];
 
 function texturaHuella() {
   return lienzoTextura(128, 128, (c) => {
@@ -116,84 +31,63 @@ function texturaHuella() {
 /** Lo que se ve del pueblo. */
 export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   const escena = new THREE.Scene();
-  escena.background = new THREE.Color('#bfe3a5');
-  escena.fog = new THREE.Fog('#bfe3a5', 30, 70);
+  // Hora dorada: sol cálido y bajo, sombras violetas y aire color durazno.
+  const AIRE = '#f3cfa2';
+  escena.background = new THREE.Color(AIRE);
+  escena.fog = new THREE.Fog(AIRE, 30, 70);
   const camara = new THREE.PerspectiveCamera(FOV_ALDEA, 1, 1, 200);
 
-  const hemi = new THREE.HemisphereLight('#fff3dc', '#6a7a5a', 1.15);
-  escena.add(hemi);
-  const sol = new THREE.DirectionalLight('#fff1d6', 2.6);
+  escena.add(new THREE.HemisphereLight('#ffe9cf', '#7a6a9c', 1.35));
+  const sol = new THREE.DirectionalLight('#ffd9a0', 2.9);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(1536, 1536);
-  Object.assign(sol.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 });
+  sol.shadow.mapSize.set(2048, 2048);
+  Object.assign(sol.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 1, far: 80 });
   sol.shadow.bias = -0.0008;
-  sol.shadow.normalBias = 0.02;
+  sol.shadow.normalBias = 0.03;
   escena.add(sol, sol.target);
 
-  // ── Piso ──
-  const texPiso = lienzoTextura(1536, 1536, pintarPisoAldea);
-  texPiso.wrapS = texPiso.wrapT = THREE.ClampToEdgeWrapping;
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(LADO_PISO, LADO_PISO), toon('#ffffff', { mapa: texPiso }));
-  piso.rotation.x = -Math.PI / 2;
-  piso.receiveShadow = true;
-  escena.add(piso);
-
-  // ── Decoración ──
-  const animables = [];
+  // ── Terreno, plantas y construcciones ──
+  escena.add(crearPiso(), crearCerros(), crearArbolado(DECOR_ALDEA));
+  const pasto = crearPasto(DECOR_ALDEA);
+  escena.add(pasto);
   for (const o of DECOR_ALDEA) {
-    let m;
-    switch (o.tipo) {
-      case 'fuente': m = fuente(); animables.push(m); break;
-      case 'banca': m = banca(); break;
-      case 'farol': m = farol(); break;
-      case 'casa': m = casita(o.color, o.techo); break;
-      case 'cabana': m = cabana(); break;
-      case 'arbol': m = arbolRedondo(o.verde || '#5cae4f', '#7a5233', o.tam); break;
-      case 'pino': m = pino(o.borde ? '#2a6a4a' : '#2f7a55', o.tam); break;
-      case 'hongo': m = hongo(o.tam, o.color, o.brillo); break;
-      case 'roca': m = roca(o.color, o.tam); break;
-      case 'cristal': m = cristalGrande(o.color, o.tam); break;
-      case 'caldero': m = caldero(); animables.push(m); break;
-      case 'jaula': m = jaula(); break;
-      default: continue;
-    }
-    m.position.set(o.x, 0, o.z);
-    m.rotation.y = o.rot || 0;
-    escena.add(m);
+    if (o.tipo === 'cempasuchil') escena.add(crearCempasuchil(o));
+    if (o.tipo === 'milpa') escena.add(crearMilpa(o));
   }
+  const { raiz: construido, vivo } = crearConstrucciones(DECOR_ALDEA);
+  escena.add(construido);
 
   // ── Portales ──
   const portales = PORTALES_ALDEA.map((p) => {
-    const m = portal();
+    const m = crearPortalPueblo(TONO_PORTAL[p.mundo]);
     m.position.set(p.x, 0, p.z);
-    // Estambre que lo tapa mientras está cerrado.
-    const enredo = new THREE.Group();
-    const mat = toon('#9b4be0', { brillo: 0.9, emisivo: '#7a1fd6' });
-    for (let i = 0; i < 5; i++) pieza(enredo, GEO.toroFino(), mat, { p: [0, 1.6, 0.05], s: [1.1 - i * 0.12, 1.3 - i * 0.1, 1], r: [0, 0, i * 0.7], borde: 0, sombra: false });
-    m.add(enredo);
-    const halo = crearHalo('#c9a4ff', 1.6);
-    halo.position.y = 1.6;
-    halo.scale.set(1.6, 2, 0.4);
-    m.add(halo);
     escena.add(m);
-    return { ...p, m, enredo, halo };
+    return { ...p, m, ...m.userData, abre: aldea.portalAbierto(p.mundo) ? 1 : 0 };
   });
+
+  // ── Animales ──
+  const fauna = [];
+  const suelta = (tipo, x, z, r, n) => { for (let i = 0; i < n; i++) { const m = crearAnimalito(tipo, i); m.scale.setScalar(tipo === 'mariposa' ? 1.5 : 1.25); escena.add(m); const a = Math.random() * TAU; fauna.push({ tipo, m, cx: x, cz: z, r, x: x + Math.cos(a) * r * 0.6, z: z + Math.sin(a) * r * 0.6, dir: a, reloj: Math.random() * 3, i, vuela: 0, andar: 0 }); } };
+  suelta('gallina', -19, 17.6, 2.6, 4);
+  suelta('gallina', -26.6, 9.6, 1.8, 2);
+  suelta('pato', -4, 23.4, 2.6, 3);
+  suelta('paloma', 2.4, 5.4, 1.9, 5);
+  suelta('paloma', -17.4, 7.6, 1.6, 4);
+  for (const [x, z] of [[-28, 4], [-18, 16], [6, 16], [-8, 14], [26, -24], [-1, -21]]) suelta('mariposa', x, z, 3, 3);
 
   // ── Vecinos ──
   const vecinos = {
-    abuelita: crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44' }),
+    abuelita: crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.3 }),
     chopper: crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true }),
     topper: crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true }),
     darwin: crearPug({ pelo: '#dcae76', oficio: 'chef' }),
     chuy: crearPug({ pelo: '#d8a96f', oficio: 'minero' }),
     jesus: crearNutria(),
-    maya: crearPug({ pelo: '#e9b877', mascara: '#6b4a34', lazo: '#ffd35c' }),
+    maya: crearPug({ pelo: '#e9b877', mascara: '#6b4a34', corona: true, gordura: 0.92 }),
   };
   for (const [clave, m] of Object.entries(vecinos)) {
-    const v = VECINOS[clave];
-    m.scale.setScalar(ESCALA_PERSONAJE);
-    m.position.set(v.x, 0, v.z);
-    m.rotation.y = Math.PI / 2 - v.mira;
+    m.scale.setScalar(ESCALA_PERSONAJE * (clave === 'abuelita' ? 1.06 : 1));
+    m.userData.clave = clave;
     escena.add(m);
   }
 
@@ -251,12 +145,13 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   // Minimapa pre-pintado.
   const mini = document.createElement('canvas');
   mini.width = mini.height = 220;
-  pintarPisoAldea(mini.getContext('2d'), 220);
+  dibujarMapaPueblo(mini.getContext('2d'), 220);
 
   const textos = [];
   const tmp = new THREE.Vector3();
   const tamRender = new THREE.Vector2();
-  let camX = 0, camZ = 0, primera = true;
+  let camX = 0, camZ = 0, primera = true, repique = 0, recorteX = 1e9, recorteZ = 0, recorteM = 0;
+  const gasto = { mallas: 0, triangulos: 0 };
 
   function aPantalla(x, y, z) {
     tmp.set(x, y, z).project(camara);
@@ -315,6 +210,18 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
           brillo.emitir(ev.x, 0.6, ev.z, { n: 26, vel: 3, vy: 4.5, vida: 0.9, tam: 0.38, colores: [ev.color || '#ffd36a', '#ffffff', '#ffd36a'], gravedad: 3 });
           onda(ev.x, ev.z, ev.color || '#ffd36a', 1.6, 0.5);
           break;
+        case 'sitio':
+          if (ev.sitio === 'campana') { repique = 4; onda(ev.x, ev.z, '#ffd36a', 3, 1); for (const f of fauna) if (f.tipo === 'paloma' && f.vuela <= 0 && f.cx < -10) { f.dura = f.vuela = 5 + Math.random() * 2; f.dir = Math.random() * TAU; } }
+          else if (ev.sitio === 'fuente') brillo.emitir(A.heroe.x, 0.8, A.heroe.z, { n: 30, vel: 2.5, vy: 4, vida: 0.9, tam: 0.3, colores: ['#8fe0ff', '#ffffff', '#6ee07a'], gravedad: 4 });
+          else if (ev.sitio === 'kiosco') { onda(0, 0, '#ff8fb1', 5, 1); brillo.emitir(0, 2.8, 0, { n: 46, vel: 4, vy: 4, vida: 1.5, tam: 0.3, colores: ['#ff5d8f', '#ffd36a', '#33c0b0', '#ffffff'], gravedad: 3.5 }); }
+          else if (ev.sitio === 'panaderia') brillo.emitir(A.heroe.x, 0.8, A.heroe.z, { n: 16, vel: 2.4, vy: 2.5, vida: 0.7, tam: 0.24, colores: ['#e2a95e', '#ffe0a8'], gravedad: 5 });
+          else if (ev.sitio === 'pozo') brillo.emitir(ev.x, 0.9, ev.z, { n: 18, vel: 1, vy: 3.5, vida: 1, tam: 0.3, colores: ['#ffd36a', '#8fe0ff'], gravedad: 3 });
+          break;
+        case 'viaje':
+          primera = true;
+          brillo.emitir(ev.x, 0.4, ev.z, { n: 34, vel: 2.4, vy: 5, vida: 1, tam: 0.36, colores: ['#ffd36a', '#c9a4ff', '#ffffff'], gravedad: 2 });
+          onda(ev.x, ev.z, '#ffd36a', 2.6, 0.7);
+          break;
         case 'texto':
           textos.push({ x: ev.x, z: ev.z, y: 2, texto: ev.texto, color: '#ffd36a', t: 0, dur: 1.3, grande: true });
           break;
@@ -337,7 +244,82 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     };
   }
 
+  /** Actuación de un vecino según lo que la simulación dice que hace. */
+  function actuar(m, v, t, dt, n) {
+    const acto = v.acto, E = m.userData.partes.extra;
+    const pose = { andar: v.andar, moviendo: v.moviendo, estira: 0, agacho: 0, orejaI: 0.3, orejaD: -0.3, cola: Math.sin(t * 2.5 + n) * 0.6, golpe: 0, t, desfase: n };
+    if (acto === 'atiende' || acto === 'saluda') Object.assign(pose, { feliz: true, cola: Math.sin(t * 9) * 0.9 });
+    if (acto === 'baila') Object.assign(pose, { contento: true, salto: Math.abs(Math.sin(t * 6 + n)) * 0.22, inclina: Math.sin(t * 6 + n) * 0.2, estira: Math.sin(t * 12 + n * 2) * 0.6 });
+    if (acto === 'juega') Object.assign(pose, { feliz: true, salto: Math.abs(Math.sin(t * 8 + n)) * 0.3, estira: Math.cos(t * 16 + n * 2) * 0.7 });
+    if (acto === 'teje' || (acto === 'mira' && n % 2)) pose.tranquilo = true;
+    if (acto === 'pica') { const k = (t * 0.8 + n) % 1; pose.agacho = k > 0.6 ? 0.9 : 0; pose.estira = k < 0.6 ? k * 1.2 : -0.8; }
+    if (acto === 'riega') pose.inclina = 0.1 + Math.sin(t * 2) * 0.05;
+    posar(m, pose);
+    const P = m.userData.partes;
+    if (acto === 'saluda') { P.patas[1].rotation.x = -1.9 + Math.sin(t * 11) * 0.35; P.patas[1].scale.y = 1.35; }
+    if (E.tejido) { E.tejido.rotation.z = acto === 'teje' ? Math.sin(t * 9) * 0.22 : 0; E.tejido.rotation.x = acto === 'teje' ? Math.sin(t * 9 + 1.4) * 0.14 : 0; }
+    if (E.herramienta) {
+      const H = E.herramienta, b = H.userData.r0 || (H.userData.r0 = H.rotation.clone());
+      H.rotation.copy(b);
+      if (acto === 'pica') {
+        const k = (t * 0.8 + n) % 1, g = k < 0.6 ? -k * 1.4 : -0.84 + Math.min(1, (k - 0.6) / 0.09) * 1.9 * (1 - Math.max(0, k - 0.7) * 1.8);
+        H.rotation.x += g;
+        if (k > 0.68 && (H.userData.k ?? 1) <= 0.68) { const fx = v.x + Math.cos(v.dir) * 0.9, fz = v.z + Math.sin(v.dir) * 0.9; brillo.emitir(fx, 0.25, fz, { n: 7, vel: 2.4, vy: 2.4, vida: 0.35, tam: 0.2, colores: ['#ffe08a', '#ffffff'], gravedad: 7 }); polvo.emitir(fx, 0.12, fz, { n: 4, vel: 0.8, vy: 0.7, vida: 0.5, tam: 0.3, colores: ['#cdb38f'], gravedad: 0.6 }); }
+        H.userData.k = k;
+      } else if (acto === 'cocina') { H.rotation.y += t * 3.2; H.rotation.z += 0.25; }
+    }
+    if (acto === 'cocina' && Math.random() < dt * 5) polvo.emitir(v.x + Math.cos(v.dir) * 0.7, 0.9, v.z + Math.sin(v.dir) * 0.7, { n: 1, vel: 0.2, vy: 1, vida: 1.1, tam: 0.4, colores: ['#fff7ea'], gravedad: -0.3 });
+    if (acto === 'riega' && Math.random() < dt * 16) brillo.emitir(v.x + Math.cos(v.dir) * 0.75, 0.7, v.z + Math.sin(v.dir) * 0.75, { n: 1, vel: 0.5, vy: 0.5, vida: 0.45, tam: 0.16, colores: ['#8fe0ff', '#ffffff'], gravedad: 6, dir: v.dir, abanico: 0.7 });
+    if (acto === 'baila' && Math.random() < dt * 2) textos.push({ x: v.x, z: v.z, y: 1.9, texto: Math.random() < 0.5 ? '♪' : '♫', color: '#ffd36a', t: 0, dur: 1, grande: true });
+    if (v.moviendo && Math.random() < dt * 5) polvo.emitir(v.x, 0.08, v.z, { n: 1, vel: 0.5, vy: 0.4, vida: 0.4, tam: 0.26, colores: ['#e3cfb0'], gravedad: 0.6, arrastre: 3 });
+  }
+
+  /** Gallinas que picotean, palomas que se espantan, patos y mariposas. */
+  function moverFauna(A, dt, t) {
+    const h = A.heroe;
+    for (const f of fauna) {
+      const m = f.m, dh = Math.hypot(h.x - f.x, h.z - f.z);
+      m.visible = dh < 30;
+      if (!m.visible) continue;
+      f.reloj -= dt;
+      if (f.tipo === 'mariposa') {
+        const a = t * 0.5 + f.i * 2.1 + f.cx;
+        m.position.set(f.cx + Math.sin(a) * f.r * 0.7 + Math.sin(a * 2.3) * 0.8, 0.9 + Math.sin(a * 3.1) * 0.35, f.cz + Math.cos(a * 1.3) * f.r * 0.7);
+        m.rotation.y = a * 1.4;
+        m.userData.alas.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * Math.abs(Math.sin(t * 13 + f.i)) * 1.2; });
+        f.x = m.position.x; f.z = m.position.z;
+        continue;
+      }
+      if (f.tipo === 'paloma') {
+        // Se espantan si alguien se acerca corriendo y regresan al rato.
+        if (f.vuela <= 0 && dh < 1.9 && h.moviendo) { f.vuela = 5 + Math.random() * 2; f.dir = Math.atan2(f.z - h.z, f.x - h.x) + (Math.random() - 0.5); polvo.emitir(f.x, 0.3, f.z, { n: 3, vel: 1, vy: 1.4, vida: 0.7, tam: 0.18, colores: ['#ffffff', '#dfe1ea'], gravedad: 1.4 }); f.dura = f.vuela; }
+        if (f.vuela > 0) {
+          f.vuela -= dt;
+          const k = 1 - Math.max(0, f.vuela) / f.dura, arco = Math.sin(k * Math.PI), a = f.dir + k * TAU;
+          m.position.set(f.x + (Math.cos(a) - Math.cos(f.dir)) * 4 * arco, arco * 5.5, f.z + (Math.sin(a) - Math.sin(f.dir)) * 4 * arco);
+          m.rotation.y = -a; m.rotation.x = 0;
+          m.userData.alas.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * Math.sin(t * 26 + f.i) * 1.1; });
+          continue;
+        }
+        m.userData.alas.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * 1.1; });
+      }
+      const pica = f.reloj < 0.9;
+      if (f.reloj <= 0) { f.reloj = 1.6 + Math.random() * 2.6; const lejos = Math.hypot(f.cx - f.x, f.cz - f.z) > f.r; f.dir = lejos ? Math.atan2(f.cz - f.z, f.cx - f.x) : Math.random() * TAU; }
+      const huye = f.tipo === 'gallina' && dh < 1.5;
+      if (huye) f.dir = Math.atan2(f.z - h.z, f.x - h.x);
+      const vel = huye ? 3 : f.tipo === 'pato' ? 0.35 : pica ? 0 : 0.6;
+      const nx = f.x + Math.cos(f.dir) * vel * dt, nz = f.z + Math.sin(f.dir) * vel * dt;
+      if (Math.hypot(nx - f.cx, nz - f.cz) < f.r * 1.3) { f.x = nx; f.z = nz; f.andar += vel * dt * 14; }
+      const g = Math.PI / 2 - f.dir, d = Math.atan2(Math.sin(g - m.rotation.y), Math.cos(g - m.rotation.y));
+      m.rotation.y += d * Math.min(1, dt * 6);
+      m.position.set(f.x, f.tipo === 'pato' ? 0.0 + Math.sin(t * 2 + f.i) * 0.02 : Math.abs(Math.sin(f.andar)) * 0.05, f.z);
+      if (f.tipo === 'pato') m.rotation.z = Math.sin(t * 1.7 + f.i) * 0.04;
+      else m.rotation.x = pica && !huye ? Math.max(0, Math.sin(t * 9 + f.i)) * 0.5 : 0;
+    }
+  }
+
   function sincronizar(A, dt, t) {
+    moverFauna(A, dt, t);
     const h = A.heroe, gi = A.gio;
     for (const [m, q, i] of [[matias, h, 0], [gio, gi, 1]]) {
       m.position.set(q.x, 0, q.z);
@@ -352,17 +334,16 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     // Desmayado: Matías se acuesta.
     matias.rotation.z = A.desmayo > 0 ? Math.PI / 2 * 0.85 : 0;
 
-    // Vecinos: miran a Matías si está cerca y respiran.
+    // Vecinos: la simulación dice dónde andan y qué hacen; aquí se actúa.
     for (const [clave, m] of Object.entries(vecinos)) {
       m.visible = aldea.presente(clave);
       if (!m.visible) continue;
-      const v = VECINOS[clave];
-      const dh = Math.hypot(h.x - v.x, h.z - v.z);
-      const meta = dh < 5 ? Math.PI / 2 - Math.atan2(h.z - v.z, h.x - v.x) : Math.PI / 2 - v.mira;
-      let d = meta - m.rotation.y;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      m.rotation.y += d * Math.min(1, dt * 4);
-      posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.3, orejaD: -0.3, cola: Math.sin(t * 2.5) * 0.6, golpe: 0, t, desfase: clave.length, feliz: dh < 3 });
+      const v = A.vecinos[clave], n = clave.length;
+      m.position.set(v.x, 0, v.z);
+      const meta = Math.PI / 2 - v.dir - (v.acto === 'baila' ? Math.sin(t * 2.4 + n) * 0.9 : 0);
+      const d = Math.atan2(Math.sin(meta - m.rotation.y), Math.cos(meta - m.rotation.y));
+      m.rotation.y += d * Math.min(1, dt * 7);
+      actuar(m, v, t, dt, n);
     }
 
     // Gatos hechizados.
@@ -407,13 +388,14 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       const m = obtenerActor(`o${o.id}`, () => {
         const g = new THREE.Group();
         if (o.tipo === 'ovillo') {
-          const mat = toon(o.color, { brillo: 0.5, emisivo: o.color });
-          pieza(g, GEO.esfera(), mat, { p: [0, 0.6, 0], s: 0.3, borde: 0.025 });
-          const hilo = toon('#ffffff', { brillo: 0.6 });
-          pieza(g, GEO.toroFino(), hilo, { p: [0, 0.6, 0], s: 0.31, r: [0.5, 0.2, 0], borde: 0, sombra: false });
-          pieza(g, GEO.toroFino(), hilo, { p: [0, 0.6, 0], s: 0.31, r: [1.4, 1.1, 0], borde: 0, sombra: false });
+          const b = new THREE.Group();
+          pieza(b, GEO.esfera(), toon(o.color, { brillo: 0.35, emisivo: o.color }), { p: [0, 0.6, 0], s: 0.34, borde: 0.03 });
+          const hilo = toon(`#${new THREE.Color(o.color).lerp(new THREE.Color('#ffffff'), 0.55).getHexString()}`, { brillo: 0.3 });
+          for (let k = 0; k < 6; k++) pieza(b, GEO.toroFino(), hilo, { p: [0, 0.6, 0], s: [0.345, 0.345, 0.5], r: [k * 0.8, k * 1.25, 0], borde: 0, sombra: false });
+          g.add(b);
         } else if (o.tipo === 'hongo') {
-          const h2 = hongo(1.5, '#5ef0ff', 1.6);
+          const h2 = hongoLindo(1, () => 0.3);
+          h2.scale.setScalar(1.6);
           g.add(h2);
         } else {
           const pata = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: texPata, color: '#c05cff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -437,6 +419,14 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       if (!m.userData.plana) { m.children[0].position.y = Math.sin(t * 3 + o.x) * 0.12; m.rotation.y = t * 1.5; }
       if (Math.random() < dt * 3) brillo.emitir(o.x + (Math.random() - 0.5) * 0.6, 0.3, o.z + (Math.random() - 0.5) * 0.6, { n: 1, vel: 0, vy: 1.6, vida: 0.8, tam: 0.22, gravedad: 0, colores: o.tipo === 'huella' ? ['#c05cff', '#f3d6ff'] : ['#ffd36a', '#ffffff'] });
     }
+    // Botones perdidos: giran y brillan, pero sin columna de luz (hay que buscarlos).
+    for (const b of aldea.botonesVisibles()) {
+      if (Math.hypot(b.x - h.x, b.z - h.z) > 26) continue;
+      const m = obtenerActor(`b${b.id}`, () => { const o = crearBoton(b.id); o.scale.setScalar(1.25); return o; });
+      m.position.set(b.x, 0.6 + Math.sin(t * 2.4 + b.id) * 0.1, b.z);
+      m.rotation.y = t * 2 + b.id;
+      if (Math.random() < dt * 2.5) brillo.emitir(b.x + (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.5, b.z, { n: 1, vel: 0.1, vy: 0.5, vida: 0.7, tam: 0.26, gravedad: 0, colores: ['#ffe9a8', '#ffffff'] });
+    }
     // Quitar lo que ya no existe.
     for (const [id, m] of mapaActores) {
       if (m.userData.visto) { m.userData.visto = false; continue; }
@@ -447,10 +437,13 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     // Portales: abiertos giran y brillan; cerrados, enredados.
     for (const p of portales) {
       const abierto = aldea.portalAbierto(p.mundo);
-      p.enredo.visible = !abierto;
-      p.enredo.rotation.z = Math.sin(t * 0.8 + p.mundo) * 0.1;
-      p.halo.material.opacity = abierto ? 0.32 + Math.sin(t * 3 + p.mundo) * 0.12 : 0.06;
-      if (p.m.userData.velo) p.m.userData.velo.rotation.z = abierto ? t * 1.5 : 0;
+      // Al abrirse, el enredo se afloja y desaparece.
+      p.abre = clamp(p.abre + (abierto ? dt * 0.8 : -dt), 0, 1);
+      p.enredo.visible = p.abre < 1;
+      p.enredo.scale.setScalar(1 + p.abre * 0.5);
+      p.enredo.rotation.z = Math.sin(t * 0.8 + p.mundo) * 0.03 + p.abre * 2;
+      p.velo.material.uniforms.abierto.value = p.abre;
+      p.luz.material.opacity = 0.12 + p.abre * (0.4 + Math.sin(t * 3 + p.mundo) * 0.1);
       if (abierto && Math.random() < dt * 6) brillo.emitir(p.x + (Math.random() - 0.5) * 2, 0.3 + Math.random() * 2.6, p.z, { n: 1, vel: 0.3, vy: 0.6, vida: 0.9, tam: 0.3, gravedad: 0, colores: ['#c9a4ff', '#ffffff', '#7fd8ff'] });
     }
 
@@ -465,11 +458,23 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   }
 
   function animarDecor(t, dt) {
-    for (const m of animables) {
-      if (m.userData.chorro) m.userData.chorro.scale.y = 0.3 + Math.sin(t * 6) * 0.05;
-      if (m.userData.sopa) m.userData.sopa.rotation.z = t;
+    if (vivo.aspas) vivo.aspas.rotation.z = t * 0.55;
+    if (vivo.caldero?.userData.sopa) vivo.caldero.userData.sopa.rotation.z = t;
+    repique = Math.max(0, repique - dt);
+    vivo.campanas.forEach((c, i) => { c.rotation.z = Math.sin(t * 7 + i * 1.3) * Math.min(1, repique / 2) * 0.75; });
+    const cerca = (x, z, d) => Math.abs(x - camX) < d && Math.abs(z - camZ) < d;
+    for (const [x, y, z] of vivo.humos) if (cerca(x, z, 22) && Math.random() < dt * 2.2) polvo.emitir(x, y, z, { n: 1, vel: 0.25, vy: 0.9, vida: 2.4, tam: 0.75, colores: ['#fff3e2', '#eadbd6'], gravedad: -0.15 });
+    if (vivo.fuente && cerca(...vivo.fuente, 18)) for (let i = 0; i < 2; i++) if (Math.random() < dt * 26) { const a = Math.random() * TAU; brillo.emitir(vivo.fuente[0] + Math.cos(a) * 0.1, 2.35, vivo.fuente[1] + Math.sin(a) * 0.1, { n: 1, vel: 1.1, vy: 1.7, vida: 0.75, tam: 0.17, colores: ['#c6f4ff', '#ffffff'], gravedad: 6.5, dir: a, abanico: 0.2 }); }
+    // Lo que flota en el aire de cada zona: pétalos, hojas, luciérnagas, destellos, esporas.
+    const zona = aldea.A.zona?.clave;
+    if (Math.random() < dt * 7) {
+      const x = camX + (Math.random() - 0.5) * 20, z = camZ + (Math.random() - 0.5) * 16;
+      if (zona === 'bosque') brillo.emitir(x, 0.5 + Math.random() * 1.6, z, { n: 1, vel: 0.3, vy: 0.25, vida: 2, tam: 0.24, colores: ['#e8ff8a', '#fff2a8'], gravedad: 0 });
+      else if (zona === 'cristal') brillo.emitir(x, 0.3 + Math.random() * 2, z, { n: 1, vel: 0.1, vy: 0.4, vida: 1.2, tam: 0.26, colores: ['#cfe6ff', '#e6ccff', '#ffffff'], gravedad: 0 });
+      else if (zona === 'guarida') brillo.emitir(x, 0.1, z, { n: 1, vel: 0.2, vy: 0.9, vida: 2, tam: 0.24, colores: ['#c05cff', '#8a4dff'], gravedad: 0 });
+      else if (zona === 'raices') polvo.emitir(x, 3.4, z, { n: 1, vel: 0.5, vy: -0.4, vida: 3, tam: 0.2, colores: ['#d98a3a', '#b5a03e'], gravedad: 0.2, arrastre: 0.6 });
+      else polvo.emitir(x, 3.4, z, { n: 1, vel: 0.6, vy: -0.4, vida: 3, tam: 0.17, colores: ['#cfc4ff', '#ff9cc0', '#ffd0a0'], gravedad: 0.2, arrastre: 0.6 });
     }
-    if (Math.random() < dt * 4) brillo.emitir((Math.random() - 0.5) * 0.6, 1.7, (Math.random() - 0.5) * 0.6, { n: 1, vel: 0.8, vy: 1.5, vida: 0.6, tam: 0.2, colores: ['#a8e6ff', '#ffffff'], gravedad: 4 });
     for (const m of ondas) {
       if (!m.visible) continue;
       const U = m.userData;
@@ -550,21 +555,31 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     // Vecinos: nombre y marcador de misión.
     for (const [clave, m] of Object.entries(vecinos)) {
       if (!m.visible) continue;
-      const v = VECINOS[clave];
-      const p = aPantalla(v.x, 2.2, v.z);
+      const v = A.vecinos[clave];
+      const p = aPantalla(v.x, 2.5, v.z);
       if (!p.delante || p.x < -40 || p.x > ancho + 40 || p.y < -40 || p.y > alto + 40) continue;
       const nombre = { abuelita: 'Abuelita Mona', chopper: 'Chopper', topper: 'Topper', darwin: 'Darwin', chuy: 'Chuy', jesus: 'Jesús', maya: 'Maya' }[clave];
       const pie = aPantalla(v.x, 0, v.z + 0.9);
-      etiqueta(pie.x, pie.y, nombre);
+      if (Math.hypot(v.x - h.x, v.z - h.z) < 9) etiqueta(pie.x, pie.y, nombre);
       const mk = aldea.marcador(clave);
       if (mk) burbuja(p.x, p.y - 8 + Math.sin(t * 4) * 4, mk, mk === '!' ? '#ffc94d' : '#7be08a');
     }
     // Portales: nombre del mundo o candado.
     for (const P of PORTALES_ALDEA) {
-      const p = aPantalla(P.x, 3.7, P.z);
+      const p = aPantalla(P.x, 4.5, P.z);
       if (!p.delante || p.x < -60 || p.x > ancho + 60 || p.y < -40 || p.y > alto + 40) continue;
       const abierto = aldea.portalAbierto(P.mundo);
       etiqueta(p.x, p.y, `${abierto ? '' : '🔒 '}${MUNDOS[P.mundo].nombre}`, abierto ? 'rgba(122,63,184,0.85)' : 'rgba(32,18,40,0.6)');
+    }
+    // Lugares que se pueden usar: un rombito que avisa sin estorbar.
+    for (const s of SITIOS) {
+      const d = Math.hypot(s.x - h.x, s.z - h.z);
+      if (d > 7 || d < s.r) continue;
+      const p = aPantalla(s.x, s.clave === 'kiosco' ? 3.2 : 2.7, s.z), r = 7 * escalaUi * (1 + Math.sin(t * 3) * 0.12);
+      c2.globalAlpha = clamp((7 - d) / 2, 0, 1);
+      c2.fillStyle = '#fff6e6'; c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 2.5;
+      c2.beginPath(); c2.moveTo(p.x, p.y - r); c2.lineTo(p.x + r, p.y); c2.lineTo(p.x, p.y + r); c2.lineTo(p.x - r, p.y); c2.closePath(); c2.fill(); c2.stroke();
+      c2.globalAlpha = 1;
     }
     // Vida de los gatos tocados y de Matías.
     for (const g of A.enemigos) {
@@ -655,7 +670,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     }
     for (const [clave] of Object.entries(vecinos)) {
       if (!aldea.presente(clave)) continue;
-      const v = VECINOS[clave];
+      const v = A.vecinos[clave];
       const [x, y] = aMini(v.x, v.z);
       c2.fillStyle = aldea.marcador(clave) ? '#ffc94d' : '#fff6e6';
       c2.beginPath(); c2.arc(x, y, 2.6, 0, TAU); c2.fill();
@@ -698,10 +713,35 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     }
   }
 
+  // Si el equipo no alcanza a dibujar fluido, baja la calidad en dos pasos.
+  // En pruebas automáticas (sin tarjeta gráfica) no aplica: siempre bajaría.
+  let nivel = 0, sumaMs = 0, cuadros = 0, ultimoMs = 0, nitidez = 0;
+  function cuidarFluidez() {
+    const ya = performance.now(), ms = ya - ultimoMs;
+    ultimoMs = ya;
+    if (navigator.webdriver || nivel > 1 || ms > 1500) return;
+    sumaMs += ms; cuadros++;
+    if (sumaMs < 4000) return;
+    const media = sumaMs / cuadros;
+    sumaMs = cuadros = 0;
+    if (media < 30) return;
+    nivel++;
+    if (!nitidez) nitidez = render.getPixelRatio();
+    render.setPixelRatio(nivel === 1 ? Math.max(1, nitidez * 0.7) : 1);
+    sol.shadow.mapSize.set(1024, 1024);
+    sol.shadow.map?.dispose();
+    sol.shadow.map = null;
+    if (nivel === 2) pasto.visible = false;
+  }
+
   /** Un cuadro del pueblo. */
   function pintar(dt, t, ui) {
+    VIENTO.value = t;
+    LUZ_BORDE.color.value.set('#ffe0b0');
+    LUZ_BORDE.fuerza.value = 0.42;
     const A = aldea.A;
     if (!A.heroe) return;
+    cuidarFluidez();
     medir();
     sincronizar(A, dt, t);
     efectos(A);
@@ -720,22 +760,40 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     const sx = s * Math.sin(t * 41), sz = s * Math.sin(t * 33 + 1.3);
     camara.position.set(camX + sx, Math.sin(INCLINA_ALDEA) * d, camZ + 1 + Math.cos(INCLINA_ALDEA) * d + sz);
     camara.lookAt(camX + sx * 0.5, 0, camZ + 1);
-    sol.position.set(camX - 9, 20, camZ + 9);
+    sol.position.set(camX - 14, 19, camZ + 9);
+    // Mirilla sobre Matías: lo que lo tape se deshace.
+    camara.updateMatrixWorld();
+    render.getDrawingBufferSize(tamRender);
+    tmp.set(h.x, 0.75, h.z);
+    const lejos = -tmp.clone().applyMatrix4(camara.matrixWorldInverse).z;
+    tmp.project(camara);
+    MIRILLA.value.set((tmp.x * 0.5 + 0.5) * tamRender.x, (tmp.y * 0.5 + 0.5) * tamRender.y, (tamRender.y / (2 * Math.tan((FOV_ALDEA * Math.PI) / 360) * lejos)) * 2.3, lejos);
     sol.target.position.set(camX, 0, camZ);
     escena.fog.near = d + 6;
     escena.fog.far = d + 40;
 
+    // Plantas cercanas: se vuelve a elegir cada tres pasos, no en cada cuadro.
+    const medio = Math.min(60, d * 0.62 * camara.aspect + 9);
+    if (Math.hypot(camX - recorteX, camZ - recorteZ) > 3 || Math.abs(medio - recorteM) > 1) { recorteX = camX; recorteZ = camZ; recorteM = medio; recortarPlantas(camX, camZ, medio); }
+    render.info.autoReset = false;
+    render.info.reset();
     (post ? post.dibujar(escena, camara) : render.render(escena, camara));
+    gasto.mallas = render.info.render.calls; gasto.triangulos = render.info.render.triangles;
+    render.info.autoReset = true;
     pintarCapaAldea(A, ui, t, dt);
   }
 
   return {
     pintar,
+    /** Lo que costó el último cuadro, con sombras y acabado. */
+    peso: () => ({ ...gasto, nivel }),
     mostrar(si) {
       capa.style.display = si ? 'block' : 'none';
       if (si) primera = true;
-      else { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, capa.width, capa.height); }
+      if (si && nivel) render.setPixelRatio(nivel === 1 ? Math.max(1, nitidez * 0.7) : 1);
+      if (!si && nitidez) render.setPixelRatio(nitidez);
+      if (!si) { c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, capa.width, capa.height); }
     },
-    destruir() { capa.remove(); texPiso.dispose(); },
+    destruir() { capa.remove(); soltarPlantas();  },
   };
 }

@@ -21,13 +21,13 @@ const DISTANCIA_HABLAR = 2.3;
 // ───────────────────────────── Mapa ─────────────────────────────────────────
 
 export const ZONAS_ALDEA = [
-  { clave: 'plaza', nombre: 'Plaza de Villa Pug', x: 0, z: 0, r: 9 },
-  { clave: 'casa', nombre: 'Casa de la Abuelita', x: -17, z: 14, r: 8 },
-  { clave: 'callejon', nombre: 'El Callejón', x: 24, z: 2, r: 9 },
-  { clave: 'bosque', nombre: 'Orilla del Bosque', x: 0, z: -26, r: 11 },
-  { clave: 'raices', nombre: 'Camino de Raíces', x: -25, z: -20, r: 9 },
-  { clave: 'cristal', nombre: 'Colina de Cristal', x: 25, z: -24, r: 9 },
-  { clave: 'guarida', nombre: 'Pantano Púrpura', x: 23, z: 25, r: 9 },
+  { clave: 'plaza', nombre: 'Plaza de Villa Pug', x: 0, z: 0, r: 9, llega: [0, 6.4] },
+  { clave: 'casa', nombre: 'Casa de la Abuelita', x: -17, z: 14, r: 8, llega: [-12.5, 17] },
+  { clave: 'callejon', nombre: 'El Callejón', x: 24, z: 2, r: 9, llega: [22, 2] },
+  { clave: 'bosque', nombre: 'Orilla del Bosque', x: 0, z: -26, r: 11, llega: [0, -20.5] },
+  { clave: 'raices', nombre: 'Camino de Raíces', x: -25, z: -20, r: 9, llega: [-22, -19.5] },
+  { clave: 'cristal', nombre: 'Colina de Cristal', x: 25, z: -24, r: 9, llega: [22, -22] },
+  { clave: 'guarida', nombre: 'Pantano Púrpura', x: 23, z: 25, r: 9, llega: [20.5, 23.5] },
 ];
 const CAMPO = { clave: 'campo', nombre: 'Campos de Villa Pug' };
 
@@ -94,103 +94,176 @@ function cercaDeCamino(x, z, margen) {
 
 /** Objetos que se recogen en las misiones. */
 export const OBJETOS_ALDEA = {
-  ovillo: [[-6, 9], [14, 14], [-9, -8], [27, 10], [-28, 3], [6, 19]].map(([x, z], i) => ({ id: `ov${i}`, x, z, color: ['#ff8fb1', '#7fd8ff', '#ffd35c', '#9be07a', '#c99bff', '#ff9a3d'][i] })),
-  huella: [[19, -5.5], [16, -8.5], [13.5, -10.5], [11.5, -12]].map(([x, z], i) => ({ id: `hu${i}`, x, z, rot: Math.atan2(-2.5, -2.5) + i * 0.15 })),
+  ovillo: [[-6.6, 9.4], [14, 14], [-6.2, -5.6], [31.8, 11], [-28, 3], [6, 19]].map(([x, z], i) => ({ id: `ov${i}`, x, z, color: ['#ff8fb1', '#7fd8ff', '#ffd35c', '#9be07a', '#c99bff', '#ff9a3d'][i] })),
+  huella: [[20.2, -6.6], [16, -8.5], [13.5, -10.5], [11.5, -12]].map(([x, z], i) => ({ id: `hu${i}`, x, z, rot: Math.atan2(-2.5, -2.5) + i * 0.15 })),
   hongo: [[-8, -21], [7, -24], [-14, -29], [15, -20], [3, -32.5]].map(([x, z], i) => ({ id: `ho${i}`, x, z })),
 };
 
+/** Botones que la Abuelita perdió por todo el pueblo: premio para quien explora. */
+export const BOTONES = [
+  [-6.4, 2.2], [15.6, -7.6], [-21.8, 2.6], [-24.2, 19.6], [6.4, 24.6], [32, 6.2],
+  [-30.6, -12.4], [-10, -26.6], [12.2, -28.4], [31.4, -19.6], [14.4, 30.6], [-13.4, 28.6],
+].map(([x, z], i) => ({ id: i, x, z }));
+
+/** Lugares con los que se puede hacer algo. `r` es desde dónde se alcanzan. */
+export const SITIOS = [
+  { clave: 'kiosco', x: 0, z: 0, r: 3.5, accion: 'Tocar el tambor' },
+  { clave: 'fuente', x: -17.5, z: 4.4, r: 2.7, accion: 'Tomar agua fresca' },
+  { clave: 'campana', x: -17.5, z: 0.7, r: 1.7, accion: 'Tocar la campana' },
+  { clave: 'tablero', x: -6.2, z: -7.2, r: 1.6, accion: 'Leer el tablero' },
+  { clave: 'panaderia', x: 10.8, z: -3.9, r: 1.8, accion: 'Probar una galleta' },
+  { clave: 'pozo', x: -23.4, z: 15.6, r: 2.2, accion: 'Pedir un deseo' },
+  { clave: 'muelle', x: 1.3, z: 22.6, r: 1.8, accion: 'Mirar la laguna' },
+];
+
 /**
- * Decoración del pueblo, la misma para la simulación (choques) y la escena.
- * Cada pieza: { tipo, x, z, r (radio de choque, 0 si se atraviesa), rot, tam, … }.
+ * Lo que hay en el pueblo, igual para la simulación (choques) y la escena.
+ * Cada pieza: { tipo, x, z, rot, tam, … } y su choque: `r` (círculo; 0 si se
+ * atraviesa) o `caja` [medio ancho, medio fondo].
  */
 function construirDecorAldea() {
   const al = semilla(20240611);
   const lista = [];
-  const libre = (x, z, r) =>
-    Math.abs(x) < ALDEA.x - 1 && Math.abs(z) < ALDEA.z - 1 &&
-    !lista.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r || 0.6) + r + 0.4) &&
-    !PORTALES_ALDEA.some((p) => Math.hypot(p.x - x, p.z - z) < r + 2.6) &&
-    !Object.values(VECINOS).some((v) => Math.hypot(v.x - x, v.z - z) < r + 1.6) &&
-    !Object.values(OBJETOS_ALDEA).flat().some((o) => Math.hypot(o.x - x, o.z - z) < r + 1.2);
+  const lejosDe = (o, x, z) => (o.caja ? Math.hypot(Math.max(0, Math.abs(o.x - x) - o.caja[0]), Math.max(0, Math.abs(o.z - z) - o.caja[1])) : Math.hypot(o.x - x, o.z - z) - (o.r || 0.5));
+  const fijos = [...PORTALES_ALDEA.map((p) => [p.x, p.z, 2.8]), ...Object.values(VECINOS).map((v) => [v.x, v.z, 2.4]),
+    ...Object.values(OBJETOS_ALDEA).flat().map((o) => [o.x, o.z, 1.1]), ...BOTONES.map((o) => [o.x, o.z, 0.9]), ...SITIOS.map((o) => [o.x, o.z, 1.6])];
+  /** ¿Cabe algo de radio `r`? `aire` es cuánto se separa de lo demás. */
+  const libre = (x, z, r, aire = 0.5) => Math.abs(x) < ALDEA.x - 1 && Math.abs(z) < ALDEA.z - 1 &&
+    !lista.some((o) => lejosDe(o, x, z) < r + aire) && !fijos.some(([a, b, m]) => Math.hypot(a - x, b - z) < r + m);
   const poner = (o) => { lista.push({ rot: 0, tam: 1, ...o }); };
+  const casa = (x, z, w, d, o) => poner({ tipo: 'casa', x, z, w, d, caja: [w / 2 + 0.1, d / 2 + 0.1], ...o });
 
-  // Plaza: fuente al centro, bancas y faroles alrededor.
-  poner({ tipo: 'fuente', x: 0, z: 0, r: 1.7 });
+  // ── Plaza: kiosco al centro, bancas, faroles y el tianguis al sur ──
+  poner({ tipo: 'kiosco', x: 0, z: 0, r: 2.45 });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU + TAU / 8;
-    poner({ tipo: 'banca', x: Math.cos(a) * 4.6, z: Math.sin(a) * 4.6, r: 0.6, rot: -a + Math.PI / 2 });
+    poner({ tipo: 'banca', x: Math.cos(a) * 5.3, z: Math.sin(a) * 5.3, r: 0.6, rot: -a + Math.PI / 2 + Math.PI });
   }
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
-    poner({ tipo: 'farol', x: Math.cos(a) * 7.4, z: Math.sin(a) * 7.4, r: 0.3 });
+    poner({ tipo: 'farol', x: Math.cos(a) * 7.5, z: Math.sin(a) * 7.5, r: 0.25 });
   }
-  // Casitas alrededor de la plaza, sin tapar los caminos.
-  const colores = [['#ffe1b8', '#e0583c'], ['#ffd6e6', '#7b5ce0'], ['#d9f1ff', '#3a8fd8'], ['#fff2c2', '#e89a2c'], ['#e5ffd9', '#4caf6a'], ['#ffe0d0', '#c2456f']];
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * TAU;
-    const x = Math.cos(a) * 12.5, z = Math.sin(a) * 12.5;
-    if (cercaDeCamino(x, z, 3.2) || !libre(x, z, 1.9)) continue;
-    const [pared, techo] = colores[i % colores.length];
-    poner({ tipo: 'casa', x, z, r: 1.9, rot: -a - Math.PI / 2, color: pared, techo });
-  }
-  // Casa de la Abuelita (cabaña) con su jardín.
-  poner({ tipo: 'cabana', x: -18.5, z: 13, r: 2.4, rot: 0.6 });
-  for (const [x, z] of [[-22, 17], [-21, 9], [-15, 20], [-24, 12]]) poner({ tipo: 'arbol', x, z, r: 0.9, tam: 1 + al() * 0.3 });
-  // El Callejón: dos filas de casas con la calle en medio.
-  for (let x = 17; x <= 31; x += 4.2) {
-    poner({ tipo: 'casa', x, z: -3.4, r: 1.8, rot: 0, color: colores[Math.floor(x) % 6][0], techo: '#8a5a9a' });
-    poner({ tipo: 'casa', x: x + 2, z: 7.4, r: 1.8, rot: Math.PI, color: colores[(Math.floor(x) + 3) % 6][0], techo: '#6a4a8a' });
-  }
-  for (let x = 18; x <= 31; x += 6) poner({ tipo: 'farol', x, z: 2 + (x % 12 ? 2.6 : -2.4), r: 0.3 });
-  // Bosque al norte: pinos espesos con un claro para el portal.
-  for (let i = 0; i < 420 && lista.filter((o) => o.tipo === 'pino').length < 95; i++) {
-    const x = (al() * 2 - 1) * (ALDEA.x - 1.5);
-    const z = -17 - al() * (ALDEA.z - 18.5);
-    if (cercaDeCamino(x, z, 2.4) || !libre(x, z, 0.9)) continue;
-    poner({ tipo: 'pino', x, z, r: 0.8, tam: 0.9 + al() * 0.6 });
-  }
-  for (let i = 0; i < 40; i++) {
-    const x = (al() * 2 - 1) * 20, z = -16 - al() * 16;
-    if (!libre(x, z, 0.3)) continue;
-    poner({ tipo: 'hongo', x, z, r: 0, tam: 0.6 + al() * 0.6, color: al() < 0.5 ? '#e84b4b' : '#4bc8e8', brillo: 0.6 });
-  }
-  // Camino de Raíces: árboles oscuros y rocas.
+  for (const [x, z, giro] of [[7.1, 3.4, 0.7], [-7.4, -1.9, 2.4], [2.6, -8.1, 1.2], [-3.1, 7.9, 0.2]]) poner({ tipo: 'jardinera', x, z, r: 0.75, rot: giro });
+  poner({ tipo: 'alcaldia', x: -10.6, z: -9.6, caja: [3.6, 1.9] });
+  poner({ tipo: 'iglesia', x: -17.5, z: -3.4, caja: [2.9, 3] });
+  poner({ tipo: 'fuente', x: -17.5, z: 4.4, r: 1.5 });
+  casa(10.8, -6.1, 4.4, 3, { color: '#f0b04c', zocalo: '#b5532f', letrero: 'Panadería', toldo: ['#e2574c', '#fff3df'], pisos: 1 });
+  casa(13.4, 6.8, 4, 3, { color: '#e86f8f', zocalo: '#8c2f58', letrero: 'Estambres', toldo: ['#2f9c95', '#fff3df'], pisos: 2 });
+  casa(-12, 1.4, 3.6, 3, { color: '#3f8fc4', zocalo: '#24507f', pisos: 1 });
+  for (const [x, z, giro, clase] of [[-3.6, 11.2, 0.12, 'fruta'], [0.2, 11.7, 0, 'flores'], [3.9, 11.5, -0.1, 'barro']]) poner({ tipo: 'puesto', x, z, caja: [1.3, 0.8], rot: giro, clase });
+
+  // ── Casa de la Abuelita: huerto, pozo, tendedero y cerca ──
+  poner({ tipo: 'casaAbuelita', x: -19, z: 11.2, caja: [2.9, 2.1] });
+  poner({ tipo: 'pozo', x: -23.4, z: 15.6, r: 0.95 });
+  poner({ tipo: 'tendedero', x: -20.2, z: 19.8, r: 0, rot: 0.1 });
+  poner({ tipo: 'huerto', x: -19.2, z: 16.2, r: 0 });
+  for (const [x, z] of [[-24.6, 10.4], [-14.6, 9.6], [-12, 21.2]]) poner({ tipo: 'naranjo', x, z, r: 0.45, tam: 0.9 + al() * 0.15 });
+
+  // ── El Callejón: portales al norte, casas al sur y la calle empedrada en medio ──
+  const fachadas = [['#d9643f', '#7a2f2a'], ['#3fa39a', '#1f5b62'], ['#f2c25a', '#a8552c'], ['#c74f82', '#6e2450'], ['#6f8fd6', '#33457f'], ['#e98a4c', '#8a3c2c'], ['#8fbf6a', '#3f6b45']];
+  [18, 22.6, 27.2, 31.4].forEach((x, i) => casa(x, -3.8, 4, 3, { color: fachadas[i][0], zocalo: fachadas[i][1], pisos: i % 2 ? 2 : 1, toldo: i === 2 ? ['#3f6fc4', '#fff3df'] : null, letrero: i === 2 ? 'Barbería' : null }));
+  [20.4, 25, 29.4].forEach((x, i) => casa(x, 8.6, 3.8, 3, { color: fachadas[i + 4][0], zocalo: fachadas[i + 4][1], pisos: i === 1 ? 2 : 1, azotea: i === 0 }));
+  for (const [x, z] of [[17.4, 4.9], [23, -1.5], [28, 4.9], [32.2, -1.4]]) poner({ tipo: 'farol', x, z, r: 0.25 });
+  for (const [x, z] of [[20.3, -1.6], [24.9, -1.7], [22.7, 5.6], [31.6, 5]]) poner({ tipo: 'maceta', x, z, r: 0.45, rot: al() * 6, tam: 0.42 });
+
+  // ── Laguna, milpa, campo de cempasúchil y molino ──
+  poner({ tipo: 'laguna', x: -4, z: 23.4, r: 4.7 });
+  poner({ tipo: 'sauce', x: -10.2, z: 25.6, r: 0.6, tam: 1.1 });
+  poner({ tipo: 'sauce', x: -6.6, z: 17.3, r: 0.6, tam: 0.95 });
+  poner({ tipo: 'milpa', x: 10.2, z: 28, r: 0, w: 6.4, d: 5.6 });
+  poner({ tipo: 'cempasuchil', x: -28.2, z: 4, r: 0, w: 8.4, d: 8.4 });
+  poner({ tipo: 'molino', x: -29.6, z: -4.6, r: 1.5 });
+  poner({ tipo: 'carreta', x: -23.2, z: 7.4, r: 0.9, rot: 0.5 });
+
+  // ── Camino de Raíces: ahuehuetes viejos con raíces que cruzan ──
+  for (const [x, z, t] of [[-20.6, -24.6, 1.25], [-30.4, -17.4, 1.3], [-17.4, -12.6, 1]]) poner({ tipo: 'ahuehuete', x, z, r: 1.2 * t, tam: t });
+  for (const [x, z, g] of [[-20.6, -16.2, 0.4], [-28.8, -26.6, 1.2], [-31.4, -22.8, 2.2]]) poner({ tipo: 'raiz', x, z, r: 0, rot: g, tam: 1 });
+  poner({ tipo: 'caldero', x: -25.6, z: -15.4, r: 0.8 });
+  for (const [x, z] of [[-29, -15.2], [-16.6, -21.6], [-24.2, -28.6], [-31.6, -9.2]]) if (libre(x, z, 0.8)) poner({ tipo: 'roca', x, z, r: 0.8, tam: 1.3, rot: al() * 6 });
+
+  // ── Colina de Cristal ──
+  for (const [x, z, t, c] of [[20.2, -26, 1.5, 0], [31.4, -23.6, 1.6, 1], [24.6, -30.6, 1.3, 2], [18.4, -20.2, 1, 1], [30.6, -31.2, 1.2, 0], [27.4, -18.6, 0.9, 2]]) poner({ tipo: 'cristal', x, z, r: 0.75 * t, tam: t, rot: al() * 6, tono: c });
+
+  // ── Pantano Púrpura ──
+  for (const [x, z, t] of [[17.6, 27, 1.2], [29.6, 18.6, 1.1], [31.2, 27.2, 1.3], [16.6, 14.6, 0.9]]) if (libre(x, z, 0.6)) poner({ tipo: 'seco', x, z, r: 0.5, tam: t, rot: al() * 6 });
+  for (const [x, z, w, d] of [[27.6, 24.4, 2.3, 1.6], [18.8, 30.8, 2.4, 1.5], [18.2, 21.8, 0, 0]]) if (w) poner({ tipo: 'charco', x, z, r: 0, w, d, rot: al() * 3 });
+  poner({ tipo: 'jaula', x: 30.4, z: 22, r: 0.9 });
   for (let i = 0; i < 60; i++) {
-    const x = -16 - al() * 17, z = -9 - al() * 20;
-    if (cercaDeCamino(x, z, 2.2) || !libre(x, z, 0.9)) continue;
-    poner(al() < 0.6 ? { tipo: 'arbol', x, z, r: 0.9, tam: 1 + al() * 0.5, verde: '#3f6e3a' } : { tipo: 'roca', x, z, r: 0.8, tam: 0.8 + al() * 0.7 });
+    const x = 14 + al() * 19, z = 16 + al() * 17;
+    if (cercaDeCamino(x, z, 1.8) || !libre(x, z, 0.4)) continue;
+    poner(al() < 0.62 ? { tipo: 'hongo', x, z, r: 0, tam: 0.9 + al() * 1.1, tono: 2, rot: al() * 6 } : { tipo: 'roca', x, z, r: 0.6, tam: 0.8 + al() * 0.5, rot: al() * 6, tono: 1 });
   }
-  poner({ tipo: 'caldero', x: -22, z: -16, r: 0.7 });
-  // Colina de Cristal.
-  for (let i = 0; i < 40; i++) {
-    const x = 15 + al() * 18, z = -12 - al() * 20;
-    if (cercaDeCamino(x, z, 2.2) || !libre(x, z, 0.8)) continue;
-    poner(al() < 0.55 ? { tipo: 'cristal', x, z, r: 0.7, tam: 0.7 + al() * 0.8, color: al() < 0.5 ? '#a9b8ff' : '#e0a9ff' } : { tipo: 'roca', x, z, r: 0.7, tam: 0.7 + al() * 0.5, color: '#7d7aa0' });
+
+  // ── Bosque: oyameles y encinos espesos, con un claro para el camino ──
+  for (let i = 0, n = 0; i < 900 && n < 72; i++) {
+    const x = (al() * 2 - 1) * (ALDEA.x - 1.5), z = -16.5 - al() * (ALDEA.z - 18);
+    const orilla = Math.abs(x) < 15 ? 0.75 : 0.4; // más ralo en raíces y cristal
+    if (al() > orilla || cercaDeCamino(x, z, 2.3) || !libre(x, z, 0.5, 1.1)) continue;
+    n++;
+    poner({ tipo: al() < 0.76 ? 'oyamel' : 'encino', x, z, r: 0.45, tam: 0.85 + al() * 0.55, rot: al() * 6 });
   }
-  // Pantano Púrpura.
-  for (let i = 0; i < 40; i++) {
-    const x = 13 + al() * 20, z = 15 + al() * 18;
-    if (cercaDeCamino(x, z, 2.2) || !libre(x, z, 0.6)) continue;
-    poner(al() < 0.55 ? { tipo: 'hongo', x, z, r: 0, tam: 0.8 + al() * 0.9, color: '#b04cff', brillo: 1 } : { tipo: 'roca', x, z, r: 0.7, tam: 0.7 + al() * 0.6, color: '#6a5a7a' });
+  for (let i = 0; i < 46; i++) {
+    const x = (al() * 2 - 1) * 19, z = -15.5 - al() * 17;
+    if (!libre(x, z, 0.2, 0.2) || cercaDeCamino(x, z, 1.5)) continue;
+    poner({ tipo: 'hongo', x, z, r: 0, tam: 0.5 + al() * 0.7, tono: al() < 0.6 ? 0 : 1, rot: al() * 6 });
   }
-  poner({ tipo: 'jaula', x: 29, z: 23, r: 0.9 });
-  // Campos: árboles sueltos.
-  for (let i = 0; i < 160 && lista.filter((o) => o.tipo === 'arbol').length < 80; i++) {
-    const x = (al() * 2 - 1) * (ALDEA.x - 2), z = (al() * 2 - 1) * (ALDEA.z - 2);
-    if (z < -16 || Math.hypot(x, z) < 15 || cercaDeCamino(x, z, 2.6) || !libre(x, z, 0.9)) continue;
-    if (zonaAldea(x, z).clave !== 'campo') continue;
-    poner({ tipo: 'arbol', x, z, r: 0.9, tam: 0.9 + al() * 0.5 });
+  // ── Campos: jacarandas, fresnos, flamboyanes, nopales y magueyes ──
+  for (const [x, z] of [[-6.8, 13.2], [8.4, 5.8], [-14.6, -7.4], [6.2, -9.6]]) if (libre(x, z, 0.5, 0.2) && !cercaDeCamino(x, z, 1.7)) poner({ tipo: 'jacaranda', x, z, r: 0.45, tam: 1.05 + al() * 0.15, rot: al() * 6 });
+  for (let i = 0, n = 0; i < 700 && n < 40; i++) {
+    const x = (al() * 2 - 1) * (ALDEA.x - 2), z = -14 + al() * (ALDEA.z + 12);
+    if (Math.hypot(x, z) < 12 || cercaDeCamino(x, z, 2.2) || zonaAldea(x, z).clave === 'guarida' || !libre(x, z, 0.5, 1.7)) continue;
+    n++;
+    const c = al();
+    const seco = x > 12 && z < 14;
+    const tipo = seco ? (c < 0.4 ? 'nopal' : c < 0.65 ? 'maguey' : c < 0.85 ? 'fresno' : 'flamboyan') : c < 0.36 ? 'fresno' : c < 0.6 ? 'jacaranda' : c < 0.74 ? 'flamboyan' : c < 0.86 ? 'encino' : 'nopal';
+    poner({ tipo, x, z, r: tipo === 'maguey' || tipo === 'nopal' ? 0.6 : 0.45, tam: 0.85 + al() * 0.4, rot: al() * 6 });
   }
-  // Borde: una fila de pinos que cierra el pueblo.
-  for (let k = -ALDEA.x; k <= ALDEA.x; k += 2.6) {
-    for (const [x, z] of [[k, -ALDEA.z], [k, ALDEA.z], [-ALDEA.x, k], [ALDEA.x, k]]) {
-      poner({ tipo: 'pino', x: x + (al() - 0.5), z: z + (al() - 0.5), r: 0, tam: 1.2 + al() * 0.5, borde: true });
+  // ── Orilla: el bosque cierra el pueblo en dos filas ──
+  for (let k = -ALDEA.x - 2; k <= ALDEA.x + 2; k += 2.3) {
+    for (const [x, z] of [[k, -ALDEA.z - 1], [k, ALDEA.z + 1], [-ALDEA.x - 1, k], [ALDEA.x + 1, k]]) {
+      const fuera = 1 + ((Math.round(k * 10) % 2) ? 0 : 0.07);
+      poner({ tipo: al() < 0.7 ? 'oyamel' : 'encino', x: x * fuera + (al() - 0.5), z: z * fuera + (al() - 0.5), r: 0, tam: 1.1 + al() * 0.5, rot: al() * 6 });
     }
   }
   return lista;
 }
 export const DECOR_ALDEA = construirDecorAldea();
-const CHOQUES = DECOR_ALDEA.filter((o) => o.r > 0);
+const CHOQUES = DECOR_ALDEA.filter((o) => o.r > 0 || o.caja);
+/** Lo más cerca que `o` está de un punto, y hacia dónde queda la salida. */
+function contacto(o, x, z) {
+  if (!o.caja) { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1e-4; return { d: d - o.r, nx: dx / d, nz: dz / d }; }
+  const dx = x - o.x, dz = z - o.z;
+  const px = Math.abs(dx) - o.caja[0], pz = Math.abs(dz) - o.caja[1];
+  if (px <= 0 && pz <= 0) return px > pz ? { d: px, nx: Math.sign(dx) || 1, nz: 0 } : { d: pz, nx: 0, nz: Math.sign(dz) || 1 };
+  const ex = Math.max(0, px) * Math.sign(dx), ez = Math.max(0, pz) * Math.sign(dz), d = Math.hypot(ex, ez) || 1e-4;
+  return { d, nx: ex / d, nz: ez / d };
+}
+export function chocaEnAldea(x, z, r) { return CHOQUES.some((o) => contacto(o, x, z).d < r); }
+
+/**
+ * Qué hace cada vecino cuando nadie le habla: a dónde va (desde su lugar), qué
+ * hace ahí y cuánto tarda.
+ */
+const RUTINAS = {
+  abuelita: { vel: 0.9, pasos: [[0, 0, 'teje', 9], [-1.6, -0.4, 'mira', 3], [-1.2, 1.2, 'riega', 4]] },
+  chopper: { vel: 3, pasos: [[0, 0, 'mira', 2], [1.8, 1.6, 'juega', 1.4], [-0.6, 2.4, 'juega', 1.2], [2.4, -0.6, 'juega', 1]] },
+  topper: { vel: 3.1, pasos: [[0, 0, 'mira', 2.4], [0.6, 1.4, 'juega', 1], [-1.8, 1, 'juega', 1.4], [1.4, -1.6, 'juega', 1.2]] },
+  darwin: { vel: 1.3, pasos: [[0, 0, 'cocina', 7], [1.8, 0.5, 'mira', 2.5], [-1.9, 0.6, 'saluda', 2.5]] },
+  chuy: { vel: 1.2, pasos: [[0, 0, 'pica', 6], [-1.3, 1.3, 'pica', 5], [0.8, 1.7, 'mira', 3]] },
+  jesus: { vel: 1.5, pasos: [[0, 0, 'mira', 4], [1.2, 1.4, 'juega', 2], [-0.4, 2.1, 'mira', 3]] },
+  maya: { vel: 1.4, pasos: [[0, 0, 'mira', 3], [1.8, 0.6, 'riega', 5], [-1.6, 0.8, 'riega', 5]] },
+};
+const DESEOS = [
+  'La moneda hace plop. Pides un deseo en secreto… algo con galletas.',
+  'El agua del pozo te devuelve tu reflejo. Hoy te ves muy detective.',
+  'Pides que la Abuelita esté bien. El pozo suena como si dijera que sí.',
+  'Gio mira hacia el fondo y maúlla. El pozo le contesta otro maullido.',
+];
+const LAGUNA = [
+  'Los patos se acercan a ver si traes pan. No traes. Se van muy dignos.',
+  'El agua está tranquila. Se ven las nubes al revés.',
+  'Una rana te guiña el ojo. O tenía algo en el ojo.',
+];
 
 // ───────────────────────────── Misiones ─────────────────────────────────────
 
@@ -332,12 +405,18 @@ const CHARLAS_SUELTAS = {
 // ───────────────────────────── Guardado ─────────────────────────────────────
 
 function progresoVacio() {
-  return { mision: 0, paso: 'dar', cuenta: 0, recogidos: [], x: -11, z: 13, fin: false };
+  return { mision: 0, paso: 'dar', cuenta: 0, recogidos: [], x: -11, z: 13, fin: false, botones: [], visitadas: ['casa'] };
 }
 function leerAldea() {
   try {
     const d = JSON.parse(window.localStorage.getItem(CLAVE_ALDEA) || 'null');
-    if (d && typeof d.mision === 'number') return { ...progresoVacio(), ...d };
+    if (d && typeof d.mision === 'number') {
+      const P = { ...progresoVacio(), ...d };
+      // Partidas de antes de los botones y del mapa.
+      if (!Array.isArray(P.botones)) P.botones = [];
+      if (!Array.isArray(P.visitadas)) P.visitadas = ['casa'];
+      return P;
+    }
   } catch { /* sin almacenamiento */ }
   return progresoVacio();
 }
@@ -362,6 +441,10 @@ export function crearAldea({ alXp } = {}) {
     enemigos: [], libres: [], proyectiles: [],
     eventos: [], banner: null, charla: null,
     reloj: 0, desmayo: 0, zona: CAMPO, sacudida: 0,
+    /** Dónde anda cada vecino y qué hace (la escena los anima con esto). */
+    vecinos: Object.fromEntries(Object.entries(VECINOS).map(([clave, v]) => [clave, { clave, x: v.x, z: v.z, dir: v.mira, moviendo: false, andar: 0, acto: RUTINAS[clave].pasos[0][2], paso: 0, reloj: 2 + Math.random() * 4, vx: 0, vz: 0, quieto: 0 }])),
+    /** Segundos que le quedan a la fiesta del tambor y a la galleta. */
+    fiesta: 0, galleta: 0, descansa: false,
   };
 
   function nuevoHeroe(clave, x, z) {
@@ -385,6 +468,8 @@ export function crearAldea({ alXp } = {}) {
     A.heroe = nuevoHeroe('matias', x, z);
     A.heroe.vida = A.heroe.vidaMax = vidaMax;
     A.gio = nuevoHeroe('gio', x + 1.2, z + 0.8);
+    empujar(A.heroe, R_HEROE); empujar(A.gio, R_HEROE); // una partida vieja pudo quedar donde ahora hay una casa
+    A.fiesta = A.galleta = 0;
     A.enemigos.length = 0; A.libres.length = 0; A.proyectiles.length = 0;
     A.charla = null; A.desmayo = 0;
     poblar(true);
@@ -467,7 +552,7 @@ export function crearAldea({ alXp } = {}) {
     const h = A.heroe;
     if (!h) return null;
     let mejor = null, dm = DISTANCIA_HABLAR;
-    for (const [clave, v] of Object.entries(VECINOS)) {
+    for (const [clave, v] of Object.entries(A.vecinos)) {
       if (!presente(clave)) continue;
       const d = Math.hypot(v.x - h.x, v.z - h.z);
       if (d < dm) { dm = d; mejor = { tipo: 'vecino', clave }; }
@@ -476,7 +561,73 @@ export function crearAldea({ alXp } = {}) {
       const d = Math.hypot(p.x - h.x, p.z - h.z);
       if (d < dm + 0.4) { dm = d; mejor = { tipo: 'portal', mundo: p.mundo, abierto: portalAbierto(p.mundo) }; }
     }
-    return mejor;
+    if (mejor) return mejor;
+    for (const s of SITIOS) if (Math.hypot(s.x - h.x, s.z - h.z) < s.r) return { tipo: 'sitio', sitio: s };
+    return null;
+  }
+
+  const alAzar = (l) => l[Math.floor(Math.random() * l.length)];
+  /** Lo que pasa al usar un lugar del pueblo. */
+  function usarSitio(s) {
+    const h = A.heroe;
+    A.eventos.push({ tipo: 'sitio', sitio: s.clave, x: s.x, z: s.z });
+    const letra = (texto) => A.eventos.push({ tipo: 'texto', x: h.x, z: h.z, texto });
+    if (s.clave === 'kiosco') { A.fiesta = 7; letra('¡A bailar!'); }
+    else if (s.clave === 'fuente') { h.vida = h.vidaMax; letra('¡Vida llena!'); }
+    else if (s.clave === 'campana') letra('¡Talán, talán!');
+    else if (s.clave === 'panaderia') { A.galleta = 25; letra('¡Patitas veloces!'); }
+    else if (s.clave === 'pozo') abrirCharla([['narra', alAzar(DESEOS)]]);
+    else if (s.clave === 'muelle') abrirCharla([['narra', alAzar(LAGUNA)]]);
+    else if (s.clave === 'tablero') {
+      const M = mision(), faltan = BOTONES.length - P.botones.length;
+      abrirCharla([
+        ['narra', M ? `CASO ABIERTO: «${M.titulo}». ${M.texto}.` : 'Todos los casos de este capítulo están resueltos. ¡Gracias, Alcalde Detective!'],
+        ['narra', faltan ? `SE BUSCAN: los botones de la Abuelita. Ya aparecieron ${P.botones.length} de ${BOTONES.length}. Brillan entre los árboles y detrás de las casas.` : 'Los botones de la Abuelita ya aparecieron todos. ¡Qué buen olfato!'],
+      ]);
+    }
+  }
+
+  /** Va directo a un lugar ya visitado (desde el mapa del diario). */
+  function viajar(clave) {
+    const Z = ZONAS_ALDEA.find((q) => q.clave === clave);
+    if (!Z || !P.visitadas.includes(clave) || A.desmayo > 0) return false;
+    [A.heroe.x, A.heroe.z] = Z.llega;
+    A.gio.x = A.heroe.x + 1; A.gio.z = A.heroe.z + 0.8;
+    A.heroe.invul = 1.5;
+    A.enemigos = A.enemigos.filter((g) => Math.hypot(g.x - A.heroe.x, g.z - A.heroe.z) > 6);
+    A.eventos.push({ tipo: 'viaje', x: A.heroe.x, z: A.heroe.z });
+    guardar();
+    return true;
+  }
+
+  /** Los vecinos viven: van y vienen cerca de su lugar, y se paran a saludar. */
+  function moverVecinos(dt) {
+    const h = A.heroe, M = mision();
+    for (const v of Object.values(A.vecinos)) {
+      const base = VECINOS[v.clave], R = RUTINAS[v.clave];
+      const dh = Math.hypot(h.x - v.x, h.z - v.z);
+      const loBuscan = M && ((P.paso === 'dar' && M.da === v.clave) || (P.paso === 'entregar' && M.entrega === v.clave));
+      let meta = null;
+      if (A.fiesta > 0 && Math.hypot(v.x, v.z) < 12) v.acto = 'baila';
+      else if (dh < 3) { v.acto = 'atiende'; v.reloj = Math.max(v.reloj, 1); }
+      else if (Math.hypot(h.x - base.x, h.z - base.z) < 4.5) meta = [h.x, h.z]; // sale a recibir
+      else {
+        const [px, pz, acto, dura] = loBuscan ? [0, 0, 'saluda', 2] : R.pasos[v.paso];
+        meta = [base.x + px, base.z + pz];
+        if (Math.hypot(meta[0] - v.x, meta[1] - v.z) < 0.25) {
+          meta = null;
+          v.acto = acto;
+          v.reloj -= dt;
+          if (v.reloj <= 0 && !loBuscan) { v.paso = (v.paso + 1) % R.pasos.length; v.reloj = R.pasos[v.paso][3] * (0.7 + Math.random() * 0.6) || dura; }
+        }
+      }
+      const dx = meta ? meta[0] - v.x : 0, dz = meta ? meta[1] - v.z : 0, d = Math.hypot(dx, dz);
+      mover(v, d > 0.15 ? { x: dx / d, z: dz / d, mag: 1 } : null, dt, R.vel);
+      if (v.moviendo) v.acto = 'camina';
+      else if (v.acto === 'atiende' || v.acto === 'saluda') v.dir = Math.atan2(h.z - v.z, h.x - v.x);
+      else if (v.acto !== 'juega' && v.acto !== 'baila') v.dir = Math.PI / 2 + (v.clave.length % 3 - 1) * 0.55; // de cara a quien juega
+      empujar(v, 0.35);
+    }
   }
 
   /** Hablar o entrar. Devuelve { expedicion: n } si hay que ir a un mundo. */
@@ -493,6 +644,7 @@ export function crearAldea({ alXp } = {}) {
       guardar();
       return { expedicion: c.mundo };
     }
+    if (c.tipo === 'sitio') { usarSitio(c.sitio); return null; }
     const quien = c.clave;
     if (M && P.paso === 'dar' && M.da === quien) {
       abrirCharla(M.dar || [], () => {
@@ -530,8 +682,8 @@ export function crearAldea({ alXp } = {}) {
   function objetivo() {
     const M = mision();
     if (!M) return null;
-    if (P.paso === 'dar') return M.da === 'auto' ? null : { ...VECINOS[M.da], texto: nombreVecino(M.da) };
-    if (P.paso === 'entregar') return { ...VECINOS[M.entrega], texto: nombreVecino(M.entrega) };
+    if (P.paso === 'dar') return M.da === 'auto' ? null : { x: A.vecinos[M.da].x, z: A.vecinos[M.da].z, texto: nombreVecino(M.da) };
+    if (P.paso === 'entregar') return { x: A.vecinos[M.entrega].x, z: A.vecinos[M.entrega].z, texto: nombreVecino(M.entrega) };
     if (M.tipo === 'recoger') {
       const h = A.heroe;
       const lista = objetosVisibles();
@@ -593,15 +745,12 @@ export function crearAldea({ alXp } = {}) {
 
   // ── Choques ──
   function choca(x, z, r) {
-    for (const o of CHOQUES) if (Math.hypot(o.x - x, o.z - z) < o.r + r) return true;
-    return false;
+    return chocaEnAldea(x, z, r);
   }
   function empujar(a, r) {
     for (const o of CHOQUES) {
-      const dx = a.x - o.x, dz = a.z - o.z;
-      const d = Math.hypot(dx, dz);
-      const min = o.r + r;
-      if (d < min && d > 0.0001) { a.x = o.x + (dx / d) * min; a.z = o.z + (dz / d) * min; }
+      const c = contacto(o, a.x, a.z);
+      if (c.d < r) { a.x += c.nx * (r - c.d); a.z += c.nz * (r - c.d); }
     }
     a.x = clamp(a.x, -ALDEA.x + 1.5, ALDEA.x - 1.5);
     a.z = clamp(a.z, -ALDEA.z + 1.5, ALDEA.z - 1.5);
@@ -695,7 +844,10 @@ export function crearAldea({ alXp } = {}) {
       return;
     }
 
-    const vel = 4.6 * (B.vel || 1);
+    A.fiesta = Math.max(0, A.fiesta - dt);
+    A.galleta = Math.max(0, A.galleta - dt);
+    moverVecinos(dt);
+    const vel = 4.9 * (B.vel || 1) * (A.galleta > 0 ? 1.35 : 1);
     mover(h, dirs[0], dt, vel);
     empujar(h, R_HEROE);
     for (const q of [h, gi]) {
@@ -814,9 +966,24 @@ export function crearAldea({ alXp } = {}) {
       }
     }
 
+    // Botones perdidos de la Abuelita.
+    for (const b of BOTONES) {
+      if (P.botones.includes(b.id) || Math.hypot(b.x - h.x, b.z - h.z) > 1) continue;
+      P.botones.push(b.id);
+      A.eventos.push({ tipo: 'recoge', x: b.x, z: b.z, objeto: 'boton', color: '#ffd36a' }, { tipo: 'aprende' }, { tipo: 'texto', x: b.x, z: b.z, texto: `Botón ${P.botones.length}/${BOTONES.length}` });
+      const todos = P.botones.length === BOTONES.length;
+      alXp?.(todos ? 400 : 30);
+      if (todos) { banner('¡Todos los botones!', 'La Abuelita ya puede terminar su bufanda · +400 de experiencia'); A.eventos.push({ tipo: 'despejada' }); }
+      guardar();
+    }
+
     // Zona actual (cambia el letrero).
     const zona = zonaAldea(h.x, h.z);
-    if (zona.clave !== A.zona.clave) { A.zona = zona; banner(zona.nombre, '', 'zona'); }
+    if (zona.clave !== A.zona.clave) {
+      A.zona = zona;
+      banner(zona.nombre, '', 'zona');
+      if (zona.llega && !P.visitadas.includes(zona.clave)) { P.visitadas.push(zona.clave); guardar(); }
+    }
 
     relojSpawn -= dt;
     if (relojSpawn <= 0) { relojSpawn = 6; poblar(); }
@@ -831,6 +998,7 @@ export function crearAldea({ alXp } = {}) {
     let accion = null;
     if (c?.tipo === 'vecino') accion = { texto: `Hablar con ${nombreVecino(c.clave).replace(/^la /, '')}`, clave: c.clave };
     else if (c?.tipo === 'portal') accion = { texto: c.abierto ? `Entrar: ${MUNDOS[c.mundo].nombre}` : 'Portal enredado', portal: true, abierto: c.abierto };
+    else if (c?.tipo === 'sitio') accion = { texto: c.sitio.accion, sitio: true };
     let progreso = '';
     if (M && P.paso === 'objetivo' && (M.tipo === 'recoger' || M.tipo === 'liberar')) progreso = `${P.cuenta}/${M.meta}`;
     const pasoTexto = !M ? '' : P.paso === 'dar' ? `Habla con ${nombreVecino(M.da)}` : P.paso === 'entregar' ? `Vuelve con ${nombreVecino(M.entrega)}` : M.texto;
@@ -840,7 +1008,13 @@ export function crearAldea({ alXp } = {}) {
       mision: M ? { titulo: M.titulo, texto: pasoTexto, progreso, paso: P.paso, numero: P.mision + 1 } : null,
       total: MISIONES.length,
       fin: P.fin,
+      mundosHechos: P.fin ? MUNDOS.length : MUNDOS.filter((_, i) => rescatado(i)).length,
       accion,
+      botones: P.botones.length, botonesTotal: BOTONES.length,
+      mapa: {
+        zonas: ZONAS_ALDEA.map((q) => ({ clave: q.clave, nombre: q.nombre, x: q.x, z: q.z, visitada: P.visitadas.includes(q.clave) })),
+        heroe: A.heroe ? { x: A.heroe.x, z: A.heroe.z } : null, objetivo: A.heroe ? objetivo() : null,
+      },
       banner: A.banner,
       charla: A.charla ? A.charla.lineas : null,
       diario: MISIONES.map((m, i) => ({
@@ -852,7 +1026,8 @@ export function crearAldea({ alXp } = {}) {
 
   return {
     A, entrar, avanzar, interactuar, cerrarCharla, volverDeExpedicion, hud,
-    objetosVisibles, objetivo, presente, portalAbierto, guardar,
+    objetosVisibles, objetivo, presente, portalAbierto, guardar, viajar,
+    botonesVisibles: () => BOTONES.filter((b) => !P.botones.includes(b.id)),
     /** '!' si tiene misión para dar, '?' si espera una entrega. */
     marcador: (clave) => {
       const M = mision();

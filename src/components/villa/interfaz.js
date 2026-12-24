@@ -6,6 +6,8 @@
  * todo dentro del contenedor y devuelve una función para desmontarlo.
  */
 
+import { crearCine } from './cine.js';
+import { dibujarMapaPueblo, LADO_PISO } from './pueblo-natura.js';
 import { crearJuego } from './motor.js';
 import { CSS } from './estilo.js';
 import { CSS_FUENTES } from './fuentes.js';
@@ -128,6 +130,8 @@ const SVG_RUNA = '<svg viewBox="0 0 24 24" fill="#ffc94d"><ellipse cx="12" cy="1
 /** Clips del cuento (del video del autor). En Next viven en /villa/clips; en el artifact, junto a la página. */
 const CLIPS = globalThis.VILLA_CLIPS ?? '/villa/clips/';
 const clip = (nombre) => `${CLIPS}${nombre}.mp4`;
+/** Partes del cuento que se pueden ver en grande: [clip, título]. */
+const PARTES_CUENTO = [...MUNDOS.map((m, i) => [`mundo${i + 1}`, m.nombre]), ['epilogo', 'De vuelta en Villa Pug']];
 
 const urlVideo = (inicio) => `https://www.youtube.com/watch?v=${VIDEO_ID}&t=${inicio}s`;
 
@@ -204,11 +208,10 @@ export function montarVillaPug(contenedor) {
           <p class="vp-linea" data-linea></p>
           <div class="vp-pasos" data-pasos></div>
         </div>
-        <div class="vp-cine" data-h-cine hidden><video muted loop playsinline preload="none" aria-hidden="true"></video><span>Del cuento</span></div>
-        <div data-h-video hidden></div>
+        <button class="vp-cine" data-h-cine hidden aria-label="Ver esta parte del cuento en pantalla completa"><video muted loop playsinline preload="none" aria-hidden="true"></video><span>Ver en grande</span></button>
         <div class="vp-acciones">
           <button class="vp-btn" data-continuar>Continuar</button>
-          <button class="vp-btn suave" data-ver-video>▶ Ver esta parte del cuento</button>
+          <button class="vp-btn suave" data-ver-video>Ver esta parte del cuento</button>
           <a class="vp-enlace" data-h-enlace target="_blank" rel="noopener">Verlo también en YouTube</a>
         </div>
       </div>
@@ -246,7 +249,13 @@ export function montarVillaPug(contenedor) {
         <p class="vp-sub" data-di-progreso></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
+        <h3 class="vp-seccion">Mapa de Villa Pug</h3>
+        <div class="vp-mapa"><canvas width="720" height="720" data-mapa role="img" aria-label="Mapa del pueblo"></canvas><div data-mapa-pines></div></div>
+        <p class="vp-nota" data-mapa-nota></p>
+        <h3 class="vp-seccion">Misiones</h3>
         <ol class="vp-diario" data-diario-lista></ol>
+        <h3 class="vp-seccion">El cuento en video</h3>
+        <div class="vp-partes" data-partes></div>
         <h3 class="vp-seccion">Pistas de la bruja</h3>
         <ol class="vp-diario" data-pistas></ol>
         <div class="vp-acciones"><button class="vp-btn" data-cerrar-diario>Seguir explorando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir-aldea>Volver al inicio</button></div>
@@ -269,8 +278,7 @@ export function montarVillaPug(contenedor) {
         <h1>¡De vuelta en Villa Pug!</h1>
         <p>Tejieron el camino a casa entre todos y la plaza estalló en una fiesta. Pero la Abuelita Mona sospecha: Matías, Chopper y Topper están demasiado callados…</p>
         <p data-vic-texto></p>
-        <div data-vic-video hidden></div>
-        <button class="vp-btn lila" data-ver-epilogo>▶ Ver el epílogo del cuento</button>
+        <button class="vp-btn lila" data-ver-epilogo>Ver el epílogo del cuento</button>
         <p class="vp-sub" data-xp-ganada></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
@@ -311,16 +319,18 @@ export function montarVillaPug(contenedor) {
     }
     video.play().catch(() => {});
   }
-  function pararVideos(caja) {
-    caja.querySelectorAll('video').forEach((v) => v.pause());
-    caja.innerHTML = '';
-    caja.hidden = true;
+  /** El cuento a pantalla completa. Mientras se ve, el juego se calla. */
+  const cineGrande = crearCine(raiz, {
+    alAbrir: () => { if (mudoAntesVideo === null) mudoAntesVideo = juego.silenciado(); juego.silenciar(true); },
+    alCerrar: () => { if (mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; } },
+  });
+  function verParte(i) {
+    const [nombre, titulo] = PARTES_CUENTO[i];
+    cineGrande.abrir({ hd: clip(`${nombre}-hd`), sd: clip(nombre), titulo });
   }
   function mostrar(cual) {
     for (const [n, el] of Object.entries(pantallas)) el.hidden = n !== cual;
     ambiente($('[data-fondo-video]'), clip('fondo'), cual === 'inicio');
-    if (cual !== 'victoria') { pararVideos($('[data-vic-video]')); $('[data-ver-epilogo]').hidden = false; }
-    if (cual !== 'victoria' && cual !== 'historia' && mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; }
     $('[data-hud]').hidden = enPueblo || (!['jugando', 'carta', 'pausa'].includes(cual) && cual !== null);
     $('[data-hud-aldea]').hidden = !enPueblo || cual !== null;
   }
@@ -378,7 +388,7 @@ export function montarVillaPug(contenedor) {
       : h?.tipo === 'charla' ? 'Entendido'
       : h?.tipo === 'intro' ? '¡Vamos!' : vuelta ? 'Volver al pueblo' : (h?.mundo === MUNDOS.length - 1 ? 'Ver el final' : 'Seguir la aventura');
     const fin = ultima && h?.tipo === 'cierre';
-    $('[data-ver-video]').hidden = !fin || !$('[data-h-video]').hidden;
+    $('[data-ver-video]').hidden = !fin;
     $('[data-h-enlace]').hidden = !fin;
   }
 
@@ -407,7 +417,6 @@ export function montarVillaPug(contenedor) {
         <div><b>${st.pollos}</b><span>pollitos</span></div><div><b>${min}:${seg}</b><span>tiempo</span></div></div>`;
       if (st.estrellas === 3) confeti(40);
     }
-    pararVideos($('[data-h-video]'));
     // Al empezar un mundo, un avance mudo del cuento acompaña la charla.
     const cine = $('[data-h-cine]');
     const conCine = h.tipo === 'intro' && h.mundo >= 0 && !ultimoCalma();
@@ -451,27 +460,6 @@ export function montarVillaPug(contenedor) {
       caja.appendChild(c);
       setTimeout(() => c.remove(), (dur + 0.4) * 1000);
     }
-  }
-
-  function verVideo() {
-    const h = ultimo?.historia;
-    if (!h) return;
-    const vid = $('[data-h-video]');
-    if (!vid.hidden) return;
-    vid.innerHTML = `<div class="vp-video"><video src="${clip(`mundo${h.mundo + 1}`)}" controls autoplay playsinline preload="auto" title="Villa Pug: Un Cuento Mágico"></video></div>`;
-    vid.hidden = false;
-    if (mudoAntesVideo === null) mudoAntesVideo = juego.silenciado();
-    juego.silenciar(true);
-    $('[data-ver-video]').hidden = true;
-  }
-
-  function verEpilogo() {
-    const caja = $('[data-vic-video]');
-    caja.innerHTML = `<div class="vp-video"><video src="${clip('epilogo')}" controls autoplay playsinline preload="auto" title="Villa Pug: epílogo"></video></div>`;
-    caja.hidden = false;
-    if (mudoAntesVideo === null) mudoAntesVideo = juego.silenciado();
-    juego.silenciar(true);
-    $('[data-ver-epilogo]').hidden = true;
   }
 
   function pintarCartas(e) {
@@ -709,7 +697,7 @@ export function montarVillaPug(contenedor) {
       const icono = a.accion.portal ? SVG_PORTAL : SVG_HABLAR;
       const ic = $('[data-al-icono]');
       if (ic.dataset.tipo !== String(!!a.accion.portal)) { ic.innerHTML = icono; ic.dataset.tipo = String(!!a.accion.portal); }
-      b.classList.toggle('cerrado', a.accion.portal && !a.accion.abierto);
+      b.classList.toggle('cerrado', !!a.accion.portal && !a.accion.abierto);
     }
     $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; });
   }
@@ -718,6 +706,7 @@ export function montarVillaPug(contenedor) {
     if (!a) return;
     const hechas = a.diario.filter((d) => d.estado === 'hecha').length;
     fijar($('[data-di-progreso]'), a.fin ? '¡Capítulo 1 completo! Puedes seguir explorando.' : `${hechas} de ${a.total} misiones cumplidas`);
+    pintarMapa(a);
     const lista = $('[data-diario-lista]');
     const firma = a.diario.map((d) => d.estado).join() + (ultimo?.pistas || []).join();
     if (lista.dataset.firma === firma) return;
@@ -728,9 +717,28 @@ export function montarVillaPug(contenedor) {
     $('[data-pistas]').innerHTML = halladas.length
       ? halladas.filter((m) => PISTAS[m]).map((m) => `<li class="pista"><i>?</i><div><b>${PISTAS[m][0]}</b><span>${PISTAS[m][1]}</span></div></li>`).join('')
       : '<li><i>?</i><div><span>Todavía ninguna. Sigue las migas de galleta en la Banca de la Abuelita.</span></div></li>';
+    // Las partes del cuento se abren al llegar a cada mundo, por el pueblo o por el cuento.
+    const vistas = Math.max(ultimo?.progreso || 0, a.mundosHechos);
+    $('[data-partes]').innerHTML = PARTES_CUENTO.map(([, t], i) => (i < vistas || (i === PARTES_CUENTO.length - 1 && vistas >= MUNDOS.length)
+      ? `<button class="vp-parte" data-parte="${i}"><i>${i + 1}</i><span>${t}</span></button>`
+      : `<div class="vp-parte cerrada"><i>${i + 1}</i><span>Termina este mundo para verla</span></div>`)).join('');
     const activa = lista.querySelector('.activa,.nueva');
     if (activa) activa.scrollIntoView({ block: 'nearest' });
     textoCalma();
+  }
+
+  /** Mapa grande: los lugares ya visitados son botones que llevan ahí. */
+  function pintarMapa(a) {
+    const lienzo = $('[data-mapa]');
+    if (!lienzo.dataset.listo) { dibujarMapaPueblo(lienzo.getContext('2d'), lienzo.width); lienzo.dataset.listo = '1'; }
+    const lugar = (q) => `left:${(((q.x + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%;top:${(((q.z + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%`;
+    const M = a.mapa;
+    $('[data-mapa-pines]').innerHTML = M.zonas.map((z) => (z.visitada
+      ? `<button class="vp-pin" style="${lugar(z)}" data-viajar="${z.clave}" aria-label="Ir a ${z.nombre}">${z.nombre}</button>`
+      : `<span class="vp-pin cerrado" style="${lugar(z)}" aria-label="Lugar sin descubrir">?</span>`)).join('')
+      + (M.objetivo ? `<i class="vp-pin-meta" style="${lugar(M.objetivo)}" title="Tu misión"></i>` : '')
+      + (M.heroe ? `<div class="vp-pin-yo vp-cara" style="${lugar(M.heroe)}" title="Estás aquí">${CARAS.matias}</div>` : '');
+    fijar($('[data-mapa-nota]'), `Toca un lugar para ir directo. Botones de la Abuelita: ${a.botones} de ${a.botonesTotal}.`);
   }
 
   // ── Nivel y árbol de habilidades ──
@@ -810,8 +818,6 @@ export function montarVillaPug(contenedor) {
   // Botones.
   function seguirCuento() {
     if (!avanzarCuento()) return;
-    if (mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; }
-    $('[data-h-video]').innerHTML = '';
     if (juego.fase() === 'charla') juego.continuar();
     else telon(() => juego.continuar());
   }
@@ -822,12 +828,14 @@ export function montarVillaPug(contenedor) {
       if (ev.target.closest('[data-dialogo]')) seguirCuento();
       return;
     }
+    if (b.closest('.vp-sala-cine')) return; // el cine atiende sus propios botones
     if (b.dataset.jugar) telon(() => juego.empezar(jugadores, undefined, Number(b.dataset.desde)));
     else if (b.hasAttribute('data-desde-cero')) telon(() => juego.empezar(jugadores, undefined, 0));
     else if (b.dataset.jugadores) { jugadores = Number(b.dataset.jugadores); juego.jugadores(jugadores); pintarPortada(ultimo); }
     else if (b.hasAttribute('data-explorar')) telon(() => juego.explorar());
     else if (b.hasAttribute('data-mudo-texto')) { juego.silenciar(!juego.silenciado()); textoCalma(); }
     else if (b.hasAttribute('data-interactuar')) juego.interactuar();
+    else if (b.dataset.viajar) juego.viajar(b.dataset.viajar);
     else if (b.hasAttribute('data-diario') || b.hasAttribute('data-cerrar-diario')) juego.alternarPausa();
     else if (b.hasAttribute('data-salir-aldea')) telon(() => juego.salirAldea());
     else if (b.hasAttribute('data-volver-aldea')) telon(() => juego.volverAldea());
@@ -842,16 +850,18 @@ export function montarVillaPug(contenedor) {
     else if (b.dataset.dif) { juego.dificultad(b.dataset.dif); pintarDificultad(b.dataset.dif); }
     else if (b.hasAttribute('data-saltar')) { clearInterval(escribiendo); escribiendo = 0; mostrarLinea(lineas.length - 1); }
     else if (b.hasAttribute('data-continuar')) seguirCuento();
-    else if (b.hasAttribute('data-ver-video')) verVideo();
-    else if (b.hasAttribute('data-ver-epilogo')) verEpilogo();
+    else if (b.hasAttribute('data-ver-video') || b.hasAttribute('data-h-cine')) verParte(histActual.mundo);
+    else if (b.hasAttribute('data-ver-epilogo')) verParte(PARTES_CUENTO.length - 1);
     else if (b.hasAttribute('data-pausa') || b.hasAttribute('data-seguir')) juego.alternarPausa();
     else if (b.hasAttribute('data-otra')) telon(() => juego.otra());
+    else if (b.dataset.parte) verParte(Number(b.dataset.parte));
     else if (b.hasAttribute('data-salir')) location.reload();
     else if (b.hasAttribute('data-calma')) { juego.calma(!juego.calmado()); textoCalma(); }
     else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }); }
   });
 
   function alTecla(ev) {
+    if (cineGrande.tecla(ev)) return;
     const f = juego.fase();
     const k = ev.key.toLowerCase();
     if (k === 'p' || k === 'escape') { if (['jugando', 'pausa', 'aldea', 'diario'].includes(f)) { ev.preventDefault(); juego.alternarPausa(); } return; }
@@ -876,6 +886,7 @@ export function montarVillaPug(contenedor) {
       clearTimeout(relojBanner);
       clearTimeout(relojDicho);
       clearInterval(escribiendo);
+      cineGrande.cerrar();
       juego.destruir();
       raiz.remove();
     },

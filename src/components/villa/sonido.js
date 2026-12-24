@@ -259,6 +259,17 @@ export function crearSonido() {
       case 'mareado':
         [0, 0.18, 0.36, 0.54].forEach((t, i) => tono(hz(i % 2 ? 17 : 21), { t, dur: 0.2, tipo: 'sine', vol: 0.12, vibrato: 14 }));
         break;
+      case 'sitio':
+        if (ev.sitio === 'campana') [0, 0.55, 1.1, 1.65].forEach((t, i) => { tono(hz(i % 2 ? 7 : 12), { t, dur: 1.8, vol: 0.2 }); tono(hz(i % 2 ? 26 : 31), { t, dur: 0.9, vol: 0.06 }); });
+        else if (ev.sitio === 'kiosco') { [0, 0.3, 0.45, 0.6, 0.9, 1.2, 1.35, 1.5].forEach((t, i) => tono(i % 3 ? 150 : 92, { t, dur: 0.2, vol: 0.4, hasta: 50 })); [0, 4, 7, 4, 9, 7, 4, 12].forEach((s, i) => tono(hz(s + 5), { t: i * 0.15, dur: 0.22, tipo: 'triangle', vol: 0.14 })); }
+        else if (ev.sitio === 'fuente' || ev.sitio === 'pozo') { ruido({ dur: 0.35, vol: 0.16, filtro: 1500, tipo: 'bandpass' }); [900, 1250, 1050].forEach((f, i) => tono(f, { t: i * 0.09, dur: 0.14, vol: 0.12, hasta: f * 1.5 })); }
+        else if (ev.sitio === 'panaderia') { [0, 0.09, 0.19].forEach((t) => ruido({ t, dur: 0.05, vol: 0.2, filtro: 2200, tipo: 'bandpass' })); tono(hz(19), { t: 0.25, dur: 0.25, tipo: 'triangle', vol: 0.12 }); }
+        else tono(hz(12), { dur: 0.25, tipo: 'triangle', vol: 0.12 });
+        break;
+      case 'viaje':
+        [0, 5, 9, 14, 17].forEach((s, i) => tono(hz(s + 3), { t: i * 0.06, dur: 0.4, tipo: 'triangle', vol: 0.12 }));
+        ruido({ dur: 0.4, vol: 0.1, filtro: 1800, tipo: 'bandpass' });
+        break;
       case 'victoria':
         [0, 4, 7, 12, 7, 12, 16, 19, 24].forEach((s, i) => tono(hz(s + 3), { t: i * 0.12, dur: 0.6, tipo: 'triangle', vol: 0.15 }));
         break;

@@ -209,9 +209,12 @@ después de hacer cinco mundos.
 |---|---|
 | Pasado de la bruja | **Pendiente.** Mientras, solo hay una pista ligera en el mundo 1, fácil de cambiar |
 | Abuelita Mona = un solo personaje | Sin respuesta expresa; se sigue tratando así |
-| Colores de Mona y Maya | Maya **no** es pug negra. Colores reales pendientes (provisional: miel) |
+| Colores de Mona y Maya | Confirmados como están. Mona es más gorda que Maya |
 | Pollito | Pierna de pollo |
 | Capítulo 2 | De acuerdo: primero cerrar bien el 1 |
 | Diseño general | Lo quiere mucho mejor: se adelantó a la etapa 1 parte de la etapa 5 (inicio, HUD, regalos, pausa, historia, diario) |
 
-**Estado:** etapas 0 y 1 hechas. Sigue el visto bueno del mundo 1 antes de la etapa 2.
+| Pueblo | Lo sentía muy atrás: se adelantó de la etapa 4 el arte, los personajes y la exploración |
+| Videos del cuento | Se veían muy chicos: ahora llenan la pantalla y tienen lupa |
+
+**Estado:** etapas 0 y 1 hechas, más el rediseño del pueblo. Sigue la etapa 2 (Bosque y Cabaña).

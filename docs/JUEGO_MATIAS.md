@@ -76,13 +76,13 @@ enlace de respaldo a YouTube).
 |---|---|---|
 | **Matías, el Alcalde Detective** | Jugador 1 | `crearPug({ detective: true })`: gorro de cuadros, capa, lupa |
 | **Gio** | Jugador 2 o IA. La gatita naranja que guía | `crearGato({ bufanda: '#33c0b0' })` |
-| **La Abuelita Mona** | Da los regalos; capturada por la bruja hasta el mundo 3 | `crearPug({ abuelita: true })` |
+| **La Abuelita Mona** | Da los regalos; capturada por la bruja hasta el mundo 3 | `crearPug({ abuelita: true, gordura: 1.3 })`: color confirmado por el autor; es **más gordita que Maya** |
 | **Chopper el Intrépido** | Gemelo; se rescata en el mundo 3 y ayuda con corazones | `crearPug({ cachorro: true, panoleta: '#e04b3c' })` |
 | **Topper el Inquieto** | Gemelo; se rescata en el mundo 4 | `crearPug({ cachorro: true, panoleta: '#3aa0e0' })` |
 | **Darwin, el Pug Chef** | Vecino de la plaza (misión del Callejón) | `crearPug({ oficio: 'chef' })`: gorro, mandil, cucharón |
 | **Chuy, el Pug Minero** | Vecino de la orilla del bosque | `crearPug({ oficio: 'minero' })`: casco con lámpara, pico |
 | **Jesús, la Nutria Minera** | Vecina del bosque (misión de los hongos) | `crearNutria()` |
-| **Maya** | Amiga del detective (misión "Bosque libre"). No sale en el video: la pidió el autor. **No es pug negra** (lo confirmó el autor); el color miel es provisional | `crearPug({ pelo: '#e9b877', lazo })` |
+| **Maya** | Amiga del detective (misión "Bosque libre"). No sale en el video: la pidió el autor. **No es pug negra** (lo confirmó el autor); el color miel está confirmado | `crearPug({ pelo: '#e9b877', gordura: 0.92, corona })`: corona de flores y rebozo |
 | Yoda, el Guardia Real | Solo en diálogo (revela su máscara en el final) | — |
 | Gatos hechizados / pugs de sombra | Enemigos | Ojos púrpura, estambre enredado |
 | Gato ladrón | Mundo 1, sala 2: huye con las galletas | Gato con canasta |
@@ -118,6 +118,15 @@ clip, el juego se silencia y al salir recupera su sonido.
 
 Regenerar (desde el original):
 `ffmpeg -ss A -to B -i villa.mp4 -vf "scale=640:-2,fps=24" -c:v libx264 -preset slow -crf 30 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 64k mundoN.mp4`
+
+**Cine a pantalla completa (`cine.js`).** Los videos se abren llenando toda la
+pantalla (en un teléfono vertical giran), con pausa, regresar, barra de tiempo y
+lupa para acercar el texto del libro. Usan las copias grandes `*-hd.mp4`
+(1280×720, 58 MB en total; el artifact admite 32 MB por archivo y 64 MB por
+envío). Se abren desde el cuento («Ver en grande») y desde el diario («El cuento
+en video»). Copias grandes: dos pasadas a 900 kb/s, `hqdn3d`, 24 fps, AAC 96k,
+`+faststart`. Cortes en segundos: 0–60, 60–103, 103–240, 240–290, 290–437 y
+epílogo 437–505.
 
 ### Acabado de imagen (posprocesado)
 
@@ -393,6 +402,23 @@ completar el mundo 3; los gemelos se van con el grupo al empezar la misión 8;
 Chopper vuelve con la Abuelita y Topper al completar el mundo 4. Los portales ya
 abiertos se pueden repetir para ganar experiencia.
 
+**Arte.** `pueblo-natura.js` (árboles por especie, pasto, flores, milpa, agua,
+piso y mapa) y `pueblo-arte.js` (iglesia, alcaldía, kiosco, casas, puestos,
+molino, portales, animales). Todo es código. Lo que tapa a Matías se vuelve
+transparente a su alrededor (`MIRILLA`).
+
+**Qué se puede hacer (`SITIOS`, `BOTONES`, `RUTINAS` en `aldea.js`).** Tocar el
+kiosco (los vecinos bailan), beber de la fuente (cura), sonar la campana, comer
+galletas (velocidad), pedir un deseo en el pozo, asomarse al muelle, leer el
+tablero y buscar los 12 botones de la Abuelita. Los vecinos tienen rutinas. El
+diario trae un mapa: tocar un lugar ya visitado lleva ahí (`juego.viajar`).
+
+**Peso.** Solo se dibujan las plantas cercanas (`recortarPlantas`): de 0.7 a
+0.95 millones de triángulos por cuadro en teléfono y hasta 1.3 en laptop, con
+sombras. Si el equipo baja de unos 33 cuadros por segundo durante 4 segundos,
+`cuidarFluidez` reduce nitidez y sombras, y después quita el pasto. No está
+medido en un teléfono real.
+
 **No romper:** el pueblo y el combate comparten el `WebGLRenderer`
 (`escena.render`); cada uno tiene su `Scene`, su cámara y su capa 2D, y al
 cambiar de modo la otra capa se limpia (`escena.limpiarCapa`,
@@ -481,6 +507,9 @@ node scripts/armar-artifact.mjs --local           # antes de las que siguen
 node scripts/pruebas/jugar.mjs    /tmp/f 390x844 0 4 aventura 1   # bot: mundo, veces, dificultad, jugadores
 node scripts/pruebas/momentos.mjs /tmp/f 390x844  # jefe, ladrón, hilo, lupa y pista
 node scripts/pruebas/pueblo.mjs   /tmp/f 390x844  # misión → portal → combate → regreso
+node scripts/pruebas/explorar.mjs /tmp/f 390x844  # lugares, botones, mapa y viaje
+node scripts/pruebas/vistas-pueblo.mjs /tmp/f 390x844 plaza,bosque   # fotos y peso por zona
+node scripts/pruebas/cine.mjs     /tmp/f 390x844 32   # video a pantalla completa
 node scripts/pruebas/pantallas.mjs /tmp/f 390x844 a   # a: inicio…cierre · b: árbol, pueblo, diario
 node scripts/pruebas/foto.mjs     /tmp/f 390x844 0 3 4   # una sala concreta
 ```
@@ -524,7 +553,6 @@ hizo dentro de three.js (posprocesado, clips, efectos).
   jaula y buscan volver a Villa Pug; dirección de arte steampunk de cañones,
   minas y trenes (referencias del autor). Enemigos: mineros hechizados.
 - **Etapas 2 a 6** de `docs/PLAN_REDISENO.md` (van antes que el Capítulo 2).
-- **Mona y Maya:** confirmar sus colores reales (hoy, provisionales).
 - **Abuelita en escena:** que aparezca en 3D tejiendo junto a la puerta al repartir regalos.
 - **Rendimiento en teléfonos viejos:** bajar sombras y contornos si los FPS caen
   (cada pieza con contorno son dos dibujos).

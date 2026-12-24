@@ -1459,6 +1459,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     continuar,
     explorar: () => explorar(),
     interactuar,
+    /** Desde el mapa del diario: ir directo a un lugar ya visitado. */
+    viajar: (clave) => { if (fase === 'diario' && aldea.viajar(clave)) { fase = 'aldea'; alSoltar(null); notificar(); } },
     /** Volver al pueblo tras perder una expedición. */
     volverAldea: () => { if (fase === 'fin' && ultimaExpedicion !== null) regresarAldea(false); },
     /** "Otra vez": repite la expedición si venía de una, si no, partida nueva. */
@@ -1507,7 +1509,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     },
     /** Solo para pruebas: estado crudo. */
     estado: () => E,
-    medidas: () => escena.peso(),
+    medidas: () => (enAldea() ? vistaAldea.peso() : escena.peso()),
     /** Solo pruebas: simula `s` segundos de golpe, sin dibujar, con ese piloto. Devuelve los eventos. */
     adelantar: (s2, fn) => {
       const vistos = [];

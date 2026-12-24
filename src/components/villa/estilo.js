@@ -21,10 +21,6 @@ export const CSS = /* css */ `
 .vp-acciones{display:flex;flex-direction:column;gap:9px;margin-top:14px}
 .vp-btn .vp-col{display:flex;flex-direction:column;align-items:flex-start;text-align:left;line-height:1.15}
 .vp-retrato{display:flex;justify-content:center;gap:10px;margin:4px 0 10px}
-.vp-video{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin:6px 0 4px}
-.vp-video iframe,.vp-video video{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain;background:#000}
-.vp-video{box-shadow:0 0 0 3px #ffc94d,0 10px 28px rgba(0,0,0,.45);animation:vp-cine-entra .45s cubic-bezier(.2,1.4,.4,1)}
-@keyframes vp-cine-entra{from{transform:scale(.86);opacity:0}to{transform:none;opacity:1}}
 .vp-cine video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.15)}
 .vp-fondo-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s;pointer-events:none}
 .vp-cartas{display:grid;gap:10px;margin-top:10px}
@@ -251,11 +247,12 @@ export const CSS = /* css */ `
 .vp-panel.vp-cuento{margin:0 auto;width:min(100%,560px);min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;background:none;border:0;box-shadow:none;padding:0;animation:none}
 .vp-panel.vp-cuento::before{display:none}
 .vp-cuento h2{order:0;font-size:clamp(28px,8vw,42px);line-height:1;color:#fff;-webkit-text-stroke:6px var(--tinta);paint-order:stroke fill;margin:18px 0 12px}
-.vp-cuento .vp-premio{order:1}.vp-cuento .vp-cine{order:2}.vp-cuento [data-h-video]{order:2}
+.vp-cuento .vp-premio{order:1}.vp-cuento .vp-cine{order:2}
 .vp-cuento .vp-dialogo{order:3;margin-top:auto}.vp-cuento .vp-acciones{order:4}
 .vp-cine{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;margin:0 0 12px;background:var(--noche);border:var(--linea);box-shadow:0 0 0 5px var(--cal),0 0 0 7.5px var(--tinta);box-sizing:border-box}
 .vp-cine::after{display:none}
-.vp-cine span{display:none}
+.vp-cine{display:block;padding:0;font:inherit;cursor:pointer}
+.vp-cine span{position:absolute;right:8px;bottom:8px;padding:6px 12px;border-radius:9px;background:var(--cal);color:var(--tinta);border:2px solid var(--tinta);font-size:14px;font-weight:600}
 .vp-dialogo{position:relative;text-align:left;margin:54px 0 0;padding:26px 16px 14px;border-radius:18px;background:var(--cal);border:var(--linea);box-shadow:0 5px 0 var(--quien,var(--talavera)),0 5px 0 2.5px var(--tinta);cursor:pointer;min-height:148px;box-sizing:border-box}
 .vp-quien{display:flex;align-items:flex-end;gap:8px;margin:-74px 0 8px -4px}
 .vp-quien .vp-cara{width:88px;height:88px;border-width:3px;box-shadow:0 0 0 4px var(--quien,var(--talavera)),0 0 0 6.5px var(--tinta);animation:vp-pop .35s cubic-bezier(.2,1.6,.4,1)}
@@ -353,7 +350,46 @@ export const CSS = /* css */ `
 /* ── Tamaños de pantalla (al final: ajustan todo lo anterior) ── */
 .vp-pantalla > .vp-panel:not(.vp-cuento){margin:auto}
 .vp-barra,.vp-fila-hud{width:100%;max-width:620px;margin-inline:auto}
+/* Sala de cine: el cuento a pantalla completa */
+.vp-sala-cine{position:absolute;inset:0;z-index:60;background:#050308;overflow:hidden;color:#fff;animation:vp-entra .25s ease-out}
+.vp-sala-cine[hidden]{display:none}
+.vp-lienzo-cine{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
+.vp-lienzo-cine.acostado{transform:translate(-50%,-50%) rotate(90deg)}
+.vp-lienzo-cine video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none;cursor:pointer}
+.cerca .vp-lienzo-cine video{cursor:grab}
+.vp-sala-cine button{width:48px;height:48px;flex:none;display:grid;place-items:center;border:0;border-radius:12px;background:rgba(10,6,16,.72);color:#fff;cursor:pointer;padding:0}
+.vp-sala-cine button[hidden]{display:none}
+.vp-sala-cine button svg{width:26px;height:26px}
+.vp-sala-cine button:focus-visible,.vp-sala-cine input:focus-visible{outline:3px solid var(--cempa);outline-offset:2px}
+.vp-sala-cine button[aria-pressed=true]{background:var(--cempa);color:var(--tinta)}
+.vp-cine-alto,.vp-cine-bajo{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px max(14px,env(safe-area-inset-left)) 10px max(14px,env(safe-area-inset-right));opacity:0;transition:opacity .25s;pointer-events:none}
+.vp-cine-alto{top:0;background:linear-gradient(rgba(5,3,8,.75),transparent)}
+.vp-cine-alto b{flex:1;font:400 20px/1.2 Caprasimo,serif;text-shadow:0 2px 6px #000}
+.vp-cine-bajo{bottom:0;background:linear-gradient(transparent,rgba(5,3,8,.8));padding-top:24px}
+.mandos .vp-cine-alto,.mandos .vp-cine-bajo,.vp-cine-alto:has(:focus-visible),.vp-cine-bajo:has(:focus-visible){opacity:1}
+.mandos .vp-cine-alto>*,.mandos .vp-cine-bajo>*{pointer-events:auto}
+.vp-cine-bajo span{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vp-cine-bajo input{flex:1;min-width:40px;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.vp-cine-bajo input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cempa) var(--k,0%),rgba(255,255,255,.35) var(--k,0%))}
+.vp-cine-bajo input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cempa) var(--k,0%),rgba(255,255,255,.35) var(--k,0%))}
+.vp-cine-bajo input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#fff;border:3px solid var(--tinta)}
+.vp-cine-aviso{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:10px 18px;border-radius:12px;background:rgba(10,6,16,.85);font-size:18px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
+.vp-cine-aviso.ver{opacity:1}
+/* El cuento por partes, en el diario */
+.vp-mapa{position:relative;width:min(100%,520px);aspect-ratio:1;margin:4px auto 0;border:var(--linea);border-radius:14px;overflow:hidden;background:#93b957}
+.vp-mapa canvas{position:absolute;inset:0;width:100%;height:100%}
+.vp-pin{position:absolute;transform:translate(-50%,-50%);min-height:44px;min-width:44px;max-width:104px;padding:4px 9px;border-radius:12px;border:2px solid var(--tinta);background:var(--cal);color:var(--tinta);font:600 13px/1.1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--tinta);cursor:pointer}
+.vp-pin:active{transform:translate(-50%,calc(-50% + 3px));box-shadow:none}
+.vp-pin.cerrado{width:32px;height:32px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;background:#4a5570;color:#fff;box-shadow:none;cursor:default;font-size:18px}
+.vp-pin-meta{position:absolute;width:18px;height:18px;transform:translate(-50%,-34px) rotate(45deg);background:var(--cempa);border:2.5px solid var(--tinta);pointer-events:none;z-index:2}
+.vp-mapa .vp-pin-yo{position:absolute;width:34px;height:34px;transform:translate(-50%,-52px);border:2.5px solid var(--tinta);border-radius:50%;overflow:hidden;pointer-events:none;z-index:3}
+.vp-partes{display:grid;gap:8px}
+.vp-parte{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border-radius:12px;border:2px solid var(--tinta);background:var(--talavera);color:#fff;font:600 16px/1.2 Fredoka,sans-serif;text-align:left;cursor:pointer}
+.vp-parte i{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--cempa);color:var(--tinta);font-style:normal;font-weight:700}
+.vp-parte.cerrada{background:var(--cal2);color:#5b5866;border-style:dashed;cursor:default}
+.vp-parte.cerrada i{background:#c9cfcf}
 @media (max-width:360px){.vp-circulo{width:44px;height:44px}.vp-circulo svg{width:24px;height:24px}.vp-vida .vp-tubo{width:50px}}
+.vp-hud.vp-hud-aldea>*{max-width:none;width:100%;box-sizing:border-box}.vp-hud.vp-hud-aldea>.vp-mision{width:auto;max-width:min(66%,340px);align-self:flex-start;margin-inline:0}
 @media (min-width:700px) and (min-height:600px){.vp-hud{padding:16px 18px}.vp-hud>*{zoom:1.15}}
 @media (min-width:900px) and (min-height:600px){
   .vp-panel{width:min(100%,480px)}
@@ -383,7 +419,7 @@ export const CSS = /* css */ `
   .vp-principal{min-height:54px}
   .vp-panel.vp-cuento{zoom:1;width:min(100%,760px)}
   .vp-cuento h2{font-size:26px;margin:0 0 4px}
-  .vp-cuento .vp-cine{display:none}
+  .vp-cuento .vp-cine{position:absolute;right:16px;top:12px;width:132px;margin:0;z-index:2;box-shadow:none}.vp-cuento .vp-cine span{right:4px;bottom:4px;padding:3px 7px;font-size:12px}
   .vp-dialogo{min-height:0}
   .vp-linea{min-height:2.8em;font-size:16px!important}
   .vp-cuento .vp-acciones{flex-direction:row;margin-top:12px;justify-content:center}

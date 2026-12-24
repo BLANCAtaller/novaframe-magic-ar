@@ -21,9 +21,9 @@ export const NOCHE = {
 
 const tintas = new Map();
 /** Un material por color: al fundir solo importa el color. */
-const tinta = (c) => { if (!tintas.has(c)) tintas.set(c, toon(c)); return tintas.get(c); };
+export const tinta = (c) => { if (!tintas.has(c)) tintas.set(c, toon(c)); return tintas.get(c); };
 const brasas = new Map();
-const brasa = (c, k) => { const id = c + k; if (!brasas.has(id)) brasas.set(id, toon(c, { brillo: k, emisivo: c })); return brasas.get(id); };
+export const brasa = (c, k) => { const id = c + k; if (!brasas.has(id)) brasas.set(id, toon(c, { brillo: k, emisivo: c })); return brasas.get(id); };
 
 let geoTeja = null, geoPetalo = null, geoMaceta = null, matTalavera = null;
 
@@ -38,7 +38,7 @@ function petaloGeo() {
 }
 
 /** Vertiente de tejas de `w` × `largo`, que baja hacia +z. */
-function vertiente(padre, w, largo, az, { fila = 0.3, tramo = 0.5 } = {}) {
+export function vertiente(padre, w, largo, az, { fila = 0.3, tramo = 0.5 } = {}) {
   const nx = Math.max(2, Math.round(w / fila)), nz = Math.max(1, Math.round(largo / tramo));
   const dx = w / nx, dz = largo / nz;
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
@@ -50,7 +50,7 @@ function vertiente(padre, w, largo, az, { fila = 0.3, tramo = 0.5 } = {}) {
 }
 
 /** Farol colgante de hierro con su luz. Si `padre` es una pared, cuelga de una escuadra. */
-function farolColonial(padre, p, tam = 1, escuadra = 0) {
+export function farolColonial(padre, p, tam = 1, escuadra = 0) {
   const o = eje(padre, p);
   if (escuadra) {
     pieza(o, GEO.caja(), tinta(NOCHE.hierro), { p: [-escuadra * 0.24 * tam, 0.42 * tam, 0], s: [0.5 * tam, 0.05, 0.05], borde: 0 });
@@ -67,7 +67,7 @@ function farolColonial(padre, p, tam = 1, escuadra = 0) {
 }
 
 /** Mata de bugambilia: hojas atrás y pétalos encima, cayendo hacia +z. */
-function bugambilia(padre, p, { ancho = 1.2, alto = 0.7, cae = 0.5, n = 60 } = {}, az) {
+export function bugambilia(padre, p, { ancho = 1.2, alto = 0.7, cae = 0.5, n = 60 } = {}, az) {
   const o = eje(padre, p);
   for (let i = 0; i < n * 0.45; i++) {
     const a = az() * TAU, r = Math.sqrt(az());
@@ -101,7 +101,7 @@ export function maguey(padre, p, tam = 1, az = semilla(9)) {
   return o;
 }
 
-function texturaTalavera() {
+export function texturaTalavera() {
   return lienzoTextura(256, 128, (c, w, h) => {
     c.fillStyle = '#f4efe2';
     c.fillRect(0, 0, w, h);
@@ -146,7 +146,7 @@ export function macetaTalavera(variante = 0) {
 }
 
 /** Ventana encendida con marco de piedra, reja y repisa. Mira a +z. */
-function ventana(padre, p, w = 0.7, h = 0.9) {
+export function ventana(padre, p, w = 0.7, h = 0.9) {
   const o = eje(padre, p);
   pieza(o, GEO.caja(), tinta(NOCHE.piedra), { p: [0, 0, 0], s: [w + 0.22, h + 0.22, 0.1], borde: 0.02 });
   pieza(o, GEO.caja(), brasa('#ff9f3a', 1.5), { p: [0, 0, 0.03], s: [w, h, 0.08], borde: 0, sombra: false });
@@ -226,7 +226,7 @@ function fachadaPorton() {
 }
 
 /** Arcada de los portales: muro con tres arcos. */
-function arcada(w, h, n) {
+export function arcada(w, h, n) {
   const f = new THREE.Shape();
   f.moveTo(-w / 2, 0); f.lineTo(-w / 2, h); f.lineTo(w / 2, h); f.lineTo(w / 2, 0);
   const paso = w / n, r = paso * 0.36;
@@ -259,7 +259,7 @@ export function bancaAbuelita() {
 }
 
 /** Tira de papel picado (o de foquitos) entre dos puntos, con su curva. */
-function tira(padre, a, b, { cuelga = 0.6, n = 9, focos = false } = {}) {
+export function tira(padre, a, b, { cuelga = 0.6, n = 9, focos = false } = {}) {
   const colores = ['#ff4d92', '#ffc94d', '#33c0b0', '#ff8a3d', '#b98cff', '#6fd0ff'];
   const punto = (k) => new THREE.Vector3().lerpVectors(a, b, k).add(new THREE.Vector3(0, -4 * cuelga * k * (1 - k), 0));
   const rumbo = Math.atan2(-(b.z - a.z), b.x - a.x);
