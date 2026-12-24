@@ -61,3 +61,26 @@ test('viajar solo a lugares visitados', () => {
   assert.equal(a.viajar('plaza'), true);
   assert.ok(Math.hypot(a.A.heroe.x, a.A.heroe.z) < 8);
 });
+
+test('en cada misión están quien la da, quien la recibe y lo que se busca', () => {
+  for (let i = 0; i < M.MISIONES.length; i++) {
+    const m = M.MISIONES[i], a = M.crearAldea({});
+    a.entrar({});
+    if (m.da !== 'auto') { a.saltar(i, 'dar'); assert.ok(a.presente(m.da), `${m.clave}: falta ${m.da}`); }
+    a.saltar(i, 'objetivo');
+    if (m.tipo === 'recoger') assert.equal(a.objetosVisibles().length, m.meta, m.clave);
+    if (m.tipo === 'expedicion') { assert.ok(a.portalAbierto(m.mundo), m.clave); assert.ok(M.PORTALES_ALDEA.some((p) => p.mundo === m.mundo), m.clave); }
+    if (m.tipo !== 'hablar') assert.ok(a.objetivo(), `${m.clave}: sin flecha`);
+    if (m.entrega) { a.saltar(i, 'entregar'); assert.ok(a.presente(m.entrega), `${m.clave}: falta ${m.entrega}`); }
+  }
+});
+
+test('quien ya había terminado el capítulo corto sigue en la misión nueva', () => {
+  window.localStorage.getItem = (k) => (k === 'villapug.aldea.v1' ? JSON.stringify({ mision: 11, paso: 'hecha', cuenta: 0, recogidos: [], x: 0, z: 6, fin: true, botones: [1, 2], visitadas: ['casa', 'plaza'] }) : null);
+  const a = M.crearAldea({});
+  a.entrar({});
+  const P = a.progreso();
+  assert.equal(P.fin, false); assert.equal(M.MISIONES[P.mision].clave, 'ingredientes'); assert.equal(P.paso, 'dar');
+  assert.deepEqual(P.botones, [1, 2]);
+  window.localStorage.getItem = () => null;
+});

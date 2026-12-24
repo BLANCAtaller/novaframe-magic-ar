@@ -59,7 +59,7 @@ await foto('2historia');
 await pasarCuento();
 await p.waitForTimeout(900);
 await foto('3juego');
-await p.evaluate(() => { const E = window.__villa.juego.estado(); E.cola.length = 0; E.enemigos.length = 0; });
+await p.evaluate(() => { const E = window.__villa.juego.estado(); E.acto = E.actos.length - 1; E.objetivo.clave = 'liberar'; E.cola.length = 0; E.enemigos.length = 0; });
 await p.locator('[data-p="carta"]').waitFor({ state: 'visible', timeout: 40000 });
 await p.waitForTimeout(700);
 await foto('4regalos');

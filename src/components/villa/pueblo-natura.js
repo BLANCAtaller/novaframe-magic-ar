@@ -333,7 +333,7 @@ export function recortarPlantas(x, z, medio) {
 export function soltarPlantas() { recortables.length = 0; }
 
 /** Siembra los árboles del pueblo. */
-export function crearArbolado(decor, sombras = true) {
+export function crearArbolado(decor, sombras = true, recorta = true) {
   const g = new THREE.Group();
   const o = new THREE.Object3D(), tinte = new THREE.Color(), az = semilla(90210);
   for (const [tipo, E] of Object.entries(ESPECIES)) {
@@ -356,7 +356,7 @@ export function crearArbolado(decor, sombras = true) {
       });
       m.castShadow = sombras;
       m.frustumCulled = false;
-      g.add(recortable(m));
+      g.add(recorta ? recortable(m) : m);
     }
   }
   return g;

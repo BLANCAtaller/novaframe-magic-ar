@@ -148,15 +148,67 @@ export const TIPOS = {
     nombre: 'Gato ladrón', r: 0.4, vel: 4.1, hp: 60, puntos: 40, dano: 0,
     escala: 1, peso: 0.7, huye: true,
   },
+  // Se hace pasar por arbusto y brinca cuando alguien se acerca.
+  acechador: {
+    nombre: 'Gato acechador', r: 0.44, vel: 2.1, hp: 34, puntos: 26, dano: 12,
+    escala: 1, peso: 1, acecha: 4.4,
+    embiste: { cada: 2.1, vel: 9.5, dura: 0.36 },
+  },
+  // Lanza redes de estambre al piso: quien las pisa camina lento.
+  trampero: {
+    nombre: 'Gato trampero', r: 0.42, vel: 1.7, hp: 30, puntos: 26, dano: 7,
+    escala: 1, peso: 0.9,
+    rango: 7, recarga: 3.4, velBala: 5, danoBala: 6, red: true,
+  },
+  // Copia de sombra: al primer golpe y a media vida cambia de lugar.
+  sombra: {
+    nombre: 'Pug de niebla', r: 0.46, vel: 2.5, hp: 38, puntos: 30, dano: 12,
+    escala: 1, peso: 1, brinca: true,
+  },
+  // Vuela por encima de todo, da vueltas y se deja caer.
+  cuervo: {
+    nombre: 'Cuervo de estambre', r: 0.4, vel: 3.4, hp: 24, puntos: 24, dano: 10,
+    escala: 0.9, peso: 0.6, vuela: true,
+  },
+  // No es un gato: es un nudo de hechizo. De él salen gatos hasta que se corta.
+  nudo: {
+    nombre: 'Nudo de estambre', r: 0.62, vel: 0, hp: 105, puntos: 12, dano: 0,
+    escala: 1.1, peso: 9, fijo: true, cosa: true,
+  },
+  rama: {
+    nombre: 'La Rama Espinosa', r: 1.15, vel: 0, hp: 1150, puntos: 260, dano: 18,
+    escala: 2.2, peso: 9, jefe: true, fijo: true, lugar: -5.4,
+    velBala: 4.8, danoBala: 10, lema: '¡Las raíces avisan antes de salir!',
+  },
+  doble: {
+    nombre: 'Los dobles de sombra', r: 0.5, vel: 4.2, hp: 620, puntos: 200, dano: 14,
+    escala: 1.2, peso: 3, jefe: true, lugar: -4,
+    velBala: 7, danoBala: 11, lema: '¡Juntos les pegan más fuerte!',
+  },
+  puerta: {
+    nombre: 'La Puerta de Raíces', r: 1.35, vel: 0, hp: 1350, puntos: 320, dano: 18,
+    escala: 2.4, peso: 9, jefe: true, fijo: true, lugar: -6.6,
+    velBala: 5, danoBala: 11, lema: '¡Despierten las runas para abrirla!',
+  },
+  caldero: {
+    nombre: 'El Caldero Rugiente', r: 1.3, vel: 0, hp: 1450, puntos: 420, dano: 20,
+    escala: 2.2, peso: 9, jefe: true, fijo: true, lugar: -2.5,
+    velBala: 5, danoBala: 12, lema: '¡Pasen por los cuatro puntos para tejer!',
+  },
+  espejo: {
+    nombre: 'El Espejo Encantado', r: 1.3, vel: 0, hp: 1500, puntos: 700, dano: 20,
+    escala: 2.4, peso: 9, jefe: true, fijo: true, lugar: -6.2,
+    velBala: 5.4, danoBala: 12, lema: 'Cuando brilla, devuelve los tiros: ¡muévanse!',
+  },
   guardian: {
     nombre: 'Gran Gato Ovillo', r: 1.15, vel: 0.95, hp: 1050, puntos: 180, dano: 18,
-    escala: 2.5, peso: 3, jefe: true,
+    escala: 2.5, peso: 3, jefe: true, lema: '¡Haz que se estrelle!',
     velBala: 4.6, danoBala: 10,
   },
   bruja: {
-    nombre: 'La Bruja Mala del Este', r: 1.0, vel: 1.3, hp: 900, puntos: 600, dano: 20,
-    escala: 1, peso: 3, jefe: true,
-    recarga: 1.7, velBala: 5, danoBala: 11, rafaga: 14,
+    nombre: 'La Bruja Mala del Este', r: 1.0, vel: 1.3, hp: 1100, puntos: 600, dano: 20,
+    escala: 1, peso: 3, jefe: true, lema: 'Quieto con la lupa: ¡su rayo regresa!',
+    velBala: 5, danoBala: 11,
   },
 };
 
@@ -169,7 +221,7 @@ export const PELAJES = [
   { base: '#d9b48a', raya: '#a8825a' },   // crema
 ];
 
-// ─────────────────────────── Los cinco mundos ───────────────────────────────
+// ─────────────────────────── Los siete mundos ───────────────────────────────
 
 /**
  * Capítulo 1. Cada mundo es una escena del video "Villa Pug: Un Cuento Mágico".
@@ -211,9 +263,9 @@ export const MUNDOS = [
     clave: 'bosque',
     nombre: 'El Bosque de los Susurros',
     salas: 3,
-    jefe: 'guardian',
+    jefe: 'rama',
     cautiva: null,
-    tipos: ['hechizado', 'veloz', 'tejedor'],
+    tipos: ['hechizado', 'veloz', 'tejedor', 'acechador'],
     video: [60, 103],
     dialogo: [
       ['narra', 'Siguiendo el hilo de lana llegaron a un claro donde un aroma delicioso los detuvo.'],
@@ -238,9 +290,9 @@ export const MUNDOS = [
     clave: 'raices',
     nombre: 'La Cabaña de Lana',
     salas: 3,
-    jefe: 'guardian',
+    jefe: 'bruja',
     cautiva: 'chopper',
-    tipos: ['tejedor', 'veloz', 'gordo'],
+    tipos: ['tejedor', 'veloz', 'gordo', 'trampero'],
     video: [103, 240],
     dialogo: [
       ['narra', 'Con un crujido, la puerta se abrió de golpe. No era la Abuelita, sino una figura con sombrero puntiagudo.'],
@@ -254,6 +306,7 @@ export const MUNDOS = [
       ['abuelita', 'Mis agujas no son solo para bufandas: abrieron el candado. ¡Es hora de enseñarle modales a esta bruja!'],
       ['narra', 'Un golpe de aguja desató una explosión de magia pura. Pero la bruja, astuta, se convirtió en un cuervo de tres ojos.'],
       ['bruja', '¡Jajaja! ¡Necios! Al pisar mi casa mágica sellaron su destino. ¡Ya no están en Villa Pug!'],
+      ['abuelita', 'Esa risa… se le quebró al final. ¿Lo oyeron?'],
     ],
     historia: [
       '¡Era la Bruja Mala del Este! La Abuelita Mona teje sin parar, porque cada puntada es un segundo más de vida para sus nietos.',
@@ -266,9 +319,9 @@ export const MUNDOS = [
     clave: 'cristal',
     nombre: 'El Bosque Lejano',
     salas: 3,
-    jefe: 'guardian',
+    jefe: 'doble',
     cautiva: 'topper',
-    tipos: ['pug', 'tejedor', 'veloz', 'pug'],
+    tipos: ['pug', 'sombra', 'veloz', 'sombra', 'cuervo'],
     video: [240, 290],
     dialogo: [
       ['narra', 'El nuevo bosque era oscuro y silencioso. Árboles retorcidos con ramas como garras, y una niebla fría en el suelo.'],
@@ -290,13 +343,13 @@ export const MUNDOS = [
     cierre: '¡Topper está a salvo! El Detective lo deduce: para volver a casa hay que regresar a la cabaña de la bruja.',
   },
   {
-    clave: 'guarida',
-    nombre: 'La Puerta de Raíces y el Caldero',
-    salas: 2,
-    jefe: 'bruja',
+    clave: 'puerta',
+    nombre: 'La Puerta de Raíces',
+    salas: 3,
+    jefe: 'puerta',
     cautiva: null,
-    tipos: ['tejedor', 'gordo', 'pug', 'veloz'],
-    video: [290, 437],
+    tipos: ['tejedor', 'gordo', 'trampero', 'sombra'],
+    video: [290, 369],
     dialogo: [
       ['narra', 'La puerta de la cabaña no estaba cerrada con llave, sino con raíces mágicas y runas brillantes.'],
       ['abuelita', '¡Alto todos! La fuerza bruta no sirve aquí. Cada uno diga su habilidad especial.'],
@@ -305,25 +358,81 @@ export const MUNDOS = [
       ['chuy', 'Mis patas conocen la piedra. Si encontramos los pilares de soporte, se debilitan.'],
       ['jesus', 'Yo desvío la energía como si fuera un río.'],
       ['gio', 'Yo siento la magia como un hilo… ¡y los hilos se desenredan!'],
-      ['bruja', '¿Creían que dejaría mi caldero sin vigilar? ¡Graaa!'],
+      ['yoda', 'Proteger a quien desenrede, yo haré.'],
     ],
     dialogoCierre: [
-      ['narra', 'El caldero rugió lanzando hilos salvajes. «¡Debemos tejer el camino a casa!», gritó la Abuelita Mona.'],
-      ['narra', 'Todos trabajaron juntos, y el portal se estabilizó con los colores cálidos de Villa Pug. ¡Pasto suave bajo sus patas!'],
-      ['yoda', '¡Sorpresa! No ser pug serio bajo el casco. ¡Pero amigo fiel siempre!'],
-      ['abuelita', 'Villa Pug vuelve a ser Villa Pug. ¡A celebrar!'],
-      ['narra', 'Epílogo. Mientras la fiesta continuaba, una sombra de duda cruzó el rostro de la Abuelita Mona.'],
-      ['abuelita', 'Matías, Chopper y Topper están demasiado callados… y sus sonrisas no llegan a sus ojos.'],
-      ['narra', 'Muy lejos, en la oscura cabaña, los verdaderos Matías, Chopper y Topper miraban todo desde una jaula mágica.'],
-      ['matias', '¡Una runa de desactivación! Requiere la unión de nuestros espíritus: mi lógica, tu coraje y tu energía.'],
-      ['narra', 'La runa estalló en luz y la jaula se deshizo. Villa Pug estaba lejos… y unos impostores vivían sus vidas. Fin del Capítulo 1.'],
+      ['narra', 'Con un gran estruendo las raíces se marchitaron y la puerta se abrió, revelando un interior bañado en una extraña luz.'],
+      ['chuy', '¿Ven esas marcas en el marco? Alguien midió ahí a dos niñas. Una dejó de crecer… o dejó de venir.'],
+      ['abuelita', 'Yo conozco esas marcas. Luego les cuento. Primero, a casa.'],
+      ['matias', 'Entonces la Abuelita sabe algo de la bruja. Lo anoto en el diario.'],
     ],
     historia: [
       'Raíces mágicas y runas brillantes cierran la puerta. La Abuelita Mona reúne a todos en un círculo: cada uno tiene una habilidad.',
       'Matías busca la vibración, Darwin neutraliza los ingredientes, Chuy y los gemelos atacan los pilares, Jesús desvía la energía y Gio desenreda el último hilo.',
-      'Las raíces se marchitan… pero el cuervo de tres ojos vuelve a ser bruja para defender su caldero.',
     ],
-    cierre: 'Tejieron el camino a casa y volvieron a la plaza de Villa Pug. Pero la Abuelita sospecha: ¿y si esos no son sus nietos?',
+    cierre: 'La puerta se abrió. Adentro, un caldero ruge solo, y en el marco hay marcas de dos niñas que crecieron juntas.',
+  },
+  {
+    clave: 'caldero',
+    nombre: 'El Caldero',
+    salas: 3,
+    jefe: 'caldero',
+    cautiva: null,
+    tipos: ['cuervo', 'gordo', 'trampero', 'pug', 'tejedor'],
+    video: [369, 437],
+    dialogo: [
+      ['narra', '¡El caldero rugió, lanzando hilos salvajes por toda la cabaña!'],
+      ['abuelita', '¡Rápido! Esa magia nos trajo y esa magia nos llevará. ¡Debemos tejer el camino a casa!'],
+      ['matias', 'Yo dirijo el flujo. Darwin, los ingredientes. Chuy, ánclanos a la tierra.'],
+      ['darwin', '¡Bellota, canela y tantito valor! Eso estabiliza lo que sea.'],
+      ['jesus', 'Yo calmo las olas de hilo líquido. Gio, tú guía el hilo principal.'],
+      ['gio', '¡Miau! Nadie suelte nada. Punto por punto.'],
+    ],
+    dialogoCierre: [
+      ['narra', 'Con un último esfuerzo, el portal se estabilizó con los colores cálidos de Villa Pug. Uno por uno saltaron hacia la luz.'],
+      ['narra', '¡Pasto suave bajo sus patas! El sol brillaba, los pájaros cantaban y el aire olía a hogar.'],
+      ['yoda', '¡Sorpresa! Pug no ser. ¡Pero amigo fiel siempre!'],
+      ['darwin', '¡Estofado de bellotas para todos! ¡A celebrar!'],
+      ['narra', 'Mientras la fiesta seguía, una sombra de duda cruzó el rostro de la Abuelita Mona.'],
+      ['abuelita', 'Matías, Chopper y Topper están demasiado callados… y sus sonrisas no llegan a sus ojos.'],
+    ],
+    historia: [
+      'El caldero de la bruja está vivo y no quiere soltar su magia.',
+      'Mona da forma a la energía con sus agujas; Matías dirige, Darwin estabiliza, Chuy ancla, Jesús calma las olas y Gio guía el hilo principal.',
+    ],
+    cierre: 'Volvieron a la plaza de Villa Pug. Pero la Abuelita sospecha: ¿y si esos no son sus nietos?',
+  },
+  {
+    clave: 'espejo',
+    nombre: 'La Jaula del Espejo',
+    salas: 3,
+    jefe: 'espejo',
+    cautiva: null,
+    tipos: ['sombra', 'pug', 'cuervo', 'gordo', 'sombra'],
+    video: [437, 505],
+    dialogo: [
+      ['narra', 'Muy lejos de la celebración, en la oscura cabaña de la bruja…'],
+      ['matias', 'Chopper, Topper, ¿están bien? Estamos en una jaula. Y ese espejo… muestra la plaza.'],
+      ['chopper', '¡Ese soy yo! ¡Pero yo estoy aquí! ¿Quién es ese yo?'],
+      ['topper', '¡Se está comiendo NUESTRO estofado!'],
+      ['matias', 'Dobles de sombra. La bruja nos cambió cuando saltamos al portal. No vamos a quedarnos de patas cruzadas.'],
+      ['gio', '¡Miau! Yo no me creí a ese Matías ni un minuto. Seguí el hilo hasta aquí. ¡Vámonos!'],
+    ],
+    dialogoCierre: [
+      ['narra', 'Matías puso su lógica, Chopper su coraje y Topper su energía. Al unir sus patas, la runa estalló en luz y la jaula se deshizo.'],
+      ['bruja', 'Ese espejo era mi única ventana… Desde ahí las oía cantar mientras tejían. Nadie tejía conmigo.'],
+      ['matias', 'La próxima vez no mandes sombras. Toca la puerta.'],
+      ['narra', 'El cuervo de tres ojos se fue sin contestar. Pero esta vez no se rio.'],
+      ['narra', 'Libres al fin, salieron de la oscura bodega bajo la luna llena. Villa Pug estaba lejos y unos impostores vivían sus vidas.'],
+      ['chopper', 'Vamos a recuperar nuestra casa. ¿Promesa?'],
+      ['topper', '¡Promesa de pug!'],
+      ['narra', 'Con la noche como testigo, los tres juraron recuperar su hogar. Fin del Capítulo 1.'],
+    ],
+    historia: [
+      'Los verdaderos Matías, Chopper y Topper están atrapados en una jaula mágica, viendo por un espejo cómo sus dobles ocupan su lugar.',
+      'La única salida es una runa oculta que pide tres cosas: lógica, coraje y energía.',
+    ],
+    cierre: 'Libres bajo la luna llena, los tres pugs juran recuperar su hogar. Fin del Capítulo 1.',
   },
 ];
 
@@ -342,18 +451,18 @@ export const SALAS_TOTALES = MUNDOS.reduce((n, m) => n + m.salas + 1, 0);
 export const DIFICULTADES = {
   cuento: {
     nombre: 'Cuento', texto: 'Tranquilo, para disfrutar la historia',
-    cantidad: 1, vida: 0.9, dano: 0.75, vel: 0.95, recarga: 1.15, simultaneos: 6, ritmo: 0.75,
-    elite: 0, pollo: 0.1, salvaciones: 2,
+    cantidad: 0.85, vida: 0.9, dano: 0.8, vel: 0.95, recarga: 1.15, simultaneos: 6, ritmo: 0.75,
+    elite: 0, pollo: 0.08, salvaciones: 2, aviso: 1.25, control: true,
   },
   aventura: {
-    nombre: 'Aventura', texto: 'Más gatos, más rápidos y algunos campeones',
-    cantidad: 1.45, vida: 1.15, dano: 1.1, vel: 1.08, recarga: 0.88, simultaneos: 9, ritmo: 0.5,
-    elite: 0.07, pollo: 0.07, salvaciones: 1,
+    nombre: 'Aventura', texto: 'Un reto de verdad: esquiva, planea y no te confíes',
+    cantidad: 1.2, vida: 1.25, dano: 1.3, vel: 1.1, recarga: 0.82, simultaneos: 10, ritmo: 0.5,
+    elite: 0.09, pollo: 0.035, salvaciones: 1, aviso: 1, control: true,
   },
   leyenda: {
-    nombre: 'Leyenda', texto: 'Hordas sin piedad. Para pugs muy valientes',
-    cantidad: 1.9, vida: 1.4, dano: 1.35, vel: 1.16, recarga: 0.72, simultaneos: 12, ritmo: 0.36,
-    elite: 0.14, pollo: 0.05, salvaciones: 1,
+    nombre: 'Leyenda', texto: 'Sin piedad. Si caen, empieza el mundo otra vez',
+    cantidad: 1.6, vida: 1.65, dano: 1.9, vel: 1.22, recarga: 0.62, simultaneos: 13, ritmo: 0.3,
+    elite: 0.17, pollo: 0.02, salvaciones: 0, aviso: 0.82, control: false,
   },
 };
 export const CLAVES_DIFICULTAD = Object.keys(DIFICULTADES);
@@ -368,25 +477,22 @@ export const POLLO = { cura: 0.4, curaCompanero: 0.15, radio: 0.95, dura: 14, ca
 export const SUPER_CADA = 6;
 export const CRITICO = { prob: 0.1, dano: 2 };
 
-/** Qué gatos salen en una sala normal. Sube por número y variedad. */
-export function plantillaSala(mundo, salaEnMundo, indiceGlobal, dif = DIFICULTADES.aventura) {
-  const M = MUNDOS[mundo];
-  const base = 5 + indiceGlobal * 0.8 + salaEnMundo;
-  const total = Math.min(34, Math.round(base * dif.cantidad));
-  const lista = [];
-  for (let i = 0; i < total; i++) lista.push(elegir(M.tipos));
-  return lista;
+/** Qué gatos salen en una parte de la sala. `acto` es su entrada en salas.js. */
+export function plantillaActo(mundo, acto, orden, indiceGlobal, dif = DIFICULTADES.aventura) {
+  const tipos = acto.tipos || MUNDOS[mundo].tipos;
+  const total = Math.min(34, Math.max(3, Math.round((8 + indiceGlobal * 0.42 + orden * 1.5) * dif.cantidad * (acto.gatos || 1))));
+  return Array.from({ length: total }, (_, i) => (i < tipos.length ? tipos[i] : elegir(tipos)));
 }
 
 /** Escolta del jefe de cada mundo. */
 export function escoltaJefe(mundo, dif = DIFICULTADES.aventura) {
   const M = MUNDOS[mundo];
-  return Array.from({ length: Math.round((3 + mundo * 1.5) * dif.cantidad) }, () => elegir(M.tipos));
+  return Array.from({ length: Math.round((2 + mundo * 0.9) * dif.cantidad) }, () => elegir(M.tipos));
 }
 
 /** Vida y daño escalados por sala. */
 export function escalaSala(indiceGlobal) {
-  return { vida: 1 + indiceGlobal * 0.12, dano: 1 + indiceGlobal * 0.06 };
+  return { vida: 1 + indiceGlobal * 0.1 + indiceGlobal * indiceGlobal * 0.009, dano: 1 + indiceGlobal * 0.05 };
 }
 
 // ──────────────────────────────── Quién habla ───────────────────────────────
@@ -503,7 +609,7 @@ export const CLAVES_HABILIDADES = Object.keys(HABILIDADES);
 
 /** Experiencia total para llegar a un nivel (nivel 1 = 0). */
 export function xpParaNivel(n) {
-  return n <= 1 ? 0 : Math.round(60 * (n - 1) + 35 * (n - 1) * (n - 1));
+  return n <= 1 ? 0 : Math.round(50 * (n - 1) + 14 * (n - 1) * (n - 1));
 }
 
 const CLAVE_ARBOL = 'villapug.arbol.v1';

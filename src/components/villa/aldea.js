@@ -50,6 +50,7 @@ export const CAMINOS_ALDEA = [
   [[0, -12], [12, -18], [25, -25]],
   [[0, 0], [8, 10], [16, 19], [22, 26]],
   [[0, 0], [5, -6], [9, -12]],
+  [[0, -26], [-6, -28], [-10.5, -29.5]],
 ];
 
 /** Portales a los mundos de combate. */
@@ -59,6 +60,8 @@ export const PORTALES_ALDEA = [
   { mundo: 2, x: -27, z: -23 },
   { mundo: 3, x: 28, z: -28 },
   { mundo: 4, x: 25.5, z: 29 },
+  { mundo: 5, x: 18.2, z: 27.6 },
+  { mundo: 6, x: -10.5, z: -31.5 },
 ];
 
 /** Vecinos. `aparece` decide si ya están en el pueblo. */
@@ -96,6 +99,7 @@ function cercaDeCamino(x, z, margen) {
 export const OBJETOS_ALDEA = {
   ovillo: [[-6.6, 9.4], [14, 14], [-6.2, -5.6], [31.8, 11], [-28, 3], [6, 19]].map(([x, z], i) => ({ id: `ov${i}`, x, z, color: ['#ff8fb1', '#7fd8ff', '#ffd35c', '#9be07a', '#c99bff', '#ff9a3d'][i] })),
   huella: [[20.2, -6.6], [16, -8.5], [13.5, -10.5], [11.5, -12]].map(([x, z], i) => ({ id: `hu${i}`, x, z, rot: Math.atan2(-2.5, -2.5) + i * 0.15 })),
+  bellota: [[-10.6, -19], [10.6, -21.4], [-5.8, -24], [18.4, -14.4], [-17.6, -26.6], [9.4, 13.6]].map(([x, z], i) => ({ id: `be${i}`, x, z })),
   hongo: [[-8, -21], [7, -24], [-14, -29], [15, -20], [3, -32.5]].map(([x, z], i) => ({ id: `ho${i}`, x, z })),
 };
 
@@ -186,7 +190,7 @@ function construirDecorAldea() {
 
   // ── Pantano Púrpura ──
   for (const [x, z, t] of [[17.6, 27, 1.2], [29.6, 18.6, 1.1], [31.2, 27.2, 1.3], [16.6, 14.6, 0.9]]) if (libre(x, z, 0.6)) poner({ tipo: 'seco', x, z, r: 0.5, tam: t, rot: al() * 6 });
-  for (const [x, z, w, d] of [[27.6, 24.4, 2.3, 1.6], [18.8, 30.8, 2.4, 1.5], [18.2, 21.8, 0, 0]]) if (w) poner({ tipo: 'charco', x, z, r: 0, w, d, rot: al() * 3 });
+  for (const [x, z, w, d] of [[27.6, 24.4, 2.3, 1.6], [21.8, 31.4, 1.9, 1.2], [18.2, 21.8, 0, 0]]) if (w) poner({ tipo: 'charco', x, z, r: 0, w, d, rot: al() * 3 });
   poner({ tipo: 'jaula', x: 30.4, z: 22, r: 0.9 });
   for (let i = 0; i < 60; i++) {
     const x = 14 + al() * 19, z = 16 + al() * 17;
@@ -374,13 +378,68 @@ export const MISIONES = [
     ],
   },
   {
-    clave: 'exp5', titulo: 'La Puerta de Raíces y el Caldero', tipo: 'expedicion', mundo: 4, da: 'auto', entrega: 'abuelita', xp: 500,
-    texto: 'Abre la puerta de raíces y teje el camino a casa',
+    clave: 'exp5', titulo: 'La Puerta de Raíces', tipo: 'expedicion', mundo: 4, da: 'auto', entrega: 'abuelita', xp: 420,
+    texto: 'Cruza el portal del Pantano Púrpura y abre la puerta de la cabaña',
     entregar: [
-      ['abuelita', '¡Lo lograron! Tejimos el camino a casa entre todos, punto por punto.'],
+      ['abuelita', '¡La puerta se abrió! Cada quien puso lo suyo. Así se abren las puertas difíciles.'],
+      ['matias', 'Adentro hay un caldero que ruge solo. No me gusta cómo nos mira.'],
+      ['abuelita', 'A un caldero enojado se le calma con buena cocina. Pregúntenle a Darwin.'],
+    ],
+  },
+  {
+    clave: 'ingredientes', titulo: 'Ingredientes estables', tipo: 'recoger', objeto: 'bellota', meta: 6, da: 'darwin', entrega: 'darwin', xp: 220,
+    texto: 'Junta las bellotas doradas que cayeron por el bosque y los caminos',
+    dar: [
+      ['darwin', 'Magia inestable, ¿eh? Eso se arregla igual que un estofado que se corta: con bellotas doradas.'],
+      ['darwin', 'Seis. Ni cinco ni siete. Con siete sabe a calcetín.'],
+      ['gio', 'Las ardillas las esconden cerca de los árboles. ¡Yo busco arriba!'],
+    ],
+    entregar: [
+      ['darwin', '¡Doradas y pesaditas! Con esto aguanta cualquier caldero.'],
+      ['chuy', 'El segundo portal del pantano ya prendió. Me llevo el pico para anclarnos.'],
+    ],
+  },
+  {
+    clave: 'exp6', titulo: 'El Caldero', tipo: 'expedicion', mundo: 5, da: 'auto', entrega: 'abuelita', xp: 600,
+    texto: 'Entra a la cabaña y teje el camino a casa antes de que el caldero lo impida',
+    entregar: [
+      ['abuelita', '¡Lo logramos! Tejimos el camino a casa entre todos, punto por punto.'],
       ['darwin', '¡Estofado de bellotas para todo Villa Pug! ¡A celebrar!'],
-      ['abuelita', '…Aunque, Matías, Chopper, Topper… están muy callados hoy. ¿Les pasa algo?'],
-      ['narra', 'Fin del Capítulo 1. Puedes seguir explorando y volver a cualquier portal.'],
+      ['narra', 'Hubo música, galletas y abrazos. Pero la Abuelita no dejaba de mirar a tres de sus nietos.'],
+    ],
+  },
+  {
+    clave: 'sospecha', titulo: 'Sonrisas que no llegan', tipo: 'hablar', da: 'abuelita', xp: 150,
+    texto: 'La Abuelita quiere preguntarte algo a solas',
+    dar: [
+      ['abuelita', 'Matías, mi niño… ¿de qué color era la bufanda que dejé a medio terminar?'],
+      ['matias', '…De color… bufanda.'],
+      ['abuelita', 'Ya veo. Anda, ve a descansar.'],
+      ['gio', 'Ese no es Matías. No olfateó las galletas ni una sola vez. ¡Ni una!'],
+      ['abuelita', 'Yo distraigo a estos tres. Tú sigue el hilo, Gio. El verdadero debe estar esperándote.'],
+    ],
+  },
+  {
+    clave: 'cristal', titulo: 'El reflejo equivocado', tipo: 'liberar', zona: 'cristal', meta: 8, da: 'maya', entrega: 'maya', xp: 320,
+    texto: 'Libera a los gatos de la Colina de Cristal para que Gio encuentre el hilo',
+    dar: [
+      ['maya', 'Yo también lo noté: pasó junto a mí y su sombra iba para el otro lado.'],
+      ['maya', 'Los cristales de la colina reflejan lo que está lejos. Si la despejan, a lo mejor se ve dónde está el de verdad.'],
+    ],
+    entregar: [
+      ['maya', 'En el cristal grande se ve… ¡una jaula! Con Matías, Chopper y Topper adentro.'],
+      ['gio', 'Y un hilo púrpura que sale del fondo del bosque. ¡Aguanten, ya voy!'],
+    ],
+  },
+  {
+    clave: 'exp7', titulo: 'La Jaula del Espejo', tipo: 'expedicion', mundo: 6, da: 'auto', entrega: null, xp: 900,
+    texto: 'Sigue el hilo hasta lo hondo del bosque y saca a los verdaderos de la jaula',
+    fin: [
+      ['matias', 'Gio, ¿de verdad te creíste que ese era yo?'],
+      ['gio', 'Ni un minuto. Tú no dejas migas: tú te las comes.'],
+      ['chopper', 'Los impostores siguen en nuestra casa. ¡Durmiendo en MI cojín!'],
+      ['matias', 'Entonces entraremos de puntitas. Un buen detective no avisa que ya sabe la verdad.'],
+      ['narra', 'Fin del Capítulo 1. Puedes seguir explorando Villa Pug y volver a cualquier portal.'],
     ],
   },
 ];
@@ -415,6 +474,13 @@ function leerAldea() {
       // Partidas de antes de los botones y del mapa.
       if (!Array.isArray(P.botones)) P.botones = [];
       if (!Array.isArray(P.visitadas)) P.visitadas = ['casa'];
+      // Quien terminó el capítulo cuando era más corto sigue en la misión nueva.
+      if (P.fin && P.mision < MISIONES.length) {
+        P.fin = false;
+        P.cuenta = 0;
+        P.recogidos = [];
+        P.paso = MISIONES[P.mision].da === 'auto' ? 'objetivo' : 'dar';
+      }
       return P;
     }
   } catch { /* sin almacenamiento */ }
@@ -689,7 +755,7 @@ export function crearAldea({ alXp } = {}) {
       const lista = objetosVisibles();
       if (!lista.length) return null;
       const o = lista.reduce((a, b) => (Math.hypot(a.x - h.x, a.z - h.z) < Math.hypot(b.x - h.x, b.z - h.z) ? a : b));
-      return { x: o.x, z: o.z, texto: { ovillo: 'Ovillo', huella: 'Huella', hongo: 'Hongo' }[M.objeto] };
+      return { x: o.x, z: o.z, texto: { ovillo: 'Ovillo', huella: 'Huella', hongo: 'Hongo', bellota: 'Bellota' }[M.objeto] };
     }
     if (M.tipo === 'liberar') {
       const Z = ZONAS_ALDEA.find((q) => q.clave === M.zona);
@@ -713,7 +779,7 @@ export function crearAldea({ alXp } = {}) {
   function cupos() {
     const c = { callejon: P.mision >= 1 ? 5 : 0, bosque: P.mision >= INDICE_EXP[1] ? 5 : 0, raices: P.mision >= INDICE_EXP[2] ? 3 : 0, cristal: P.mision >= INDICE_EXP[3] ? 3 : 0, guarida: P.mision >= INDICE_EXP[4] && !P.fin ? 4 : 0 };
     const M = mision();
-    if (M?.tipo === 'liberar' && P.paso === 'objetivo') c[M.zona] = Math.max(c[M.zona], M.zona === 'bosque' ? 7 : 5);
+    if (M?.tipo === 'liberar' && P.paso === 'objetivo') c[M.zona] = Math.max(c[M.zona], M.meta > 5 ? 7 : 5);
     return c;
   }
   let relojSpawn = 0;

@@ -1,16 +1,17 @@
 /**
- * Un bot juega un mundo entero a velocidad acelerada y cuenta qué tan difícil fue.
- *   node scripts/pruebas/jugar.mjs <carpeta> 390x844 [mundo] [veces] [dificultad] [jugadores]
+ * Un bot juega un mundo entero en el navegador y fotografía cada parte de cada sala.
+ *   node scripts/pruebas/jugar.mjs <carpeta> 390x844 [mundo] [jugadores] [dificultad] [sala inicial]
  * Necesita `node scripts/armar-artifact.mjs --local`.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { crearPiloto } from './piloto.mjs';
 
 const require = createRequire(import.meta.url);
 let pw;
 try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright/index.js'); }
-const [dir, tam = '390x844', mundo = '0', sala = '0', seg = '4'] = process.argv.slice(2);
+const [dir, tam = '390x844', mundo = '0'] = process.argv.slice(2);
 const [width, height] = tam.split('x').map(Number);
 const RAIZ = join(import.meta.dirname, '../..');
 mkdirSync(dir, { recursive: true });
@@ -26,52 +27,45 @@ await p.route('**/*', (r) => {
   if (u.pathname !== '/') return r.fulfill({ status: 404, body: '' });
   return r.fulfill({ body: readFileSync(join(RAIZ, 'artifact/villa-pug.local.html')), contentType: 'text/html' });
 });
-/** Toca "Siguiente" hasta que se cierre el cuento (el telón tarda en cubrir). */
-const pasarCuento = () => p.evaluate(async () => {
-  const caja = document.querySelector('[data-p="historia"]');
-  for (let i = 0; i < 60 && !caja.hidden; i++) { document.querySelector('[data-continuar]').click(); await new Promise((r) => setTimeout(r, 90)); }
-});
 await p.goto('http://villa.test/');
 await p.waitForSelector('[data-jugar]', { state: 'attached' });
-const veces = Number(process.argv[5] || 3), dif = process.argv[6] || 'aventura', jugadores = Number(process.argv[7] || 1);
-const res = await p.evaluate(async ([m, veces, dif, jugadores]) => {
-  const J = window.__villa.juego, salida = [];
-  // Piloto: quieto dispara; se aparta de lo que se acerca; sigue migas; esquiva la rueda del jefe.
-  const piloto = (i) => {
-    const E = J.estado(), h = E.heroes[i];
-    if (E.estadoSala === 'puerta') return ir(0 - h.x, -10.5 - h.z);
-    let ex = 0, ez = 0;
-    for (const g of E.enemigos) { const d = Math.hypot(g.x - h.x, g.z - h.z); const lim = 1.5 + g.r; if (d < lim && g.tipo !== 'ladron') { ex += (h.x - g.x) / d; ez += (h.z - g.z) / d; } }
-    for (const b of E.balas) { const d = Math.hypot(b.x - h.x, b.z - h.z); if (d < 1.2) { ex += -b.vz * 0.2; ez += b.vx * 0.2; } }
-    const j = E.enemigos.find((g) => g.jefe);
-    if (j && (j.aviso || j.jefe.fase === 'rueda')) { const px = -j.jefe.dz, pz = j.jefe.dx, l = (h.x - j.x) * px + (h.z - j.z) * pz; if (Math.abs(l) < 2.2) { ex += px * Math.sign(l || 1) * 2; ez += pz * Math.sign(l || 1) * 2; } }
-    if (ex || ez) { ex -= h.x * 0.12; ez -= h.z * 0.09; return ir(ex, ez); }
-    const pr = E.premios[0]; if (pr && h.vida < h.vidaMax * 0.7) return ir(pr.x - h.x, pr.z - h.z);
-    if (E.enemigos.length < 3 && E.migas.length && !E.pista.hallada) { const q = E.migas.find((x) => !x.comida) || E.pista; return ir(q.x - h.x, q.z - h.z); }
-    return { x: 0, z: 0, mag: 0 };
-  };
-  const ir = (x, z) => { const d = Math.hypot(x, z) || 1; return d < 0.15 ? { x: 0, z: 0, mag: 0 } : { x: x / d, z: z / d, mag: 1 }; };
-  for (let v = 0; v < veces; v++) {
-    J.empezar(jugadores, dif, m);
-    const salas = {}; const ev = {}; let t = 0; let atorado;
-    while (t < 500) {
-      const f = J.fase();
-      if (f === 'historia') { if (J.estado().mundo !== m || (t > 0 && J.estado().salaEnMundo > 3 && J.estado().estadoSala === 'despejada')) break; J.continuar(); }
+// Un bot juega el mundo en el navegador y toma una foto de cada parte.
+// (Para medir dificultad sin dibujar está simular.mjs, que es mucho más rápido.)
+const jugadores = Number(process.argv[5] || 1), dif = process.argv[6] || 'aventura', desde = Number(process.argv[7] || 1);
+await p.evaluate(`window.__crear = ${crearPiloto.toString()}`);
+await p.evaluate(([m, jug, dif, desde]) => {
+  const J = window.__villa.juego;
+  window.__p = window.__crear(J, { x: 7.2, get z() { return J.estado().zonas[0].z1; } });
+  J.empezar(jug, dif, m);
+  if (desde > 1) J.irAMundo(m, desde);
+}, [Number(mundo), jugadores, dif, desde]);
+const vistas = [];
+const tope = Date.now() + 100e3;
+let fin = '';
+while (Date.now() < tope) {
+  const q = await p.evaluate(async (vistas) => {
+    const J = window.__villa.juego;
+    for (let k = 0; k < 40; k++) {
+      const f = J.fase(), E = J.estado();
+      if (f === 'historia') { if (E.historia.tipo === 'cierre') return { fin: 'mundo terminado' }; J.continuar(); }
       else if (f === 'carta') J.elegirCarta(0);
-      else if (f !== 'jugando') break;
-      const s = J.estado().salaEnMundo;
-      for (const e of J.adelantar(1, piloto)) ev[e] = (ev[e] || 0) + 1;
-      salas[s] = (salas[s] || 0) + 1; t++;
-      // Más de 2 minutos en una sala: el juego se trabó. Se informa y cuenta como falla.
-      if (salas[s] > 120) { const q = J.estado(); const r1 = (o) => Object.fromEntries(['tipo', 'x', 'z', 'r', 'hp', 'aparece', 'cargando', 'vx', 'vz'].map((k) => [k, typeof o[k] === 'number' ? +o[k].toFixed(2) : o[k]])); atorado = { sala: s, estado: q.estadoSala, cola: q.cola.length, gatos: q.enemigos.map(r1), heroes: q.heroes.map(r1), obs: q.obstaculos }; break; }
+      else if (f !== 'jugando') { J.otra(); }
+      else {
+        const c = `${E.salaEnMundo}${E.actos ? '-' + (E.acto + 1) : '-jefe'}`;
+        window.__n = window.__c === c ? window.__n + 1 : 0; window.__c = c;
+        if (window.__n > 90) return { fin: 'TRABADO en ' + c };
+        const foto = E.estadoSala === 'luchando' && E.objetivo?.estado !== 'pasar' ? c : c + '-pasar';
+        if (window.__n >= 2 && !vistas.includes(foto)) return { foto };
+        for (let i = 0; i < 2; i++) J.adelantar(1, window.__p);
+      }
+      if (k % 8 === 7) await new Promise((r) => setTimeout(r, 0));
     }
-    const E = J.estado();
-    salida.push({ fin: J.fase(), sala: E.salaEnMundo, segundos: salas, vida: E.heroes.map((h) => Math.round(h.vida)), golpes: E.stats.golpes, pista: J.estado().dichos.pista || 0, ladron: ev.escapo ? 'escapó' : 'atrapado', lupa: ev.lupa || 0, hilo: ev.hilo || 0, mareado: ev.mareado || 0, rompe: ev.rompe || 0, caidas: ev.caido || 0, atorado });
-  }
-  return salida;
-}, [Number(mundo), veces, dif, jugadores]);
-console.log(dif, 'mundo', Number(mundo) + 1);
-for (const r of res) console.log(' ', JSON.stringify(r));
+    return {};
+  }, vistas);
+  if (q.fin) { fin = q.fin; break; }
+  if (q.foto) { vistas.push(q.foto); await p.waitForTimeout(500); await p.screenshot({ path: join(dir, `j${mundo}-${width}-${q.foto}.png`) }); }
+}
+console.log(`mundo ${Number(mundo) + 1}:`, fin || 'se acabó el tiempo', '| partes vistas:', vistas.join(' '));
 console.log(errores.length ? [...new Set(errores)].join('\n') : 'sin errores');
 await nav.close();
-process.exit(errores.length || res.some((r) => r.atorado) ? 1 : 0);
+process.exit(errores.length || /TRABADO/.test(fin) ? 1 : 0);

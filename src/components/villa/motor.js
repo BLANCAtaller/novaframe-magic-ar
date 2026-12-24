@@ -18,7 +18,7 @@ import {
   TAU, rnd, clamp, corto, elegir, muelle, resolverMuelle,
   ARENA, PUERTA, HEROES, AYUDANTES, TIPOS, PELAJES, MUNDOS, CARTAS,
   INVUL, ZONA_MUERTA, RUNA_CARGA, RUNA_LIBERADOS, RUNA_DISTANCIA, REVIVIR,
-  plantillaSala, escoltaJefe, escalaSala, mejorasVacias, repartirCartas,
+  escoltaJefe, escalaSala, mejorasVacias, repartirCartas,
   leerRecord, guardarRecord, guardarProgreso, semilla, SALAS_TOTALES,
   DIFICULTADES, ELITE, POLLO, SUPER_CADA, CRITICO,
   DURA_DESENREDO, leerProgreso, leerPistas, guardarPista,
@@ -27,9 +27,11 @@ import {
 import { linea, PISTAS } from './guion.js';
 import {
   prepararReglas, progresoObjetivo, bonoDano, avanzarHabilidades, avanzarLadron,
-  ladronTocado, ladronLibre, avanzarMundo, HILO,
+  ladronTocado, ladronLibre, avanzarMundo, avanzarActo, HILO,
 } from './reglas-mundo.js';
-import { avanzarGranOvillo } from './jefes.js';
+import { JEFES } from './jefes.js';
+import { manias, avanzarPeligros, avanzarTrampas, romperRed, tenderRed, dentroDePeligro } from './bestias.js';
+import { fijarArena, medidaSala } from './salas.js';
 import { crearEscena } from './escena.js';
 import { crearSonido } from './sonido.js';
 import { crearAldea, DECOR_ALDEA } from './aldea.js';
@@ -41,6 +43,12 @@ const PAUSA_SALA = 1.2;
 const APARICION = 0.7;
 /** Anticipación del disparo, en segundos. */
 const ANTICIPO = 0.12;
+/** Hasta dónde apuntan: lo que se ve en pantalla. */
+const ALCANCE = 12.5;
+/** Con dos jugadores, lo más que se pueden separar para caber en la cámara. */
+const CORREA = { x: 9, z: 9.5 };
+/** Vida de un gato campeón que cierra una parte de la sala. */
+const CAMPEON = { vida: 3.2 };
 
 let contadorId = 1;
 const nuevoId = () => contadorId++;
@@ -189,7 +197,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
   function estadoHud() {
     const M = E ? MUNDOS[E.mundo] : MUNDOS[0];
-    const jefe = E && E.enemigos.find((g) => TIPOS[g.tipo].jefe && !g.aparece);
+    const jefes = E ? E.enemigos.filter((g) => TIPOS[g.tipo].jefe && !g.aparece) : [];
+    const jefe = jefes.length ? { tipo: jefes[0].tipo, hp: jefes.reduce((n, g) => n + Math.max(0, g.hp), 0), hpMax: Math.max(E.jefeMax || 0, jefes.reduce((n, g) => n + g.hpMax, 0)) } : null;
     return {
       fase, modo, record,
       puntos: E ? E.puntos : 0,
@@ -200,6 +209,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       salaGlobal: E ? E.salaGlobal : 0,
       salasTotales: SALAS_TOTALES,
       esJefe: E ? E.esJefe : false,
+      acto: E?.actos ? E.acto + 1 : 0,
+      actos: E?.actos ? E.actos.length : 0,
       quedan: E ? E.enemigos.length + E.cola.length : 0,
       heroes: E
         ? E.heroes.map((h) => ({
@@ -213,6 +224,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         ? { progreso: Math.min(1, E.runa.liberados / runaMeta()), lista: E.runa.liberados >= runaMeta(), carga: E.runa.carga / RUNA_CARGA }
         : { progreso: 0, lista: false, carga: 0 },
       jefe: jefe ? { nombre: TIPOS[jefe.tipo].nombre, hp: Math.max(0, jefe.hp), hpMax: jefe.hpMax } : null,
+      control: !!(control && dif.control),
       puerta: E ? E.estadoSala === 'puerta' : false,
       objetivo: E ? progresoObjetivo(E) : '',
       globo: E ? E.globo : null,
@@ -269,7 +281,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       cautiva: null,
       historia: null,
       banner: null,
-      globo: null, dichos: {},
+      globo: null, dichos: {}, porDecir: [], relojGlobo: 0,
+      peligros: [], trampas: [], luces: [], zonas: [], actos: null, acto: 0, tope: -ARENA.z, circulo: null, salaLista: false,
       runaMeta: runaMeta(),
       xpPartida: 0,
       salvaciones: 0,
@@ -297,13 +310,33 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const l = linea(E.mundo, momento, veces);
     if (!l) return;
     E.dichos[momento] = veces + 1;
-    E.globo = { id: ++contadorBanner, quien: l[0], texto: l[1] };
+    mostrarGlobo(l);
+  }
+  function mostrarGlobo([quien, texto]) {
+    E.globo = { id: ++contadorBanner, quien, texto };
+    E.relojGlobo = 1.5 + texto.length * 0.045;
     ensuciar();
+  }
+  /** Pone en fila varias líneas: cada una espera a que se lea la anterior. */
+  function decir(lineas) { if (lineas?.length) E.porDecir.push(...lineas); }
+  function avanzarGlobos(dt) {
+    E.relojGlobo -= dt;
+    if (E.relojGlobo <= 0 && E.porDecir.length) mostrarGlobo(E.porDecir.shift());
   }
 
   /** Lo que el motor les presta a las reglas de cada mundo y a los jefes. */
   const prestado = {
-    nuevoId: () => nuevoId(), hablar, congelar: (s) => congelar(s), curar: (h, n) => curar(h, n), ensuciar: () => ensuciar(),
+    nuevoId: () => nuevoId(), hablar, decir, dif: () => dif, herir: (h, d) => herir(h, d * escalaSala(E.fuerza).dano * dif.dano),
+    cartel: (tipo, titulo, sub) => lanzarBanner(tipo, titulo, sub),
+    choca: (x, z, r) => chocaObstaculo(x, z, r),
+    escupir: (g, giro) => { const h = heroeMasCercano(g.x, g.z); if (h) escupir(g, TIPOS[g.tipo], Math.atan2(h.z - g.z, h.x - g.x) + giro); },
+    liberarTodos: (x, z) => { for (const g of E.enemigos.splice(0)) liberar(g, Math.atan2(g.z - z, g.x - x), true); },
+    premioActo: (i) => {
+      const n = Math.round((18 + E.salaGlobal * 3 + i * 6) * B.fortuna);
+      ganarExperiencia(n);
+      E.eventos.push({ tipo: 'texto', x: E.heroes[0].x, z: E.heroes[0].z, texto: `+${n} de experiencia` });
+      for (const h of E.heroes) if (h.caido) { h.caido = false; h.revivir = 0; h.vida = h.vidaMax * 0.4; h.invul = 1.5; }
+    }, congelar: (s) => congelar(s), curar: (h, n) => curar(h, n), ensuciar: () => ensuciar(),
     rafaga: (g, n) => rafaga(g, TIPOS[g.tipo], n),
     pista: (m) => {
       const nueva = guardarPista(m);
@@ -331,9 +364,49 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     nuevaPartida();
     E.mundo = clamp(mundoInicial, 0, MUNDOS.length - 1);
     if (B.arranque) E.mejoras.multi = 1;
+    animo = 0;
+    E.salaGlobal = salasAntes(E.mundo);
+    // Quien empieza más adelante trae los regalos que habría juntado.
+    equipar(E.mundo * 2);
     prepararSala();
     mostrarHistoria('intro');
     sonido.musica(E.mundo);
+  }
+
+  /** Cuántas salas hay antes de un mundo: de ahí sale qué tan duro es. */
+  const salasAntes = (m) => MUNDOS.slice(0, m).reduce((n, q) => n + q.salas + 1, 0);
+
+  // ── Punto de control ──
+  // Al caer se vuelve a la misma sala con los mismos regalos (en Leyenda no).
+  let control = null;
+  // Caer varias veces en la misma sala da ánimo: un poco más de fuerza y vida.
+  const ANIMO = { tope: 4, dano: 0.12, vida: 0.1 };
+  let animo = 0;
+  function guardarControl() {
+    if (control?.mundo !== E.mundo || control?.sala !== E.salaEnMundo) animo = 0;
+    control = { mundo: E.mundo, sala: E.salaEnMundo, mejoras: { ...E.mejoras }, vidas: E.heroes.map((h) => h.vidaMax), ayudantes: E.ayudantes.map((a) => a.clave), puntos: E.puntos, stats: { ...E.stats } };
+  }
+  function volverAlControl() {
+    const c = control;
+    sonido.despertar();
+    arbol = leerArbol(); B = bonosArbol(arbol);
+    nuevaPartida();
+    E.mundo = c.mundo; E.salaEnMundo = c.sala - 1; E.salaGlobal = salasAntes(c.mundo) + c.sala - 1;
+    E.mejoras = { ...c.mejoras }; E.puntos = c.puntos; E.stats = { ...c.stats };
+    animo = Math.min(ANIMO.tope, animo + 1);
+    E.heroes.forEach((h, i) => { h.vidaMax = Math.round(Math.max(h.vidaMax, c.vidas[i])); h.vida = h.vidaMax; h.animo = 1 - 1 / (1 + ANIMO.vida * animo); });
+    for (const clave of c.ayudantes) unir(clave, 0, 0);
+    fase = 'jugando';
+    prepararSala();
+    anunciarSala();
+    alSoltar(null);
+    sonido.musica(E.mundo);
+    E.eventos.push({ tipo: 'texto', x: E.heroes[0].x, z: E.heroes[0].z, texto: `Ánimo de la Abuelita +${Math.round(ANIMO.dano * animo * 100)} %` });
+    notificar();
+  }
+  function unir(clave, x, z) {
+    if (E.ayudantes.some((a) => a.clave === clave)) return;
+    E.ayudantes.push({ id: nuevoId(), clave, x, z, angulo: Math.PI / 2, andar: 0, desde: 0, moviendo: false, salto: muelle(0) });
   }
 
   /** Quien continúa más adelante recibe los regalos que habría juntado. */
@@ -509,6 +582,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.liberadosSala = 0;
     E.runa.carga = 0;
     E.semilla = E.mundo * 97 + E.salaEnMundo * 13 + 7;
+    E.jefeMax = 0;
+    // Qué tan duro pega la sala: cada mundo arranca más suave de lo que acabó el anterior,
+    // porque los regalos de la Abuelita se juntan de nuevo en cada expedición.
+    E.fuerza = E.mundo * 2.6 + Math.max(0, E.mundo - 4) * 4 + (E.salaEnMundo - 1) * 1.7;
+    E.porDecir.length = 0;
+    fijarArena(medidaSala(E.esJefe));
+    guardarControl();
 
     for (const h of E.heroes) {
       h.escudo = E.mejoras.bufanda + B.escudoSala;
@@ -518,15 +598,17 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       h.angulo = -Math.PI / 2;
       if (h.caido) { h.caido = false; h.vida = h.vidaMax * 0.4; }
     }
+    // En el último mundo los gemelos pelean junto a Matías desde el principio.
+    if (MUNDOS[E.mundo].clave === 'espejo') { unir('chopper', 0, 0); unir('topper', 0, 0); }
     E.ayudantes.forEach((a, i) => { a.x = (i ? 1.8 : -1.8); a.z = ARENA.z - 1.4; });
 
     generarObstaculos();
 
     if (E.esJefe) {
-      E.cola = [M.jefe, ...escoltaJefe(E.mundo, dif)];
+      E.cola = [...(M.jefe === 'doble' ? [M.jefe, M.jefe] : [M.jefe]), ...escoltaJefe(E.mundo, dif)];
       E.cautiva = M.cautiva ? { clave: M.cautiva, x: 0, z: -ARENA.z + 1.6, libre: false, salto: 0 } : null;
     } else {
-      E.cola = plantillaSala(E.mundo, E.salaEnMundo, E.salaGlobal, dif);
+      E.cola = [];
       E.cautiva = null;
     }
     prepararReglas(E, prestado);
@@ -541,40 +623,45 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const azar = semilla(E.semilla);
     const M0 = E.mundo;
     const clave = MUNDOS[M0].clave;
-    const tipoObs = { plaza: 'barril', bosque: 'tocon', raices: 'raiz', cristal: 'cristal', guarida: 'ovillo' }[clave];
-    const cuantos = E.esJefe ? (M0 === 0 ? 4 : 2) : 2 + Math.floor(azar() * 3);
+    const tipoObs = { plaza: 'barril', bosque: 'tocon', raices: 'canasto', cristal: 'tronco', puerta: 'raiz', caldero: 'olla', espejo: 'baul' }[clave];
+    const cuantos = E.esJefe ? (M0 === 0 ? 4 : 2) : 8 + Math.floor(azar() * 3);
     let intentos = 0;
-    while (E.obstaculos.length < cuantos && intentos++ < 200) {
+    while (E.obstaculos.length < cuantos && intentos++ < 400) {
       const r = 0.45 + azar() * 0.4;
       const x = (azar() * 2 - 1) * (ARENA.x - r - 0.8);
       const z = (azar() * 2 - 1) * (ARENA.z - r - 2.2);
       // Deja libre la entrada de abajo, la puerta de arriba y el centro del jefe.
       if (z > ARENA.z - 4 || z < -ARENA.z + 2.5) continue;
-      if (E.esJefe && Math.hypot(x, z + 3) < 3) continue;
+      if (E.esJefe && (Math.hypot(x, z + 3) < 3 || (M0 > 0 && z < 0))) continue;
+      // Libres también las barreras entre partes.
+      if (!E.esJefe && [-ARENA.z / 3, ARENA.z / 3].some((q) => Math.abs(z - q) < r + 1.4)) continue;
       if (E.obstaculos.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + 1.4)) continue;
       E.obstaculos.push({ id: nuevoId(), x, z, r, tipo: tipoObs, giro: azar() * TAU });
     }
   }
 
-  function soltarGato(tipo) {
+  /** `pedido`: el tipo, o { tipo, campeon, x, z } si va en un lugar fijo. */
+  function soltarGato(pedido) {
+    const { tipo, campeon = false, x: fx, z: fz } = typeof pedido === 'string' ? { tipo: pedido } : pedido;
     const T = TIPOS[tipo];
+    const Z = E.actos ? E.zonas[E.acto] : { z0: -ARENA.z, z1: 3 };
     let x, z, intentos = 0;
     do {
       x = rnd(-ARENA.x + 1, ARENA.x - 1);
-      z = T.jefe ? -3.5 : rnd(-ARENA.z + 1.2, 1.5);
+      z = rnd(Z.z0 + 1.2, Z.z1 - 1);
       intentos++;
     } while (
       intentos < 40 &&
-      (E.heroes.some((h) => Math.hypot(h.x - x, h.z - z) < 4) ||
-        E.obstaculos.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + T.r + 0.3))
+      (E.heroes.some((h) => Math.hypot(h.x - x, h.z - z) < 4) || chocaObstaculo(x, z, T.r + 0.3))
     );
-    if (T.jefe) x = 0;
+    if (fx !== undefined) { x = clamp(fx, -ARENA.x + 0.8, ARENA.x - 0.8); z = clamp(fz, Z.z0 + 0.8, ARENA.z - 0.8); }
+    if (T.jefe) { x = tipo === 'doble' ? (E.enemigos.some((g) => g.tipo === 'doble') ? 2 : -2) : 0; z = T.lugar ?? -3.5; }
 
-    const esc = escalaSala(E.salaGlobal);
-    const elite = !T.jefe && !T.huye && Math.random() < dif.elite + E.salaGlobal * 0.004 * (dif.elite > 0 ? 1 : 0);
-    const hp = Math.round(T.hp * (T.jefe ? 1 + E.mundo * 0.35 : esc.vida) * dif.vida * (elite ? ELITE.vida : 1));
+    const esc = escalaSala(E.fuerza);
+    const elite = campeon || !T.jefe && !T.huye && !T.cosa && Math.random() < dif.elite + E.salaGlobal * 0.004 * (dif.elite > 0 ? 1 : 0);
+    const hp = Math.round(T.hp * (T.jefe ? 1 + E.mundo * 0.45 + E.mundo * E.mundo * 0.14 : esc.vida) * dif.vida * (campeon ? CAMPEON.vida : elite ? ELITE.vida : 1));
     E.enemigos.push({
-      id: nuevoId(), tipo, x, z, r: T.r * (elite ? ELITE.radio : 1), elite,
+      id: nuevoId(), tipo, x, z, r: T.r * (elite ? ELITE.radio : 1), elite, campeon,
       vel: T.vel * dif.vel, hp, hpMax: hp, dano: T.dano * esc.dano * dif.dano * (elite ? ELITE.dano : 1),
       angulo: Math.PI / 2, paso: Math.random() * 10, golpe: 0,
       recarga: (T.recarga || 0) * rnd(0.5, 1), cargando: 0,
@@ -583,13 +670,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       pelaje: elegir(PELAJES),
       aplaste: muelle(0), giro: muelle(0),
       llamo: 0,
+      copia: tipo === 'doble' ? (E.enemigos.some((g) => g.tipo === 'doble') ? 'gio' : 'matias') : undefined,
     });
-    if (tipo === 'ladron') hablar('sala-2');
     E.eventos.push({ tipo: 'aparece', x, z, jefe: !!T.jefe });
     if (T.jefe) {
-      E.eventos.push({ tipo: 'jefe', nombre: T.nombre });
-      lanzarBanner('jefe', T.nombre, tipo === 'bruja' ? '¡La jefa final!' : '¡Haz que se estrelle!');
-      hablar('jefe-sala');
+      E.jefeMax += hp;
+      E.eventos.push({ tipo: 'jefe', nombre: T.nombre, x, z });
+      if (E.jefeMax === hp) { lanzarBanner('jefe', T.nombre, T.lema || ''); hablar('jefe-sala', 1); }
       E.sacudida = Math.max(E.sacudida, 0.6);
     }
   }
@@ -650,11 +737,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   /** Cartel con el objetivo de la sala y la línea de quien la abre. */
   function anunciarSala() {
     if (E.esJefe) return;
-    const M = MUNDOS[E.mundo];
     if (E.objetivo) lanzarBanner('objetivo', E.objetivo.titulo, E.objetivo.texto);
-    else if (E.salaEnMundo === 1) lanzarBanner('objetivo', M.nombre, 'Libera a los gatos hechizados');
-    else lanzarBanner('objetivo', `Sala ${E.salaEnMundo}`, 'Libera a los gatos hechizados');
-    if (E.objetivo?.clave !== 'ladron') hablar(`sala-${E.salaEnMundo}`, 1);
   }
 
   // ── Disparo ───────────────────────────────────────────────────────────────
@@ -669,6 +752,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const H = HEROES[h.clave];
     const m = E.mejoras;
     h.tiros++;
+    romperRed(E, h);
     const esSuper = h.tiros % cadaSuper() === 0;
     h.superListo = (h.tiros + 1) % cadaSuper() === 0;
     const dano = H.dano * (1 + m.mordida * 0.22) * (esSuper ? 2.5 : 1) * B.dano;
@@ -700,8 +784,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   // ── Colisiones de apoyo ───────────────────────────────────────────────────
 
   /** Empuja un círculo fuera de los obstáculos y lo deja dentro de la arena. */
-  function despejar(o, r, puedeSalir = false) {
-    for (const ob of E.obstaculos) {
+  function despejar(o, r, puedeSalir = false, vuela = false) {
+    if (!vuela) for (const ob of E.obstaculos) {
       const dx = o.x - ob.x, dz = o.z - ob.z;
       const d = Math.hypot(dx, dz);
       const min = r + ob.r;
@@ -710,7 +794,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     o.x = clamp(o.x, -ARENA.x + r, ARENA.x - r);
     // La puerta abierta deja pasar por arriba, solo por el hueco.
     const porPuerta = puedeSalir && Math.abs(o.x) < PUERTA.ancho / 2 - r * 0.5;
-    o.z = clamp(o.z, porPuerta ? -ARENA.z - 1.5 : -ARENA.z + r, ARENA.z - r);
+    o.z = clamp(o.z, porPuerta ? -ARENA.z - 1.5 : E.tope + r, ARENA.z - r);
   }
 
   const chocaObstaculo = (x, z, r) => E.obstaculos.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
@@ -741,8 +825,10 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   function enemigoMasCercano(x, z, excluir) {
     let mejor = null, dm = Infinity;
     for (const g of E.enemigos) {
-      if (g.aparece > 0 || (excluir && excluir.includes(g))) continue;
-      const d = Math.hypot(g.x - x, g.z - z) + (tapadoPor(x, z, g.x, g.z) ? 20 : 0);
+      if (g.aparece > 0 || g.oculto || (excluir && excluir.includes(g))) continue;
+      const lejos = Math.hypot(g.x - x, g.z - z);
+      if (lejos > ALCANCE) continue;
+      const d = lejos + (g.refleja ? 30 : 0) + (tapadoPor(x, z, g.x, g.z) ? 20 : 0);
       if (d < dm) { dm = d; mejor = g; }
     }
     return mejor;
@@ -769,7 +855,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       if (Math.abs(otro.x + h.lado * ancho) > ARENA.x - 0.6) h.lado *= -1;
       tx = otro.x + h.lado * ancho;
       // Al cruzar pasa por delante de Matías, nunca encima.
-      tz = Math.abs(h.x - tx) > 1 ? Math.max(otro.z - 1.7, -ARENA.z + 1) : otro.z + 0.5;
+      tz = Math.abs(h.x - tx) > 1 ? Math.max(otro.z - 1.7, E.tope + 1) : otro.z + 0.5;
     }
 
     // Esquiva: si un gato o una bola se le echa encima, se aparta.
@@ -781,6 +867,12 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     for (const b of E.balas) {
       const d = Math.hypot(b.x - h.x, b.z - h.z);
       if (d < 1.4) { ex += (h.x - b.x) / (d || 1) * 1.4; ez += (h.z - b.z) / (d || 1) * 1.4; }
+    }
+    for (const p of E.peligros) {
+      if (!dentroDePeligro(p, h.x, h.z, 0.7)) continue;
+      const nx = p.forma === 'linea' ? -p.dz * Math.sign((h.x - p.x) * -p.dz + (h.z - p.z) * p.dx || 1) : (h.x - p.x) / (Math.hypot(h.x - p.x, h.z - p.z) || 1);
+      const nz = p.forma === 'linea' ? p.dx * Math.sign((h.x - p.x) * -p.dz + (h.z - p.z) * p.dx || 1) : (h.z - p.z) / (Math.hypot(h.x - p.x, h.z - p.z) || 1);
+      ex += nx * 1.6; ez += nz * 1.6;
     }
     let dx = tx - h.x + ex * 2.2, dz = tz - h.z + ez * 2.2;
     const d = Math.hypot(dx, dz);
@@ -821,12 +913,17 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const dir = h.ia ? direccionIA(h) : direccion(i);
     h.moviendo = dir.mag > ZONA_MUERTA;
     if (h.moviendo) {
-      const vel = H.vel * (1 + m.patas * 0.11) * B.vel * Math.min(1, dir.mag / 0.9);
+      const vel = H.vel * (1 + m.patas * 0.11) * B.vel * Math.min(1, dir.mag / 0.9) * (h.pegado ? 0.5 : 1);
       h.x += dir.x * vel * dt;
       h.z += dir.z * vel * dt;
       h.andar += dt * (h.clave === 'gio' ? 13 : 11);
     }
     despejar(h, H.radio, E.estadoSala === 'puerta');
+    if (modo === 2) {
+      // La correa: nadie deja a su compañero fuera de la pantalla.
+      const o = E.heroes[1 - i];
+      if (o && !o.caido) { h.x = clamp(h.x, o.x - CORREA.x, o.x + CORREA.x); h.z = clamp(h.z, o.z - CORREA.z, o.z + CORREA.z); }
+    }
 
     // Puntería: quieto apunta al gato más cercano; corriendo mira a donde va.
     const objetivo = enemigoMasCercano(h.x, h.z);
@@ -930,8 +1027,9 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       congelar(0.25);
       for (let j = E.enemigos.length - 1; j >= 0; j--) {
         const g = E.enemigos[j];
-        if (TIPOS[g.tipo].jefe) {
-          g.hp -= g.hpMax * (g.tipo === 'bruja' ? 0.34 : 0.3);
+        const T = TIPOS[g.tipo];
+        if (T.jefe || T.cosa || g.campeon) {
+          g.hp -= g.hpMax * (T.jefe ? 0.16 : 0.6);
           g.golpe = 1;
           if (g.hp <= 0) { E.enemigos.splice(j, 1); liberar(g, 0); }
         } else {
@@ -964,6 +1062,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       E.eventos.push({ tipo: 'esquiva', x: h.x, z: h.z });
       return false;
     }
+    dano *= 1 - (h.animo || 0);
     h.invul = INVUL;
     if (h.escudo > 0) {
       h.escudo--;
@@ -1008,6 +1107,16 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   function liberar(g, dir, porRuna = false) {
     const T = TIPOS[g.tipo];
     const puntos = T.puntos * (g.elite ? ELITE.puntos : 1);
+    if (T.cosa) {
+      E.puntos += puntos;
+      ganarExperiencia(puntos);
+      congelar(0.08);
+      E.sacudida = Math.max(E.sacudida, 0.4);
+      E.eventos.push({ tipo: 'corte', x: g.x, z: g.z });
+      if (dif.pollo > 0 && Math.random() < dif.pollo * 4) soltarPollo(g.x, g.z);
+      ensuciar();
+      return;
+    }
     E.puntos += Math.round(puntos * B.fortuna);
     ganarExperiencia(Math.round(puntos * B.fortuna));
     E.liberadosTotal++;
@@ -1022,7 +1131,14 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (T.jefe) E.sacudida = 1;
     if (g.tipo === 'ladron') ladronLibre(E, g, prestado);
 
-    if (g.tipo !== 'bruja') {
+    if (T.jefe && !E.enemigos.some((o) => o !== g && TIPOS[o.tipo].jefe)) {
+      // Sin jefe se deshace el hechizo de toda la sala.
+      E.cola.length = 0; E.balas.length = 0; E.peligros.length = 0; E.luces = [];
+      const resto = E.enemigos.filter((o) => o !== g);
+      E.enemigos.length = 0;
+      for (const o of resto) liberar(o, Math.atan2(o.z - g.z, o.x - g.x), true);
+    } else if (T.jefe) E.liberadosDoble = true;
+    if (!T.jefe || g.tipo === 'guardian') {
       // Huye hacia el borde más cercano dando saltitos de alegría.
       const huye = Math.abs(g.x) > Math.abs(g.z) * 0.6 ? { x: Math.sign(g.x || 1), z: 0 } : { x: 0, z: Math.sign(g.z || 1) };
       E.libres.push({
@@ -1039,7 +1155,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
   function soltarPollo(x, z, salvacion = false) {
     x = clamp(x, -ARENA.x + 0.8, ARENA.x - 0.8);
-    z = clamp(z, -ARENA.z + 1.2, ARENA.z - 0.8);
+    z = clamp(z, E.tope + 1.2, ARENA.z - 0.8);
     for (let k = 0; k < 8 && chocaObstaculo(x, z, 0.5); k++) { x += rnd(-1, 1); z += rnd(-1, 1); }
     E.premios.push({ id: nuevoId(), x, z, alto: POLLO.altura, cae: 0, vida: POLLO.dura, salvacion, giro: Math.random() * TAU });
     E.eventos.push({ tipo: 'pollocae', x, z, salvacion });
@@ -1131,7 +1247,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       id: nuevoId(),
       x: g.x + Math.cos(a) * g.r, z: g.z + Math.sin(a) * g.r,
       vx: Math.cos(a) * T.velBala, vz: Math.sin(a) * T.velBala,
-      r: 0.2, dano: T.danoBala * escalaSala(E.salaGlobal).dano, vida: 4.5,
+      r: 0.2, dano: T.danoBala * escalaSala(E.fuerza).dano * dif.dano, vida: 4.5,
     });
   }
 
@@ -1157,7 +1273,11 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     }
 
     let vx = 0, vz = 0;
-    if (g.embiste) {
+    const lento = g.enredado > 0 ? HILO.lento : 1;
+    const propia = manias(E, g, dt, h, dist, prestado);
+    if (propia) {
+      vx = propia.vx * lento; vz = propia.vz * lento;
+    } else if (g.embiste) {
       const B = g.embiste, P = T.embiste;
       B.reloj -= dt;
       if (B.fase === 'anda') {
@@ -1191,20 +1311,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       const v = avanzarLadron(E, g, dt, h, prestado);
       if (!v) return;
       vx = v.vx * (g.enredado > 0 ? HILO.lento : 1); vz = v.vz * (g.enredado > 0 ? HILO.lento : 1);
-    } else if (g.tipo === 'guardian') {
-      ({ vx, vz } = avanzarGranOvillo(E, g, dt, h, prestado));
-    }
-
-    if (T.jefe && g.tipo === 'bruja') {
-      // La bruja flota en ocho alrededor del centro de arriba.
-      const t = E.reloj * 0.45;
-      const tx = Math.sin(t) * (ARENA.x - 2), tz = -3.5 + Math.sin(t * 2) * 2;
-      vx = (tx - g.x) * 1.2; vz = (tz - g.z) * 1.2;
+    } else if (JEFES[g.tipo]) {
+      ({ vx, vz } = JEFES[g.tipo](E, g, dt, h, prestado));
     }
 
     g.x += vx * dt; g.z += vz * dt;
     if (vx || vz) g.paso += dt * clamp((TAU * Math.hypot(vx, vz)) / (g.r * 4.2), 3, 16);
-    const mira = g.tipo === 'bruja' ? Math.PI / 2 : T.huye && (vx || vz) ? Math.atan2(vz, vx) : hacia;
+    const mira = g.oculto ? g.angulo : T.fijo || (g.tipo === 'bruja' && !g.rayo) ? Math.PI / 2 : g.vuelo?.fase === 'picada' ? Math.atan2(vz, vx) : T.huye && (vx || vz) ? Math.atan2(vz, vx) : hacia;
     if (g.jefe?.fase !== 'mareado') g.angulo += corto(mira - g.angulo) * Math.min(1, dt * (T.huye ? 12 : 6));
     const tasa = dt > 0 ? corto(hacia - g.angulo) / dt : 0;
     g.giro.obj = clamp(tasa * 0.08, -0.4, 0.4);
@@ -1216,36 +1329,24 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       const sx = g.x - o.x, sz = g.z - o.z;
       const sd = Math.hypot(sx, sz);
       const min = (g.r + o.r) * 0.9;
-      if (sd < min && sd > 0.001) {
+      if (sd < min && sd > 0.001 && !T.fijo && !T.vuela) {
         const e = ((min - sd) / min) * 3 * dt;
         g.x += (sx / sd) * e; g.z += (sz / sd) * e;
       }
     }
-    despejar(g, g.r);
+    if (!T.fijo) despejar(g, g.r, false, T.vuela);
 
     if (T.recarga) {
       g.recarga -= dt;
       g.cargando = clamp(1 - g.recarga / 0.45, 0, 1);
       if (g.recarga <= 0) {
-        g.recarga = T.recarga * dif.recarga * (g.tipo === 'bruja' && g.hp < g.hpMax * 0.5 ? 0.7 : 1);
+        g.recarga = T.recarga * dif.recarga;
         g.cargando = 0;
-        if (T.rafaga) {
-          rafaga(g, T, T.rafaga);
-          if (g.tipo === 'bruja') for (const d of [-0.25, 0, 0.25]) escupir(g, T, hacia + d);
-        } else if (dist < T.rango * 1.2) {
+        if (T.red) tenderRed(E, prestado, h.x + (h.moviendo ? Math.cos(h.angulo) * 1.3 : 0), h.z + (h.moviendo ? Math.sin(h.angulo) * 1.3 : 0));
+        else if (dist < T.rango * 1.2) {
           escupir(g, T, hacia);
         }
         E.eventos.push({ tipo: 'escupe', x: g.x, z: g.z });
-      }
-    }
-
-    // La bruja llama refuerzos al perder vida.
-    if (g.tipo === 'bruja') {
-      const umbral = g.hp < g.hpMax * 0.66 ? (g.hp < g.hpMax * 0.33 ? 2 : 1) : 0;
-      if (umbral > g.llamo) {
-        g.llamo = umbral;
-        for (let i = 0; i < 4; i++) E.cola.push(elegir(MUNDOS[E.mundo].tipos));
-        E.eventos.push({ tipo: 'aviso', texto: '¡La bruja llama a más gatos!' });
       }
     }
   }
@@ -1263,6 +1364,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     avanzarAyudantes(dt, t);
     avanzarRuna(dt);
     avanzarPremios(dt);
+    avanzarGlobos(dtReal);
     E.stats.tiempo += dt;
 
     // ── Disparos de los héroes ──
@@ -1285,8 +1387,9 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         if (d.rebotes > 0) { d.rebotes--; d.vx *= -1; d.tocados.length = 0; d.x = clamp(d.x, -ARENA.x + 0.1, ARENA.x - 0.1); }
         else fuera = true;
       }
-      if (Math.abs(d.z) > ARENA.z - 0.1) {
-        if (d.rebotes > 0) { d.rebotes--; d.vz *= -1; d.tocados.length = 0; d.z = clamp(d.z, -ARENA.z + 0.1, ARENA.z - 0.1); }
+      const topeZ = E.tope + 0.1;
+      if (d.z < topeZ || d.z > ARENA.z - 0.1) {
+        if (d.rebotes > 0) { d.rebotes--; d.vz *= -1; d.tocados.length = 0; d.z = clamp(d.z, topeZ, ARENA.z - 0.1); }
         else fuera = true;
       }
       if (fuera || d.vida <= 0 || chocaObstaculo(d.x, d.z, 0.12)) {
@@ -1298,19 +1401,30 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         const g = E.enemigos[j];
         if (g.aparece > 0 || d.tocados.includes(g)) continue;
         if (Math.hypot(d.x - g.x, d.z - g.z) > g.r + 0.15) continue;
+        if (g.refleja) {
+          // El espejo devuelve el tiro hacia quien lo lanzó.
+          const o = E.heroes.find((k) => k.clave === d.heroe && !k.caido) || heroeMasCercano(d.x, d.z);
+          if (o) {
+            const a = Math.atan2(o.z - g.z, o.x - g.x) + rnd(-0.12, 0.12);
+            if (E.balas.length < 40) escupir(g, TIPOS[g.tipo], a);
+          }
+          E.eventos.push({ tipo: 'refleja', x: d.x, z: d.z });
+          E.disparos.splice(i, 1);
+          break;
+        }
         d.tocados.push(g);
         const critico = !d.super && Math.random() < CRITICO.prob + B.critico;
-        const golpeDano = d.dano * (critico ? (B.critDano || CRITICO.dano) : 1) * bonoDano(E, d.heroe, g);
+        const golpeDano = d.dano * (critico ? (B.critDano || CRITICO.dano) : 1) * bonoDano(E, d.heroe, g) * (1 + ANIMO.dano * animo);
         g.hp -= golpeDano;
-        if (B.caso && g.hp > 0 && g.hp < g.hpMax * B.caso && !TIPOS[g.tipo].jefe) g.hp = 0;
+        if (B.caso && g.hp > 0 && g.hp < g.hpMax * B.caso && !TIPOS[g.tipo].jefe && !g.campeon) g.hp = 0;
         g.golpe = 1;
         if (g.tipo === 'ladron') ladronTocado(E, g);
         g.aplaste.vel -= critico || d.super ? 20 : 12;
         // Empujón hacia atrás (los jefes casi no se mueven).
         const vd = Math.hypot(d.vx, d.vz) || 1;
-        const emp = TIPOS[g.tipo].jefe ? 0.02 : (d.super ? 0.35 : critico ? 0.25 : 0.12) / (g.elite ? 1.6 : 1);
+        const emp = TIPOS[g.tipo].fijo ? 0 : TIPOS[g.tipo].jefe ? 0.02 : (d.super ? 0.35 : critico ? 0.25 : 0.12) / (g.elite ? 1.6 : 1);
         g.x = clamp(g.x + (d.vx / vd) * emp, -ARENA.x + g.r, ARENA.x - g.r);
-        g.z = clamp(g.z + (d.vz / vd) * emp, -ARENA.z + g.r, ARENA.z - g.r);
+        g.z = clamp(g.z + (d.vz / vd) * emp, E.tope + g.r, ARENA.z - g.r);
         if (critico) { E.stats.criticos++; congelar(0.035); }
         if (d.super) congelar(0.03);
         E.eventos.push({ tipo: 'impacto', x: d.x, z: d.z, proyectil: d.tipo, dano: Math.round(golpeDano), critico, super: !!d.super, a: Math.atan2(d.vz, d.vx), duro: (g.debil || 1) < 1 });
@@ -1330,12 +1444,15 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     for (const g of [...E.enemigos]) avanzarEnemigo(g, dt);
     avanzarHabilidades(E, dt, prestado);
     avanzarMundo(E, dt, prestado);
+    avanzarPeligros(E, dt, prestado);
+    avanzarTrampas(E, dt);
+    avanzarActo(E, dt, prestado);
 
     // ── Ovillos púrpura de los tejedores ──
     for (let i = E.balas.length - 1; i >= 0; i--) {
       const b = E.balas[i];
       b.x += b.vx * dt; b.z += b.vz * dt; b.vida -= dt;
-      const fuera = Math.abs(b.x) > ARENA.x || Math.abs(b.z) > ARENA.z;
+      const fuera = Math.abs(b.x) > ARENA.x || b.z > ARENA.z || b.z < E.tope;
       if (b.vida <= 0 || fuera || chocaObstaculo(b.x, b.z, b.r)) {
         E.eventos.push({ tipo: 'choque', x: b.x, z: b.z, proyectil: 'estambre' });
         E.balas.splice(i, 1);
@@ -1353,7 +1470,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
     // ── Contacto gato-héroe ──
     for (const g of E.enemigos) {
-      if (g.aparece > 0 || TIPOS[g.tipo].rango || TIPOS[g.tipo].huye || g.jefe?.fase === 'mareado') continue;
+      if (g.aparece > 0 || TIPOS[g.tipo].rango || TIPOS[g.tipo].huye || TIPOS[g.tipo].cosa || g.oculto || g.aturdida > 0 || ['mareado', 'mareada'].includes(g.jefe?.fase) || (g.vuelo && g.vuelo.fase !== 'picada')) continue;
       for (const h of E.heroes) {
         if (h.caido) continue;
         if (Math.hypot(g.x - h.x, g.z - h.z) < g.r + HEROES[h.clave].radio) herir(h, g.dano);
@@ -1381,12 +1498,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (E.cola.length > 0) {
       E.desdeSpawn += dt;
       const max = dif.simultaneos + (E.esJefe ? 1 : 0);
-      if (E.desdeSpawn >= dif.ritmo && E.enemigos.length < max) {
+      const son = E.enemigos.reduce((n, g) => n + (TIPOS[g.tipo].cosa ? 0 : 1), 0);
+      if (E.desdeSpawn >= (E.cola[0].tipo === 'nudo' ? 0.12 : dif.ritmo) && (son < max || E.cola[0].tipo === 'nudo')) {
         E.desdeSpawn = 0;
         soltarGato(E.cola.shift());
         ensuciar();
       }
-    } else if (E.enemigos.length === 0 && E.estadoSala === 'luchando') {
+    } else if (E.enemigos.length === 0 && E.estadoSala === 'luchando' && (!E.actos || E.salaLista)) {
       E.estadoSala = 'despejada';
       E.relojSala = 0;
       E.eventos.push({ tipo: 'despejada' });
@@ -1405,10 +1523,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       if (E.relojSala >= PAUSA_SALA) {
         // La cautiva rescatada se une al grupo.
         if (E.cautiva && E.cautiva.libre && !E.ayudantes.some((a) => a.clave === E.cautiva.clave)) {
-          E.ayudantes.push({
-            id: nuevoId(), clave: E.cautiva.clave, x: E.cautiva.x, z: E.cautiva.z,
-            angulo: Math.PI / 2, andar: 0, desde: 0, moviendo: false, salto: muelle(0),
-          });
+          unir(E.cautiva.clave, E.cautiva.x, E.cautiva.z);
           E.cautiva = null;
         }
         for (const h of E.heroes) {
@@ -1464,7 +1579,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       });
       sonido.tension(aldea.A.enemigos.some((g) => g.estado === 'persigue') ? 0.7 : 0);
     } else if (E && !['inicio', 'fin', 'victoria'].includes(fase)) {
-      sonido.ambiente({ agua: 0, arboles: E.mundo === 1 ? 0.8 : 0.3, oscuro: 1 });
+      sonido.ambiente({ agua: 0, arboles: ['bosque', 'cristal'].includes(MUNDOS[E.mundo].clave) ? 0.8 : 0.2, oscuro: 1 });
       sonido.tension(fase === 'jugando' && E.estadoSala === 'luchando' ? (E.esJefe ? 1 : 0.65) : 0);
     } else { sonido.ambiente(null); sonido.tension(0); }
   }
@@ -1518,7 +1633,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   }
 
   return {
-    empezar: (m, d, desde = 0) => { expedicion = null; ultimaExpedicion = null; empezar(m, d, desde); if (desde > 0) equipar(desde * 2); },
+    empezar: (m, d, desde = 0) => { expedicion = null; ultimaExpedicion = null; empezar(m, d, desde); },
     jugadores: (n) => { modo = n === 2 ? 2 : 1; },
     continuar,
     explorar: () => explorar(),
@@ -1529,6 +1644,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     volverAldea: () => { if (fase === 'fin' && ultimaExpedicion !== null) regresarAldea(false); },
     /** "Otra vez": repite la expedición si venía de una, si no, partida nueva. */
     otra: () => {
+      if (fase === 'fin' && control && dif.control) { expedicion = ultimaExpedicion !== null ? { mundo: ultimaExpedicion } : null; volverAlControl(); return; }
       if (ultimaExpedicion !== null) iniciarExpedicion(ultimaExpedicion);
       else { expedicion = null; empezar(modo); }
     },
@@ -1573,6 +1689,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       if (!E) return;
       E.mundo = clamp(n, 0, MUNDOS.length - 1);
       E.salaEnMundo = clamp(sala, 1, MUNDOS[E.mundo].salas + 1) - 1;
+      E.salaGlobal = salasAntes(E.mundo) + E.salaEnMundo;
       prepararSala();
       mostrarHistoria('intro');
     },

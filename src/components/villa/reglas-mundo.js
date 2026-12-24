@@ -6,17 +6,10 @@
  * `R` son las utilidades que presta el motor (curar, soltar gatos, hablar…).
  */
 
-import { ARENA, HEROES, TIPOS, clamp, corto, rnd, semilla, TAU } from './datos.js';
+import { ARENA, HEROES, TIPOS, MUNDOS, clamp, rnd, semilla, elegir, plantillaActo, TAU } from './datos.js';
+import { SALAS, zonasDeSala } from './salas.js';
+import { miraA } from './bestias.js';
 import { PISTAS } from './guion.js';
-
-/** Objetivo por sala normal de cada mundo. Sin entrada: liberar a todos. */
-const OBJETIVOS = [
-  [
-    { clave: 'liberar', titulo: 'Libera la plaza', texto: 'Quieto disparas; corriendo esquivas' },
-    { clave: 'ladron', titulo: '¡Atrapa al ladrón!', texto: 'Libera al gato de la canasta antes de que escape' },
-    { clave: 'migas', titulo: 'Sigue las migas', texto: 'Pisa el rastro: lleva a una pista' },
-  ],
-];
 
 const LADRON = { escapa: 24, suelta: 3 };
 /** Matías: firme en su lugar afina la puntería y su lupa devuelve hilos. */
@@ -25,47 +18,173 @@ export const LUPA = { alcance: 1.05, arco: 1.05, recarga: 2.4, espera: 0.35, dan
 /** Gio: corre dejando hilo; al frenar lo jala y junta a los gatos. */
 export const HILO = { minimo: 3, alcance: 2.6, dura: 2.6, recarga: 4.5, bono: 1.35, lento: 0.45 };
 
+/** Deja lista la sala: jefe, o la primera de sus tres partes. */
 export function prepararReglas(E, R) {
-  const O = E.esJefe ? null : OBJETIVOS[E.mundo]?.[E.salaEnMundo - 1];
-  E.objetivo = O ? { ...O } : null;
-  E.migas = [];
+  E.actos = E.esJefe ? null : SALAS[E.mundo][E.salaEnMundo - 1];
+  E.zonas = E.actos ? zonasDeSala(E.actos.length) : [{ z0: -ARENA.z, z1: ARENA.z }];
+  E.salaLista = false;
+  E.objetivo = null;
+  E.tope = -ARENA.z;
+  E.peligros = [];
+  E.trampas = [];
+  limpiarActo(E);
   E.galletas = [];
-  E.pista = null;
-  for (const h of E.heroes) { h.foco = 0; h.lupa = 0; h.hilo = []; h.corrido = 0; h.jalon = 0; }
+  for (const h of E.heroes) { h.foco = 0; h.lupa = 0; h.hilo = []; h.corrido = 0; h.jalon = 0; h.pegado = false; }
+  if (E.actos) abrirActo(E, R, 0);
+}
+function limpiarActo(E) { E.migas = []; E.pista = null; E.luces = []; E.circulo = null; }
 
-  if (O?.clave === 'ladron') E.cola.splice(1, 0, 'ladron');
-  if (O?.clave === 'migas' && PISTAS[E.mundo]) {
-    // El rastro serpentea desde la entrada hasta la banca, esquivando macetas.
-    const az = semilla(E.semilla * 3 + 1);
-    const n = 15, lado = az() < 0.5 ? -1 : 1;
-    for (let i = 0; i < n; i++) {
-      const k = i / (n - 1);
-      const p = {
-        x: Math.sin(k * Math.PI * 2.1) * 3.6 * lado * (1 - k) + (ARENA.x - 2) * k * k,
-        z: ARENA.z - 3.4 - k * (ARENA.z * 2 - 5),
-      };
-      for (const ob of E.obstaculos) {
-        const dx = p.x - ob.x, dz = p.z - ob.z, d = Math.hypot(dx, dz) || 0.01, min = ob.r + 0.6;
-        if (d < min) { p.x = ob.x + (dx / d) * min; p.z = ob.z + (dz / d) * min; }
-      }
-      E.migas.push({ ...p, comida: false });
+/** Un lugar libre de obstáculos dentro de una parte de la sala. */
+function lugarLibre(E, az, Z, r, otros = []) {
+  let p = { x: 0, z: (Z.z0 + Z.z1) / 2 };
+  for (let k = 0; k < 60; k++) {
+    p = { x: (az() * 2 - 1) * (ARENA.x - r - 0.9), z: Z.z0 + r + 1.2 + az() * (Z.z1 - Z.z0 - r * 2 - 2.8) };
+    if (!E.obstaculos.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + r) && !otros.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 3.1 - k * 0.03)) break;
+  }
+  return p;
+}
+
+/** Empieza una parte: sus gatos, sus cosas y lo que se dice. */
+export function abrirActo(E, R, i) {
+  const D = E.actos[i], Z = E.zonas[i], az = semilla(E.semilla * 3 + i * 41 + 1);
+  E.acto = i;
+  E.tope = Z.z0;
+  limpiarActo(E);
+  E.objetivo = { ...D, estado: 'luchando', reloj: 0 };
+  E.cola = plantillaActo(E.mundo, D, i, E.fuerza ?? 0, R.dif());
+  E.desdeSpawn = i ? 0.2 : 0;
+  if (D.clave === 'ladron') E.cola.splice(1, 0, 'ladron');
+  if (D.clave === 'campeon') E.cola.splice(1, 0, { tipo: D.campeon || elegir(['gordo', 'veloz', 'hechizado']), campeon: true });
+  if (D.clave === 'nudos') {
+    const puestos = [];
+    for (let k = 0; k < D.n; k++) { const p = lugarLibre(E, az, Z, 0.9, puestos); puestos.push(p); E.cola.unshift({ tipo: 'nudo', ...p }); }
+    E.objetivo.total = D.n;
+    E.objetivo.reserva = Math.round(D.n * 2.5 * R.dif().cantidad);
+  }
+  if (D.clave === 'encender') for (let k = 0; k < D.n; k++) E.luces.push({ ...lugarLibre(E, az, Z, 0.8, E.luces), k: 0, hecha: false, cosa: D.cosa, tarda: 1.15 });
+  if (D.clave === 'circulo') E.circulo = { ...lugarLibre(E, az, { z0: Z.z0 + 1.5, z1: Z.z1 - 1.5 }, 2.1), r: 2.7, quien: D.quien, t: 0, dura: D.dura, dentro: false };
+  if (D.clave === 'migas' && PISTAS[E.mundo]) ponerMigas(E, az, Z);
+  R.decir(D.dice);
+  if (i) R.cartel('objetivo', D.titulo, D.texto);
+  R.ensuciar();
+}
+
+function ponerMigas(E, az, Z) {
+  // El rastro serpentea desde la entrada hasta la pista, esquivando obstáculos.
+  const n = 15, lado = az() < 0.5 ? -1 : 1, largo = Z.z1 - Z.z0;
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1);
+    const p = { x: Math.sin(k * Math.PI * 2.1) * 4.2 * lado * (1 - k) + (ARENA.x - 2) * k * k, z: Z.z1 - 1.6 - k * (largo - 3.2) };
+    for (const ob of E.obstaculos) {
+      const dx = p.x - ob.x, dz = p.z - ob.z, d = Math.hypot(dx, dz) || 0.01, min = ob.r + 0.6;
+      if (d < min) { p.x = ob.x + (dx / d) * min; p.z = ob.z + (dz / d) * min; }
     }
-    E.pista = { x: ARENA.x - 2, z: -ARENA.z + 1.5, hallada: false };
+    p.x = clamp(p.x, -ARENA.x + 0.6, ARENA.x - 0.6);
+    E.migas.push({ ...p, comida: false });
+  }
+  E.pista = { x: ARENA.x - 2, z: Z.z0 + 1.6, hallada: false };
+}
+
+/** ¿Ya se cumplió lo de esta parte (además de liberar a los gatos)? */
+function cumplido(E) {
+  const O = E.objetivo;
+  if (O.clave === 'migas') return !E.pista || E.pista.hallada;
+  if (O.clave === 'encender') return E.luces.every((l) => l.hecha);
+  if (O.clave === 'circulo') return E.circulo.t >= E.circulo.dura;
+  return true;
+}
+
+const lucha = (E) => E.enemigos.filter((g) => !TIPOS[g.tipo].cosa).length;
+
+/** Avanza la parte actual. Al cumplir la última deja `E.salaLista`. */
+export function avanzarActo(E, dt, R) {
+  if (!E.actos || E.salaLista || E.estadoSala !== 'luchando') return;
+  const O = E.objetivo, dif = R.dif();
+  if (O.estado === 'pasar') {
+    const sig = E.zonas[E.acto + 1];
+    if (E.heroes.some((h) => !h.caido && !h.ia && h.z < sig.z1 - 0.9)) abrirActo(E, R, E.acto + 1);
+    return;
+  }
+  O.reloj += dt;
+  if (O.clave === 'nudos') {
+    // Mientras quede un nudo, de él siguen saliendo gatos.
+    const nudos = E.enemigos.filter((g) => g.tipo === 'nudo' && !(g.aparece > 0));
+    O.quedan = nudos.length + E.cola.filter((c) => c.tipo === 'nudo').length;
+    O.sale = (O.sale ?? 3.4) - dt;
+    if (nudos.length && O.sale <= 0 && O.reserva > 0 && lucha(E) < dif.simultaneos * 0.7) {
+      O.sale = 3 * dif.ritmo * 2;
+      O.reserva--;
+      const n = elegir(nudos), a = rnd(0, TAU);
+      n.aplaste.vel -= 12;
+      E.cola.push({ tipo: elegir(O.tipos || MUNDOS[E.mundo].tipos), x: n.x + Math.cos(a) * 1.3, z: n.z + Math.sin(a) * 1.3 });
+    }
+  }
+  if (O.clave === 'circulo') {
+    const C = E.circulo;
+    C.dentro = E.heroes.some((h) => !h.caido && !h.ia && Math.hypot(h.x - C.x, h.z - C.z) < C.r);
+    const antes = Math.floor(C.t);
+    if (C.dentro) C.t = Math.min(C.dura, C.t + dt);
+    if (Math.floor(C.t) !== antes) R.ensuciar();
+    if (C.t < C.dura && E.cola.length < 2 && lucha(E) < dif.simultaneos * 0.5) E.cola.push(elegir(O.tipos || MUNDOS[E.mundo].tipos));
+    if (C.t >= C.dura && !O.suelta) {
+      // Terminó su tarea: la magia del amigo libera a los que quedaban.
+      O.suelta = true;
+      E.cola.length = 0;
+      E.eventos.push({ tipo: 'amigo', x: C.x, z: C.z, quien: C.quien });
+      if (O.cura) for (const h of E.heroes) R.curar(h, h.vidaMax * O.cura);
+      R.liberarTodos(C.x, C.z);
+    }
+  }
+  if (O.clave === 'encender') avanzarLuces(E, dt, R);
+  if (E.cola.length || E.enemigos.length || !cumplido(E)) return;
+
+  // Parte cumplida.
+  R.decir(O.fin);
+  R.premioActo(E.acto);
+  E.balas.length = 0;
+  E.trampas.length = 0;
+  if (E.acto >= E.actos.length - 1) { E.salaLista = true; return; }
+  O.estado = 'pasar';
+  const z = E.tope;
+  E.tope = E.zonas[E.acto + 1].z0;
+  E.eventos.push({ tipo: 'barrera', z });
+  R.ensuciar();
+}
+
+/** Puntos que se encienden al quedarse cerca. También los usan dos jefes. */
+export function avanzarLuces(E, dt, R) {
+  for (const l of E.luces) {
+    if (l.hecha) continue;
+    const cerca = E.heroes.some((h) => !h.caido && Math.hypot(h.x - l.x, h.z - l.z) < 1.25);
+    l.k = clamp(l.k + (cerca ? dt / l.tarda : -dt * 0.4), 0, 1);
+    if (l.k >= 1) {
+      l.hecha = true;
+      E.puntos += 10;
+      E.eventos.push({ tipo: 'enciende', x: l.x, z: l.z, cosa: l.cosa, k: E.luces.filter((o) => o.hecha).length / E.luces.length });
+      R.ensuciar();
+    }
   }
 }
+
+const COSAS = { farol: 'Faroles', hongo: 'Hongos', vela: 'Velas', runa: 'Runas', ancla: 'Puntos tejidos' };
 
 /** Texto corto del objetivo para el HUD. */
 export function progresoObjetivo(E) {
   const O = E.objetivo;
-  if (E.esJefe) return 'Libera al jefe';
+  const luces = () => `${COSAS[E.luces[0].cosa]} ${E.luces.filter((l) => l.hecha).length} de ${E.luces.length}`;
+  if (E.esJefe) return E.luces?.length ? luces() : 'Libera al jefe';
   if (!O) return 'Libera a los gatos';
+  if (O.estado === 'pasar') return 'Sigan adelante';
   if (O.clave === 'ladron') {
     const l = E.enemigos.find((g) => g.tipo === 'ladron');
-    if (l) return `Atrapa al ladrón · ${Math.max(0, Math.ceil(l.escapa))} s`;
+    if (l) return `Atrapa al ladrón · ${Math.max(0, Math.ceil(l.escapa ?? LADRON.escapa))} s`;
     if (O.hecho) return O.hecho === 'bien' ? 'Galletas a salvo' : 'El ladrón escapó';
   }
-  if (O.clave === 'migas') return E.pista?.hallada ? 'Pista encontrada' : `Migas ${E.migas.filter((m) => m.comida).length} de ${E.migas.length}`;
-  return O.titulo;
+  if (O.clave === 'migas' && E.pista) return E.pista.hallada ? 'Pista encontrada' : `Migas ${E.migas.filter((m) => m.comida).length} de ${E.migas.length}`;
+  if (O.clave === 'encender' && !cumplido(E)) return luces();
+  if (O.clave === 'nudos' && O.quedan) return `Nudos por cortar: ${O.quedan}`;
+  if (O.clave === 'circulo' && E.circulo.t < E.circulo.dura) return `${E.circulo.dentro ? 'Aguanten' : 'Vuelvan al círculo'} · ${Math.ceil(E.circulo.dura - E.circulo.t)} s`;
+  return O.clave === 'liberar' || O.clave === 'campeon' ? O.titulo : 'Libera a los que faltan';
 }
 
 // ── Héroes ──────────────────────────────────────────────────────────────────
@@ -123,7 +242,7 @@ function usarLupa(E, h, R) {
   for (let i = E.balas.length - 1; i >= 0; i--) {
     const b = E.balas[i];
     if (Math.hypot(b.x - h.x, b.z - h.z) > LUPA.alcance + b.r) continue;
-    if (Math.abs(corto(Math.atan2(b.z - h.z, b.x - h.x) - h.angulo)) > LUPA.arco) continue;
+    if (!miraA(h, b.x, b.z, LUPA.arco)) continue;
     E.balas.splice(i, 1);
     const a = h.angulo, v = HEROES.matias.velProyectil * 1.1;
     E.disparos.push({
@@ -142,13 +261,13 @@ function jalarHilo(E, h, R) {
   // Centro del recorrido: ahí se amontonan los gatos que tocó o casi tocó.
   const cx = h.hilo.reduce((s, p) => s + p.x, 0) / h.hilo.length;
   const cz = h.hilo.reduce((s, p) => s + p.z, 0) / h.hilo.length;
-  const presos = E.enemigos.filter((g) => g.aparece <= 0 && !TIPOS[g.tipo].jefe
+  const presos = E.enemigos.filter((g) => g.aparece <= 0 && !TIPOS[g.tipo].jefe && !TIPOS[g.tipo].fijo && !g.oculto
     && h.hilo.some((p) => Math.hypot(p.x - g.x, p.z - g.z) < HILO.alcance));
   if (!presos.length) return;
   presos.forEach((g, i) => {
     const a = (i / presos.length) * TAU, r = presos.length > 1 ? 0.45 + presos.length * 0.09 : 0;
     g.jx = clamp(cx + Math.cos(a) * r, -ARENA.x + 1, ARENA.x - 1);
-    g.jz = clamp(cz + Math.sin(a) * r, -ARENA.z + 1, ARENA.z - 1);
+    g.jz = clamp(cz + Math.sin(a) * r, E.tope + 1, ARENA.z - 1);
     g.tiron = 0.35;
     g.enredado = HILO.dura * (E.bonos?.hiloDura || 1);
     if (g.embiste) Object.assign(g.embiste, { fase: 'anda', reloj: 1.2 });
@@ -174,9 +293,9 @@ export function avanzarLadron(E, g, dt, h, R) {
     else { g.vaga = (g.vaga || 0) + dt; vx = Math.cos(g.vaga * 1.3) * 0.5; vz = Math.sin(g.vaga * 0.9) * 0.5; }
   }
   // Las paredes empujan hacia dentro y un poco de lado: corre en círculos.
-  const px = Math.max(0, Math.abs(g.x) - (ARENA.x - 2)) / 2, pz = Math.max(0, Math.abs(g.z) - (ARENA.z - 2.4)) / 2.4;
-  vx -= Math.sign(g.x) * px * 1.9; vz -= Math.sign(g.z) * pz * 1.9;
-  vx += -Math.sign(g.z || 1) * pz * 1.3 * (g.id % 2 ? 1 : -1);
+  const px = Math.max(0, Math.abs(g.x) - (ARENA.x - 2)) / 2, zc = (E.tope + ARENA.z) / 2, mz = (ARENA.z - E.tope) / 2, pz = Math.max(0, Math.abs(g.z - zc) - (mz - 2.4)) / 2.4;
+  vx -= Math.sign(g.x) * px * 1.9; vz -= Math.sign(g.z - zc) * pz * 1.9;
+  vx += -Math.sign(g.z - zc || 1) * pz * 1.3 * (g.id % 2 ? 1 : -1);
   vz += Math.sign(g.x || 1) * px * 1.3 * (g.id % 2 ? 1 : -1);
   const m = Math.hypot(vx, vz) || 1;
   const v = Math.min(1, m) * g.vel;
@@ -217,7 +336,7 @@ export function avanzarMundo(E, dt, R) {
     if (q.y > 0 || q.vy > 0) {
       q.vy -= 14 * dt; q.y = Math.max(0, q.y + q.vy * dt);
       q.x = clamp(q.x + q.vx * dt, -ARENA.x + 0.4, ARENA.x - 0.4);
-      q.z = clamp(q.z + q.vz * dt, -ARENA.z + 0.4, ARENA.z - 0.4);
+      q.z = clamp(q.z + q.vz * dt, E.tope + 0.4, ARENA.z - 0.4);
       if (q.y === 0) q.vy = q.vy < -2.5 ? -q.vy * 0.4 : 0;
     }
     let cerca = null, dm = 2.1;
@@ -236,6 +355,8 @@ export function avanzarMundo(E, dt, R) {
     }
     if (q.vida <= 0) E.galletas.splice(i, 1);
   }
+
+  if (E.esJefe && E.luces.length) avanzarLuces(E, dt, R);
 
   // Migas: se siguen en orden (se perdona saltarse alguna).
   if (E.migas.length && !E.pista.hallada) {

@@ -87,6 +87,7 @@ export const GEO = {
   caja: () => g('caja', () => new THREE.BoxGeometry(1, 1, 1)),
   toro: () => g('toro', () => new THREE.TorusGeometry(1, 0.22, 10, 28)),
   toroFino: () => g('toroFino', () => new THREE.TorusGeometry(1, 0.08, 6, 32)),
+  toroBajo: () => g('toroBajo', () => new THREE.TorusGeometry(1, 0.08, 4, 18)),
   medioToro: () => g('medioToro', () => new THREE.TorusGeometry(1, 0.12, 6, 18, Math.PI)),
   colaPug: () => g('colaPug', () => new THREE.TorusGeometry(1, 0.42, 10, 20, Math.PI * 1.6)),
   octa: () => g('octa', () => new THREE.OctahedronGeometry(1, 0)),

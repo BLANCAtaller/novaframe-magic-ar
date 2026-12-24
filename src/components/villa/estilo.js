@@ -250,6 +250,10 @@ export const CSS = /* css */ `
 .vp-cinta::before,.vp-cinta::after{display:none}
 .vp-cinta b{display:block;font:400 clamp(28px,8.4vw,42px)/1 var(--titulo);text-shadow:none;text-wrap:balance}
 .vp-cinta small{display:block;font-size:16px;font-weight:500;line-height:1.3;opacity:1;margin-top:6px}
+.vp-banner.nivel{top:auto;bottom:29%}
+.vp-banner.nivel .vp-cinta{padding:8px 18px 10px;max-width:290px;border-width:2.5px;box-shadow:0 4px 0 var(--tinta)}
+.vp-banner.nivel .vp-cinta b{font-size:22px}
+.vp-banner.nivel .vp-cinta small{font-size:13px;margin-top:3px}
 .vp-banner.objetivo .vp-cinta{background:var(--cal)}
 .vp-banner.objetivo .vp-cinta b{color:var(--talavera)}
 .vp-banner.pista .vp-cinta{background:var(--talavera);color:#fff}
@@ -463,6 +467,8 @@ export const CSS = /* css */ `
 @media (min-width:700px) and (min-height:940px){.vp-panel{zoom:1.15}.vp-hud>*{zoom:1.25}.vp-portada{zoom:1.15}}
 @media (min-width:1200px) and (min-height:1040px){.vp-panel{zoom:1.3}.vp-hud>*{zoom:1.35}}
 @media (min-width:1700px) and (min-height:1300px){.vp-panel{zoom:1.45}.vp-hud>*{zoom:1.5}}
+/* Pantalla ancha: la runa va a la orilla para no tapar a los héroes. */
+@media (min-width:700px) and (min-aspect-ratio:1/1){[data-hud] .vp-abajo{position:absolute;right:24px;bottom:20px}}
 /* Celular acostado: poca altura. */
 @media (max-height:520px) and (orientation:landscape){
   .vp-pantalla{padding:10px}.vp-panel{zoom:.82;width:min(100%,680px)}.vp-hud>*{zoom:.88}

@@ -171,7 +171,9 @@ const SVG_RUNA = '<svg viewBox="0 0 24 24" fill="#ffc94d"><ellipse cx="12" cy="1
 const CLIPS = globalThis.VILLA_CLIPS ?? '/villa/clips/';
 const clip = (nombre) => `${CLIPS}${nombre}.mp4`;
 /** Partes del cuento que se pueden ver en grande: [clip, título]. */
-const PARTES_CUENTO = [...MUNDOS.map((m, i) => [`mundo${i + 1}`, m.nombre]), ['epilogo', 'De vuelta en Villa Pug']];
+const PARTES_CUENTO = MUNDOS.map((m, i) => [i === MUNDOS.length - 1 ? 'epilogo' : `mundo${i + 1}`, m.nombre]);
+/** Quien terminó el capítulo cuando tenía cinco mundos conserva todos sus videos. */
+const CLAVE_CAPITULOS = 'villapug.capitulos.v2';
 
 const urlVideo = (inicio) => `https://www.youtube.com/watch?v=${VIDEO_ID}&t=${inicio}s`;
 
@@ -471,7 +473,7 @@ export function montarVillaPug(contenedor) {
     const cine = $('[data-h-cine]');
     const conCine = h.tipo === 'intro' && h.mundo >= 0 && !ultimoCalma();
     cine.hidden = !conCine;
-    ambiente(cine.querySelector('video'), clip(`mundo${h.mundo + 1}`), conCine);
+    ambiente(cine.querySelector('video'), clip(PARTES_CUENTO[h.mundo]?.[0] || 'mundo1'), conCine);
     // El video de cada mundo se ofrece al terminarlo, como premio.
     $('[data-h-enlace]').href = urlVideo(h.video[0]);
     mostrarLinea(0);
@@ -685,7 +687,7 @@ export function montarVillaPug(contenedor) {
       fijar($('[data-fin-texto]'), `Liberaron ${e.liberados} gatos y llegaron al mundo ${e.mundo + 1}. Puntos: ${e.puntos}${e.puntos >= e.record && e.puntos ? ' · ¡nuevo récord!' : ''}`);
       const deExpedicion = e.expedicion !== null && e.expedicion !== undefined;
       $('[data-volver-aldea]').hidden = !deExpedicion;
-      fijar($('[data-otra-texto]'), deExpedicion ? 'Reintentar el portal' : 'Intentar otra vez');
+      fijar($('[data-otra-texto]'), e.control ? 'Reintentar esta sala' : deExpedicion ? 'Reintentar el portal' : 'Intentar otra vez');
       $$('[data-xp-ganada]').forEach((el) => fijar(el, e.xpPartida ? `+${e.xpPartida} de experiencia` : ''));
       mostrar('fin');
     } else if (e.fase === 'victoria') {
@@ -703,13 +705,23 @@ export function montarVillaPug(contenedor) {
 
     // Avisos grandes.
     if (antes && e.fase === 'jugando') {
-      if (!antes.puerta && e.puerta) aviso('¡La puerta se abrió!');
-      else if (!antes.runa.lista && e.runa.lista) aviso('¡Runa lista!');
+      if (!antes.runa.lista && e.runa.lista && $('[data-banner]').hidden) aviso('¡Runa lista!');
       else if (antes.ayudantes.length < e.ayudantes.length) aviso(`¡${AYUDANTES[e.ayudantes.at(-1)]?.nombre || 'Alguien'} se une!`);
     }
   }
 
   // ── Mundo abierto ──
+  const todosLosVideos = (() => {
+    try {
+      let v = window.localStorage.getItem(CLAVE_CAPITULOS);
+      if (v === null) {
+        const pueblo = JSON.parse(window.localStorage.getItem('villapug.aldea.v1') || 'null');
+        v = Number(window.localStorage.getItem('villapug.mundo.v1')) >= 5 || (pueblo?.mision >= 11) ? '1' : '0';
+        window.localStorage.setItem(CLAVE_CAPITULOS, v);
+      }
+      return v === '1';
+    } catch { return false; }
+  })();
   let firmaMision = '';
   let vidaAldea = null;
   function pintarAldea(a) {
@@ -789,7 +801,7 @@ export function montarVillaPug(contenedor) {
       : '<li><i>?</i><div><span>Todavía ninguna. Sigue las migas de galleta en la Banca de la Abuelita.</span></div></li>';
     // Las partes del cuento se abren al llegar a cada mundo, por el pueblo o por el cuento.
     const vistas = Math.max(ultimo?.progreso || 0, a.mundosHechos);
-    $('[data-partes]').innerHTML = PARTES_CUENTO.map(([, t], i) => (i < vistas || (i === PARTES_CUENTO.length - 1 && vistas >= MUNDOS.length)
+    $('[data-partes]').innerHTML = PARTES_CUENTO.map(([, t], i) => (i < vistas || todosLosVideos
       ? `<button class="vp-parte" data-parte="${i}"><i>${i + 1}</i><span>${t}</span></button>`
       : `<div class="vp-parte cerrada"><i>${i + 1}</i><span>Termina este mundo para verla</span></div>`)).join('');
     const activa = lista.querySelector('.activa,.nueva');

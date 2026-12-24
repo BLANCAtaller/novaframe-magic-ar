@@ -456,13 +456,14 @@ export function crearPlaza() {
     pieza(o, GEO.caja(), tinta(l < 0 ? '#d48a55' : '#cc7a4c'), { p: [xb, alto / 2, 0], s: [0.5, alto, Z * 2 + 0.6], borde: 0.03 });
     pieza(o, GEO.caja(), tinta(NOCHE.zocalo), { p: [xb, 0.14, 0], s: [0.56, 0.28, Z * 2 + 0.6], borde: 0 });
     for (const lado of [-1, 1]) vertiente(eje(eje(o, [xb, alto + 0.17, 0], [0, (lado * Math.PI) / 2, 0]), [0, 0, 0], [0.42, 0, 0]), Z * 2 + 0.6, 0.38, az, { fila: 0.34, tramo: 0.38 });
-    for (let i = 0; i < 4; i++) {
-      const z = -Z + 2.6 + i * 4.7;
+    const tramos = Math.round((Z * 2 - 7.1) / 4.7), paso = (Z * 2 - 7.1) / tramos;
+    for (let i = 0; i <= tramos; i++) {
+      const z = -Z + 2.6 + i * paso;
       pieza(o, GEO.caja(), tinta('#e0a066'), { p: [xb, 0.72, z], s: [0.66, 1.44, 0.66], borde: 0.03 });
       pieza(o, GEO.caja(), tinta(NOCHE.piedra), { p: [xb, 1.48, z], s: [0.8, 0.12, 0.8], borde: 0.02 });
       farolColonial(o, [xb, 1.74, z], 1.1);
     }
-    for (let i = 0; i < 3; i++) bugambilia(eje(o, [xb - l * 0.12, alto + 0.05, -Z + 4.9 + i * 4.7], [0, -l * Math.PI / 2, 0]), [0, 0, 0], { ancho: 2.1, alto: 0.75, cae: 0.75, n: 95 }, az);
+    for (let i = 0; i < tramos; i++) bugambilia(eje(o, [xb - l * 0.12, alto + 0.05, -Z + 4.9 + i * paso], [0, -l * Math.PI / 2, 0]), [0, 0, 0], { ancho: 2.1, alto: 0.75, cae: 0.75, n: 95 }, az);
   }
 
   // ── Sur: bardita, magueyes y piedras en las esquinas, como en la ilustración ──
@@ -478,16 +479,19 @@ export function crearPlaza() {
   }
 
   // ── Alrededor: casas, jacarandas, la iglesia y las tiras de fiesta ──
-  const casas = [[-1, -6.6, 2.7], [-1, -1.6, 2.2], [-1, 3.6, 2.6], [-1, 8.9, 2.3], [1, -6.9, 2.3], [1, -1.9, 2.7], [1, 3.3, 2.2], [1, 8.6, 2.6]];
+  const casas = [];
+  for (const l of [-1, 1]) for (let i = 0, z = -Z + 4 - (l > 0 ? 0.3 : 0); z < Z - 0.6; z += 5.1, i++) casas.push([l, z, [2.7, 2.2, 2.6, 2.3][(i + (l > 0 ? 3 : 0)) % 4]]);
   casas.forEach(([l, z, h], i) => {
     const c = casaAdobe({ w: 3.4 + az() * 0.7, h, d: 2.8, color: NOCHE.adobe[i % 4], semillaCasa: i + 1 });
     c.position.set(l * (X + 4.1 + az() * 0.5), 0, z);
     c.rotation.y = -l * (Math.PI / 2 - 0.28);
     o.add(c);
   });
-  [[-1, -4.2], [1, 0.7], [-1, 6.2], [1, 6], [-1, 12.2], [1, 12]].forEach(([l, z], i) => {
+  const arboles = [[-1, Z + 1.6], [1, Z + 1.4]];
+  for (let z = -Z + 6.4, l = -1; z < Z - 2; z += 5.2, l = -l) arboles.push([l, z]);
+  arboles.forEach(([l, z], i) => {
     const j = jacaranda(az, 0.95 + az() * 0.3);
-    j.position.set(l * (X + 2 + (i % 2) * 0.5 + (z > 11 ? -1.5 : 0)), 0, z);
+    j.position.set(l * (X + 2 + (i % 2) * 0.5 + (z > Z ? -1.5 : 0)), 0, z);
     o.add(j);
   });
   const ig = iglesia();
@@ -523,7 +527,7 @@ export function crearPlaza() {
   b.scale.setScalar(1.15);
   estatico.add(b);
   for (const l of [-1, 1]) {
-    for (let i = 0; i < 4; i++) { const c = charcoDeLuz('#ff9a3c', 2.6, 0.3); c.position.set(l * (X - 0.5), 0.015, -Z + 2.6 + i * 4.7); estatico.add(c); }
+    for (let i = 0; i <= Math.round((Z * 2 - 7.1) / 4.7); i++) { const c = charcoDeLuz('#ff9a3c', 2.6, 0.3); c.position.set(l * (X - 0.5), 0.015, -Z + 2.6 + i * 4.75); estatico.add(c); }
     const c = charcoDeLuz('#ff9a3c', 2.8, 0.4); c.position.set(l * 2, 0.017, -Z + 0.6); estatico.add(c);
   }
   return {

@@ -37,6 +37,10 @@ const TEMAS = {
     "5 . 1' . 7 . 5 .", "3 . 7 . 5 . . .", "6 . 1' . 3' . 2' .", "1' . 6 . 4 . . ."] },
   mundo4: { raiz: -8, escala: FRIGIA, pulso: 0.185, grados: [1, 2, 1, 7, 1, 2, 7, 1], lider: 'guitarra', melodia: [
     "1 . 1 3 2 1 . .", "2 . 4 3 2 1 2 .", "3 . 5 4 3 2 1 .", "7, . 2 1 7, . . .", "1' . 1' 7 6 5 . .", "6 . 5 4 3 2 . .", "2 3 4 2 1 7, 2 .", "1 . . . 1 . . ."] },
+  mundo5: { raiz: -10, escala: MENOR, pulso: 0.165, grados: [1, 1, 6, 7, 1, 4, 5, 5], lider: 'marimba', melodia: [
+    "1 1 . 3 . 1 5 .", "1 1 . 3 . 5 4 3", "6, . 1 3 . 1 6, .", "7, . 2 4 . 2 7, .", "1' . 7 5 . 3 5 .", "4 . 6 1' . 6 4 .", "5 4 3 2 5 4 3 2", "5 . . 2 5 . 7 ."] },
+  mundo6: { raiz: -4, escala: MENOR, pulso: 0.275, grados: [1, 5, 6, 3, 4, 1, 2, 5], lider: 'celesta', melodia: [
+    "1' . . 7 1' . 5 .", "5 . . 4 5 . 2 .", "3 . 6 . 1' . . .", "7 . 5 . 3 . . .", "4 . 6 . 1' . 6 .", "5 . . 3 1 . . .", "2 . 4 . 6 . 4 .", "5 . . . 7 . . ."] },
 };
 
 /** Cómo "habla" cada quien: tono, forma y qué tan rápido. */
@@ -375,6 +379,49 @@ export function crearSonido() {
         else if (ev.sitio === 'fuente' || ev.sitio === 'pozo') { ruido({ dur: 0.35, vol: 0.16, filtro: 1500, tipo: 'bandpass' }); [900, 1250, 1050].forEach((f, i) => tono(f, { t: i * 0.09, dur: 0.14, vol: 0.12, hasta: f * 1.5 })); }
         else if (ev.sitio === 'panaderia') { [0, 0.09, 0.19].forEach((t) => ruido({ t, dur: 0.05, vol: 0.2, filtro: 2200, tipo: 'bandpass' })); tono(hz(19), { t: 0.25, dur: 0.25, tipo: 'triangle', vol: 0.12 }); }
         else tono(hz(12), { dur: 0.25, tipo: 'triangle', vol: 0.12 });
+        break;
+      case 'barrera':
+        ruido({ dur: 0.45, vol: 0.2, filtro: 2600, tipo: 'bandpass' });
+        [0, 5, 7, 12].forEach((s, i) => tono(hz(s + 5), { t: i * 0.08, dur: 0.4, tipo: 'triangle', vol: 0.14 }));
+        break;
+      case 'golpepiso':
+        if (limitar('piso', 90)) { tono(85, { dur: 0.28, vol: 0.34, hasta: 38 }); ruido({ dur: 0.22, vol: 0.2, filtro: 520 }); }
+        break;
+      case 'redrota':
+        ruido({ dur: 0.1, vol: 0.18, filtro: 2600, tipo: 'bandpass' });
+        tono(520, { dur: 0.14, tipo: 'triangle', vol: 0.13, hasta: 980 });
+        break;
+      case 'brinco':
+        ruido({ dur: 0.2, vol: 0.14, filtro: 3200, tipo: 'highpass' });
+        tono(260, { dur: 0.16, tipo: 'sawtooth', vol: 0.05, hasta: 620 });
+        break;
+      case 'corte':
+        tono(1500, { dur: 0.1, tipo: 'triangle', vol: 0.14, hasta: 500 });
+        [0, 4, 9].forEach((s, i) => tono(hz(s + 15), { t: 0.06 + i * 0.05, dur: 0.3, vol: 0.09 }));
+        break;
+      case 'niebla':
+        if (limitar('niebla', 500)) ruido({ dur: 1.1, vol: 0.1, filtro: 650, tipo: 'bandpass' });
+        break;
+      case 'enciende':
+        [7, 12, 19].forEach((s, i) => tono(hz(s + 5), { t: i * 0.07, dur: 0.7, vol: 0.12 }));
+        break;
+      case 'amigo':
+        [0, 7, 4, 12].forEach((s, i) => tono(hz(s + 7), { t: i * 0.08, dur: 0.3, tipo: 'triangle', vol: 0.13 }));
+        break;
+      case 'rayo':
+        tono(180, { dur: 0.55, tipo: 'sawtooth', vol: 0.09, hasta: 900, vibrato: 22 });
+        ruido({ dur: 0.4, vol: 0.12, filtro: 3000, tipo: 'bandpass' });
+        break;
+      case 'refleja':
+        [24, 31, 36].forEach((s, i) => tono(hz(s), { t: i * 0.04, dur: 0.5, vol: 0.13 }));
+        tono(1800, { dur: 0.3, tipo: 'triangle', vol: 0.12, hasta: 3200 });
+        break;
+      case 'espejo':
+        [0, 0.07, 0.15].forEach((t) => tono(1400 + Math.random() * 1600, { t, dur: 0.45, vol: 0.09 }));
+        break;
+      case 'estofado':
+        [220, 300, 260].forEach((f, i) => tono(f, { t: i * 0.09, dur: 0.12, vol: 0.16, hasta: f * 1.6 }));
+        [0, 4, 7].forEach((s, i) => tono(hz(s + 12), { t: 0.25 + i * 0.07, dur: 0.35, tipo: 'triangle', vol: 0.12 }));
         break;
       case 'viaje':
         [0, 5, 9, 14, 17].forEach((s, i) => tono(hz(s + 3), { t: i * 0.06, dur: 0.4, tipo: 'triangle', vol: 0.12 }));

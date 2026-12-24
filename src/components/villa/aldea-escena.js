@@ -20,7 +20,7 @@ import { crearConstrucciones, crearPortalPueblo, crearBoton, crearAnimalito, hon
 const ESCALA_PERSONAJE = 1.55;
 const INCLINA_ALDEA = (48 * Math.PI) / 180;
 const FOV_ALDEA = 34;
-const TONO_PORTAL = ['#ffb347', '#4fd08a', '#ff7fb0', '#6fa8ff', '#b562f0'];
+const TONO_PORTAL = ['#ffb347', '#4fd08a', '#ff7fb0', '#6fa8ff', '#b562f0', '#7dff6a', '#8f9bff'];
 
 function texturaHuella() {
   return lienzoTextura(128, 128, (c) => {
@@ -420,6 +420,12 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
           const h2 = hongoLindo(1, () => 0.3);
           h2.scale.setScalar(1.6);
           g.add(h2);
+        } else if (o.tipo === 'bellota') {
+          const oro = toon('#f0b13a', { brillo: 0.5, emisivo: '#a8600c' }), gorro = toon('#7a4a24');
+          pieza(g, GEO.esfera(), oro, { p: [0, 0.5, 0], s: [0.27, 0.34, 0.27], borde: 0.03 });
+          pieza(g, GEO.cono(), oro, { p: [0, 0.14, 0], s: [0.09, 0.14, 0.09], r: [Math.PI, 0, 0], borde: 0 });
+          pieza(g, GEO.esfera(), gorro, { p: [0, 0.7, 0], s: [0.32, 0.18, 0.32], borde: 0.03 });
+          pieza(g, GEO.cilindro(), gorro, { p: [0.03, 0.92, 0], s: [0.045, 0.2, 0.045], r: [0, 0, -0.25], borde: 0.015 });
         } else {
           const pata = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: texPata, color: '#c05cff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
           pata.rotation.x = -Math.PI / 2;
