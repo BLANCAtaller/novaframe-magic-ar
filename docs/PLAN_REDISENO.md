@@ -219,4 +219,6 @@ después de hacer cinco mundos.
 
 | Sonido, árbol, diálogos, minimapa y nutria | Le molestaban: botones que no servían, árbol simple, retratos planos, hoyo en la casa. Rehechos |
 
-**Estado:** etapas 0 y 1 hechas, más el rediseño del pueblo, el sonido y el árbol. Sigue la etapa 2 (Bosque y Cabaña).
+| Duración y reto | Lo acabó muy rápido y lo sintió fácil: siete mundos, salas largas por partes con historia, jefe propio en cada mundo, dificultad mayor y niveles más ágiles |
+
+**Estado:** etapas 0 a 4 hechas en lo jugable (los siete mundos, jefes y pueblo). Queda pulir con lo que el autor sienta al jugar.

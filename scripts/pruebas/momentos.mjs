@@ -49,6 +49,8 @@ await irASala(3); await inmortal();
 await hasta('E.enemigos.length > 2 && E.enemigos.every((g) => !g.aparece)');
 await p.evaluate(() => { const E = window.__villa.juego.estado(); const g = E.heroes[1]; g.ia = false; E.enemigos.forEach((q, i) => { q.x = -2 + i * 2; q.z = 0; q.hp = q.hpMax = 500; }); g.x = -3; g.z = 1.5; g.hilo.length = 0; for (let i = 0; i < 20; i++) g.hilo.push({ x: -3 + i * 0.3, z: 1.5 - Math.sin(i / 3) }); g.x = 3; g.corrido = 6; g.moviendo = true; const m = E.heroes[0]; m.x = 0; m.z = 5; E.balas.push({ id: 'b1', x: 0, z: 3.8, vx: 0, vz: 0.1, r: 0.2, dano: 1, vida: 5 }); m.angulo = -Math.PI / 2; });
 await p.waitForTimeout(260); await foto('5hilo');
+// Se despeja la primera parte y se camina hasta la de las migas.
+console.log('migas', await p.evaluate(() => { const J = window.__villa.juego, E = J.estado(); for (let i = 0; i < 40 && !E.migas.length; i++) { E.cola.length = 0; E.enemigos.length = 0; if (E.objetivo.estado === 'pasar') for (const h of E.heroes) h.z = E.zonas[E.acto + 1].z1 - 2; J.adelantar(0.2, () => ({ x: 0, z: 0, mag: 0 })); } return E.migas.length > 0; }));
 await p.evaluate(() => { const E = window.__villa.juego.estado(); E.cola.length = 0; E.enemigos.forEach((g) => { g.x = 5; g.z = 8; }); E.migas.forEach((m) => { m.comida = true; }); E.heroes[0].x = E.pista.x; E.heroes[0].z = E.pista.z; });
 await p.waitForTimeout(900); await foto('6pista');
 console.log(errores.length ? [...new Set(errores)].join('\n') : 'sin errores');

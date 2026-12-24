@@ -51,11 +51,13 @@ rompe, el gato recupera su color y se va dando saltitos).
 
 | # | Mundo | Qué pasa | Jefe | Al terminar | Video (s) |
 |---|---|---|---|---|---|
-| 1 | La Banca de la Abuelita | Banca vacía, migas, gemelos "culpables", gatos hechizados | Gran Gato Ovillo | Hilo púrpura hacia el Bosque de los Susurros | 0–60 |
-| 2 | El Bosque de los Susurros | Darwin, Chuy y Jesús en el claro; Gio guía | Gran Gato Ovillo | Aparece la cabaña de lana | 60–103 |
-| 3 | La Cabaña de Lana | La Bruja Mala del Este; red de estambre | Gran Gato Ovillo | **Rescatan a Chopper**; la bruja se vuelve cuervo | 103–240 |
-| 4 | El Bosque Lejano | Niebla y pugs de sombra que embisten | Gran Gato Ovillo | **Rescatan a Topper** | 240–290 |
-| 5 | La Puerta de Raíces y el Caldero | Runas, el círculo de habilidades, el caldero | **La Bruja Mala del Este** | Portal a casa + epílogo | 290–437 |
+| 1 | La Banca de la Abuelita | Banca vacía, migas, ladrón de galletas | Gran Gato Ovillo | Hilo púrpura hacia el bosque | 0–60 |
+| 2 | El Bosque de los Susurros | Darwin, Chuy y Jesús; arbustos que miran; hongos de luz | La Rama Espinosa | Aparece la cabaña de lana | 60–103 |
+| 3 | La Cabaña de Lana | Redes de estambre, la Abuelita cautiva | **La Bruja Mala del Este** | Rescatan a la Abuelita y a Chopper; la bruja se vuelve cuervo | 103–240 |
+| 4 | El Bosque Lejano | Niebla, cristales y pugs de sombra | Los dobles de sombra | Rescatan a Topper | 240–290 |
+| 5 | La Puerta de Raíces | Runas; cada amigo aporta su habilidad | La Puerta de Raíces | La puerta se abre | 290–369 |
+| 6 | El Caldero | Tejer el portal mientras el caldero ruge | El Caldero Rugiente | Vuelven a casa… ¿todos? | 369–437 |
+| 7 | La Jaula del Espejo | Los verdaderos Matías, Chopper y Topper escapan | El Espejo Encantado | Fin del Capítulo 1 | 437–505 |
 
 Los segundos son los del archivo original del autor; el video de YouTube puede
 estar desfasado unos segundos (ajustar `video` en `MUNDOS` si hace falta).
@@ -102,14 +104,14 @@ escenarios de minas y trenes) quedan como dirección de arte del Capítulo 2.
 ### Clips del video dentro del juego
 
 El autor es dueño del video y autorizó usarlo completo en el juego. Los clips
-están en `public/villa/clips/` (H.264 + AAC, 640 px, `+faststart`, ≈19 MB en
+están en `public/villa/clips/` (H.264 + AAC, 640 px, `+faststart`, ≈20 MB en
 total; MP4 y no WebM para que funcionen en iPhone):
 
 | Archivo | Tramo del video | Dónde sale |
 |---|---|---|
 | `fondo.mp4` | 0:00–0:07 + 0:17–0:25, sin audio | Fondo animado de la pantalla de inicio |
-| `mundo1.mp4` … `mundo5.mp4` | el `video` de cada mundo en `datos.js` | Mudo y en bucle al empezar el mundo (franja «Del cuento»); completo con sonido al terminarlo («▶ Ver esta parte del cuento») |
-| `epilogo.mp4` | 7:17–8:25 | Botón «▶ Ver el epílogo del cuento» en la pantalla final |
+| `mundo1.mp4` … `mundo6.mp4` | el `video` de cada mundo en `datos.js` | Mudo y en bucle al empezar el mundo (franja «Del cuento»); completo con sonido al terminarlo («▶ Ver esta parte del cuento») |
+| `epilogo.mp4` | 7:17–8:25 | El video del mundo 7, y botón en la pantalla final |
 
 La ruta sale de `globalThis.VILLA_CLIPS` (`clips/` en el artifact, que los
 publica como archivos junto a la página) o `/villa/clips/` en Next. Con
@@ -125,8 +127,8 @@ lupa para acercar el texto del libro. Usan las copias grandes `*-hd.mp4`
 (1280×720, 58 MB en total; el artifact admite 32 MB por archivo y 64 MB por
 envío). Se abren desde el cuento («Ver en grande») y desde el diario («El cuento
 en video»). Copias grandes: dos pasadas a 900 kb/s, `hqdn3d`, 24 fps, AAC 96k,
-`+faststart`. Cortes en segundos: 0–60, 60–103, 103–240, 240–290, 290–437 y
-epílogo 437–505.
+`+faststart`. Cortes en segundos: 0–60, 60–103, 103–240, 240–290,
+290–369, 369–437 y epílogo 437–505.
 
 ### Acabado de imagen (posprocesado)
 
@@ -187,18 +189,34 @@ apaga solo y se dibuja directo.
 - **Gio corre:** al moverse deja un **hilo**; si encierra o cruza a varios gatos los
   jala y los junta. Matías les pega +35 % mientras están enredados.
 
-### Mundo 1: La Banca de la Abuelita (rediseñado)
+### Las salas (`salas.js`)
 
-| Sala | Objetivo |
+Siete mundos × (3 salas largas + 1 de jefe). Cada sala larga mide 14.8 × 36 y
+tiene **tres partes** separadas por barreras de estambre: al cumplir el objetivo
+de una parte la barrera se deshace, el grupo avanza y la cámara lo sigue. Cada
+parte tiene título, objetivo y líneas de diálogo al empezar y al terminar.
+
+| Objetivo (`clave`) | Qué se hace |
 |---|---|
-| 1 | Liberar la plaza |
-| 2 | Atrapar al **gato ladrón** antes de que escape (suelta galletas) |
-| 3 | Seguir las **migas** hasta la primera pista de la bruja («La otra aguja») |
-| 4 | **Gran Gato Ovillo**: acecha → se enrolla (avisa con franja roja) → rueda → si choca queda **mareado** y recibe más daño. Bajo la mitad de vida se enfurece. Rompe macetas |
+| `liberar` | Liberar a todos los gatos |
+| `ladron` | Atrapar al gato de la canasta antes de que escape |
+| `migas` | Seguir un rastro hasta la pista de ese mundo |
+| `nudos` | Cortar nudos: mientras vivan, de ellos salen gatos |
+| `circulo` | Acompañar a un amigo dentro de su círculo mientras trabaja |
+| `encender` | Quedarse un momento junto a cada farol, hongo, vela o runa |
+| `campeon` | Un gato campeón con escolta |
+
+**Jefes (`jefes.js`), uno por mundo:** el Gran Gato Ovillo rueda y se marea; la
+Rama saca raíces donde tiembla el piso; el rayo de la bruja se devuelve con la
+lupa; a los dobles hay que pegarles juntos; la Puerta se abre despertando runas;
+el Caldero se vence pasando por cuatro puntos para tejer; el Espejo devuelve los
+tiros cuando brilla.
+
+**Punto de control.** Al caer se repite la sala con los mismos regalos (en
+Leyenda se repite el mundo). Cada caída seguida en la misma sala da «ánimo»:
++12 % de daño y +10 % de aguante, hasta cuatro veces.
 
 Las pistas se guardan en `villapug.pistas.v1` y se leen en el Diario.
-Los mundos 2–5 conservan sus reglas anteriores, con la cámara, los materiales y
-la interfaz nuevos (etapas 2 y 3 del plan).
 
 ### Controles
 
@@ -220,6 +238,11 @@ src/components/villa/
   guion.js     Frases dentro de la partida y pistas de la bruja
   reglas-mundo.js  Objetivos por sala, ladrón, migas, foco, lupa e hilo
   jefes.js     Fases de los jefes
+  salas.js     Las 63 partes: objetivo, textos y diálogos de cada una
+  bestias.js   Conducta de los enemigos nuevos (acechador, trampero, sombra, cuervo)
+  escultura.js, personajes.js  Personajes esculpidos
+  escenarios.js  Piso, orillas y decorado de los mundos 2 a 7
+  bestiario.js   Modelos de cuervo, nudo, jefes fijos, barrera, red y luces
   estilo.js    Todo el CSS (los tamaños de pantalla van al final)
   fuentes.js   Caprasimo y Fredoka incrustadas (licencia OFL 1.1)
   motor.js     Simulación (unidades de mundo), entrada, fases, IA de Gio
@@ -395,7 +418,16 @@ portal y la misión pasa a "reportar". Si pierden, la pantalla de fin ofrece
 | 8 | La Cabaña de Lana | (sola) → Abuelita | Expedición al mundo 3 (rescata a la Abuelita y a Chopper) | 280 |
 | 9 | El Bosque Lejano | (sola) → Abuelita | Expedición al mundo 4 (rescata a Topper) | 320 |
 | 10 | Bosque libre | Maya | Liberar 8 gatos en el bosque | 200 |
-| 11 | La Puerta de Raíces y el Caldero | (sola) → Abuelita | Expedición al mundo 5 → final | 500 |
+| 11 | La Puerta de Raíces | (sola) → Abuelita | Expedición al mundo 5 | 420 |
+| 12 | Ingredientes estables | Darwin | 6 bellotas doradas | 220 |
+| 13 | El Caldero | (sola) → Abuelita | Expedición al mundo 6 | 600 |
+| 14 | Sonrisas que no llegan | Abuelita | Hablar: ese Matías no es Matías | 150 |
+| 15 | El reflejo equivocado | Maya | Liberar 8 gatos en la Colina de Cristal | 320 |
+| 16 | La Jaula del Espejo | (sola) | Expedición al mundo 7 → fin del capítulo | 900 |
+
+`mision` se guarda como índice: las misiones nuevas van **siempre al final**.
+Quien ya había terminado el capítulo corto (11 misiones) sigue en la 12, y
+conserva todos sus videos (`villapug.capitulos.v2`).
 
 Quién está en el pueblo (`presente` en `aldea.js`): la Abuelita vuelve al
 completar el mundo 3; los gemelos se van con el grupo al empezar la misión 8;
@@ -447,28 +479,34 @@ vecinos, portales y objetos de misión (lo comprueba la simulación de prueba).
 | Ovillo (gordo) | 80 | 1.0 | 34 | Lento y duro |
 | Pug hechizado | 34 | 1.6 | 28 | Se agacha, tiembla y embiste |
 | Ladrón | 60 | 4.1 | — | Huye con las galletas |
-| Gran Gato Ovillo | 1050 (+35 %/mundo) | 0.95 | 180 | Se enrolla, rueda y se marea al chocar |
-| Bruja | 900 | flota en ocho | 600 | Ráfagas de 14 + 3 dirigidos; llama refuerzos al 66 % y 33 % |
+| Acechador | 34 | 2.1 | 26 | Se hace pasar por arbusto y brinca |
+| Trampero | 30 | 1.7 | 26 | Lanza redes que hacen lento |
+| Pug de niebla | 38 | 2.5 | 30 | Cambia de lugar al primer golpe y a media vida |
+| Cuervo | 24 | 3.4 | 24 | Vuela, da vueltas y se deja caer |
+| Nudo | 105 | 0 | 12 | No ataca: de él salen gatos |
 
-Escala por sala: vida ×(1 + 0.12·sala), daño ×(1 + 0.06·sala). Gatos por sala:
-`min(34, round((5 + 0.8·sala + salaEnMundo) · cantidad))`. Escolta del jefe:
-`round((3 + 1.5·mundo) · cantidad)`.
+Jefes (vida base): Ovillo 1050, Rama 1150, Bruja 1100, dobles 620 cada uno,
+Puerta 1350, Caldero 1450, Espejo 1500. Cuántos gatos trae cada parte lo decide
+`plantillaActo` (`datos.js`) y cuánto se endurecen, `escalaSala`.
 
 ### Dificultad (`DIFICULTADES`)
 
 | | Cuento | Aventura | Leyenda |
 |---|---|---|---|
-| Gatos por sala (×) | 1 | 1.45 | 1.9 |
-| A la vez (máx.) | 6 | 9 | 12 |
-| Segundos entre apariciones | 0.75 | 0.5 | 0.36 |
-| Vida / daño / velocidad de gatos | ×0.9 / ×0.75 / ×0.95 | ×1.15 / ×1.1 / ×1.08 | ×1.4 / ×1.35 / ×1.16 |
-| Recarga de los que disparan | ×1.15 | ×0.88 | ×0.72 |
-| Campeones | no | 7 % + 0.4 %/sala | 14 % + 0.4 %/sala |
-| Pollito al liberar | 10 % | 7 % | 5 % |
-| Pollitos de salvación por sala | 2 | 1 | 1 |
+| Gatos por parte (×) | 0.85 | 1.2 | 1.6 |
+| A la vez (máx.) | 6 | 10 | 13 |
+| Segundos entre apariciones | 0.75 | 0.5 | 0.3 |
+| Vida / daño / velocidad de gatos | ×0.9 / ×0.8 / ×0.95 | ×1.25 / ×1.3 / ×1.1 | ×1.65 / ×1.9 / ×1.22 |
+| Recarga de los que disparan | ×1.15 | ×0.82 | ×0.62 |
+| Campeones | no | 9 % | 17 % |
+| Pollito al liberar | 8 % | 3.5 % | 2 % |
+| Pollitos de salvación por sala | 2 | 1 | 0 |
+| Al caer | se repite la sala | se repite la sala | se repite el mundo |
 
-Antes de este cambio el juego equivalía más o menos a *Cuento* con 4-13 gatos
-por sala y 6 a la vez; ahora la primera sala de *Aventura* ya trae 10.
+**Medido con el bot** (`simular.mjs`, campaña de siete mundos): Cuento, 3–6 min
+por mundo y casi sin caídas; Aventura, 5–19 min por mundo y 0–6 caídas; en
+Leyenda el bot no pasa. Nivel al terminar el capítulo en Aventura: 60 a 70. El
+bot varía mucho según los regalos que le toquen; una persona no juega igual.
 
 ### Regalos de la Abuelita
 
@@ -543,7 +581,8 @@ viven en `datos.js`, el dibujo en `arbol-vista.js` y las pruebas en
 ```bash
 node --test "scripts/pruebas/*.test.mjs"          # reglas y partidas guardadas (sin navegador)
 node scripts/armar-artifact.mjs --local           # antes de las que siguen
-node scripts/pruebas/jugar.mjs    /tmp/f 390x844 0 4 aventura 1   # bot: mundo, veces, dificultad, jugadores
+node scripts/pruebas/simular.mjs  todos 1 aventura   # campaña completa sin navegador: tiempos, caídas y nivel
+node scripts/pruebas/jugar.mjs    /tmp/f 390x844 0 1 cuento   # bot en el navegador: mundo, jugadores, dificultad; foto de cada parte
 node scripts/pruebas/sonido.mjs   dedo            # botones y volumen con toques reales
 node scripts/pruebas/momentos.mjs /tmp/f 390x844  # jefe, ladrón, hilo, lupa y pista
 node scripts/pruebas/pueblo.mjs   /tmp/f 390x844  # misión → portal → combate → regreso
@@ -554,10 +593,8 @@ node scripts/pruebas/pantallas.mjs /tmp/f 390x844 a   # a: inicio…cierre · b:
 node scripts/pruebas/foto.mjs     /tmp/f 390x844 0 3 4   # una sala concreta
 ```
 
-Fallan con cualquier error de consola. El bot corre la simulación sin dibujar, así
-que juega un mundo en segundos. Referencia del mundo 1: *Cuento* se pasa siempre,
-*Aventura* casi siempre pero con golpes, *Leyenda* derrota al bot. No es una medida
-de qué tan divertido es ni de la fluidez en un teléfono real.
+Fallan con cualquier error de consola. Nada de esto mide qué tan divertido es ni
+la fluidez en un teléfono real.
 
 ---
 
@@ -606,7 +643,7 @@ hizo dentro de three.js (posprocesado, clips, efectos).
 - **Capítulo 2 · La Fuga y la Promesa:** Matías, Chopper y Topper escapan de la
   jaula y buscan volver a Villa Pug; dirección de arte steampunk de cañones,
   minas y trenes (referencias del autor). Enemigos: mineros hechizados.
-- **Etapas 2 a 6** de `docs/PLAN_REDISENO.md` (van antes que el Capítulo 2).
+- **Pasado de la bruja:** falta que el autor lo apruebe; por ahora solo hay pistas ligeras.
 - **Abuelita en escena:** que aparezca en 3D tejiendo junto a la puerta al repartir regalos.
 - **Rendimiento en teléfonos viejos:** bajar sombras y contornos si los FPS caen
   (cada pieza con contorno son dos dibujos).

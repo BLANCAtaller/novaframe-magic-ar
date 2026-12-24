@@ -360,6 +360,7 @@ export const CSS = /* css */ `
 .vp-parte.cerrada{background:var(--cal2);color:#5b5866;border-style:dashed;cursor:default}
 .vp-parte.cerrada i{background:#c9cfcf}
 @media (max-width:360px){.vp-vida .vp-tubo{width:50px}}
+@media (max-width:430px){.vp-ayudante .vp-cara{width:24px;height:24px;border-width:2px}.vp-heroe:not(.vp-ayudante) + .vp-ayudante{margin-left:-2px}}
 .vp-hud.vp-hud-aldea>*{max-width:none;width:100%;box-sizing:border-box}.vp-hud.vp-hud-aldea>.vp-mision{width:auto;max-width:min(66%,340px);align-self:flex-start;margin-inline:0}
 /* ── Retratos 3D ── */
 .vp-r3{display:block;width:100%;height:100%;background:radial-gradient(circle at 50% 35%,#fff6dc,#f3cf9b) center/cover no-repeat}

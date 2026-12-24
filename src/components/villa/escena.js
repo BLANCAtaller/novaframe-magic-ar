@@ -953,7 +953,7 @@ export function crearEscena(lienzo, caja) {
       const zMedia = vs.length ? vs.reduce((s, h) => s + h.z, 0) / vs.length : 0;
       // En las salas largas la cámara puede asomarse un poco fuera: así los
       // héroes nunca quedan pegados a la orilla ni debajo de los botones.
-      const arriba = larga ? Math.max(1.5, ARENA.z + 4 - fondoVisible / 2) : margen + 1.8, abajo = larga ? Math.max(3.5, ARENA.z + 5 - fondoVisible / 2) : margen;
+      const arriba = larga ? Math.max(1.5, ARENA.z + 4 - fondoVisible / 2) : margen + 1.8, abajo = larga ? Math.max(3.5, ARENA.z + 7.8 - fondoVisible / 2) : margen;
       objetivo = clamp(zMedia - (larga ? 2.4 : margen > 1 ? 1.6 : 0), -arriba, abajo);
     }
     if (E && camZ.sala !== E.salaGlobal) { camZ.sala = E.salaGlobal; camZ.v = objetivo; }
