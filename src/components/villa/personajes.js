@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { GEO, toon, plano, pieza, eje, compactar, lienzoTextura, soltarModelo } from './modelos.js';
 import { cortarTela } from './escultura.js';
-import { PRENDAS, coserPrenda, esclavina, figura, flor, gorroChef, laminar, mascada, mezcla, moldear, planchar, poner, tono, tubo } from './ropa.js';
+import { PRENDAS, coserPrenda, esclavina, figura, flor, gorroChef, laminar, mascada, mezcla, moldear, planchar, poner, tono, tornear, tubo } from './ropa.js';
 
 let cuadrosDetective = null;
 /** Cuadritos café del sombrero de detective. */
@@ -159,6 +159,68 @@ function cejasVivas(cabeza, P, x, y, z, color, tam = 1) {
 }
 
 /** Vueltas de estambre púrpura alrededor de un cuerpo: la marca del hechizo. */
+/** Espiral que brilla en la frente: la marca del hechizo de la bruja. */
+function marcaHechizo(cabeza, y, z, r) {
+  const pts = Array.from({ length: 22 }, (_, i) => { const k = i / 21, a = k * 11.5 + 0.6; return [Math.cos(a) * r * k, y + Math.sin(a) * r * k, z - (Math.cos(a) * r * k) ** 2 * 1.4 - Math.sin(a) * r * k * 0.55]; });
+  tubo(cabeza, pts, r * 0.1, toon('#f0b8ff', { brillo: 1.5, emisivo: '#c03cff' }), { tramos: 44, caras: 5, borde: 0 });
+}
+/** Cuernito de estambre enroscado: anillos que se adelgazan hacia la punta. */
+function cuernoDeEstambre(padre, l, p, s = 1) {
+  const c = eje(padre, p, [-0.25, 0, -l * 0.55]);
+  const claro = toon('#c98aff', { brillo: 0.35 }), hondoC = toon('#7d34c4', { brillo: 0.2 });
+  for (let i = 0; i < 6; i++) { const k = i / 5, r = 0.082 * (1 - k * 0.72); pieza(c, GEO.esferaBaja(), i % 2 ? claro : hondoC, { p: [l * k * k * 0.1 * s, (0.02 + k * 0.25) * s, k * k * -0.04], s: [r * s, 0.04 * s, r * s], r: [0, 0, -l * k * 0.7], borde: 0.011 }); }
+}
+/** Hebra suelta que cuelga y se arrastra: por aquí se empieza a desenredar. */
+function hebraSuelta(cuerpo, l = 1) {
+  tubo(cuerpo, [[l * 0.3, 0.46, -0.1], [l * 0.41, 0.32, -0.16], [l * 0.38, 0.12, -0.28], [l * 0.42, 0.03, -0.46], [l * 0.3, 0.025, -0.64], [l * 0.36, 0.025, -0.8]], 0.016, toon('#c27bff', { brillo: 0.6 }), { tramos: 26, borde: 0.007 });
+}
+/** Corona de verdad: aro con piedras, puntas curvas con perlas y gorro de terciopelo. */
+function coronaReal(cabeza) {
+  const mOro = toon('#ffd24a', { brillo: 0.35, emisivo: '#ffae00' }), c = eje(cabeza, [0, 0.27, -0.02], [0.12, 0, 0.08]);
+  poner(c, coronaReal.gorro ||= tornear([[0.17, 0.02, '#8a1f6a'], [0.185, 0.09, '#b02f86'], [0.15, 0.17, '#c8449a'], [0.07, 0.215, '#b02f86'], [0.001, 0.22, '#8a1f6a']], { lados: 24, mover: (v, a, i) => { const k = 1 + Math.cos(a * 6) * 0.06 * Math.min(1, i); v.x *= k; v.z *= k; } }), null, { borde: 0.01 });
+  poner(c, coronaReal.aro ||= tornear([[0.185, -0.045, '#e0a020'], [0.205, -0.04, '#ffd24a'], [0.2, 0.0, '#fff0a8'], [0.21, 0.04, '#ffd24a'], [0.19, 0.05, '#e0a020']], { lados: 28 }), null, { borde: 0.012 });
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + Math.PI / 2, x = Math.cos(a), z = Math.sin(a);
+    pieza(c, GEO.cono(), mOro, { p: [x * 0.212, 0.1, z * 0.212], s: [0.052, 0.14, 0.052], r: [z * 0.22, 0, -x * 0.22], borde: 0.01 });
+    pieza(c, GEO.esferaBaja(), toon('#fff6ea', { brillo: 0.3 }), { p: [x * 0.228, 0.182, z * 0.228], s: 0.03, borde: 0.008, sombra: false });
+    const b = a + Math.PI / 7;
+    pieza(c, GEO.octa(), toon(['#ff5ad0', '#7bff9a', '#6ad0ff'][i % 3], { brillo: 0.9 }), { p: [Math.cos(b) * 0.212, 0, Math.sin(b) * 0.212], s: 0.03, borde: 0.007, sombra: false });
+  }
+  pieza(c, GEO.octa(), toon('#ff5ad0', { brillo: 1.2 }), { p: [0, 0.255, 0], s: [0.035, 0.05, 0.035], borde: 0.009 });
+}
+
+/** Chopper, el Intrépido: gogles de aviador en la frente y capita de héroe. */
+function vestirAviador(cuerpo, cabeza, P, color) {
+  const g = eje(cabeza, [0, 0.245, 0.0], [-0.42, 0, 0]), mCuero = toon('#6d4226'), mOro = toon('#e8b03c', { brillo: 0.25 });
+  pieza(g, GEO.toroFino(), mCuero, { p: [0, -0.02, -0.03], s: [0.318, 0.292, 0.75], r: [Math.PI / 2, 0, 0], borde: 0.009 });
+  for (const l of [-1, 1]) {
+    pieza(g, GEO.toro(), mOro, { p: [l * 0.108, 0.015, 0.27], s: [0.088, 0.082, 0.17], r: [0, l * 0.32, 0], borde: 0.011 });
+    pieza(g, GEO.esfera(), toon('#8fdcff', { brillo: 0.35 }), { p: [l * 0.108, 0.015, 0.265], s: [0.08, 0.074, 0.03], r: [0, l * 0.32, 0], borde: 0, sombra: false });
+    pieza(g, GEO.caja(), plano('#ffffff', 0.85), { p: [l * 0.108 - 0.025, 0.045, 0.296], s: [0.045, 0.014, 0.004], r: [0, l * 0.32, 0.6], borde: 0, sombra: false });
+  }
+  pieza(g, GEO.caja(), mOro, { p: [0, 0.02, 0.29], s: [0.05, 0.025, 0.03], borde: 0.008 });
+  const capa = eje(cuerpo, [0, 0.72, 0.0]);
+  P.extra.capa = capa;
+  const tela = tono(color, 0.8);
+  // Va sobre el lomo y se abre antes de la cola, para que el rulito no la atraviese.
+  poner(capa, vestirAviador.tela ||= laminar(18, 12, 0.02, (u, v) => { const x = (u - 0.5) * (0.42 + v * 0.5); return [x, 0.05 - x * x * 1.9 + v * v * 0.07 + Math.sin(u * 19) * 0.016 * v, 0.02 - v * 0.44 - Math.cos(x * 5) * 0.03 * v]; }, (u, v, reves) => (v > 0.86 ? '#ffd76a' : reves ? tela : color)), null, { borde: 0.012 });
+  // Estrella en la espalda.
+  const e = eje(capa, [0, 0.075, -0.24], [-0.08, 0, 0]);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; pieza(e, GEO.esferaBaja(), toon('#ffd76a', { brillo: 0.2 }), { p: [Math.sin(a) * 0.045, 0, -Math.cos(a) * 0.045], s: [0.024, 0.014, 0.046], r: [0, -a, 0], borde: 0, sombra: false }); }
+}
+
+/** Topper, el Inquieto: gorrita de gajos con hélice que gira. */
+function vestirHelice(cabeza, P) {
+  const g = eje(cabeza, [0, 0.22, -0.03], [-0.1, 0, 0.1]), G = ['#3aa0e0', '#ffd35c', '#3aa0e0', '#ff6f5c'];
+  poner(g, vestirHelice.gorro ||= tornear([[0.33, -0.01, '#fff'], [0.325, 0.06, '#fff'], [0.285, 0.13, '#fff'], [0.2, 0.19, '#fff'], [0.09, 0.225, '#fff'], [0.001, 0.232, '#fff']], { lados: 48, tinte: (a) => G[Math.floor(((a / (Math.PI * 2)) * 8 + 0.02) % 8) % 4] }), null, { borde: 0.014 });
+  pieza(g, GEO.toro(), toon('#2574b0'), { p: [0, 0, 0], s: [0.318, 0.318, 0.13], r: [Math.PI / 2, 0, 0], borde: 0.01 });
+  pieza(g, GEO.cilindro(), toon('#59606e'), { p: [0, 0.26, 0], s: [0.016, 0.09, 0.016], borde: 0.007 });
+  const h = eje(g, [0, 0.31, 0]);
+  P.extra.helice = h;
+  for (const l of [-1, 1]) pieza(h, GEO.esfera(), toon(l > 0 ? '#ff6f5c' : '#ffd35c'), { p: [l * 0.1, 0, 0], s: [0.1, 0.014, 0.036], r: [l * 0.35, 0, 0], borde: 0.009 });
+  pieza(h, GEO.esferaBaja(), toon('#ffcf4a', { brillo: 0.3 }), { s: 0.03, borde: 0.007 });
+}
+
 function enredar(padre, centro, radio, vueltas, mats, color = '#a94df0') {
   const m = toon(color, { brillo: 0.6, emisivo: '#7b2cc9' });
   mats.push(m);
@@ -282,7 +344,7 @@ const colaDePug = () => (colaDePug.geo ||= (() => {
 export function crearPug(o = {}) {
   const {
     detective = false, abuelita = false, hechizado = false, sombra = false, cachorro = false, tam = 1,
-    panoleta = null, oficio = null, gordura = 1, corona = false, ropa = null, rasgos = {},
+    panoleta = null, oficio = null, gordura = 1, corona = false, ropa = null, rasgos = {}, traje = null,
   } = o;
   const tela = PRENDAS[ropa?.pelaje]?.tela || {};
   const embrujo = hechizado || sombra;
@@ -386,15 +448,25 @@ export function crearPug(o = {}) {
   if (detective) vestirHuecos('matias', ropa, DE_DETECTIVE, { cuerpo, cabeza, P });
   if (corona) vestirJardinera(cuerpo, cabeza);
   if (panoleta) {
-    mascada(cuerpo, P, panoleta, { r: 0.33, y: 0.58, z: 0.17 });
-    copete(cabeza, tono(pelo, 0.8), claro, [0, 0.35, 0.0], 1.35);
+    mascada(cuerpo, P, panoleta, { r: 0.33, y: 0.58, z: 0.17, puntas: traje !== 'aviador' });
+    if (traje === 'aviador') vestirAviador(cuerpo, cabeza, P, panoleta);
+    if (traje === 'helice') vestirHelice(cabeza, P);
+    else copete(cabeza, tono(pelo, 0.8), claro, [0, 0.35, 0.0], 1.35);
   }
   if (oficio === 'chef') vestirChef(cuerpo, cabeza, P, papada);
   if (oficio === 'minero') vestirMinero(cuerpo, cabeza, P);
   if (abuelita) vestirAbuelita(cuerpo, cabeza, P, g, papada);
   if (hechizado) {
     P.hilos = enredar(cuerpo, [0, 0.42, -0.04], [0.38, 0.35, 0.5], 3, mats);
-    pieza(cabeza, GEO.toroFino(), toon('#c27bff', { brillo: 0.9 }), { p: [0.03, 0.37, -0.02], s: 0.09, r: [0.4, 0.8, 0], borde: 0, sombra: false });
+    // Toro de estambre: cuernos, marca en la frente, colmillos y collar de púas.
+    for (const l of [-1, 1]) {
+      cuernoDeEstambre(cabeza, l, [l * 0.15, 0.31, 0.0], 1.15);
+      pieza(cabeza, GEO.conoBajo(), plano('#fffaf0'), { p: [l * 0.1, -0.15, 0.395], s: [0.024, 0.075, 0.018], borde: 0.008, sombra: false });
+    }
+    marcaHechizo(cabeza, 0.285, 0.225, 0.06);
+    hebraSuelta(cuerpo, 1);
+    pieza(cuerpo, GEO.toro(), toon('#2c1c3e'), { p: [0, 0.59, 0.17], s: [0.33, 0.33, 0.24], r: [Math.PI / 2 - 0.42, 0, 0], borde: 0.012 });
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + Math.PI / 2; pieza(cuerpo, GEO.cono(), toon('#d8c8ea', { brillo: 0.3 }), { p: [Math.cos(a) * 0.4, 0.59 - Math.sin(a) * 0.16, 0.17 + Math.sin(a) * 0.37], s: [0.034, 0.1, 0.034], r: [Math.PI / 2 * Math.sin(a), 0, -Math.PI / 2 * Math.cos(a)], borde: 0.009 }); }
   }
   if (sombra) {
     // Costuras de luz y humo congelado: se nota que alguien lo copió.
@@ -606,8 +678,18 @@ export function crearNutria() {
     { p: [0, 0.6, -0.25], s: [0.1, 0.4, 0.12], c: '#5f3a22', b: 0.7, a: 0.7 },
   ]));
   mascada(cuerpo, P, '#2f9f98', { y: 0.83, z: 0.03, r: 0.17, inclina: -0.1, sale: 0.07 });
-  pieza(cuerpo, GEO.toro(), toon('#6a4326'), { p: [0, 0.31, 0], s: [0.3, 0.285, 0.36], r: [Math.PI / 2, 0, 0], borde: 0.012 });
-  pieza(cuerpo, GEO.caja(), toon('#f2c230', { brillo: 0.2 }), { p: [0, 0.31, 0.285], s: [0.09, 0.075, 0.03], borde: 0.012 });
+  // Overol corto con tirantes, cinturón con hebilla y bolsitas de minerales.
+  const cintura = { abre: 0.02, ondas: 0, vuelo: 0, fondo: 0.95, cuadra: 0.02, nu: 40 };
+  poner(cuerpo, crearNutria.overol ||= esclavina([[0.245, 0.56], [0.312, 0.45], [0.338, 0.33], [0.345, 0.2], [0.3, 0.08]], { ...cintura, nv: 14, tinte: (u, v) => (v > 0.94 || v < 0.08 ? '#f2c230' : Math.abs(u - 0.5) < 0.012 ? '#2f4d8a' : '#3f68b4') }), null, { borde: 0.013 });
+  poner(cuerpo, crearNutria.cinto ||= esclavina([[0.342, 0.37], [0.35, 0.31]], { ...cintura, nv: 2, tinte: () => '#6a4326' }), null, { borde: 0.012 });
+  pieza(cuerpo, GEO.caja(), toon('#f2c230', { brillo: 0.3 }), { p: [0, 0.34, 0.338], s: [0.1, 0.085, 0.03], borde: 0.011 });
+  pieza(cuerpo, GEO.caja(), toon('#5b83cc'), { p: [0, 0.47, 0.29], s: [0.15, 0.09, 0.025], r: [-0.25, 0, 0], borde: 0.009 });
+  for (const l of [-1, 1]) {
+    tubo(cuerpo, [[l * 0.14, 0.54, 0.235], [l * 0.165, 0.7, 0.19], [l * 0.16, 0.8, 0.05], [l * 0.13, 0.72, -0.14], [l * 0.09, 0.54, -0.23]], 0.026, '#3f68b4', { tramos: 16, borde: 0.009 });
+    pieza(cuerpo, GEO.esferaBaja(), toon('#f2c230', { brillo: 0.3 }), { p: [l * 0.14, 0.53, 0.255], s: 0.028, borde: 0.007, sombra: false });
+    pieza(cuerpo, GEO.caja(), toon('#8a5a34'), { p: [l * 0.355, 0.3, 0.08], s: [0.06, 0.12, 0.13], borde: 0.011 });
+    pieza(cuerpo, GEO.octa(), toon(l > 0 ? '#7be0ff' : '#ff9ad8', { brillo: 0.7 }), { p: [l * 0.355, 0.385, 0.08], s: [0.03, 0.05, 0.03], r: [0, 0.5, l * 0.3], borde: 0.008 });
+  }
   const brazo = moldear('nutria-b', [{ p: [0.03, -0.1, 0.04], s: [0.07, 0.15, 0.075], r: [-0.35, 0, 0.22] }, { p: [0.06, -0.24, 0.1], s: [0.07, 0.06, 0.075], k: 0.05 }], 'n', '#8f5d37', [{ p: [0.06, -0.26, 0.11], s: [0.1, 0.07, 0.11], c: '#5f3d24', b: 0.3 }], { paso: 0.022 });
   for (const x of [-1, 1]) {
     const hombro = eje(cuerpo, [x * 0.19, 0.71, 0.05]);
@@ -651,7 +733,9 @@ export function crearNutria() {
   cejasVivas(cabeza, P, 0.12, 0.142, 0.24, '#3f2614', 0.8);
   pieza(cabeza, GEO.esfera(), plano('#1a1210'), { p: [0, -0.02, 0.295], s: [0.068, 0.047, 0.035], borde: 0, sombra: false });
   pieza(cabeza, GEO.esfera(), plano('#ffffff'), { p: [-0.018, -0.005, 0.325], s: [0.016, 0.01, 0.008], borde: 0, sombra: false });
-  pieza(cabeza, GEO.caja(), plano('#fffdf5'), { p: [0, -0.145, 0.275], s: [0.055, 0.05, 0.015], borde: 0.008, sombra: false });
+  sonrisa(cabeza, [[0, -0.085, 0.296], [0.035, -0.112, 0.296], [0.08, -0.118, 0.29], [0.125, -0.095, 0.27], [0.15, -0.065, 0.24]], 0.0075, '#3a1c12');
+  P.boca = pieza(cabeza, GEO.esfera(), plano('#5e1426'), { p: [0, -0.15, 0.255], s: [0.065, 0.015, 0.04], borde: 0.008, sombra: false });
+  pieza(cabeza, GEO.caja(), plano('#fffdf5'), { p: [0, -0.137, 0.29], s: [0.055, 0.05, 0.015], borde: 0.008, sombra: false });
   const casco = eje(cabeza, [0, 0.12, -0.02], [-0.08, 0, 0]);
   pieza(casco, GEO.esfera(), toon('#f5bf2a', { brillo: 0.2 }), { p: [0, 0.03, 0], s: [0.26, 0.185, 0.255] });
   pieza(casco, GEO.cilindro(), toon('#cf921a'), { p: [0, 0.0, 0.03], s: [0.3, 0.028, 0.31], borde: 0.014 });
@@ -784,19 +868,12 @@ export function crearGato(o = {}) {
     figura(e, O).scale.x = l;
     if (l < 0) P.orejaI = e; else P.orejaD = e;
   }
-  if (!corona && (!ropa?.sombrero || PRENDAS[ropa.sombrero]?.nada)) copete(cabeza, raya, pelo, [0, 0.29, 0.03], 1.4);
+  if (!corona && !(hechizado && delgado && !canasta) && (!ropa?.sombrero || PRENDAS[ropa.sombrero]?.nada)) copete(cabeza, raya, pelo, [0, 0.29, 0.03], 1.4);
 
   if (bufanda) vestirHuecos('gio', ropa, deAventurera(bufanda), { cuerpo, cabeza, P });
 
   if (corona) {
-    const mOro = toon('#ffd24a', { brillo: 0.35, emisivo: '#ffae00' });
-    const c = eje(cabeza, [0, 0.29, -0.02], [0.15, 0, 0]);
-    pieza(c, GEO.cilindro(), mOro, { s: [0.2, 0.09, 0.2], borde: 0.012 });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      pieza(c, GEO.cono(), mOro, { p: [Math.cos(a) * 0.175, 0.11, Math.sin(a) * 0.175], s: [0.05, 0.14, 0.05], borde: 0.009 });
-      pieza(c, GEO.esferaBaja(), toon('#ff5ad0', { brillo: 1 }), { p: [Math.cos(a + 0.5) * 0.2, 0.0, Math.sin(a + 0.5) * 0.2], s: 0.032, borde: 0.006, sombra: false });
-    }
+    coronaReal(cabeza);
   }
 
   if (hechizado) {
@@ -808,8 +885,29 @@ export function crearGato(o = {}) {
       const vueltas = [toon('#a855ee', { brillo: 0.3 }), toon('#5f24a0'), toon('#c98aff', { brillo: 0.4 })];
       for (let i = 0; i < 12; i++) pieza(cuerpo, GEO.toroFino(), vueltas[i % 3], { p: [0, 0.45, -0.08], s: [0.42, 0.42, 1.1], r: [i * 0.53, i * 1.07, 0], borde: 0, sombra: false });
       P.hilos = enredar(cuerpo, [0, 0.45, -0.08], [0.45, 0.42, 0.52], 2, mats, '#d9a0ff');
+      // Dos agujas de tejer clavadas en la madeja.
+      for (const l of [-1, 1]) {
+        const aguja = eje(cuerpo, [l * 0.12, 0.72, -0.2], [-0.45, 0, -l * 0.62]);
+        pieza(aguja, GEO.cilindro(), toon('#e8eef5', { brillo: 0.4 }), { p: [0, 0.08, 0], s: [0.02, 0.5, 0.02], borde: 0.009 });
+        pieza(aguja, GEO.esferaBaja(), toon('#ff5d8f'), { p: [0, 0.35, 0], s: 0.055, borde: 0.01 });
+      }
     } else P.hilos = enredar(cuerpo, [0, 0.42, -0.06], [ancho * 1.06, 0.29, 0.43], 3, mats);
-    pieza(cabeza, GEO.toroFino(), toon('#c27bff', { brillo: 0.9 }), { p: [0.06, 0.3, -0.08], s: 0.09, r: [0.4, 0.8, 0], borde: 0, sombra: false });
+    if (!corona && traje !== 'capucha') marcaHechizo(cabeza, 0.215, 0.232, 0.052);
+    if (!ovillo) hebraSuelta(cuerpo, delgado ? -0.85 : 1);
+    if (delgado && !canasta) {
+      // Veloz: cresta de púas peinada por el viento.
+      const mPunta = toon('#ff7ac0', { brillo: 0.7 });
+      for (let i = 0; i < 5; i++) {
+        const k = i / 4, e = i < 2 ? eje(cabeza, [0, 0.29 - i * 0.05, -0.04 - i * 0.13], [-0.6 - i * 0.4, 0, 0]) : eje(cuerpo, [0, 0.66 - (i - 2) * 0.02, 0.0 - (i - 2) * 0.16], [-1.15, 0, 0]);
+        pieza(e, GEO.cono(), mRaya, { p: [0, 0.09, 0], s: [0.04, 0.24 - k * 0.05, 0.065], borde: 0.011 });
+        pieza(e, GEO.cono(), mPunta, { p: [0, 0.165 - k * 0.02, 0], s: [0.02, 0.1, 0.032], borde: 0.004, sombra: false });
+      }
+    } else if (!ovillo && !traje && !canasta) {
+      // El de siempre: vendas de estambre en una pata y en la oreja.
+      const mVenda = toon('#b46cff', { brillo: 0.45 });
+      for (const [y, a] of [[-0.05, 0.15], [-0.1, -0.12], [-0.15, 0.1]]) pieza(P.patas[1], GEO.toroFino(), mVenda, { p: [0, y, 0.01], s: [0.088, 0.088, 0.2], r: [Math.PI / 2 + a, a, 0], borde: 0, sombra: false });
+      for (const y of [0.05, 0.09]) pieza(P.orejaI, GEO.toroFino(), mVenda, { p: [-0.005, y, 0], s: [0.105 - y * 0.25, 0.06, 0.2], r: [Math.PI / 2, 0, 0.15], borde: 0, sombra: false });
+    }
   }
   if (traje === 'capucha') vestirTejedor(cuerpo, cabeza);
   if (traje === 'hojas') vestirAcechador(cuerpo, cabeza);
@@ -837,7 +935,7 @@ export function crearGato(o = {}) {
     for (let i = 0; i < 2; i++) pieza(bola, GEO.toroFino(), toon('#f0d0ff', { brillo: 0.7 }), { s: 0.143, r: [0.6 + i, 0.4 + i, 0], borde: 0, sombra: false });
   }
 
-  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', especie: 'gato', hechizado, alturaCabeza: 1.15 * tam };
+  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', especie: 'gato', peso: ovillo ? 0.6 : 0, hechizado, alturaCabeza: 1.15 * tam };
   return compactar(planchar(raiz), distinta(ropa) ? null : `gato${JSON.stringify({ ...o, ropa: 0 })}`);
 }
 

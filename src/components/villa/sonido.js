@@ -354,6 +354,7 @@ export function crearSonido() {
         break;
       case 'aparece':
         if (limitar('ap', 120)) tono(180, { dur: 0.35, tipo: 'sine', vol: 0.08, hasta: 420, ataque: 0.1 });
+        if (ev.jefe) nuevoEvento({ tipo: 'rugido' }); else if (Math.random() < 0.45 && limitar('hz', 900)) nuevoEvento({ tipo: 'hechizo', vol: 0.7 });
         if (ev.jefe) [0, 0.25, 0.5].forEach((t) => tono(70, { t, dur: 0.3, tipo: 'sine', vol: 0.35, hasta: 45 }));
         break;
       case 'herido':
@@ -382,6 +383,7 @@ export function crearSonido() {
         [0, 4, 7, 12].forEach((s, i) => tono(hz(s + 3), { t: i * 0.07, dur: 0.25, tipo: 'triangle', vol: 0.16 }));
         break;
       case 'despejada':
+        nuevoEvento({ tipo: 'fiesta', vol: 0.9 });
         [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => tono(hz(s + 3), { t: i * 0.07, dur: 0.22, tipo: 'triangle', vol: 0.14 }));
         break;
       case 'puerta':
@@ -403,9 +405,11 @@ export function crearSonido() {
         [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tono(hz(s + 3), { t: i * 0.09, dur: 0.5, tipo: 'triangle', vol: 0.14 }));
         break;
       case 'escupe':
+        if (limitar('bufido', 260)) nuevoEvento({ tipo: 'bufido', vol: 0.8 });
         if (limitar('esc', 150)) tono(320, { dur: 0.18, tipo: 'sine', vol: 0.08, hasta: 700 });
         break;
       case 'embiste':
+        if (limitar('embestida', 260)) nuevoEvento({ tipo: 'embestida', vol: 0.8 });
         ruido({ dur: 0.25, vol: 0.2, filtro: 500 });
         break;
       case 'lupa':
@@ -848,7 +852,29 @@ export function crearSonido() {
   const golpeHondo = (D, t, v) => { nota(D, 92, { t, dur: 0.75, vol: v, hasta: 31, ataque: 0.004 }); nota(D, 185, { t, dur: 0.22, vol: v * 0.4, hasta: 60, tipo: 'triangle', ataque: 0.003 }); soplo(D, { t, dur: 0.14, f: [[0, 900], [1, 180]], tipo: 'lowpass', vol: v * 0.7 }); };
   const arrastre = (D, t, dur, v) => soplo(D, { t, dur, f: [[0, 420], [0.3, 1100], [0.55, 600], [0.8, 1300], [1, 380]], q: 0.8, amp: [[0, 0], [0.2, 1], [0.45, 0.35], [0.7, 0.9], [1, 0]], vol: v, ronco: [az(24, 33), 0.35] });
 
+  /** Lo que se oye en cada gesto de ocio. */
+  const RUIDITOS = {
+    olfatea: (D) => { [0, 0.12, 0.24, 0.5, 0.62].forEach((t) => soplo(D, { t, dur: 0.08, f: [[0, 900], [1, 2300]], q: 1.4, amp: GOLPE, vol: 0.34 })); },
+    rasca: (D) => { for (let i = 0; i < 9; i++) { soplo(D, { t: i * 0.105, dur: 0.05, f: [[0, 1800], [1, 1100]], q: 0.8, vol: 0.24 }); madera(D, 170, i * 0.105, 0.12); } },
+    sacude: (D) => { for (let i = 0; i < 9; i++) soplo(D, { t: i * 0.082, dur: 0.06, f: [[0, 650 + (i % 2) * 400], [1, 420]], q: 0.7, amp: GOLPE, vol: 0.42 }); },
+    estira: (D, k, gato) => garganta(D, { dur: 0.6, f: [[0, 420 * k], [0.5, 640 * k], [1, 470 * k]], boca: [[0, 350, 1400, 2700], [1, 420, 1700, 2800]], amp: [[0, 0], [0.4, 1], [1, 0]], vol: gato ? 0.2 : 0.16, ronco: [31, 0.6], q: 3 }),
+    lame: (D) => { [0, 0.26, 0.52, 0.78].forEach((t) => { soplo(D, { t, dur: 0.1, f: [[0, 2600], [1, 3800]], q: 1.6, amp: GOLPE, vol: 0.16 }); nota(D, 900, { t: t + 0.08, dur: 0.03, vol: 0.05, hasta: 1500 }); }); },
+    ladea: (D, k, gato) => (gato ? miau(D, 0, 620 * k, 0.24, 0.22, [[0, 540 * k], [1, 860 * k]]) : garganta(D, { dur: 0.26, f: [[0, 330 * k], [0.4, 380 * k], [1, 620 * k]], boca: [[0, 320, 900, 2300], [1, 480, 1300, 2600]], amp: GOLPE, vol: 0.3, aire: 0.1, q: 3 })),
+    bosteza: (D, k, gato) => { const f = (gato ? 520 : 300) * k; garganta(D, { dur: 1.05, f: [[0, f * 0.8], [0.3, f * 1.35], [1, f * 0.55]], boca: [[0, 320, 900, 2400], [0.35, 950, 1500, 2800], [1, 420, 850, 2300]], amp: [[0, 0], [0.3, 1], [0.7, 0.6], [1, 0]], vol: 0.3, aire: 0.35, q: 3, pecho: 0.1 }); },
+  };
+
   const NUEVOS = {
+    gesto: (D, ev) => RUIDITOS[ev.gesto]?.(D, az(0.93, 1.08) * (ev.cachorro ? 1.45 : 1), ev.especie === 'gato'),
+    /** Gato hechizado: maullido chueco con otra voz pegada, medio tono abajo. */
+    hechizo: (D) => { const f = az(330, 420); miau(D, 0, f, 0.42, 0.2, [[0, f], [0.4, f * 1.2], [1, f * 0.6]]); garganta(D, { t: 0.02, dur: 0.44, f: [[0, f * 0.53], [0.4, f * 0.6], [1, f * 0.3]], boca: [[0, 380, 1100, 2400], [1, 320, 800, 2200]], amp: GOLPE, vol: 0.22, ronco: [23, 0.8], q: 3 }); },
+    bufido: (D) => { soplo(D, { dur: 0.34, f: [[0, 3000], [0.3, 5600], [1, 3600]], q: 0.8, amp: [[0, 0], [0.15, 1], [0.6, 0.6], [1, 0]], vol: 0.2 }); grunido(D, 0, 190, 0.32, 0.2, 34); },
+    embestida: (D) => { grunido(D, 0, 120, 0.42, 0.55, 30); soplo(D, { t: 0.1, dur: 0.35, f: [[0, 500], [1, 2200]], amp: [[0, 0], [0.5, 1], [1, 0]], vol: 0.22 }); },
+    rugido: (D) => {
+      golpeHondo(D, 0, 0.3);
+      garganta(D, { t: 0.05, dur: 1.5, f: [[0, 90], [0.25, 190], [0.6, 150], [1, 62]], boca: [[0, 350, 850, 1900], [0.3, 850, 1500, 2600], [1, 320, 700, 1800]], amp: [[0, 0], [0.18, 1], [0.6, 0.85], [1, 0]], vol: 0.55, aire: 0.4, ronco: [26, 0.75], q: 2.4 });
+      garganta(D, { t: 0.09, dur: 1.4, f: [[0, 268], [0.25, 565], [0.6, 446], [1, 184]], boca: [[0, 500, 1500, 2700], [0.3, 1000, 2100, 3200], [1, 420, 1200, 2500]], amp: [[0, 0], [0.2, 1], [0.6, 0.7], [1, 0]], vol: 0.2, ronco: [31, 0.6], q: 4 });
+    },
+    fiesta: (D) => { guau(D, 0.05, 480, 0.1, 0.4, 0.3); guau(D, 0.22, 560, 0.12, 0.45, 0.3); miau(D, 0.42, 720, 0.42, 0.32, [[0, 620], [0.4, 880], [1, 1040]]); },
     animal: (D, ev) => animal(ev.cual, D),
     dinero: (D) => {
       racha = ctx.currentTime - ultimaMoneda < 0.9 ? Math.min(racha + 1, 11) : 0;

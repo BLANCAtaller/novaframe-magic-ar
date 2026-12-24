@@ -34,6 +34,7 @@ import { manias, avanzarPeligros, avanzarTrampas, romperRed, tenderRed, dentroDe
 import { fijarArena, medidaSala } from './salas.js';
 import { crearEscena } from './escena.js';
 import { crearSonido } from './sonido.js';
+import { GESTOS_HECHOS } from './animacion.js';
 import { crearAldea, DECOR_ALDEA } from './aldea.js';
 import { TIERRAS, FAUNA } from './tierras.js';
 import { leerBolsa, guardarBolsa, moverGalletas, anotarNivel } from './bolsa.js';
@@ -1698,6 +1699,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     } else if (fase === 'jugando' && E) {
       for (const h of E.heroes) if (!h.ia) pasos(h, dt, MUNDOS[E.mundo].clave === 'plaza' ? 'piedra' : 'tierra', 0.22);
     }
+    // Los gestos de ocio también se oyen, más quedito mientras más lejos.
+    const oyente = fase === 'aldea' ? aldea.A.heroe : fase === 'jugando' && E ? E.heroes[0] : null;
+    for (const G of GESTOS_HECHOS) if (oyente) {
+      const lejos = Math.hypot(G.x - oyente.x, G.z - oyente.z);
+      if (lejos < 11) sonido.evento({ tipo: 'gesto', gesto: G.cual, especie: G.especie, cachorro: G.cachorro, vol: 0.75 * (1 - lejos / 11), pan: clamp((G.x - oyente.x) / 9, -0.8, 0.8) });
+    }
+    GESTOS_HECHOS.length = 0;
     relojFondo += dt;
     if (relojFondo < 0.15) return;
     relojFondo = 0;

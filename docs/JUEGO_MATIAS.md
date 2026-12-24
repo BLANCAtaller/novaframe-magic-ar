@@ -101,6 +101,15 @@ enlace de respaldo a YouTube).
   Matías (gordura 1, sin rasgos) y la de Gio no se deben cambiar** sin revisar la ropa
   de la tienda con `galeria-ropa.mjs`: las prendas están cortadas a su medida.
 
+- **Gemelos** (`traje`): Chopper lleva gogles de aviador y capa; Topper, gorra con hélice que
+  gira. En los combates salen de `crearDelElenco`, igual que en el pueblo.
+- **Jesús:** overol con tirantes, cinturón y bolsitas de minerales; ya abre la boca al hablar.
+- **Hechizados:** todos llevan la espiral de la bruja en la frente y una hebra suelta. Gato
+  común: vendas de estambre; veloz: cresta de púas; ovillo: agujas clavadas; pug: cuernos de
+  estambre, colmillos y collar; Gran Gato Ovillo: corona con piedras y gorro de terciopelo.
+- **Pelaje:** `conPinceladas` (modelos.js) pinta vetas en el sombreado de los personajes y las
+  apaga de lejos. Solo se aplica a lo que pasa por `compactar`.
+
 #### Cómo se mueven (`animacion.js`)
 
 - **Gestos de ocio:** cada 6.4 s, si no están ocupados. Pugs: ladean la cabeza, olfatean,
@@ -111,6 +120,12 @@ enlace de respaldo a YouTube).
 - **Mirada:** el globo del ojo (`bola`) brinca de un punto a otro; `miraX`/`miraY` lo dirigen.
 - **Hablar:** `habla` mueve la quijada en el pueblo. En los diálogos, el retrato alterna dos
   fotos (`clave` y `clave~`, con la boca abierta) mientras se escribe el texto.
+
+- **Ataques:** cada uno sale del lado contrario al anterior (`U.zurdo`).
+- **Fiesta:** al despejar una sala, dos brincos y una vuelta (`fiesta`, de 1.5 s a 0). Si el
+  jugador se mueve, se corta.
+- **Sonido de los gestos:** `posar` los anota en `GESTOS_HECHOS` y el motor los toca según la
+  distancia al héroe.
 
 ### Arte del autor
 

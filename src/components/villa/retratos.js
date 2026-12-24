@@ -19,8 +19,8 @@ const ELENCO = {
   matias: (ropa) => crearPug({ pelo: '#e0b077', detective: true, ...(ropa ? { ropa } : {}) }),
   gio: (ropa) => crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0', ...(ropa ? { ropa } : {}) }),
   abuelita: () => crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.75, rasgos: { cachete: 0.045, canas: true, iris: '#9a5f2c', ojos: 0.106 } }),
-  chopper: () => crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true, rasgos: { pecas: true, oreja: 1, iris: '#8f5a24' } }),
-  topper: () => crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true, rasgos: { diente: 1, cachete: 0.02, oreja: -1, iris: '#c9822a' } }),
+  chopper: () => crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true, traje: 'aviador', rasgos: { pecas: true, oreja: 1, iris: '#8f5a24' } }),
+  topper: () => crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true, traje: 'helice', rasgos: { diente: 1, cachete: 0.02, oreja: -1, iris: '#c9822a' } }),
   darwin: () => crearPug({ pelo: '#dcae76', oficio: 'chef', gordura: 1.3, rasgos: { cachete: 0.035, iris: '#7f4a1e', ceja: 1.2 } }),
   chuy: () => crearPug({ pelo: '#d8a96f', oficio: 'minero', gordura: 1.1, rasgos: { hocico: 0.014, colmillos: true, tizne: true, iris: '#a87a2a', ojos: 0.104, ceja: 1.35 } }),
   jesus: () => crearNutria(),
@@ -70,7 +70,7 @@ export function crearRetratos(alListo, claves = Object.keys(ELENCO).filter((k) =
     LUZ_BORDE.color.value.set('#ffe6c0');
     LUZ_BORDE.fuerza.value = 0.5;
     // Los que tienen sonrisa pintada salen con la boca cerrada.
-    if (['pug', 'gato'].includes(m.userData.especie) && !CRIATURAS.includes(clave)) { P.boca.visible = false; if (P.lengua) P.lengua.visible = false; }
+    if (['pug', 'gato', 'nutria'].includes(m.userData.especie) && !CRIATURAS.includes(clave)) { P.boca.visible = false; if (P.lengua) P.lengua.visible = false; }
     render.render(escena, camara);
     urls[clave] = render.domElement.toDataURL('image/webp', 0.92);
     // Otra igual pero con la boca abierta: alternándolas, el retrato habla.

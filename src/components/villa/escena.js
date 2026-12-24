@@ -17,7 +17,7 @@ import { VIENTO } from './pueblo-natura.js';
 import { posar, desenredar, gesticular } from './animacion.js';
 import { crearPlaza, pintarPisoPlaza, texturaCalle, macetaTalavera, charcoDeLuz } from './plaza.js';
 import * as THREE from 'three';
-import { ARENA, PUERTA, MUNDOS, TIPOS, AYUDANTES, REVIVIR, RUNA_DISTANCIA, DURA_DESENREDO, clamp, TAU } from './datos.js';
+import { ARENA, PUERTA, MUNDOS, TIPOS, REVIVIR, RUNA_DISTANCIA, DURA_DESENREDO, clamp, TAU } from './datos.js';
 import {
   crearProyectil, crearObstaculo, soltarModelo, crearEstela, crearHalo, crearPollo,
   jaula,
@@ -474,8 +474,7 @@ export function crearEscena(lienzo, caja) {
     if (cautiva) { actores.remove(cautiva); soltarModelo(cautiva); cautiva = null; }
     if (E.cautiva) {
       cautiva = new THREE.Group();
-      const A = AYUDANTES[E.cautiva.clave];
-      const perrita = crearPug({ pelo: A.color, panoleta: A.panoleta, cachorro: true });
+      const perrita = crearDelElenco(E.cautiva.clave);
       perrita.scale.setScalar(ESCALA_HEROE);
       cautiva.add(perrita);
       const j = jaula();
@@ -842,6 +841,7 @@ export function crearEscena(lienzo, caja) {
           polvo.emitir(ev.x, 0.15, ev.z, { n: 10, vel: 2.5, vy: 0.8, vida: 0.5, tam: 0.4, colores: ['#c9b8a0', '#a89a8a'] });
           break;
         case 'despejada':
+          for (const h of E.heroes) { const m = modelos.get('heroe-' + h.clave); if (m) m.userData.fiesta = 1.5 + Math.random() * 0.2; }
           for (const h of E.heroes) if (!h.caido) {
             onda(h.x, h.z, { color: '#ffd36a', r: 6, dur: 0.9, alfa: 0.6 });
             onda(h.x, h.z, { color: '#ffffff', r: 3.5, dur: 0.6, alfa: 0.5 });
@@ -1033,7 +1033,7 @@ export function crearEscena(lienzo, caja) {
         const calmo = !h.moviendo && !E.enemigos.length;
         m.userData.reposo = calmo ? (m.userData.reposo || 0) + dt : 0;
         posar(m, {
-          serio: E.enemigos.length > 0, carga: h.carga, tranquilo: m.userData.reposo > 0.9, feliz: m.userData.reposo > 0.4,
+          fiesta: m.userData.fiesta = h.moviendo ? 0 : Math.max(0, (m.userData.fiesta || 0) - dt), serio: E.enemigos.length > 0, carga: h.carga, tranquilo: m.userData.reposo > 0.9, feliz: m.userData.reposo > 0.4,
           andar: h.andar, moviendo: h.moviendo, estira: R.estira.v, agacho: R.agacho.v,
           orejaI: R.orejaI.v, orejaD: R.orejaD.v, cola: R.cola.v, golpe: h.golpe, t, desfase: i * 1.7,
           salto: Math.max(0, R.salto.v), ataque: h.ataque, estilo: h.clave === 'gio' ? 'zarpazo' : 'ladrido',
@@ -1063,9 +1063,8 @@ export function crearEscena(lienzo, caja) {
 
     // Ayudantes.
     for (const a of E.ayudantes) {
-      const A = AYUDANTES[a.clave];
       const m = obtener('ayudante-' + a.clave, () => {
-        const x = crearPug({ pelo: A.color, panoleta: A.panoleta, cachorro: true });
+        const x = crearDelElenco(a.clave);
         x.scale.setScalar(ESCALA_HEROE);
         x.userData.persiste = true;
         return x;

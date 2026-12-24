@@ -52,6 +52,33 @@ function conLuzDeBorde(sh) {
       #include <opaque_fragment>`);
 }
 
+/**
+ * Pinceladas de pelo y tela: vetas largas y finas pegadas a la pieza (se mueven con
+ * ella) y un poco de sombra propia por debajo. De lejos se apagan solas, para que no
+ * hiervan en una pantalla chica.
+ */
+function conPinceladas(sh) {
+  conLuzDeBorde(sh);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vPincel;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPincel = position;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      varying vec3 vPincel;
+      float azarPincel(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float veta(vec3 p) {
+        vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(azarPincel(i), azarPincel(i + vec3(1,0,0)), f.x), mix(azarPincel(i + vec3(0,1,0)), azarPincel(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(azarPincel(i + vec3(0,0,1)), azarPincel(i + vec3(1,0,1)), f.x), mix(azarPincel(i + vec3(0,1,1)), azarPincel(i + vec3(1,1,1)), f.x), f.y), f.z);
+      }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 pin = vPincel + vec3(0.0, 0.0, vPincel.y * 0.35);
+      float cerca = 1.0 - smoothstep(0.35, 1.1, length(fwidth(pin * vec3(58.0, 13.0, 58.0))));
+      float pelito = veta(pin * vec3(58.0, 13.0, 58.0) + 40.0) - 0.5, mancha = veta(pin * vec3(9.0, 5.0, 9.0) + 90.0) - 0.5;
+      diffuseColor.rgb *= 1.0 + pelito * 0.2 * cerca + mancha * 0.1;`)
+    .replace('float contraluz =', 'outgoingLight *= mix(0.86, 1.0, smoothstep(-0.85, 0.15, normal.y));\n      float contraluz =');
+}
+
 /** Material toon. `brillo` > 0 lo hace emisivo (ojos hechizados, cristales). */
 export function toon(color, { brillo = 0, emisivo = null, mapa = null, transparente = false } = {}) {
   const m = new THREE.MeshToonMaterial({ color, gradientMap: gradiente(), map: mapa || null });
@@ -218,6 +245,7 @@ export function compactar(raiz, clave = null) {
   });
   const mats = new Set();
   raiz.traverse((n) => { if (n.isMesh && n.material.isMeshToonMaterial) mats.add(n.material); });
+  for (const m of mats) if (m.vertexColors) { m.onBeforeCompile = conPinceladas; m.customProgramCacheKey = () => 'toon-pincel'; }
   raiz.userData.mats = [...mats];
   return raiz;
 }

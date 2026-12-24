@@ -23,7 +23,8 @@ const EVENTOS = ['dinero', 'cofre', 'hojas', 'chapoteo', 'secreto', 'encargo', '
 const TEMAS = ['aldea', 'hondo', 'costa', 'medianoche', 'persecucion', 'canasta', 'boutique'];
 const VOCES = ['matias', 'gio', 'abuelita', 'maya', 'chopper', 'topper', 'darwin', 'chuy', 'jesus', 'bruja', 'bruma', 'roble', 'vela', 'concha', 'pelayo', 'xochi', 'izel', 'cempa', 'descosido'];
 // Lo más fuerte que ya tenía el juego: es el techo para todo lo nuevo.
-const VIEJOS = [{ tipo: 'ladra' }, { tipo: 'aparece', jefe: true }, { tipo: 'runa' }, { tipo: 'sitio', sitio: 'campana' }, { tipo: 'sitio', sitio: 'kiosco' }, { tipo: 'rebote' }, { tipo: 'rompe' }, { tipo: 'golpepiso' }, { tipo: 'liberado', jefe: true }];
+const GESTOS = [['olfatea', 'pug'], ['rasca', 'pug'], ['sacude', 'pug'], ['bosteza', 'pug'], ['ladea', 'pug'], ['estira', 'gato'], ['lame', 'gato'], ['ladea', 'gato'], ['bosteza', 'gato']].map(([gesto, especie]) => ({ tipo: 'gesto', gesto, especie }));
+const VIEJOS = [...GESTOS, { tipo: 'hechizo' }, { tipo: 'bufido' }, { tipo: 'embestida' }, { tipo: 'rugido' }, { tipo: 'fiesta' }, { tipo: 'despejada' }, { tipo: 'embiste' }, { tipo: 'escupe' }, { tipo: 'ladra' }, { tipo: 'aparece', jefe: true }, { tipo: 'runa' }, { tipo: 'sitio', sitio: 'campana' }, { tipo: 'sitio', sitio: 'kiosco' }, { tipo: 'rebote' }, { tipo: 'rompe' }, { tipo: 'golpepiso' }, { tipo: 'liberado', jefe: true }];
 
 const fallas = [];
 const revisa = (que, bien, dato = '') => { console.log(bien ? '✓' : '✗', que, dato); if (!bien) fallas.push(que); };
