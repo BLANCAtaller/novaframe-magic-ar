@@ -12,7 +12,8 @@ import {
   crearPug, crearGato, crearNutria, crearProyectil, casita, arbolRedondo, pino, farol, hongo, roca, cristalGrande,
   caldero, cabana, portal, banca, fuente, jaula, toon, pieza, GEO, lienzoTextura, crearHalo,
 } from './modelos.js';
-import { posar, crearParticulas } from './escena.js';
+import { crearParticulas } from './escena.js';
+import { posar } from './animacion.js';
 import { ALDEA, ZONAS_ALDEA, CAMINOS_ALDEA, PORTALES_ALDEA, VECINOS, DECOR_ALDEA } from './aldea.js';
 
 const ESCALA_PERSONAJE = 1.55;
