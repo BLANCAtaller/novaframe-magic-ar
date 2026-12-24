@@ -69,7 +69,7 @@ export function toon(color, { brillo = 0, emisivo = null, mapa = null, transpare
 export const plano = (color, opacidad = 1) =>
   new THREE.MeshBasicMaterial({ color, transparent: opacidad < 1, opacity: opacidad, depthWrite: opacidad >= 1 });
 
-const BORDE = new THREE.MeshBasicMaterial({ color: '#2a1b17', side: THREE.BackSide });
+const BORDE = new THREE.MeshBasicMaterial({ color: '#33191c', side: THREE.BackSide });
 
 // ───────────────────────────── Geometrías ───────────────────────────────────
 
@@ -125,7 +125,7 @@ export function pieza(padre, geo, mat, { p = [0, 0, 0], s = 1, r = [0, 0, 0], bo
  * Los colores lisos viajan en los vértices; lo que brilla o lleva textura
  * conserva su material.
  */
-export function fusionar(grupo, { unaSombra = false } = {}) {
+export function fusionar(grupo, { unaSombra = false, guardadas = null } = {}) {
   grupo.updateMatrixWorld(true);
   const inversa = grupo.matrixWorld.clone().invert();
   const lotes = new Map();
@@ -139,7 +139,11 @@ export function fusionar(grupo, { unaSombra = false } = {}) {
   });
   const salida = new THREE.Group();
   const v = new THREE.Vector3(), mat = new THREE.Matrix4(), normal = new THREE.Matrix3();
+  let turno = 0;
   for (const L of lotes.values()) {
+    // Mismo personaje ya armado antes: se reusa la malla y solo cambian los materiales.
+    const lista = guardadas?.[turno++];
+    if (lista) { salida.add(mallaDeLote(lista, L)); continue; }
     let nv = 0, ni = 0;
     for (const m of L.mallas) { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
@@ -150,12 +154,12 @@ export function fusionar(grupo, { unaSombra = false } = {}) {
       const G = m.geometry, P = G.attributes.position, N = G.attributes.normal, U = G.attributes.uv;
       mat.multiplyMatrices(inversa, m.matrixWorld);
       normal.getNormalMatrix(mat);
-      const c = m.material.color;
+      const c = m.material.color, CV = G.attributes.color;
       for (let i = 0; i < P.count; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(mat).toArray(pos, (a + i) * 3);
         v.fromBufferAttribute(N, i).applyMatrix3(normal).normalize().toArray(nor, (a + i) * 3);
         if (U) { uv[(a + i) * 2] = U.getX(i); uv[(a + i) * 2 + 1] = U.getY(i); }
-        if (col) { col[(a + i) * 3] = c.r; col[(a + i) * 3 + 1] = c.g; col[(a + i) * 3 + 2] = c.b; }
+        if (col) { col[(a + i) * 3] = c.r * (CV ? CV.getX(i) : 1); col[(a + i) * 3 + 1] = c.g * (CV ? CV.getY(i) : 1); col[(a + i) * 3 + 2] = c.b * (CV ? CV.getZ(i) : 1); }
       }
       const I = G.index;
       const cuantos = I ? I.count : P.count;
@@ -173,16 +177,21 @@ export function fusionar(grupo, { unaSombra = false } = {}) {
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(new THREE.BufferAttribute(ind, 1));
-    geo.userData.propia = true;
-    let material = L.material;
-    if (col) { material = L.llano ? plano('#ffffff') : toon('#ffffff'); material.vertexColors = true; }
-    const malla = new THREE.Mesh(geo, material);
-    malla.castShadow = L.sombra;
-    malla.receiveShadow = !L.borde;
-    malla.userData.esBorde = L.borde;
-    salida.add(malla);
+    geo.userData.propia = !guardadas;
+    guardadas?.push(geo);
+    salida.add(mallaDeLote(geo, L));
   }
   return salida;
+}
+
+function mallaDeLote(geo, L) {
+  let material = L.material;
+  if (L.liso && !L.borde) { material = L.llano ? plano('#ffffff') : toon('#ffffff'); material.vertexColors = true; }
+  const malla = new THREE.Mesh(geo, material);
+  malla.castShadow = L.sombra;
+  malla.receiveShadow = !L.borde;
+  malla.userData.esBorde = L.borde;
+  return malla;
 }
 
 /**
@@ -190,18 +199,22 @@ export function fusionar(grupo, { unaSombra = false } = {}) {
  * mueve, las piezas fijas quedan en una sola malla. De unas 70 mallas baja a
  * unas 25, y todos los materiales quedan en `userData.mats` para los destellos.
  */
-function compactar(raiz) {
+const armados = new Map();
+export function compactar(raiz, clave = null) {
   const P = raiz.userData.partes;
   const sueltas = new Set([P.lengua, P.boca, ...P.hilos, ...Object.values(P.extra)].filter((x) => x?.isMesh));
   const grupos = [];
   raiz.traverse((n) => { if (!n.isMesh) grupos.push(n); });
-  for (const g of grupos) {
+  // Con `clave`, las mallas se comparten entre todos los personajes iguales.
+  if (clave && !armados.has(clave)) armados.set(clave, []);
+  const memoria = clave ? armados.get(clave) : null;
+  grupos.forEach((g, turno) => {
     const fijas = g.children.filter((n) => n.isMesh && !sueltas.has(n));
-    if (fijas.length < 2) continue;
+    if (fijas.length < 2) return;
     const lote = new THREE.Group();
     lote.add(...fijas);
-    for (const m of [...fusionar(lote, { unaSombra: true }).children]) g.add(m);
-  }
+    for (const m of [...fusionar(lote, { unaSombra: true, guardadas: memoria ? (memoria[turno] || (memoria[turno] = [])) : null }).children]) g.add(m);
+  });
   const mats = new Set();
   raiz.traverse((n) => { if (n.isMesh && n.material.isMeshToonMaterial) mats.add(n.material); });
   raiz.userData.mats = [...mats];
@@ -260,405 +273,6 @@ function lienzoTextura(w, h, pintar, repetir = [1, 1]) {
 }
 export { lienzoTextura };
 
-let cuadrosDetective = null;
-/** Cuadritos café del sombrero de detective. */
-function texturaCuadros() {
-  if (!cuadrosDetective) {
-    cuadrosDetective = lienzoTextura(64, 64, (c, w) => {
-      c.fillStyle = '#c69a62';
-      c.fillRect(0, 0, w, w);
-      c.globalAlpha = 0.55;
-      c.fillStyle = '#7c5530';
-      for (let i = 0; i < 4; i++) {
-        c.fillRect(i * 16 + 5, 0, 5, w);
-        c.fillRect(0, i * 16 + 5, w, 5);
-      }
-      c.globalAlpha = 0.35;
-      c.fillStyle = '#e9c48c';
-      for (let i = 0; i < 4; i++) c.fillRect(i * 16 + 12, 0, 2, w);
-    }, [3, 2]);
-  }
-  return cuadrosDetective;
-}
-
-// ───────────────────────────── Piezas comunes ───────────────────────────────
-
-/**
- * Ojo grande de caricatura con tres gestos: abierto, feliz (arquito) y
- * apretado (de dolor o mareo). `gesticular` en animacion.js elige cuál se ve.
- */
-function ojo(padre, x, y, z, { tam = 0.085, iris = '#3a2a22', pupila = 'redonda', brillo = 0, mats } = {}) {
-  const grupo = eje(padre, [x, y, z]);
-  const abierto = eje(grupo);
-  pieza(abierto, GEO.esfera(), toon('#fffaf2'), { s: [tam, tam * 1.05, tam * 0.75], borde: 0.012, sombra: false });
-  const mi = brillo ? toon(iris, { brillo, emisivo: iris }) : toon(iris);
-  mats.push(mi);
-  pieza(abierto, GEO.esfera(), mi, { p: [0, 0, tam * 0.42], s: [tam * 0.72, tam * 0.8, tam * 0.42], borde: 0, sombra: false });
-  if (pupila === 'rendija') {
-    pieza(abierto, GEO.esferaBaja(), plano('#120c10'), { p: [0, 0, tam * 0.72], s: [tam * 0.2, tam * 0.62, tam * 0.12], borde: 0, sombra: false });
-  } else {
-    pieza(abierto, GEO.esferaBaja(), plano('#120c10'), { p: [0, 0, tam * 0.7], s: [tam * 0.46, tam * 0.5, tam * 0.15], borde: 0, sombra: false });
-  }
-  pieza(abierto, GEO.esferaBaja(), plano('#ffffff'), { p: [tam * 0.25, tam * 0.32, tam * 0.85], s: tam * 0.24, borde: 0, sombra: false });
-  pieza(abierto, GEO.esferaBaja(), plano('#ffffff'), { p: [-tam * 0.24, -tam * 0.28, tam * 0.84], s: tam * 0.12, borde: 0, sombra: false });
-  const trazo = plano('#1c1016');
-  const feliz = eje(grupo, [0, -tam * 0.3, tam * 0.75]);
-  pieza(feliz, GEO.medioToro(), trazo, { s: [tam * 0.8, tam * 0.85, tam * 1.4], borde: 0, sombra: false });
-  const apretado = eje(grupo, [0, 0, tam * 0.85]);
-  for (const k of [-1, 1]) pieza(apretado, GEO.caja(), trazo, { p: [0, k * tam * 0.32, 0], s: [tam * 1.5, tam * 0.34, tam * 0.3], r: [0, 0, Math.sign(x || 1) * k * 0.5], borde: 0, sombra: false });
-  feliz.visible = apretado.visible = false;
-  grupo.userData = { abierto, feliz, apretado };
-  return grupo;
-}
-
-/** Cejas sueltas: solas dicen si alguien está atento, enojado o preocupado. */
-function cejasVivas(cabeza, P, x, y, z, color, tam = 1) {
-  const m = plano(color);
-  P.cejas = [-1, 1].map((lado) => {
-    const c = eje(cabeza, [lado * x, y, z], [-0.3, 0, 0]);
-    pieza(c, GEO.esferaBaja(), m, { s: [0.075 * tam, 0.02 * tam, 0.02], borde: 0, sombra: false });
-    c.userData = { lado, y };
-    return c;
-  });
-}
-
-/** Moño de dos lazos. */
-function mono(padre, p, color, tam = 1) {
-  const m = toon(color);
-  const o = eje(padre, p);
-  pieza(o, GEO.cono(), m, { p: [-0.075 * tam, 0, 0], s: [0.07 * tam, 0.12 * tam, 0.07 * tam], r: [0, 0, Math.PI / 2], borde: 0.012 });
-  pieza(o, GEO.cono(), m, { p: [0.075 * tam, 0, 0], s: [0.07 * tam, 0.12 * tam, 0.07 * tam], r: [0, 0, -Math.PI / 2], borde: 0.012 });
-  pieza(o, GEO.esfera(), m, { s: 0.04 * tam, borde: 0.01 });
-  return o;
-}
-
-/** Vueltas de estambre púrpura alrededor de un cuerpo: la marca del hechizo. */
-function enredar(padre, centro, radio, vueltas, mats, color = '#9b4be0') {
-  const m = toon(color, { brillo: 0.55, emisivo: '#7b2cc9' });
-  mats.push(m);
-  const lista = [];
-  for (let i = 0; i < vueltas; i++) {
-    const a = (i / vueltas) * Math.PI;
-    const t = pieza(padre, GEO.toroFino(), m, {
-      p: centro,
-      s: [radio[0] * (1.02 + (i % 2) * 0.03), radio[1] * 1.02, radio[2] * 1.03],
-      r: [Math.PI / 2 + Math.sin(a * 2.3) * 0.6, a, Math.cos(a * 1.7) * 0.4],
-      borde: 0, sombra: false,
-    });
-    lista.push(t);
-  }
-  return lista;
-}
-
-function partesBase() {
-  return { patas: [], cola: [], ojos: [], cejas: [], hilos: [], boca: null, extra: {} };
-}
-
-// ───────────────────────────── Pugs ─────────────────────────────────────────
-
-/**
- * Un pug. Sirve para Matías, la Abuelita Mona, los gemelos, Darwin, Chuy,
- * Maya y los pugs hechizados.
- * @param {object} o
- * @param {string} o.pelo       Color del pelaje.
- * @param {string} [o.mascara]  Color de la máscara (hocico y orejas).
- * @param {boolean} [o.detective] Sombrero de cuadros y collar con placa.
- * @param {string|null} [o.lazo] Color del moño en la cabeza.
- * @param {boolean} [o.abuelita] Lentes, chal y agujas de tejer.
- * @param {boolean} [o.hechizado] Ojos púrpura y estambre enredado.
- * @param {boolean} [o.cachorro] Cabeza más grande y cuerpo más chico.
- * @param {string|null} [o.panoleta] Color de la pañoleta al cuello (los gemelos).
- * @param {number} [o.gordura] 1 = normal; la Abuelita Mona es más llenita que Maya.
- * @param {boolean} [o.corona]   Corona de flores y rebozo turquesa (Maya).
- * @param {'chef'|'minero'|null} [o.oficio] Gorro de chef y mandil, o casco con lámpara y pico.
- */
-export function crearPug(o = {}) {
-  const {
-    pelo = '#e0b077', mascara = '#2f2622', detective = false, lazo = null,
-    abuelita = false, hechizado = false, cachorro = false, tam = 1,
-    panoleta = null, oficio = null, gordura = 1, corona = false,
-  } = o;
-  const gor = gordura, papada = Math.max(0, gordura - 1);
-  const raiz = new THREE.Group();
-  const mats = [];
-  const P = partesBase();
-
-  const mPelo = toon(hechizado ? '#a395b3' : pelo);
-  const mPanza = toon(hechizado ? '#bcb1c9' : new THREE.Color(pelo).lerp(new THREE.Color('#fff4e0'), 0.45));
-  const mMasc = toon(hechizado ? '#3d3247' : mascara);
-  mats.push(mPelo, mPanza, mMasc);
-
-  const cuerpo = eje(raiz);
-  cuerpo.scale.setScalar(tam * (cachorro ? 0.78 : 1));
-  P.cuerpo = cuerpo;
-
-  // Torso redondo, panza clara y pecho de pelo. La gordura ensancha y redondea.
-  const mSombra = toon(new THREE.Color(hechizado ? '#a395b3' : pelo).multiplyScalar(0.74));
-  P.torso = pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.42 + papada * 0.03, -0.02], s: [0.4 * gor, 0.34 * (1 + papada * 0.5), 0.5 * (1 + papada * 0.35)] });
-  pieza(cuerpo, GEO.esfera(), mPanza, { p: [0, 0.35, 0.2 + papada * 0.1], s: [0.29 * gor, 0.25 * (1 + papada * 0.35), 0.27], borde: 0 });
-  // Caderas redondas y la raya oscura del lomo, que solo se ve de espaldas.
-  for (const x of [-1, 1]) pieza(cuerpo, GEO.esfera(), mPelo, { p: [x * 0.2 * gor, 0.34, -0.24], s: [0.2 * gor, 0.22, 0.24], borde: 0.018 });
-  pieza(cuerpo, GEO.esfera(), mSombra, { p: [0, 0.57 + papada * 0.16, -0.12], s: [0.07, 0.2, 0.34], borde: 0, sombra: false });
-  // Rollito de la nuca y pechera con picos de pelo.
-  pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.66, 0.1], s: [0.27 * (1 + papada * 0.6), 0.13, 0.22], borde: 0.014 });
-  for (const [x, y] of [[-0.09, 0.5], [0.09, 0.5], [0, 0.45]]) pieza(cuerpo, GEO.cono(), mPanza, { p: [x, y, 0.42 + papada * 0.12], s: [0.075, 0.15, 0.05], r: [Math.PI - 0.35, 0, 0], borde: 0, sombra: false });
-  if (papada > 0.15) for (const [y, z, k] of [[0.31, 0.02, 1], [0.24, 0.0, 0.93]]) pieza(cuerpo, GEO.toro(), mPelo, { p: [0, y, z], s: [0.36 * gor * k, 0.43 * k, 0.24], r: [Math.PI / 2, 0, 0], borde: 0.012 });
-
-  // Patas cortas, articuladas en la cadera.
-  for (const [x, z] of [[-0.2, 0.25], [0.2, 0.25], [-0.2, -0.25], [0.2, -0.25]].map(([a, b]) => [a * (1 + papada * 0.7), b])) {
-    const cadera = eje(cuerpo, [x, 0.3, z]);
-    pieza(cadera, GEO.capsula(), mPelo, { p: [0, -0.15, 0], s: [0.085, 0.07, 0.085] });
-    pieza(cadera, GEO.esfera(), mMasc, { p: [0, -0.265, 0.035], s: [0.1, 0.05, 0.12], borde: 0.012 });
-    for (const d of [-0.045, 0, 0.045]) pieza(cadera, GEO.esferaBaja(), mMasc, { p: [d, -0.27, 0.135], s: [0.028, 0.03, 0.03], borde: 0.008, sombra: false });
-    P.patas.push(cadera);
-  }
-
-  // Cola enroscada.
-  const colaEje = eje(cuerpo, [0, 0.66, -0.42]);
-  pieza(colaEje, GEO.colaPug(), mPelo, { s: 0.11, r: [0.3, Math.PI / 2, 0.5], borde: 0.018 });
-  P.cola.push(colaEje);
-
-  // Cabeza.
-  const cabeza = eje(cuerpo, [0, 0.8, 0.27]);
-  if (cachorro) cabeza.scale.setScalar(1.22);
-  P.cabeza = cabeza;
-  pieza(cabeza, GEO.esfera(), mPelo, { s: [0.37, 0.33, 0.33] });
-  // Mejillas y, si está llenita, papada.
-  for (const x of [-1, 1]) pieza(cabeza, GEO.esfera(), mPelo, { p: [x * (0.17 + papada * 0.1), -0.1, 0.13], s: [0.17 + papada * 0.12, 0.15 + papada * 0.06, 0.16], borde: 0.015 });
-  if (papada > 0.15) pieza(cabeza, GEO.esfera(), mPelo, { p: [0, -0.25, 0.12], s: [0.25, 0.1, 0.2], borde: 0.014 });
-  // Antifaz: la máscara sube alrededor de los ojos.
-  for (const x of [-1, 1]) pieza(cabeza, GEO.esfera(), mMasc, { p: [x * 0.155, 0.03, 0.195], s: [0.125, 0.12, 0.1], borde: 0, sombra: false });
-  // Hocico: puente, dos belfos colgados y barbilla.
-  pieza(cabeza, GEO.esfera(), mMasc, { p: [0, -0.06, 0.25], s: [0.185, 0.12, 0.12], borde: 0.015 });
-  for (const x of [-1, 1]) pieza(cabeza, GEO.esfera(), mMasc, { p: [x * 0.075, -0.115, 0.31], s: [0.095, 0.08, 0.08], r: [0, 0, x * 0.35], borde: 0.012 });
-  pieza(cabeza, GEO.esfera(), mMasc, { p: [0, -0.185, 0.24], s: [0.09, 0.05, 0.08], borde: 0.01 });
-  // Nariz con brillo.
-  pieza(cabeza, GEO.esfera(), plano('#140e0d'), { p: [0, -0.02, 0.375], s: [0.075, 0.05, 0.04], borde: 0, sombra: false });
-  pieza(cabeza, GEO.esferaBaja(), plano('#8d827f'), { p: [-0.022, 0.004, 0.407], s: [0.022, 0.011, 0.01], borde: 0, sombra: false });
-  // Arrugas: el pliegue sobre la nariz y las de la frente, con su luz encima.
-  const mArruga = toon(new THREE.Color(hechizado ? '#a395b3' : pelo).multiplyScalar(0.62));
-  pieza(cabeza, GEO.medioToro(), mPelo, { p: [0, 0.02, 0.325], s: [0.105, 0.06, 0.24], r: [-0.25, 0, 0], borde: 0.008, sombra: false });
-  for (const [y, z, w, giro] of [[0.1, 0.305, 0.095, -0.4], [0.155, 0.28, 0.11, -0.5], [0.205, 0.25, 0.08, -0.65]]) pieza(cabeza, GEO.medioToro(), mArruga, { p: [0, y, z], s: [w, 0.045, 0.06], r: [giro, 0, 0], borde: 0, sombra: false });
-  for (const x of [-1, 1]) pieza(cabeza, GEO.medioToro(), mArruga, { p: [x * 0.265, -0.02, 0.2], s: [0.05, 0.09, 0.05], r: [0, x * 0.9, -x * 1.3], borde: 0, sombra: false });
-  // Lengüita.
-  P.lengua = pieza(cabeza, GEO.esfera(), toon('#ff7f8e'), { p: [0, -0.19, 0.3], s: [0.045, 0.02, 0.05], borde: 0.01 });
-
-  // Ojos saltones.
-  const irisOjo = hechizado ? '#c85cff' : '#3b2618';
-  for (const x of [-0.15, 0.15]) {
-    P.ojos.push(ojo(cabeza, x, 0.04, 0.24, { tam: 0.09, iris: irisOjo, brillo: hechizado ? 1.6 : 0, mats }));
-  }
-  cejasVivas(cabeza, P, 0.15, 0.165, 0.29, hechizado ? '#24102c' : '#4a3020', hechizado ? 1.15 : 1);
-  P.boca = pieza(cabeza, GEO.esfera(), plano('#5c1420'), { p: [0, -0.17, 0.27], s: [0.09, 0.02, 0.07], borde: 0.012, sombra: false });
-
-  // Orejas dobladas.
-  for (const lado of [-1, 1]) {
-    const e = eje(cabeza, [lado * 0.26, 0.2, 0.02], [0, 0, lado * -0.5]);
-    pieza(e, GEO.esfera(), mMasc, { p: [lado * 0.08, -0.05, 0.03], s: [0.11, 0.045, 0.13], r: [0.2, 0, lado * 0.7], borde: 0.014 });
-    // Punta doblada hacia delante y el rosa de adentro.
-    pieza(e, GEO.esfera(), mMasc, { p: [lado * 0.125, -0.1, 0.09], s: [0.07, 0.08, 0.05], r: [0.35, 0, lado * 0.35], borde: 0.012 });
-    if (lado < 0) P.orejaI = e; else P.orejaD = e;
-  }
-
-  if (detective) {
-    // Sombrero de cazador de cuadros, con viseras al frente y atrás.
-    const mGorro = toon('#ffffff', { mapa: texturaCuadros() });
-    const gorro = eje(cabeza, [0, 0.24, -0.01]);
-    pieza(gorro, GEO.esfera(), mGorro, { p: [0, 0.03, 0], s: [0.3, 0.2, 0.31] });
-    pieza(gorro, GEO.esfera(), mGorro, { p: [0, -0.02, 0.27], s: [0.2, 0.03, 0.14], r: [0.25, 0, 0], borde: 0.012 });
-    pieza(gorro, GEO.esfera(), mGorro, { p: [0, -0.02, -0.27], s: [0.2, 0.03, 0.14], r: [-0.25, 0, 0], borde: 0.012 });
-    pieza(gorro, GEO.esfera(), toon('#7c5530'), { p: [0, 0.22, 0], s: 0.04, borde: 0.01 });
-    // Capa de detective: se ve desde arriba y lo distingue de lejos.
-    const mCapa = toon('#9a6a40');
-    const capa = eje(cuerpo, [0, 0.66, 0.08]);
-    P.extra.capa = capa;
-    pieza(capa, GEO.esfera(), mCapa, { p: [0, -0.01, -0.02], s: [0.41, 0.12, 0.3], r: [-0.15, 0, 0], borde: 0.018 });
-    pieza(capa, GEO.toroFino(), toon('#e8c890'), { p: [0, -0.03, -0.02], s: [0.36, 0.27, 1], r: [Math.PI / 2 - 0.15, 0, 0], borde: 0, sombra: false });
-    for (const lado of [-1, 1]) {
-      pieza(capa, GEO.esfera(), mCapa, { p: [lado * 0.14, 0.05, 0.15], s: [0.13, 0.045, 0.09], r: [0.3, 0, lado * 0.5], borde: 0.012 });
-    }
-    // Collar rojo con placa dorada.
-    pieza(cuerpo, GEO.toro(), toon('#c93a3a'), { p: [0, 0.62, 0.2], s: [0.24, 0.24, 0.24], r: [Math.PI / 2 - 0.5, 0, 0], borde: 0.012 });
-    P.extra.placa = pieza(cuerpo, GEO.cilindro(), toon('#ffcf4a', { brillo: 0.25 }), { p: [0, 0.52, 0.42], s: [0.055, 0.015, 0.055], r: [Math.PI / 2 - 0.35, 0, 0], borde: 0.01 });
-    // Lupa colgando del costado.
-    const lupa = eje(cuerpo, [0.34, 0.46, 0.08], [0, 0, -0.3]);
-    pieza(lupa, GEO.toro(), toon('#8a5a2b'), { s: 0.09, r: [0, Math.PI / 2, 0], borde: 0.01 });
-    pieza(lupa, GEO.disco(), plano('#bfe8ff', 0.6), { s: 0.085, r: [0, Math.PI / 2, 0], borde: 0, sombra: false });
-    pieza(lupa, GEO.cilindro(), toon('#5a3a1c'), { p: [0, -0.15, 0], s: [0.022, 0.12, 0.022], borde: 0.008 });
-  }
-
-  if (corona) {
-    // Corona de flores y rebozo turquesa con fleco: la jardinera del pueblo.
-    const flores = eje(cabeza, [0, 0.2, 0.02], [-0.28, 0, 0]);
-    const tonos = ['#ff5d8f', '#ffd35c', '#ffffff', '#ff8a3d', '#c99bff'];
-    pieza(flores, GEO.toro(), toon('#4c8f45'), { s: [0.27, 0.27, 0.2], r: [Math.PI / 2, 0, 0], borde: 0.01 });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2, f = eje(flores, [Math.cos(a) * 0.28, 0.035, Math.sin(a) * 0.28]);
-      for (let k = 0; k < 5; k++) { const b = (k / 5) * Math.PI * 2; pieza(f, GEO.esferaBaja(), toon(tonos[i % 5]), { p: [Math.cos(b) * 0.042, 0, Math.sin(b) * 0.042], s: [0.036, 0.024, 0.036], borde: k % 2 ? 0 : 0.008, sombra: false }); }
-      pieza(f, GEO.esferaBaja(), toon(i % 5 === 1 ? '#e8740c' : '#ffd257'), { p: [0, 0.022, 0], s: 0.026, borde: 0, sombra: false });
-    }
-    const mReb = toon('#2fa89e'), mFr = toon('#ffe3a8');
-    pieza(cuerpo, GEO.esfera(), mReb, { p: [0, 0.6, 0.07], s: [0.4, 0.13, 0.32], r: [-0.12, 0, 0], borde: 0.018 });
-    pieza(cuerpo, GEO.toroFino(), mFr, { p: [0, 0.585, 0.07], s: [0.385, 0.31, 1], r: [Math.PI / 2 - 0.12, 0, 0], borde: 0, sombra: false });
-    for (const x of [-1, 1]) { pieza(cuerpo, GEO.caja(), mReb, { p: [x * 0.09, 0.4, 0.45], s: [0.12, 0.3, 0.035], r: [-0.25, 0, x * 0.14], borde: 0.012 }); for (const d of [-0.04, 0, 0.04]) pieza(cuerpo, GEO.caja(), mFr, { p: [x * 0.115 + d, 0.22, 0.49], s: [0.018, 0.08, 0.016], borde: 0, sombra: false }); }
-  }
-  if (lazo) P.extra.lazo = mono(cabeza, [0.16, 0.27, 0.04], lazo, 1.1);
-  if (panoleta) panoletaAlCuello(cuerpo, panoleta);
-  if (oficio === 'chef') {
-    // Gorro alto de chef, mandil blanco y cucharón.
-    const mBlanco = toon('#fbf7ef');
-    const gorro = eje(cabeza, [0, 0.25, -0.02]);
-    pieza(gorro, GEO.cilindro(), mBlanco, { p: [0, 0.02, 0], s: [0.2, 0.09, 0.2], borde: 0.012 });
-    for (const [x, z] of [[0, 0], [-0.1, 0.05], [0.1, 0.05], [0, -0.1]]) {
-      pieza(gorro, GEO.esfera(), mBlanco, { p: [x, 0.19, z], s: [0.15, 0.13, 0.15], borde: 0.012 });
-    }
-    pieza(cuerpo, GEO.esfera(), mBlanco, { p: [0, 0.37, 0.24], s: [0.3, 0.28, 0.24], borde: 0.014 });
-    for (const y of [0.46, 0.34]) for (const x of [-0.07, 0.07]) pieza(cuerpo, GEO.esferaBaja(), toon('#e04b3c'), { p: [x, y, 0.475 - (y - 0.36) * 0.12], s: 0.022, borde: 0, sombra: false });
-    // Bigotito de harina.
-    for (const x of [-1, 1]) pieza(cabeza, GEO.esfera(), mBlanco, { p: [x * 0.07, -0.085, 0.385], s: [0.07, 0.024, 0.02], r: [0, 0, x * 0.35], borde: 0.006, sombra: false });
-    panoletaAlCuello(cuerpo, '#e04b3c');
-    const cuchara = eje(cuerpo, [0.34, 0.5, 0.12], [0.2, 0, -0.35]);
-    pieza(cuchara, GEO.cilindro(), toon('#b98a52'), { p: [0, 0.1, 0], s: [0.018, 0.16, 0.018], borde: 0.006 });
-    pieza(cuchara, GEO.esfera(), toon('#c7ccd4', { brillo: 0.3 }), { p: [0, -0.07, 0.02], s: [0.06, 0.03, 0.07], borde: 0.008 });
-    P.extra.herramienta = cuchara;
-  } else if (oficio === 'minero') {
-    // Casco amarillo con lámpara y pico al hombro.
-    const casco = eje(cabeza, [0, 0.2, -0.01]);
-    pieza(casco, GEO.esfera(), toon('#f2c230', { brillo: 0.15 }), { p: [0, 0.05, 0], s: [0.3, 0.2, 0.3] });
-    pieza(casco, GEO.cilindro(), toon('#d9a51c'), { p: [0, -0.04, 0.02], s: [0.34, 0.02, 0.36], borde: 0.01 });
-    pieza(casco, GEO.cilindro(), toon('#555'), { p: [0, 0.07, 0.29], s: [0.06, 0.04, 0.06], r: [Math.PI / 2, 0, 0], borde: 0.008 });
-    P.extra.lampara = pieza(casco, GEO.disco(), toon('#fff6b0', { emisivo: '#ffe066' }), { p: [0, 0.07, 0.315], s: 0.05, borde: 0, sombra: false });
-    panoletaAlCuello(cuerpo, '#e2574c');
-    // Overol de mezclilla con peto y tirantes.
-    const mMez = toon('#3d62a8'), mCost = toon('#f2c230');
-    pieza(cuerpo, GEO.esfera(), mMez, { p: [0, 0.38, -0.08], s: [0.425, 0.33, 0.47], borde: 0.02 });
-    pieza(cuerpo, GEO.caja(), mMez, { p: [0, 0.42, 0.45], s: [0.24, 0.18, 0.05], r: [-0.2, 0, 0], borde: 0.012 });
-    for (const x of [-1, 1]) pieza(cuerpo, GEO.esferaBaja(), mCost, { p: [x * 0.09, 0.48, 0.475], s: 0.022, borde: 0, sombra: false });
-    const pico = eje(cuerpo, [-0.3, 0.62, -0.1], [0.4, 0, 0.5]);
-    pieza(pico, GEO.cilindro(), toon('#8a5a2b'), { s: [0.02, 0.22, 0.02], borde: 0.006 });
-    pieza(pico, GEO.cono(), toon('#9aa3ad', { brillo: 0.25 }), { p: [0.07, 0.2, 0], s: [0.035, 0.12, 0.035], r: [0, 0, -Math.PI / 2], borde: 0.008 });
-    pieza(pico, GEO.cono(), toon('#9aa3ad', { brillo: 0.25 }), { p: [-0.07, 0.2, 0], s: [0.035, 0.12, 0.035], r: [0, 0, Math.PI / 2], borde: 0.008 });
-    P.extra.herramienta = pico;
-  }
-
-  if (abuelita) {
-    // Lentes redondos.
-    const mLente = toon('#c9a14a');
-    for (const x of [-0.13, 0.13]) {
-      pieza(cabeza, GEO.toro(), mLente, { p: [x, 0.05, 0.33], s: 0.085, borde: 0, sombra: false });
-      pieza(cabeza, GEO.disco(), plano('#e9f6ff', 0.35), { p: [x, 0.05, 0.335], s: 0.08, borde: 0, sombra: false });
-    }
-    pieza(cabeza, GEO.cilindro(), mLente, { p: [0, 0.06, 0.34], s: [0.012, 0.06, 0.012], r: [0, 0, Math.PI / 2], borde: 0 });
-    // Chal tejido en franjas, con fleco, broche y chongo con agujas.
-    const chal = eje(cuerpo, [0, 0.6 + papada * 0.1, 0.03]);
-    [['#d4587f', 0.46, 0], ['#f6d0dc', 0.4, 0.07], ['#d4587f', 0.35, 0.115], ['#7d3f8a', 0.29, 0.155]].forEach(([c, w, y]) => pieza(chal, GEO.esfera(), toon(c), { p: [0, y - 0.04, 0], s: [w * gor, 0.15, w * 1.08 * (1 + papada * 0.35)], borde: 0.014 }));
-    for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2; pieza(chal, GEO.cono(), toon(i % 2 ? '#f6d0dc' : '#d4587f'), { p: [Math.cos(a) * 0.455 * gor, -0.12, Math.sin(a) * 0.49 * (1 + papada * 0.35)], s: [0.04, 0.13, 0.03], r: [Math.PI, 0, 0], borde: 0.008, sombra: false }); }
-    pieza(chal, GEO.esferaBaja(), toon('#ffcf4a', { brillo: 0.25 }), { p: [0, 0.03, 0.42 * (1 + papada * 0.3)], s: [0.05, 0.05, 0.03], borde: 0.01 });
-    const mCana = toon('#efe9e0');
-    pieza(cabeza, GEO.esfera(), mCana, { p: [0, 0.2, -0.07], s: [0.3, 0.17, 0.27], borde: 0.014 });
-    pieza(cabeza, GEO.esfera(), mCana, { p: [0, 0.38, -0.1], s: 0.135, borde: 0.014 });
-    for (let i = 0; i < 3; i++) pieza(cabeza, GEO.toroFino(), toon('#cfc5ba'), { p: [0, 0.38, -0.1], s: [0.135, 0.135, 0.4], r: [0.6 + i * 0.7, i * 0.9, 0], borde: 0, sombra: false });
-    for (const x of [-1, 1]) pieza(cabeza, GEO.cilindroBajo(), toon('#c94f72'), { p: [0, 0.39, -0.1], s: [0.012, 0.42, 0.012], r: [0, 0, x * 0.9], borde: 0.006 });
-    for (const x of [-1, 1]) pieza(cabeza, GEO.esferaBaja(), toon('#ff9d9d'), { p: [x * 0.25, -0.07, 0.25], s: [0.05, 0.035, 0.02], borde: 0, sombra: false });
-    // Agujas y ovillo azul turquesa.
-    const tejido = eje(cuerpo, [0, 0.42, 0.52 + papada * 0.35]);
-    P.extra.tejido = tejido;
-    pieza(tejido, GEO.esfera(), toon('#3fc2c9'), { s: 0.12, borde: 0.014 });
-    pieza(tejido, GEO.toroFino(), toon('#2aa1a8'), { s: 0.12, r: [0.7, 0.3, 0], borde: 0 });
-    for (const lado of [-1, 1]) {
-      pieza(tejido, GEO.cilindro(), toon('#e8d6a8'), { p: [lado * 0.08, 0.08, 0.02], s: [0.012, 0.2, 0.012], r: [0.3, 0, lado * 0.6], borde: 0.006 });
-    }
-  }
-
-  if (hechizado) {
-    P.hilos = enredar(cuerpo, [0, 0.42, -0.02], [0.42, 0.36, 0.52], 3, mats);
-  }
-
-  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', especie: 'pug', hechizado, alturaCabeza: 1.15 * tam };
-  return compactar(raiz);
-}
-
-/** Pañoleta triangular al cuello, con el nudo atrás. */
-function panoletaAlCuello(cuerpo, color) {
-  const m = toon(color);
-  pieza(cuerpo, GEO.toro(), m, { p: [0, 0.62, 0.2], s: [0.25, 0.25, 0.32], r: [Math.PI / 2 - 0.5, 0, 0], borde: 0.012 });
-  pieza(cuerpo, GEO.cono(), m, { p: [0, 0.5, 0.39], s: [0.13, 0.13, 0.04], r: [Math.PI + 0.35, 0, 0], borde: 0.01 });
-}
-
-/**
- * Jesús, la Nutria Minera: parado en dos patas, barriga clara, cola ancha de
- * remo, manitas con un pico y casco con lámpara.
- */
-export function crearNutria() {
-  const raiz = new THREE.Group();
-  const mats = [];
-  const P = partesBase();
-  const mPelo = toon('#8a5c38'), mOscuro = toon('#5f3d24'), mClaro = toon('#f0d3a6'), mTela = toon('#2f9f98');
-  const cuerpo = eje(raiz);
-  P.cuerpo = cuerpo;
-  // Cuerpo de pera: cadera ancha, pecho angosto y panza clara al frente.
-  P.torso = pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.38, 0], s: [0.31, 0.34, 0.28] });
-  pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.64, 0.01], s: [0.235, 0.27, 0.21] });
-  pieza(cuerpo, GEO.esfera(), mClaro, { p: [0, 0.42, 0.09], s: [0.225, 0.29, 0.215], borde: 0 });
-  pieza(cuerpo, GEO.esfera(), mClaro, { p: [0, 0.66, 0.07], s: [0.155, 0.2, 0.17], borde: 0 });
-  // Paliacate con su nudo.
-  pieza(cuerpo, GEO.toro(), mTela, { p: [0, 0.8, 0.02], s: [0.185, 0.185, 0.34], r: [Math.PI / 2 - 0.1, 0, 0], borde: 0.014 });
-  pieza(cuerpo, GEO.cono(), mTela, { p: [0, 0.71, 0.215], s: [0.12, 0.15, 0.035], r: [Math.PI + 0.12, 0, 0], borde: 0.012 });
-  // Cinturón de herramienta.
-  pieza(cuerpo, GEO.toro(), toon('#6a4326'), { p: [0, 0.31, 0], s: [0.305, 0.285, 0.36], r: [Math.PI / 2, 0, 0], borde: 0.012 });
-  pieza(cuerpo, GEO.caja(), toon('#f2c230', { brillo: 0.2 }), { p: [0, 0.31, 0.285], s: [0.09, 0.075, 0.03], borde: 0.012 });
-  // Brazos (0 y 1) y patas de pato (2 y 3).
-  for (const x of [-1, 1]) {
-    const hombro = eje(cuerpo, [x * 0.21, 0.69, 0.05]);
-    pieza(hombro, GEO.capsula(), mPelo, { p: [x * 0.035, -0.12, 0.05], s: [0.066, 0.085, 0.066], r: [-0.35, 0, x * 0.22], borde: 0.016 });
-    pieza(hombro, GEO.esfera(), mOscuro, { p: [x * 0.06, -0.235, 0.1], s: [0.062, 0.055, 0.066], borde: 0.012 });
-    P.patas.push(hombro);
-  }
-  for (const x of [-1, 1]) {
-    const cadera = eje(cuerpo, [x * 0.16, 0.17, 0.02]);
-    pieza(cadera, GEO.esfera(), mPelo, { p: [0, 0, 0.02], s: [0.14, 0.14, 0.15], borde: 0.014 });
-    pieza(cadera, GEO.esfera(), mOscuro, { p: [x * 0.02, -0.12, 0.1], s: [0.11, 0.05, 0.17], borde: 0.014 });
-    P.patas.push(cadera);
-  }
-  // Pico al hombro.
-  const pico = eje(P.patas[1], [0.07, -0.24, 0.13], [0.55, 0, -0.2]);
-  pieza(pico, GEO.cilindro(), toon('#a8713d'), { p: [0, 0.2, 0], s: [0.024, 0.62, 0.024], borde: 0.012 });
-  for (const x of [-1, 1]) pieza(pico, GEO.cono(), toon('#b9c4d0', { brillo: 0.35 }), { p: [x * 0.12, 0.485, 0], s: [0.045, 0.25, 0.045], r: [0, 0, -x * (Math.PI / 2 + 0.25)], borde: 0.012 });
-  P.extra.herramienta = pico;
-  // Cola ancha, en dos tramos para que ondule.
-  const colaEje = eje(cuerpo, [0, 0.2, -0.2], [0.15, 0, 0]);
-  pieza(colaEje, GEO.esfera(), mPelo, { p: [0, -0.03, -0.16], s: [0.13, 0.075, 0.24], r: [-0.25, 0, 0], borde: 0.016 });
-  pieza(colaEje, GEO.esfera(), mOscuro, { p: [0, -0.045, -0.42], s: [0.095, 0.05, 0.2], r: [0.1, 0, 0], borde: 0.014 });
-  P.cola.push(colaEje);
-  // Cabeza ancha y aplanada, cachetes grandes y bigotes.
-  const cabeza = eje(cuerpo, [0, 0.99, 0.05]);
-  P.cabeza = cabeza;
-  pieza(cabeza, GEO.esfera(), mPelo, { s: [0.29, 0.235, 0.25] });
-  for (const x of [-1, 1]) {
-    pieza(cabeza, GEO.esfera(), mClaro, { p: [x * 0.085, -0.075, 0.18], s: [0.125, 0.095, 0.1], borde: 0.012 });
-    const oreja = eje(cabeza, [x * 0.25, 0.09, -0.02]);
-    pieza(oreja, GEO.esfera(), mPelo, { s: [0.062, 0.062, 0.04], borde: 0.012 });
-    pieza(oreja, GEO.esfera(), mClaro, { p: [0, 0, 0.025], s: [0.034, 0.034, 0.02], borde: 0, sombra: false });
-    for (const [dy, a] of [[-0.055, 0.12], [-0.085, -0.02], [-0.115, -0.16]]) {
-      pieza(cabeza, GEO.cilindro(), plano('#fff6e6'), { p: [x * 0.24, dy, 0.2], s: [0.0045, 0.15, 0.0045], r: [0, 0, x * (Math.PI / 2 - a)], borde: 0, sombra: false });
-    }
-    P.ojos.push(ojo(cabeza, x * 0.115, 0.045, 0.205, { tam: 0.062, iris: '#3a2416', mats }));
-  }
-  cejasVivas(cabeza, P, 0.115, 0.135, 0.225, '#4a2f1b', 0.8);
-  pieza(cabeza, GEO.esfera(), mClaro, { p: [0, -0.15, 0.14], s: [0.12, 0.06, 0.1], borde: 0.012 });
-  pieza(cabeza, GEO.esfera(), plano('#1a1210'), { p: [0, -0.025, 0.268], s: [0.062, 0.043, 0.035], borde: 0, sombra: false });
-  pieza(cabeza, GEO.esfera(), plano('#ffffff'), { p: [-0.018, -0.012, 0.297], s: [0.014, 0.01, 0.008], borde: 0, sombra: false });
-  pieza(cabeza, GEO.caja(), plano('#fffdf5'), { p: [0, -0.125, 0.262], s: [0.05, 0.045, 0.015], borde: 0.008, sombra: false });
-  // Casco con ala y lámpara.
-  const casco = eje(cabeza, [0, 0.13, -0.01], [-0.08, 0, 0]);
-  pieza(casco, GEO.esfera(), toon('#f2c230', { brillo: 0.25 }), { p: [0, 0.03, 0], s: [0.235, 0.165, 0.23] });
-  pieza(casco, GEO.cilindro(), toon('#d99a1c'), { p: [0, 0.0, 0.03], s: [0.275, 0.028, 0.285], borde: 0.014 });
-  pieza(casco, GEO.cilindro(), toon('#59606e'), { p: [0, 0.085, 0.2], s: [0.062, 0.07, 0.062], r: [Math.PI / 2 - 0.2, 0, 0], borde: 0.012 });
-  P.extra.lampara = pieza(casco, GEO.disco(), toon('#fff6b0', { emisivo: '#ffe066' }), { p: [0, 0.09, 0.242], s: 0.05, r: [-0.2, 0, 0], borde: 0, sombra: false });
-  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', especie: 'nutria', alturaCabeza: 1.2 };
-  return compactar(raiz);
-}
-
 /**
  * Silueta: cuando algo tapa al personaje se ve su forma en un solo color, en
  * vez de abrirle un hoyo a la casa. Se pinta después del escenario y antes que
@@ -677,250 +291,6 @@ export function conSilueta(m, color) {
     n.add(s);
   }
   return m;
-}
-
-// ───────────────────────────── Gatos ────────────────────────────────────────
-
-/**
- * Un gato. Gio, los gatos hechizados y los que quedan libres.
- * @param {object} o
- * @param {string} o.pelo       Color base.
- * @param {string} o.raya       Color de las rayas.
- * @param {string} [o.ojos]     Color de iris.
- * @param {string|null} [o.bufanda] Color de bufanda (Gio).
- * @param {boolean} [o.hechizado]
- * @param {number} [o.tam]
- * @param {number} [o.ovillo]   0..1: cuánto estambre lo envuelve (gato ovillo).
- * @param {boolean} [o.corona]  Corona del Gran Gato Ovillo.
- * @param {boolean} [o.enredado] Color natural pero con el estambre puesto: para la animación de desenredo.
- * @param {boolean} [o.tejedor] Lleva un ovillo para lanzar.
- */
-export function crearGato(o = {}) {
-  const {
-    pelo = '#f29a4a', raya = '#c0621f', pecho = '#fff3e2', ojos = '#86d957',
-    bufanda = null, hechizado = false, tam = 1, ovillo = 0, corona = false, tejedor = false, delgado = false, enredado = false, canasta = false,
-  } = o;
-  const raiz = new THREE.Group();
-  const mats = [];
-  const P = partesBase();
-
-  const mPelo = toon(hechizado ? '#7d6b96' : pelo);
-  const mRaya = toon(hechizado ? '#4e3f66' : raya);
-  const mPecho = toon(hechizado ? '#b7adc8' : pecho);
-  const mRosa = toon('#ff9db4');
-  mats.push(mPelo, mRaya, mPecho);
-
-  const cuerpo = eje(raiz);
-  cuerpo.scale.setScalar(tam);
-  P.cuerpo = cuerpo;
-
-  const ancho = delgado ? 0.27 : 0.32;
-  P.torso = pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.4, -0.04], s: [ancho, 0.28, 0.44] });
-  pieza(cuerpo, GEO.esfera(), mPecho, { p: [0, 0.4, 0.2], s: [ancho * 0.72, 0.24, 0.22], borde: 0 });
-  // Rayas del lomo.
-  for (let i = 0; i < 5; i++) {
-    pieza(cuerpo, GEO.esfera(), mRaya, { p: [0, 0.4 + 0.27 * Math.sqrt(1 - ((-0.26 + i * 0.12) / 0.44) ** 2), -0.3 + i * 0.12], s: [ancho * 0.52, 0.03, 0.04], r: [0.2 - i * 0.1, 0, 0], borde: 0, sombra: false });
-  }
-
-  // Patas largas con calcetines.
-  const mCalcetin = hechizado ? mPelo : mPecho;
-  for (const [x, z] of [[-0.16, 0.22], [0.16, 0.22], [-0.16, -0.24], [0.16, -0.24]]) {
-    const cadera = eje(cuerpo, [x, 0.3, z]);
-    pieza(cadera, GEO.capsula(), mPelo, { p: [0, -0.13, 0], s: [0.07, 0.07, 0.07] });
-    pieza(cadera, GEO.esfera(), mCalcetin, { p: [0, -0.265, 0.025], s: [0.085, 0.05, 0.1], borde: 0.012 });
-    for (const d of [-0.038, 0, 0.038]) pieza(cadera, GEO.esferaBaja(), mCalcetin, { p: [d, -0.27, 0.11], s: [0.025, 0.028, 0.028], borde: 0.008, sombra: false });
-    P.patas.push(cadera);
-  }
-
-  // Cola: cadena de segmentos que ondula.
-  let padre = eje(cuerpo, [0, 0.48, -0.44], [-1.35, 0, 0]);
-  P.cola.push(padre);
-  for (let i = 0; i < 6; i++) {
-    const r = 0.06 - i * 0.004;
-    pieza(padre, GEO.esfera(), i % 2 ? mRaya : mPelo, { p: [0, 0.07, 0], s: [r, 0.08, r], borde: 0.014 });
-    padre = eje(padre, [0, 0.11, 0], [0.24, 0, 0]);
-    P.cola.push(padre);
-  }
-  pieza(padre, GEO.esfera(), hechizado ? mRaya : mPecho, { p: [0, 0.03, 0], s: 0.055, borde: 0.012 });
-
-  // Cabeza.
-  const cabeza = eje(cuerpo, [0, 0.76, 0.24]);
-  P.cabeza = cabeza;
-  pieza(cabeza, GEO.esfera(), mPelo, { s: [0.33, 0.29, 0.29] });
-  // Cachetes esponjados.
-  pieza(cabeza, GEO.esfera(), mPelo, { p: [-0.2, -0.1, 0.06], s: [0.14, 0.11, 0.13], borde: 0.014 });
-  pieza(cabeza, GEO.esfera(), mPelo, { p: [0.2, -0.1, 0.06], s: [0.14, 0.11, 0.13], borde: 0.014 });
-  // Mechones de pelo en los cachetes, el pecho y la coronilla.
-  for (const lado of [-1, 1]) {
-    for (const [y, l] of [[-0.06, 0.1], [-0.14, 0.12]]) pieza(cabeza, GEO.conoBajo(), mPelo, { p: [lado * 0.32, y, 0.03], s: [0.05, l, 0.05], r: [0, 0, -lado * (Math.PI / 2 + 0.35)], borde: 0.012 });
-  }
-  for (const [x, g] of [[-0.05, 0.35], [0, 0], [0.05, -0.35]]) pieza(cabeza, GEO.conoBajo(), mRaya, { p: [x, 0.3, 0.04], s: [0.03, 0.09, 0.03], r: [0.3, 0, g], borde: 0.01 });
-  for (const [x, y, g] of [[-0.07, 0.5, 0.25], [0.07, 0.5, -0.25], [0, 0.44, 0]]) pieza(cuerpo, GEO.conoBajo(), mPecho, { p: [x, y, 0.4], s: [0.07, 0.14, 0.05], r: [Math.PI - 0.35, 0, g], borde: 0.01 });
-  // Hocico blanco y naricita rosa.
-  pieza(cabeza, GEO.esfera(), mPecho, { p: [0, -0.1, 0.22], s: [0.14, 0.09, 0.09], borde: 0.012 });
-  pieza(cabeza, GEO.esfera(), mRosa, { p: [0, -0.05, 0.3], s: [0.035, 0.025, 0.02], borde: 0, sombra: false });
-  // Rayas de la frente.
-  for (const [x, r] of [[0, 0], [-0.1, 0.35], [0.1, -0.35]]) {
-    pieza(cabeza, GEO.esfera(), mRaya, { p: [x, 0.21, 0.13], s: [0.025, 0.07, 0.04], r: [0.6, 0, r], borde: 0, sombra: false });
-  }
-  // Bigotes.
-  const mBigote = plano(hechizado ? '#d9b8ff' : '#fffaf0');
-  for (const lado of [-1, 1]) {
-    for (const k of [-1, 1]) {
-      pieza(cabeza, GEO.cilindroBajo(), mBigote, {
-        p: [lado * 0.2, -0.1 + k * 0.025, 0.2], s: [0.005, 0.14, 0.005], r: [0, 0, Math.PI / 2 + lado * k * 0.12], borde: 0, sombra: false,
-      });
-    }
-  }
-
-  // Ojos.
-  const irisOjo = hechizado ? '#d061ff' : ojos;
-  for (const x of [-0.12, 0.12]) {
-    P.ojos.push(ojo(cabeza, x, 0.03, 0.22, { tam: 0.085, iris: irisOjo, pupila: 'rendija', brillo: hechizado ? 1.8 : 0.15, mats }));
-  }
-  cejasVivas(cabeza, P, 0.12, 0.145, 0.265, hechizado ? '#24102c' : new THREE.Color(raya).multiplyScalar(0.6), hechizado ? 1.1 : 0.85);
-  P.boca = pieza(cabeza, GEO.esfera(), plano('#6a1a2c'), { p: [0, -0.13, 0.27], s: [0.045, 0.012, 0.03], borde: 0.008, sombra: false });
-
-  // Orejas puntiagudas.
-  for (const lado of [-1, 1]) {
-    const e = eje(cabeza, [lado * 0.17, 0.22, -0.02], [0, 0, lado * -0.28]);
-    pieza(e, GEO.cono(), mPelo, { p: [0, 0.08, 0], s: [0.1, 0.2, 0.07], borde: 0.016 });
-    pieza(e, GEO.cono(), mRosa, { p: [0, 0.07, 0.035], s: [0.055, 0.13, 0.03], borde: 0, sombra: false });
-    if (lado < 0) P.orejaI = e; else P.orejaD = e;
-  }
-
-  if (bufanda) {
-    const mB = toon(bufanda);
-    pieza(cuerpo, GEO.toro(), mB, { p: [0, 0.57, 0.17], s: [0.265, 0.265, 0.42], r: [Math.PI / 2 - 0.3, 0, 0], borde: 0.016 });
-    const punta = eje(cuerpo, [0.14, 0.64, -0.06]);
-    P.extra.bufanda = punta;
-    pieza(punta, GEO.caja(), mB, { p: [0.03, 0.02, -0.16], s: [0.13, 0.035, 0.36], r: [0.1, 0.3, 0], borde: 0.014 });
-    pieza(punta, GEO.caja(), toon('#fff3c4'), { p: [0.075, 0.005, -0.28], s: [0.134, 0.04, 0.05], r: [0.1, 0.3, 0], borde: 0 });
-  }
-
-  if (corona) {
-    const mOro = toon('#ffd24a', { brillo: 0.35, emisivo: '#ffae00' });
-    const c = eje(cabeza, [0, 0.27, 0]);
-    pieza(c, GEO.cilindro(), mOro, { s: [0.17, 0.08, 0.17], borde: 0.012 });
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      pieza(c, GEO.cono(), mOro, { p: [Math.cos(a) * 0.15, 0.09, Math.sin(a) * 0.15], s: [0.04, 0.09, 0.04], borde: 0.008 });
-      pieza(c, GEO.esferaBaja(), toon('#d63fff', { brillo: 1 }), { p: [Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17], s: 0.025, borde: 0, sombra: false });
-    }
-  }
-
-  if (hechizado) {
-    if (ovillo > 0) {
-      // Gato ovillo: casi una bola de estambre con patas.
-      const mO = toon('#8c3fd1', { brillo: 0.35, emisivo: '#6a1fb0' });
-      mats.push(mO);
-      pieza(cuerpo, GEO.esfera(), mO, { p: [0, 0.44, -0.04], s: [0.4, 0.36, 0.5] });
-      P.hilos = enredar(cuerpo, [0, 0.44, -0.04], [0.41, 0.37, 0.51], 6, mats, '#c27bff');
-    } else {
-      P.hilos = enredar(cuerpo, [0, 0.4, -0.04], [ancho * 1.05, 0.3, 0.46], 2, mats);
-    }
-    // Un mechón de estambre que se sale de la cabeza.
-    pieza(cabeza, GEO.toroFino(), toon('#b867ff', { brillo: 0.8 }), { p: [0.05, 0.27, -0.05], s: 0.08, r: [0.4, 0.8, 0], borde: 0, sombra: false });
-  }
-
-  if (canasta) {
-    // El ladrón: canasta de galletas al lomo y antifaz de estambre.
-    const c = eje(cuerpo, [0, 0.72, -0.12], [-0.15, 0, 0]);
-    pieza(c, GEO.cilindro(), toon('#b07a42'), { s: [0.24, 0.2, 0.24], borde: 0.018 });
-    pieza(c, GEO.toro(), toon('#8a5a2b'), { p: [0, 0.1, 0], s: [0.24, 0.24, 0.3], r: [Math.PI / 2, 0, 0], borde: 0.012 });
-    for (const [x, z, g] of [[-0.09, 0.05, 0.3], [0.1, 0, -0.4], [0, -0.09, 0.2], [0.02, 0.1, 0.9]]) {
-      pieza(c, GEO.cilindro(), toon('#e0a860'), { p: [x, 0.15, z], s: [0.1, 0.03, 0.1], r: [g, 0, g], borde: 0.012 });
-    }
-    pieza(cabeza, GEO.toro(), toon('#3a1d52'), { p: [0, 0.03, 0.02], s: [0.31, 0.27, 0.5], r: [Math.PI / 2 - 0.05, 0, 0], borde: 0.01 });
-  }
-
-  if (enredado) {
-    P.hilos = enredar(cuerpo, [0, 0.42, -0.04], [ancho * 1.12, 0.32, 0.48], 5, mats, '#b867ff');
-    for (const h of P.hilos) h.material.transparent = true;
-  }
-
-  if (tejedor) {
-    const bola = eje(cuerpo, [0, 0.5, 0.5]);
-    P.extra.bola = bola;
-    const mBola = toon('#b25cff', { brillo: 0.6, emisivo: '#8a2be2' });
-    mats.push(mBola);
-    pieza(bola, GEO.esfera(), mBola, { s: 0.13, borde: 0.014 });
-    pieza(bola, GEO.toroFino(), toon('#e0b4ff', { brillo: 0.6 }), { s: 0.135, r: [0.6, 0.4, 0], borde: 0, sombra: false });
-  }
-
-  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', especie: 'gato', hechizado, alturaCabeza: 1.05 * tam };
-  return compactar(raiz);
-}
-
-// ───────────────────────────── La bruja ─────────────────────────────────────
-
-export function crearBruja() {
-  const raiz = new THREE.Group();
-  const mats = [];
-  const P = partesBase();
-  const cuerpo = eje(raiz);
-  cuerpo.scale.setScalar(2.1);
-  P.cuerpo = cuerpo;
-
-  const mTunica = toon('#4b2a74');
-  const mTunica2 = toon('#2f1a4d');
-  const mPiel = toon('#86bf5c');
-  const mPelo = toon('#a7a0b8');
-  mats.push(mTunica, mPiel);
-
-  // Túnica acampanada que flota.
-  P.torso = pieza(cuerpo, GEO.cono(), mTunica, { p: [0, 0.62, 0], s: [0.5, 1.05, 0.5] });
-  pieza(cuerpo, GEO.toro(), mTunica2, { p: [0, 0.12, 0], s: [0.47, 0.47, 0.35], r: [Math.PI / 2, 0, 0], borde: 0.015 });
-  // Cinturón de estambre.
-  pieza(cuerpo, GEO.toro(), toon('#c27bff', { brillo: 0.6 }), { p: [0, 0.78, 0], s: [0.24, 0.24, 0.22], r: [Math.PI / 2, 0, 0], borde: 0 });
-
-  // Manos.
-  for (const lado of [-1, 1]) {
-    const brazo = eje(cuerpo, [lado * 0.3, 0.86, 0.05], [0, 0, lado * 0.7]);
-    pieza(brazo, GEO.cono(), mTunica, { p: [0, -0.12, 0], s: [0.1, 0.28, 0.1], r: [Math.PI, 0, 0] });
-    pieza(brazo, GEO.esfera(), mPiel, { p: [0, -0.28, 0], s: 0.07, borde: 0.012 });
-    if (lado < 0) P.orejaI = brazo; else P.orejaD = brazo;
-  }
-
-  // Cabeza.
-  const cabeza = eje(cuerpo, [0, 1.22, 0.02]);
-  P.cabeza = cabeza;
-  pieza(cabeza, GEO.esfera(), mPiel, { s: [0.24, 0.24, 0.23] });
-  pieza(cabeza, GEO.cono(), mPiel, { p: [0, -0.03, 0.26], s: [0.05, 0.16, 0.05], r: [Math.PI / 2 + 0.3, 0, 0], borde: 0.012 });
-  pieza(cabeza, GEO.esfera(), plano('#3a1f3c'), { p: [0, -0.13, 0.18], s: [0.08, 0.02, 0.03], borde: 0, sombra: false });
-  for (const x of [-0.09, 0.09]) {
-    P.ojos.push(ojo(cabeza, x, 0.04, 0.18, { tam: 0.065, iris: '#ff4fd8', pupila: 'rendija', brillo: 2.2, mats }));
-  }
-  // Melena.
-  for (const lado of [-1, 1]) {
-    pieza(cabeza, GEO.esfera(), mPelo, { p: [lado * 0.2, -0.1, -0.05], s: [0.1, 0.22, 0.12], borde: 0.014 });
-  }
-  // Sombrero puntiagudo doblado.
-  const mSomb = toon('#5a2d8a', { brillo: 0.25, emisivo: '#3a1060' });
-  const sombrero = eje(cabeza, [0, 0.16, 0]);
-  P.extra.sombrero = sombrero;
-  pieza(sombrero, GEO.cilindro(), mSomb, { s: [0.44, 0.025, 0.44], borde: 0.015 });
-  pieza(sombrero, GEO.toro(), toon('#c27bff', { brillo: 0.6 }), { p: [0, 0.06, 0], s: [0.21, 0.21, 0.35], r: [Math.PI / 2, 0, 0], borde: 0 });
-  const punta1 = eje(sombrero, [0, 0.03, 0]);
-  pieza(punta1, GEO.cono(), mSomb, { p: [0, 0.22, 0], s: [0.22, 0.45, 0.22] });
-  const punta2 = eje(punta1, [0, 0.4, 0], [0.5, 0, 0.2]);
-  pieza(punta2, GEO.cono(), mSomb, { p: [0, 0.12, 0], s: [0.09, 0.26, 0.09], borde: 0.012 });
-  P.extra.punta = punta2;
-
-  // Tres ovillos que orbitan.
-  const orbita = eje(cuerpo, [0, 0.8, 0]);
-  P.extra.orbita = orbita;
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const b = eje(orbita, [Math.cos(a) * 0.78, 0, Math.sin(a) * 0.78]);
-    const m = toon('#b25cff', { brillo: 0.9, emisivo: '#9b30ff' });
-    mats.push(m);
-    pieza(b, GEO.esfera(), m, { s: 0.11, borde: 0.012 });
-    pieza(b, GEO.toroFino(), toon('#f0d4ff', { brillo: 0.8 }), { s: 0.115, r: [0.5, i, 0], borde: 0, sombra: false });
-  }
-
-  raiz.userData = { partes: P, mats, tipo: 'bruja', alturaCabeza: 2.4 };
-  return compactar(raiz);
 }
 
 // ───────────────────────────── Proyectiles ──────────────────────────────────

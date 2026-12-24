@@ -15,11 +15,12 @@ import { crearPlaza, pintarPisoPlaza, texturaCalle, macetaTalavera, charcoDeLuz 
 import * as THREE from 'three';
 import { ARENA, PUERTA, MUNDOS, TIPOS, AYUDANTES, REVIVIR, RUNA_DISTANCIA, DURA_DESENREDO, clamp, semilla, TAU } from './datos.js';
 import {
-  crearPug, crearGato, crearBruja, crearProyectil, crearObstaculo, soltarModelo, crearEstela, crearHalo, crearPollo,
+  crearProyectil, crearObstaculo, soltarModelo, crearEstela, crearHalo, crearPollo,
   arbolRedondo, pino, hongo, roca, cristalGrande, caldero, cabana, portal, jaula,
   toon, plano, pieza, GEO, lienzoTextura, LUZ_BORDE,
   crearGalleta, crearMigaja, crearBolaGigante,
 } from './modelos.js';
+import { crearPug, crearGato, crearBruja } from './personajes.js';
 
 /** Escala visual de los personajes respecto a su radio de choque. */
 const ESCALA_HEROE = 1.55;
@@ -750,7 +751,7 @@ export function crearEscena(lienzo, caja) {
     switch (g.tipo) {
       case 'veloz': m = crearGato({ hechizado: true, delgado: true, tam: 0.9 }); break;
       case 'ladron': m = crearGato({ hechizado: true, delgado: true, canasta: true }); break;
-      case 'tejedor': m = crearGato({ hechizado: true, tejedor: true }); break;
+      case 'tejedor': m = crearGato({ hechizado: true, tejedor: true, traje: 'capucha' }); break;
       case 'gordo': m = crearGato({ hechizado: true, ovillo: 1, tam: 1.45 }); break;
       case 'pug': m = crearPug({ hechizado: true }); break;
       case 'guardian': m = crearGato({ hechizado: true, ovillo: 1, corona: true, tam: 2.4 }); break;
@@ -1231,7 +1232,7 @@ export function crearEscena(lienzo, caja) {
         P.orejaD.rotation.z = 0.7 + g.cargando * 1.6;
         P.cuerpo.scale.y = P.cuerpo.scale.x * (1 + g.aplaste.v * 0.08);
         const parp = t % 3 < 0.1 ? 0.2 : 1;
-        for (const o of P.ojos) o.scale.y = parp;
+        for (const o of P.ojos) o.userData.parpado.rotation.x = -1.05 + (1 - parp) * 2.1;
       } else {
         // Gatos: trote; el pug carga agachado y embiste estirado.
         const embiste = g.embiste?.fase === 'embiste';

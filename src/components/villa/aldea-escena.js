@@ -8,7 +8,8 @@
 
 import * as THREE from 'three';
 import { clamp, corto, muelle, resolverMuelle, TAU, MUNDOS } from './datos.js';
-import { crearGato, conSilueta, crearProyectil, toon, pieza, GEO, lienzoTextura, crearHalo, LUZ_BORDE } from './modelos.js';
+import { conSilueta, crearProyectil, toon, pieza, GEO, lienzoTextura, crearHalo, LUZ_BORDE } from './modelos.js';
+import { crearGato } from './personajes.js';
 import { crearParticulas } from './escena.js';
 import { posar } from './animacion.js';
 import { crearDelElenco, RETRATOS } from './retratos.js';

@@ -28,7 +28,11 @@ export function gesticular(P, { ojos = 'abierto', parpado = 1, ceja = 0, alza = 
     U.abierto.visible = ojos === 'abierto';
     U.feliz.visible = ojos === 'feliz';
     U.apretado.visible = ojos === 'apretado';
-    U.abierto.scale.y = parpado;
+    // El párpado baja de verdad: abierto queda atrás, cerrado cubre el ojo.
+    const cierra = clamp(1 - parpado, 0, 1) + Math.max(0, ceja) * 0.22;
+    U.parpado.visible = ojos === 'abierto';
+    U.parpado.rotation.x = -1.05 + cierra * 2.1;
+    U.parpado.rotation.z = -U.lado * ceja * 0.28;
   }
   for (const c of P.cejas) {
     c.rotation.z = c.userData.lado * ceja * 0.5;

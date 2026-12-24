@@ -9,7 +9,8 @@
 
 import * as THREE from 'three';
 import { AYUDANTES } from './datos.js';
-import { crearPug, crearGato, crearNutria, crearBruja, LUZ_BORDE, soltarModelo } from './modelos.js';
+import { LUZ_BORDE, soltarModelo } from './modelos.js';
+import { crearPug, crearGato, crearNutria, crearBruja } from './personajes.js';
 import { posar } from './animacion.js';
 
 const ELENCO = {
