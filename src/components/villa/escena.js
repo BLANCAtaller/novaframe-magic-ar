@@ -25,6 +25,7 @@ import {
   crearGalleta, crearMigaja, crearBolaGigante, fusionar,
 } from './modelos.js';
 import { crearPug, crearGato, crearBruja } from './personajes.js';
+import { prendasPuestas } from './ropa.js';
 
 /** Escala visual de los personajes respecto a su radio de choque. */
 const ESCALA_HEROE = 1.55;
@@ -491,9 +492,8 @@ export function crearEscena(lienzo, caja) {
   // ── Modelos de actores ──────────────────────────────────────────────────
 
   function modeloHeroe(clave) {
-    const m = clave === 'matias'
-      ? crearPug({ pelo: '#e0b077', detective: true })
-      : crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
+    const ropa = prendasPuestas(clave), m = crearDelElenco(clave, ropa);
+    m.userData.firmaRopa = JSON.stringify(ropa);
     m.scale.setScalar(ESCALA_HEROE);
     if (clave === 'matias') {
       // Foco del detective: círculo de luz que se cierra mientras está firme.
@@ -978,6 +978,15 @@ export function crearEscena(lienzo, caja) {
   }
 
   const inicioModelos = [];
+  const cambioDeRopa = (m, clave) => m.userData.firmaRopa !== JSON.stringify(prendasPuestas(clave));
+  /** Al volver del pueblo con ropa nueva, los héroes se rehacen. */
+  function estrenarRopa() {
+    for (const clave of ['matias', 'gio']) {
+      const id = 'heroe-' + clave, m = modelos.get(id);
+      if (m && cambioDeRopa(m, clave)) { modelos.delete(id); actores.remove(m); soltarModelo(m); }
+    }
+    if (inicioModelos.some((m, i) => cambioDeRopa(m, i ? 'gio' : 'matias'))) for (const m of inicioModelos.splice(0)) { actores.remove(m); soltarModelo(m); }
+  }
   function escenaInicio(t) {
     if (!inicioModelos.length) {
       const mat = modeloHeroe('matias');
@@ -1861,5 +1870,5 @@ export function crearEscena(lienzo, caja) {
     return { mallas, triangulos: Math.round(triangulos) };
   }
 
-  return { peso, medir, montarSala, pintar, destruir, limpiarCapa, render, post, calma: fijarCalma, calmado: () => calma };
+  return { peso, medir, estrenarRopa, montarSala, pintar, destruir, limpiarCapa, render, post, calma: fijarCalma, calmado: () => calma };
 }

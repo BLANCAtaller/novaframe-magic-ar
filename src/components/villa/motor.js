@@ -35,6 +35,12 @@ import { fijarArena, medidaSala } from './salas.js';
 import { crearEscena } from './escena.js';
 import { crearSonido } from './sonido.js';
 import { crearAldea, DECOR_ALDEA } from './aldea.js';
+import { TIERRAS, FAUNA } from './tierras.js';
+import { leerBolsa, guardarBolsa, moverGalletas, anotarNivel } from './bolsa.js';
+import { dibujarMapaPueblo } from './pueblo-natura.js';
+import { montarHondo, pintarMapaHondo } from './arte-hondo.js';
+import { montarCosta, pintarMapaCosta } from './arte-costa.js';
+import { montarMedianoche, pintarMapaMedianoche } from './arte-medianoche.js';
 import { crearVistaAldea } from './aldea-escena.js';
 
 /** Pausa tras despejar una sala antes de que la Abuelita traiga regalos. */
@@ -81,12 +87,18 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   let hudSucio = true;
   let relojHud = 0;
   /** Mundo abierto: el pueblo, y la expedición en curso si se cruzó un portal. */
-  const aldea = crearAldea({ alXp: xpDeAldea });
-  const vistaAldea = crearVistaAldea({ render: escena.render, post: escena.post, lienzo, caja, aldea });
+  const pueblo = crearAldea({ alXp: xpDeAldea });
+  const calmado = () => escena.calmado();
+  const vistaPueblo = crearVistaAldea({ render: escena.render, post: escena.post, lienzo, caja, aldea: pueblo, calmado });
+  /** La tierra donde se anda. El pueblo siempre está armado; las demás se arman al llegar y se sueltan al irse. */
+  let aldea = pueblo;
+  let vistaAldea = vistaPueblo;
+  const ARTE_TIERRAS = { hondo: [montarHondo, pintarMapaHondo], costa: [montarCosta, pintarMapaCosta], medianoche: [montarMedianoche, pintarMapaMedianoche] };
   let expedicion = null;
   let ultimaExpedicion = null;
   let idCharla = 0;
-  const FASES_ALDEA = ['aldea', 'charla', 'diario'];
+  const FASES_ALDEA = ['aldea', 'charla', 'diario', 'viaje', 'boutique', 'canasta'];
+  let destino = null, nivelCanasta = 1;
   const enAldea = () => FASES_ALDEA.includes(fase) || (fase === 'arbol' && faseAntesArbol === 'diario');
 
   // ── Entrada ───────────────────────────────────────────────────────────────
@@ -238,9 +250,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       arbol: { ...arbol, aprendidas: { ...arbol.aprendidas }, xpNivel: xpParaNivel(arbol.nivel), xpSiguiente: xpParaNivel(arbol.nivel + 1) },
       xpPartida: E ? E.xpPartida : 0,
       banner: E ? E.banner : null,
-      aldea: enAldea() ? aldea.hud() : null,
+      // Los videos del cuento dependen siempre de lo hecho en el pueblo.
+      aldea: enAldea() ? { ...aldea.hud(), mundosHechos: pueblo.hud().mundosHechos } : null,
       charla: fase === 'charla' && aldea.A.charla ? { id: idCharla, lineas: aldea.A.charla.lineas, zona: aldea.A.zona.nombre } : null,
       expedicion: expedicion ? expedicion.mundo : null,
+      galletas: leerBolsa().galletas,
+      viaje: fase === 'viaje' ? { clave: destino, nombre: TIERRAS[destino].nombre } : null,
+      nivelCanasta,
     };
   }
 
@@ -427,12 +443,90 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     arbol = leerArbol();
     B = bonosArbol(arbol);
     E = null;
+    cambiarTierra('aldea');
+    regaloAtrasado();
     aldea.entrar(B, desde);
+    if (regaloVisto && !aldea.A.charla) {
+      const n = regaloVisto;
+      regaloVisto = 0;
+      aldea.A.charla = { lineas: [['narra', `En la alacena de la Abuelita hay un frasco con tu nombre: ${n} galletas guardadas por todo lo que has ayudado.`], ['gio', '¡Miau! Con eso alcanza para un sombrero en Estambres y Trapitos, la tienda que está junto a la plaza.']], alTerminar: null };
+      idCharla++;
+    }
     fase = aldea.A.charla ? 'charla' : 'aldea';
     escena.limpiarCapa();
     vistaAldea.mostrar(true);
     alSoltar(null);
     sonido.musica('aldea');
+    notificar();
+  }
+
+  /** Quien ya había jugado antes de que las galletas valieran, no empieza en cero. */
+  function regaloAtrasado() {
+    const b = leerBolsa();
+    if (b.regalo) return;
+    b.regalo = true;
+    const n = 40 + pueblo.progreso().mision * 25;
+    b.galletas += n;
+    guardarBolsa();
+    // A quien apenas empieza no se le cuenta: son sus primeras galletas.
+    if (pueblo.progreso().mision > 0) regaloVisto = n;
+  }
+
+  let regaloVisto = 0;
+
+  function cambiarTierra(clave) {
+    if (aldea.mapa.clave === clave) return;
+    vistaAldea.mostrar(false);
+    if (vistaAldea !== vistaPueblo) vistaAldea.destruir();
+    if (clave === 'aldea') { aldea = pueblo; vistaAldea = vistaPueblo; return; }
+    aldea = crearAldea({ alXp: xpDeAldea, mapa: TIERRAS[clave] });
+    const [arte, pintarMapa] = ARTE_TIERRAS[clave];
+    vistaAldea = crearVistaAldea({ render: escena.render, post: escena.post, lienzo, caja, aldea, arte, pintarMapa, calmado });
+  }
+
+  /** Cruza un arco. Primero se avisa (la interfaz pone el letrero) y luego se arma la tierra. */
+  function viajarATierra(clave) {
+    const desde = aldea.mapa.clave;
+    destino = clave;
+    fase = 'viaje';
+    alSoltar(null);
+    sonido.latido(0);
+    sonido.evento({ tipo: 'viaje' });
+    notificar();
+    setTimeout(() => {
+      if (!vivo || fase !== 'viaje') return;
+      const vida = aldea.A.heroe?.vida;
+      cambiarTierra(clave);
+      aldea.entrar(B, desde);
+      if (vida) aldea.A.heroe.vida = Math.min(aldea.A.heroe.vidaMax, vida);
+      vistaAldea.mostrar(true);
+      fase = aldea.A.charla ? 'charla' : 'aldea';
+      if (aldea.A.charla) idCharla++;
+      sonido.musica(clave);
+      anterior = performance.now();
+      notificar();
+    }, 650);
+  }
+
+  /** Paga el minijuego: más si mejoras tus estrellas. Devuelve cuántas galletas. */
+  function terminarCanasta({ nivel, gano, estrellas: ganadas }) {
+    if (!gano) return { galletas: 0 };
+    const antes = anotarNivel(nivel, ganadas);
+    const galletas = Math.max(5, (ganadas - antes) * 12);
+    moverGalletas(galletas);
+    xpDeAldea(15 + nivel * 2);
+    canastaGanada = true;
+    return { galletas };
+  }
+  let canastaGanada = false;
+  const siguienteCanasta = () => Object.keys(leerBolsa().niveles).reduce((a, k) => Math.max(a, Number(k)), 0) + 1;
+  function cerrarLocal() {
+    if (fase !== 'boutique' && fase !== 'canasta') return;
+    const eraCanasta = fase === 'canasta';
+    fase = 'aldea';
+    sonido.musica(aldea.mapa.clave);
+    if (!eraCanasta) escena.estrenarRopa();
+    if (eraCanasta && canastaGanada) { canastaGanada = false; aldea.ganoCanasta(); if (aldea.A.charla) { idCharla++; fase = 'charla'; } }
     notificar();
   }
 
@@ -453,6 +547,16 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   function interactuar() {
     if (fase !== 'aldea') return;
     const r = aldea.interactuar();
+    if (r?.tierra) { viajarATierra(r.tierra); return; }
+    if (r?.abrir) {
+      alSoltar(null);
+      fase = r.abrir;
+      nivelCanasta = r.nivel || siguienteCanasta();
+      canastaGanada = false;
+      sonido.musica(r.abrir);
+      notificar();
+      return;
+    }
     if (r && r.expedicion !== undefined) { iniciarExpedicion(r.expedicion); return; }
     if (aldea.A.charla) { idCharla++; fase = 'charla'; alSoltar(null); }
     notificar();
@@ -468,12 +572,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   function regresarAldea(exito) {
     const m = expedicion ? expedicion.mundo : ultimaExpedicion;
     expedicion = null;
-    if (m !== null && m !== undefined) aldea.volverDeExpedicion(m, exito);
+    if (m !== null && m !== undefined) pueblo.volverDeExpedicion(m, exito);
     explorar(m ?? undefined);
   }
 
 
   function mostrarHistoria(tipo) {
+    if (tipo === 'cierre') moverGalletas(60);
     const M = MUNDOS[E.mundo];
     E.historia = {
       tipo,
@@ -1557,11 +1662,38 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     zancada[h.clave] = 0;
     sonido.evento({ tipo: 'paso', suelo });
   }
+  /** Animales que se oyen al pasar cerca, y los comentarios de los héroes. */
+  let relojVoces = 1.5, relojHeroes = 8;
+  const VOZ_VECINO = { bruma: 'lobogrunido', roble: 'oso', vela: 'buho', izel: 'xolo', cempa: 'calaca', pelayo: 'pelicano', chopper: 'pug', topper: 'pug', darwin: 'pug', maya: 'pug', abuelita: 'pug', chuy: 'pug' };
+  const VOZ_FAUNA = { cangrejito: 'cangrejo', conejo: null, mariposa: null };
+  function voces(dt) {
+    const h = aldea.A.heroe, A = aldea.A;
+    relojVoces -= dt; relojHeroes -= dt;
+    if (relojVoces <= 0) {
+      const cerca = [];
+      for (const [tipo, x, z] of FAUNA[aldea.mapa.clave] || []) { const cual = tipo in VOZ_FAUNA ? VOZ_FAUNA[tipo] : tipo; if (cual) cerca.push([cual, x, z]); }
+      for (const v of Object.values(A.vecinos)) if (VOZ_VECINO[v.clave] && aldea.presente(v.clave)) cerca.push([VOZ_VECINO[v.clave], v.x, v.z]);
+      for (const g of A.enemigos) cerca.push([{ lobo: 'lobogrunido', cangrejo: 'cangrejo', anima: 'calaca' }[g.clase] || 'gato', g.x, g.z]);
+      const oidos = cerca.filter(([, x, z]) => Math.hypot(x - h.x, z - h.z) < 11);
+      if (oidos.length) {
+        const [cual, x, z] = oidos[Math.floor(Math.random() * oidos.length)], d = Math.hypot(x - h.x, z - h.z);
+        sonido.evento({ tipo: 'animal', cual, vol: clamp(1.1 - d / 11, 0.08, 1) * 0.8, pan: clamp((x - h.x) / 9, -0.8, 0.8) });
+      }
+      relojVoces = 1.6 + Math.random() * 3.4;
+    }
+    if (relojHeroes <= 0) {
+      relojHeroes = 11 + Math.random() * 16;
+      const gato = Math.random() < 0.45, q = gato ? A.gio : h;
+      sonido.evento({ tipo: 'animal', cual: gato ? 'gato' : 'pug', vol: 0.7, pan: 0 });
+      A.eventos.push({ tipo: 'dice', x: q.x, z: q.z, texto: gato ? ['¡Miau!', 'Prrr…', '¿Miau?'][Math.floor(Math.random() * 3)] : ['¡Guau!', '¡Guau, guau!', '*snif snif*'][Math.floor(Math.random() * 3)] });
+    }
+  }
   const LAGUNA = DECOR_ALDEA.find((d) => d.tipo === 'laguna'), FUENTE = DECOR_ALDEA.find((d) => d.tipo === 'fuente');
   function ambientar(dt) {
-    const pueblo = enAldea();
+    const afuera = enAldea();
     if (fase === 'aldea') {
-      const piso = ['plaza', 'callejon'].includes(aldea.A.zona.clave) ? 'piedra' : 'tierra';
+      const piso = ['plaza', 'callejon', 'feria'].includes(aldea.A.zona.clave) ? 'piedra' : 'tierra';
+      voces(dt);
       pasos(aldea.A.heroe, dt, piso, 0.24);
     } else if (fase === 'jugando' && E) {
       for (const h of E.heroes) if (!h.ia) pasos(h, dt, MUNDOS[E.mundo].clave === 'plaza' ? 'piedra' : 'tierra', 0.22);
@@ -1569,10 +1701,20 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     relojFondo += dt;
     if (relojFondo < 0.15) return;
     relojFondo = 0;
-    if (pueblo && aldea.A.heroe) {
+    if (afuera && aldea.A.heroe && aldea !== pueblo) {
+      const h = aldea.A.heroe, T = aldea.mapa, D = aldea.A.descosido;
+      const rio = T.rio ? clamp(1 - (Math.abs(h.z - 5) - T.rio.ancho) / 9, 0, 1) : 0, mar = T.orilla ? clamp(1 - (h.z - T.orilla(h.x)) / 30, 0.12, 1) : 0;
+      sonido.ambiente({ lugar: T.clave, agua: rio, mar, arboles: T.clave === 'hondo' ? 1 : 0.35, oscuro: T.clave === 'medianoche' ? 1 : 0, nieblina: T.clave === 'medianoche' ? 1 : 0 });
+      const corre = fase === 'aldea' && !!D && ['corre', 've'].includes(D.estado);
+      if (fase === 'aldea' || fase === 'charla') sonido.musica(corre ? 'persecucion' : T.clave);
+      sonido.latido(fase === 'aldea' && D ? D.peligro || 0 : 0);
+      sonido.tension(corre ? 1 : aldea.A.enemigos.some((g) => g.estado === 'persigue') ? 0.7 : 0);
+    } else if (afuera && aldea.A.heroe) {
       const h = aldea.A.heroe, z = aldea.A.zona.clave;
+      sonido.latido(0);
       const orilla = (d, r) => clamp(1 - (Math.hypot(d.x - h.x, d.z - h.z) - d.r) / r, 0, 1);
       sonido.ambiente({
+        lugar: 'aldea',
         agua: Math.max(orilla(LAGUNA, 9), orilla(FUENTE, 6)),
         arboles: ['bosque', 'raices'].includes(z) ? 1 : 0.5,
         oscuro: ['guarida', 'raices'].includes(z) ? 1 : 0,
@@ -1587,7 +1729,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   let anterior = performance.now();
   function cuadro(ahora) {
     if (!vivo) return;
-    const dt = Math.min(0.05, (ahora - anterior) / 1000);
+    // Nunca hacia atrás: tras armar una tierra, el cuadro puede traer una hora anterior.
+    const dt = clamp((ahora - anterior) / 1000, 0, 0.05);
     anterior = ahora;
     if (enAldea()) {
       if (fase === 'aldea') {
@@ -1596,7 +1739,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       }
       for (const ev of aldea.A.eventos) sonido.evento(ev);
       ambientar(dt);
-      vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
+      // En la tienda y en la canasta el mundo descansa: así el teléfono no dibuja dos escenas.
+      if (!['boutique', 'canasta', 'viaje'].includes(fase)) vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
       aldea.A.eventos.length = 0;
       relojHud += dt;
       if (relojHud > 0.1) notificar();
@@ -1605,7 +1749,11 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     }
     if (fase === 'jugando' && E) avanzar(dt);
     if (E && E.eventos.length) {
-      for (const ev of E.eventos) sonido.evento(ev);
+      for (const ev of E.eventos) {
+        sonido.evento(ev);
+        if (ev.tipo === 'galleta') moverGalletas(2);
+        else if (ev.tipo === 'despejada') moverGalletas(10);
+      }
     }
     ambientar(dt);
     escena.pintar(E, dt, ahora / 1000, { sticks, modo, fase, radioStick });
@@ -1627,7 +1775,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     window.removeEventListener('keydown', alTecla);
     window.removeEventListener('keyup', alSoltarTecla);
     window.removeEventListener('blur', alPerderFoco);
-    vistaAldea.destruir();
+    if (vistaAldea !== vistaPueblo) vistaAldea.destruir();
+    vistaPueblo.destruir();
     escena.destruir();
     sonido.destruir();
   }
@@ -1649,10 +1798,24 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       else { expedicion = null; empezar(modo); }
     },
     /** Sale del pueblo a la pantalla de inicio. */
-    salirAldea: () => { if (enAldea()) { aldea.guardar(); fase = 'inicio'; vistaAldea.mostrar(false); alSoltar(null); notificar(); } },
+    salirAldea: () => { if (enAldea()) { aldea.guardar(); fase = 'inicio'; vistaAldea.mostrar(false); cambiarTierra('aldea'); sonido.latido(0); sonido.musica('aldea'); alSoltar(null); notificar(); } },
     /** Solo pruebas: da por superado el mundo actual (abre su cierre). */
     terminarMundo: () => { if (E && fase === 'jugando') mostrarHistoria('cierre'); },
-    /** Solo pruebas: el pueblo crudo. */
+    cerrarLocal,
+    abrirLocal: (cual) => {
+      if (fase !== 'diario' || !['boutique', 'canasta'].includes(cual)) return;
+      fase = cual;
+      nivelCanasta = siguienteCanasta();
+      canastaGanada = false;
+      sonido.musica(cual);
+      notificar();
+    },
+    pintarMapa: (c, w) => (aldea === pueblo ? dibujarMapaPueblo(c, w) : ARTE_TIERRAS[aldea.mapa.clave][1](c, w, aldea.mapa)),
+    ladoMapa: () => (aldea.mapa.lado.x + 8) * 2,
+    terminarCanasta,
+    /** Solo pruebas: ir directo a una tierra. */
+    irATierra: (clave) => { if (enAldea()) viajarATierra(clave); },
+    /** Solo pruebas: la tierra cruda donde se anda. */
     aldea: () => aldea,
     alternarPausa,
     elegirCarta,
@@ -1679,7 +1842,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     callar: (s) => sonido.callar(s),
     volumen: (cual, v) => sonido.volumen(cual, v),
     voz: (quien) => sonido.voz(quien),
-    sonar: (tipo) => sonido.evento({ tipo }),
+    sonar: (tipo, dato) => sonido.evento({ tipo, dato }),
     despertar: () => sonido.despertar(),
     /** Movimiento reducido: sin sacudida de cámara y destellos suaves. */
     calma: (s) => escena.calma(s),

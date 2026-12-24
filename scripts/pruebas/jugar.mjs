@@ -53,7 +53,7 @@ while (Date.now() < tope) {
       else {
         const c = `${E.salaEnMundo}${E.actos ? '-' + (E.acto + 1) : '-jefe'}`;
         window.__n = window.__c === c ? window.__n + 1 : 0; window.__c = c;
-        if (window.__n > 90) return { fin: 'TRABADO en ' + c };
+        if (window.__n > 400) return { fin: 'TRABADO en ' + c + ' ' + JSON.stringify((E.enemigos || E.gatos || []).slice(0, 3).map((g) => [g.tipo, Math.round(g.hp)])) };
         const foto = E.estadoSala === 'luchando' && E.objetivo?.estado !== 'pasar' ? c : c + '-pasar';
         if (window.__n >= 2 && !vistas.includes(foto)) return { foto };
         for (let i = 0; i < 2; i++) J.adelantar(1, window.__p);

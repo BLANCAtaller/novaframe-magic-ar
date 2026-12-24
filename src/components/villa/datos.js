@@ -510,6 +510,15 @@ export const HABLANTES = {
   yoda: { nombre: 'Yoda, el Guardia Real', color: '#4f8a3a' },
   maya: { nombre: 'Maya', color: '#b06a28' },
   bruja: { nombre: 'La Bruja Mala del Este', color: '#3f8a2a' },
+  vela: { nombre: 'Doña Vela', color: '#8a6428' },
+  bruma: { nombre: 'Bruma, la loba', color: '#4a6a94' },
+  roble: { nombre: 'Don Roble, el oso', color: '#7a4a24' },
+  concha: { nombre: 'Doña Concha', color: '#2f7d5c' },
+  pelayo: { nombre: 'Capitán Pelayo', color: '#2a6aa8' },
+  xochi: { nombre: 'Xochi', color: '#c24a7c' },
+  izel: { nombre: 'Izel', color: '#4a4560' },
+  cempa: { nombre: 'Doña Cempa', color: '#b85a10' },
+  descosido: { nombre: 'El Descosido', color: '#2a1a30' },
 };
 
 // ───────────────────────── Regalos de la Abuelita ───────────────────────────

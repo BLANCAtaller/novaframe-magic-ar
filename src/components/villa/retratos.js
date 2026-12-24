@@ -12,10 +12,12 @@ import { AYUDANTES } from './datos.js';
 import { LUZ_BORDE, soltarModelo } from './modelos.js';
 import { crearPug, crearGato, crearNutria, crearBruja } from './personajes.js';
 import { posar } from './animacion.js';
+import { crearLobo, crearOso, crearBuho, crearTortuga, crearPelicano, crearAjolote, crearXolo, crearCalaca, crearDescosido, moverCriatura } from './criaturas.js';
+import { prendasPuestas } from './ropa.js';
 
 const ELENCO = {
-  matias: () => crearPug({ pelo: '#e0b077', detective: true }),
-  gio: () => crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' }),
+  matias: (ropa) => crearPug({ pelo: '#e0b077', detective: true, ...(ropa ? { ropa } : {}) }),
+  gio: (ropa) => crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0', ...(ropa ? { ropa } : {}) }),
   abuelita: () => crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.3 }),
   chopper: () => crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true }),
   topper: () => crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true }),
@@ -24,8 +26,19 @@ const ELENCO = {
   jesus: () => crearNutria(),
   maya: () => crearPug({ pelo: '#e9b877', mascara: '#6b4a34', corona: true, gordura: 0.92 }),
   bruja: () => crearBruja(),
+  vela: () => crearBuho(),
+  bruma: () => crearLobo({}),
+  roble: () => crearOso({}),
+  concha: () => crearTortuga(),
+  pelayo: () => crearPelicano(),
+  xochi: () => crearAjolote(),
+  izel: () => crearXolo(),
+  cempa: () => crearCalaca(),
+  descosido: () => crearDescosido(),
 };
-export const crearDelElenco = (clave) => ELENCO[clave]();
+/** `ropa` viste a Matías o a Gio con lo comprado en la tienda. */
+export const crearDelElenco = (clave, ropa) => ELENCO[clave](ropa);
+const CRIATURAS = ['vela', 'bruma', 'roble', 'concha', 'pelayo', 'xochi', 'izel', 'cempa', 'descosido'];
 
 /** clave → imagen ya lista. */
 export const RETRATOS = {};
@@ -33,15 +46,16 @@ export const RETRATOS = {};
 const LADO_FOTO = 360;
 
 /** Toma las fotos poco a poco para no trabar la pantalla. `alListo(urls)` al final. */
-export function crearRetratos(alListo) {
-  const claves = Object.keys(ELENCO), urls = {};
+export function crearRetratos(alListo, claves = Object.keys(ELENCO).filter((k) => !CRIATURAS.includes(k))) {
+  const urls = {};
   let camara, escena, render, turno = 0;
   const cerrar = () => { try { render?.dispose(); render?.forceContextLoss(); } catch { /* ya cerrado */ } render = null; };
 
   function foto(clave) {
-    const m = ELENCO[clave]();
+    const m = ELENCO[clave](['matias', 'gio'].includes(clave) ? prendasPuestas(clave) : undefined);
     const P = m.userData.partes;
-    if (P?.patas) posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.15, orejaD: -0.15, cola: 0.4, golpe: 0, t: 1, desfase: 0, feliz: clave !== 'bruja' });
+    if (CRIATURAS.includes(clave)) moverCriatura(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.15, orejaD: -0.15, cola: 0.4, golpe: 0, t: 1, desfase: 0, feliz: true, estado: 'acecha', boca: 0.5 });
+    else if (P?.patas) posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.15, orejaD: -0.15, cola: 0.4, golpe: 0, t: 1, desfase: 0, feliz: clave !== 'bruja' });
     m.rotation.y = clave === 'gio' ? 0.42 : 0.34;
     escena.add(m);
     m.updateMatrixWorld(true);

@@ -459,6 +459,30 @@ vecinos, portales y objetos de misión (lo comprueba la simulación de prueba).
 
 ---
 
+### Otras tierras, galletas y minijuego
+
+El pueblo ya no es el único mundo abierto. Tres arcos llevan a tres tierras con historia propia.
+Son historias inventadas para el juego, no vienen del video; no contradicen el cuento.
+
+| Tierra | Se abre | Historia | Vecinos | Se rescata |
+|---|---|---|---|---|
+| **Bosque Hondo** | al rescatar a la Abuelita (mundo 2) | 8 misiones: buscar a la Abuelita, que volvió al bosque de noche | Doña Vela (búho), Bruma (loba, te acompaña y pelea), Don Roble (oso) | lobos |
+| **Costa Caracola** | desde la misión 4 del pueblo | 6 misiones: el faro que se quedó sin luz | Capitana Concha (tortuga), Capitán Pelayo (pelícano), Xochi (ajolote) | cangrejos |
+| **Valle de Medianoche** | tras el mundo 3 | 7 misiones: ofrendas apagadas y El Descosido | Izel (xolo), Doña Cempa (catrina gatuna) | ánimas |
+
+Quien ya terminó el Capítulo 1 las encuentra todas abiertas.
+
+- **Datos:** `tierras.js` (zonas, misiones, decorado, `FAUNA`). **Reglas:** `aldea.js`, que sirve para cualquier mapa (`crearAldea({ mapa })`).
+- **Dibujo:** `aldea-escena.js` + un módulo de arte por tierra (`arte-hondo.js`, `arte-costa.js`, `arte-medianoche.js`; contrato en `docs/PLAN_TIERRAS.md`). El pueblo queda siempre armado; las demás se arman al llegar y se sueltan al irse.
+- **Guardado:** cada tierra en `villapug.tierra.<clave>.v1`. Las misiones se guardan por número: agrega las nuevas al final.
+- **El Descosido** (`A.descosido`): no se le puede ganar. Corre 1.36 veces lo que Matías; solo se escapa entrando a la luz de una ofrenda encendida (radio 3.3). Se le puede aventar un ovillo una vez por persecución. Si alcanza a Matías, quita hasta 15 galletas y Matías despierta en una luz. La feria es zona segura.
+- **Galletas** (`bolsa.js`, `villapug.bolsa.v1`): dan misiones, gatos libres, galletas tiradas, tesoros, canastas, salas de combate (10) y mundos (60). Quien ya había jugado recibe un regalo único (40 + 25 por misión hecha).
+- **Tienda** «Estambres y Trapitos» (`ropa.js`, `boutique.js`): sombreros, lentes, cuello, espalda, pelaje y huellas para Matías y Gio. La ropa se ve en el pueblo, en los combates y en los retratos.
+- **La Canasta de la Abuelita** (`canasta.js`, `canasta-vista.js`): juntar tres. 20 niveles y luego infinitos. Se juega junto a la plaza, desde el diario y en tres misiones.
+- **Sonidos de lugar:** `voces()` en `motor.js` hace sonar a los animales y vecinos que quedan a menos de 11 pasos.
+
+Pruebas: `tierras.test.mjs`, `canasta.test.mjs`, `ropa.test.mjs` y, en navegador, `viajar.mjs <carpeta> <tamaño> <hondo|costa|medianoche|locales|coco|arcos|aldea>` (`locales` compra una boina con toques; `arcos` cruza y regresa; `coco` se deja alcanzar), `boutique.mjs` y `canasta.mjs`.
+
 ## 5. Equilibrio
 
 ### Héroes
@@ -583,6 +607,7 @@ node --test "scripts/pruebas/*.test.mjs"          # reglas y partidas guardadas 
 node scripts/armar-artifact.mjs --local           # antes de las que siguen
 node scripts/pruebas/simular.mjs  todos 1 aventura   # campaña completa sin navegador: tiempos, caídas y nivel
 node scripts/pruebas/jugar.mjs    /tmp/f 390x844 0 1 cuento   # bot en el navegador: mundo, jugadores, dificultad; foto de cada parte
+node scripts/pruebas/jefe-veces.mjs 3 10 cuento 2   # repite una pelea de jefe: cuánto tarda y cuántas caídas
 node scripts/pruebas/sonido.mjs   dedo            # botones y volumen con toques reales
 node scripts/pruebas/momentos.mjs /tmp/f 390x844  # jefe, ladrón, hilo, lupa y pista
 node scripts/pruebas/pueblo.mjs   /tmp/f 390x844  # misión → portal → combate → regreso
@@ -595,6 +620,9 @@ node scripts/pruebas/foto.mjs     /tmp/f 390x844 0 3 4   # una sala concreta
 
 Fallan con cualquier error de consola. Nada de esto mide qué tan divertido es ni
 la fluidez en un teléfono real.
+
+Una sola partida del bot no prueba nada: los dobles de sombra (mundo 4) tardan de medio minuto a
+13 minutos según el azar. Antes de culpar a un cambio, repite la pelea en las dos versiones con `jefe-veces.mjs`.
 
 ---
 
@@ -650,7 +678,7 @@ hizo dentro de three.js (posprocesado, clips, efectos).
 
 ### Más adelante
 - Más ramas del árbol y habilidades activas con botón.
-- Mundo abierto: misiones secundarias, tiendita de la Abuelita, día y noche.
+- Mundo abierto: día y noche, más tierras, más ropa y muebles para la casa de la Abuelita.
 - Tabla de récords compartida.
 - Voz narrada del cuento en los paneles de historia.
 

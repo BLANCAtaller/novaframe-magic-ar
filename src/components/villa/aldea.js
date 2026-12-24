@@ -7,9 +7,13 @@
  * los mundos de combate del motor; al volver, la misión avanza.
  *
  * El progreso se guarda en localStorage (`villapug.aldea.v1`).
+ *
+ * El pueblo es un `mapa` más (PUEBLO): `crearAldea({ mapa })` sirve igual para
+ * las otras tierras, que están descritas en tierras.js.
  */
 
 import { clamp, TAU, semilla, MUNDOS } from './datos.js';
+import { moverGalletas } from './bolsa.js';
 
 /** Medio ancho y medio fondo del pueblo. */
 export const ALDEA = { x: 34, z: 34 };
@@ -31,14 +35,15 @@ export const ZONAS_ALDEA = [
 ];
 const CAMPO = { clave: 'campo', nombre: 'Campos de Villa Pug' };
 
-export function zonaAldea(x, z) {
+export const zonaAldea = (x, z) => zonaEn(ZONAS_ALDEA, CAMPO, x, z);
+function zonaEn(zonas, campo, x, z) {
   let mejor = null;
   let dm = Infinity;
-  for (const Z of ZONAS_ALDEA) {
+  for (const Z of zonas) {
     const d = Math.hypot(x - Z.x, z - Z.z) / Z.r;
     if (d < 1 && d < dm) { dm = d; mejor = Z; }
   }
-  return mejor || CAMPO;
+  return mejor || campo;
 }
 
 /** Caminos de tierra: de la plaza a cada rincón. */
@@ -231,7 +236,22 @@ function construirDecorAldea() {
   }
   return lista;
 }
-export const DECOR_ALDEA = construirDecorAldea();
+/**
+ * Pasajes a las otras tierras y lugares agregados después. No entran al
+ * sembrado: solo quitan lo que les estorba, para no mover el resto del pueblo.
+ */
+export const PASAJES_PUEBLO = [
+  { a: 'hondo', x: 11, z: -31, nombre: 'Bosque Hondo', tono: '#7fd66a' },
+  { a: 'costa', x: 31, z: -11, nombre: 'Costa Caracola', tono: '#3fd0e0' },
+  { a: 'medianoche', x: -27, z: 27, nombre: 'Valle de Medianoche', tono: '#ff9a3d' },
+];
+const SITIOS_NUEVOS = [
+  { clave: 'boutique', x: 13.4, z: 9.2, r: 1.7, accion: 'Entrar a Estambres y Trapitos' },
+  { clave: 'canasta', x: 0.2, z: 10.2, r: 1.5, accion: 'Jugar a La Canasta' },
+];
+export const DECOR_ALDEA = construirDecorAldea().filter((o) => o.caja || o.r > 3 || Math.abs(o.x) > 33.5 || Math.abs(o.z) > 33.5
+  || (!PASAJES_PUEBLO.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 3.1 + (o.r || 0)) && !SITIOS_NUEVOS.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 1.3 + (o.r || 0))));
+SITIOS.push(...SITIOS_NUEVOS);
 const CHOQUES = DECOR_ALDEA.filter((o) => o.r > 0 || o.caja);
 /** Lo más cerca que `o` está de un punto, y hacia dónde queda la salida. */
 function contacto(o, x, z) {
@@ -463,17 +483,19 @@ const CHARLAS_SUELTAS = {
 
 // ───────────────────────────── Guardado ─────────────────────────────────────
 
-function progresoVacio() {
-  return { mision: 0, paso: 'dar', cuenta: 0, recogidos: [], x: -11, z: 13, fin: false, botones: [], visitadas: ['casa'] };
+function progresoVacio(T) {
+  return { mision: 0, paso: T.misiones[0].da === 'auto' ? 'objetivo' : 'dar', cuenta: 0, recogidos: [], x: T.inicio[0], z: T.inicio[1], fin: false, botones: [], visitadas: [T.primera], encendidas: [] };
 }
-function leerAldea() {
+function leerAldea(T) {
+  const MISIONES = T.misiones;
   try {
-    const d = JSON.parse(window.localStorage.getItem(CLAVE_ALDEA) || 'null');
+    const d = JSON.parse(window.localStorage.getItem(T.guardado) || 'null');
     if (d && typeof d.mision === 'number') {
-      const P = { ...progresoVacio(), ...d };
+      const P = { ...progresoVacio(T), ...d };
       // Partidas de antes de los botones y del mapa.
       if (!Array.isArray(P.botones)) P.botones = [];
-      if (!Array.isArray(P.visitadas)) P.visitadas = ['casa'];
+      if (!Array.isArray(P.visitadas)) P.visitadas = [T.primera];
+      if (!Array.isArray(P.encendidas)) P.encendidas = [];
       // Quien terminó el capítulo cuando era más corto sigue en la misión nueva.
       if (P.fin && P.mision < MISIONES.length) {
         P.fin = false;
@@ -484,19 +506,61 @@ function leerAldea() {
       return P;
     }
   } catch { /* sin almacenamiento */ }
-  return progresoVacio();
+  return progresoVacio(T);
 }
-function guardarAldea(P) {
-  try { window.localStorage.setItem(CLAVE_ALDEA, JSON.stringify(P)); } catch { /* sin almacenamiento */ }
+function guardarAldea(T, P) {
+  try { window.localStorage.setItem(T.guardado, JSON.stringify(P)); } catch { /* sin almacenamiento */ }
 }
+
+/** El pueblo, descrito como cualquier otra tierra. */
+export const PUEBLO = {
+  clave: 'aldea', nombre: 'Villa Pug', guardado: CLAVE_ALDEA, inicio: [-11, 13], primera: 'casa',
+  lado: ALDEA, zonas: ZONAS_ALDEA, campo: CAMPO, caminos: CAMINOS_ALDEA, portales: PORTALES_ALDEA, pasajes: PASAJES_PUEBLO,
+  vecinos: VECINOS, nombres: NOMBRES_VECINOS, objetos: OBJETOS_ALDEA, nombresObjeto: { ovillo: 'Ovillo', huella: 'Huella', hongo: 'Hongo', bellota: 'Bellota' },
+  botones: BOTONES, tesoro: { uno: 'Botón', xp: 30, xpTodos: 400, titulo: '¡Todos los botones!', texto: 'La Abuelita ya puede terminar su bufanda' },
+  sitios: SITIOS, decor: DECOR_ALDEA, rutinas: RUTINAS, misiones: MISIONES, charlas: CHARLAS_SUELTAS, luces: [],
+  desmayo: { x: -11.9, z: 14.3, texto: 'La Abuelita lo cuidará en casa' },
+  /**
+   * La Abuelita vuelve al rescatarla en la Cabaña de Lana; los gemelos se van
+   * con el grupo a la cabaña (Chopper vuelve con ella y Topper hasta que lo
+   * encuentran en el Bosque Lejano).
+   */
+  presente: (clave, P, rescatado) => {
+    const enCabana = P.mision >= INDICE_EXP[2];
+    if (clave === 'abuelita') return rescatado(2);
+    if (clave === 'chopper') return !enCabana || rescatado(2);
+    if (clave === 'topper') return !enCabana || rescatado(3);
+    return true;
+  },
+  /** Cuándo se puede cruzar a cada tierra, y qué se lee si todavía no. */
+  pasaje: (a, P, rescatado) => P.fin || { costa: P.mision >= 3, hondo: rescatado(2), medianoche: rescatado(3) }[a],
+  cerrado: { costa: 'El arco de caracolas está apagado. Primero ayuda en el pueblo.', hondo: 'Raíces dormidas cierran el paso. Quizá la Abuelita sepa despertarlas, cuando vuelva.', medianoche: 'Las velas del arco están apagadas. Algo, del otro lado, respira. Todavía no.' },
+  /** Cuántos gatos ronda cada zona según el avance de la historia. */
+  cupos: (P) => ({ callejon: P.mision >= 1 ? 5 : 0, bosque: P.mision >= INDICE_EXP[1] ? 5 : 0, raices: P.mision >= INDICE_EXP[2] ? 3 : 0, cristal: P.mision >= INDICE_EXP[3] ? 3 : 0, guarida: P.mision >= INDICE_EXP[4] && !P.fin ? 4 : 0 }),
+  clases: {}, companero: null, descosido: null,
+};
+
+/** Enemigos que andan sueltos. `gato` sale veloz a veces; los demás no cambian. */
+const CLASES_SUELTAS = {
+  gato: { hp: 24, vel: 2.4, dano: 9, xp: 10, r: R_GATO, nombre: 'Gato hechizado' },
+  veloz: { hp: 16, vel: 3.3, dano: 7, xp: 14, r: R_GATO, nombre: 'Gato hechizado' },
+  lobo: { hp: 46, vel: 3.7, dano: 13, xp: 22, r: 0.55, nombre: 'Lobo hechizado' },
+  cangrejo: { hp: 38, vel: 2.5, dano: 11, xp: 18, r: 0.5, nombre: 'Cangrejo hechizado' },
+  anima: { hp: 34, vel: 2.9, dano: 12, xp: 20, r: 0.42, nombre: 'Ánima enredada', flota: true },
+};
 
 // ───────────────────────────── Simulación ───────────────────────────────────
 
 /**
  * @param {{ alXp: (n:number)=>void }} op El motor suma la experiencia al árbol.
  */
-export function crearAldea({ alXp } = {}) {
-  let P = leerAldea();
+export function crearAldea({ alXp, mapa = PUEBLO } = {}) {
+  const T = mapa;
+  const { lado: ALDEA, zonas: ZONAS_ALDEA, campo: CAMPO, portales: PORTALES_ALDEA, pasajes: PASAJES, vecinos: VECINOS, nombres: NOMBRES_VECINOS, objetos: OBJETOS_ALDEA, botones: BOTONES, sitios: SITIOS, rutinas: RUTINAS, misiones: MISIONES, charlas: CHARLAS_SUELTAS, luces: LUCES } = T;
+  const CHOQUES = T.decor.filter((o) => o.r > 0 || o.caja);
+  const chocaEnAldea = (x, z, r) => CHOQUES.some((o) => Math.abs(o.x - x) < 9 && Math.abs(o.z - z) < 9 && contacto(o, x, z).d < r);
+  const zonaAldea = (x, z) => zonaEn(ZONAS_ALDEA, CAMPO, x, z);
+  let P = leerAldea(T);
   let B = { vida: 0, dano: 1, cadencia: 1, vel: 1, critico: 0, critDano: null };
   let idBanner = 50000;
   let relojGuardar = 0;
@@ -511,6 +575,10 @@ export function crearAldea({ alXp } = {}) {
     vecinos: Object.fromEntries(Object.entries(VECINOS).map(([clave, v]) => [clave, { clave, x: v.x, z: v.z, dir: v.mira, moviendo: false, andar: 0, acto: RUTINAS[clave].pasos[0][2], paso: 0, reloj: 2 + Math.random() * 4, vx: 0, vz: 0, quieto: 0 }])),
     /** Segundos que le quedan a la fiesta del tambor y a la galleta. */
     fiesta: 0, galleta: 0, descansa: false,
+    /** Galletas tiradas por el suelo: { id, x, z, vuelve }. */
+    galletas: [],
+    /** Quien acompaña a Matías en una tierra (Bruma), y El Descosido. */
+    amigo: null, descosido: null, sustos: 0,
   };
 
   function nuevoHeroe(clave, x, z) {
@@ -518,18 +586,19 @@ export function crearAldea({ alXp } = {}) {
   }
 
   function mision() { return MISIONES[P.mision] || null; }
-  function guardar() { P.x = A.heroe.x; P.z = A.heroe.z; guardarAldea(P); }
+  function guardar() { P.x = A.heroe.x; P.z = A.heroe.z; guardarAldea(T, P); }
   function banner(titulo, sub, tipo = 'mision') { A.banner = { id: ++idBanner, tipo, titulo, sub }; }
 
   /** Entra al pueblo (al abrir el modo o al volver de una expedición). */
   function entrar(bonos, desde) {
     B = bonos || B;
-    P = leerAldea();
+    P = leerAldea(T);
     const vidaMax = 100 + (B.vida || 0);
     let x = P.x, z = P.z;
     if (desde !== undefined) {
-      const p = PORTALES_ALDEA.find((q) => q.mundo === desde);
-      if (p) { x = p.x; z = p.z + 2.6; }
+      // `desde`: un mundo de combate, o la clave de la tierra de donde se llega.
+      const p = PORTALES_ALDEA.find((q) => q.mundo === desde) || PASAJES.find((q) => q.a === desde);
+      if (p) { x = p.x + (p.sale?.[0] || 0); z = p.z + (p.sale?.[1] ?? 2.6); }
     }
     A.heroe = nuevoHeroe('matias', x, z);
     A.heroe.vida = A.heroe.vidaMax = vidaMax;
@@ -538,25 +607,34 @@ export function crearAldea({ alXp } = {}) {
     A.fiesta = A.galleta = 0;
     A.enemigos.length = 0; A.libres.length = 0; A.proyectiles.length = 0;
     A.charla = null; A.desmayo = 0;
+    sembrarGalletas();
+    prepararAmigo();
+    prepararDescosido();
     poblar(true);
     A.zona = zonaAldea(x, z);
     banner(A.zona.nombre, mision() ? `Misión: ${mision().titulo}` : 'Explora libremente', 'zona');
+    if (!P.visitadas.includes(A.zona.clave) && A.zona.llega) P.visitadas.push(A.zona.clave);
+    if (P.paso === 'objetivo') alEmpezar();
   }
 
   // ── Misiones ──
   function completar() {
     const M = mision();
     if (!M) return;
+    const pago = M.galletas ?? Math.round(M.xp / 4);
     alXp?.(M.xp);
-    A.eventos.push({ tipo: 'despejada' });
-    banner('¡Misión cumplida!', `${M.titulo} · +${M.xp} de experiencia`);
+    moverGalletas(pago);
+    A.eventos.push({ tipo: 'despejada' }, { tipo: 'dinero', x: A.heroe.x, z: A.heroe.z, n: pago });
+    banner('¡Misión cumplida!', `${M.titulo} · +${M.xp} de experiencia · +${pago} galletas`);
     P.mision++;
     P.cuenta = 0;
     P.recogidos = [];
     const sig = mision();
     if (!sig) { P.fin = true; P.paso = 'hecha'; }
     else P.paso = sig.da === 'auto' ? 'objetivo' : 'dar';
+    prepararAmigo();
     guardar();
+    if (P.paso === 'objetivo') alEmpezar();
   }
 
   function objetivoCumplido() {
@@ -582,18 +660,9 @@ export function crearAldea({ alXp } = {}) {
     return P.mision > INDICE_EXP[mundo] || (P.mision === INDICE_EXP[mundo] && P.paso === 'entregar');
   }
 
-  /**
-   * Quién está en el pueblo. La Abuelita vuelve al rescatarla en la Cabaña de
-   * Lana; los gemelos se van con el grupo a la cabaña (Chopper vuelve con ella
-   * y Topper hasta que lo encuentran en el Bosque Lejano).
-   */
-  function presente(clave) {
-    const enCabana = P.mision >= INDICE_EXP[2];
-    if (clave === 'abuelita') return rescatado(2);
-    if (clave === 'chopper') return !enCabana || rescatado(2);
-    if (clave === 'topper') return !enCabana || rescatado(3);
-    return true;
-  }
+  /** ¿Está ese vecino ahora mismo en esta tierra? */
+  const presente = (clave) => T.presente(clave, P, rescatado);
+  const pasajeAbierto = (a) => !T.pasaje || !!T.pasaje(a, P, rescatado);
 
   function portalAbierto(mundo) {
     const i = INDICE_EXP[mundo];
@@ -627,6 +696,11 @@ export function crearAldea({ alXp } = {}) {
       const d = Math.hypot(p.x - h.x, p.z - h.z);
       if (d < dm + 0.4) { dm = d; mejor = { tipo: 'portal', mundo: p.mundo, abierto: portalAbierto(p.mundo) }; }
     }
+    for (const p of PASAJES) {
+      const d = Math.hypot(p.x - h.x, p.z - h.z);
+      if (d < dm + 0.5) { dm = d; mejor = { tipo: 'pasaje', pasaje: p, abierto: pasajeAbierto(p.a) }; }
+    }
+    for (const l of LUCES) if (!P.encendidas.includes(l.id) && Math.hypot(l.x - h.x, l.z - h.z) < 2.6) mejor = { tipo: 'luz', luz: l };
     if (mejor) return mejor;
     for (const s of SITIOS) if (Math.hypot(s.x - h.x, s.z - h.z) < s.r) return { tipo: 'sitio', sitio: s };
     return null;
@@ -638,7 +712,9 @@ export function crearAldea({ alXp } = {}) {
     const h = A.heroe;
     A.eventos.push({ tipo: 'sitio', sitio: s.clave, x: s.x, z: s.z });
     const letra = (texto) => A.eventos.push({ tipo: 'texto', x: h.x, z: h.z, texto });
-    if (s.clave === 'kiosco') { A.fiesta = 7; letra('¡A bailar!'); }
+    if (s.dice) abrirCharla(alAzar(s.dice));
+    else if (s.clave === 'boutique' || s.clave === 'canasta') return { abrir: s.clave };
+    else if (s.clave === 'kiosco') { A.fiesta = 7; letra('¡A bailar!'); }
     else if (s.clave === 'fuente') { h.vida = h.vidaMax; letra('¡Vida llena!'); }
     else if (s.clave === 'campana') letra('¡Talán, talán!');
     else if (s.clave === 'panaderia') { A.galleta = 25; letra('¡Patitas veloces!'); }
@@ -649,14 +725,16 @@ export function crearAldea({ alXp } = {}) {
       abrirCharla([
         ['narra', M ? `CASO ABIERTO: «${M.titulo}». ${M.texto}.` : 'Todos los casos de este capítulo están resueltos. ¡Gracias, Alcalde Detective!'],
         ['narra', faltan ? `SE BUSCAN: los botones de la Abuelita. Ya aparecieron ${P.botones.length} de ${BOTONES.length}. Brillan entre los árboles y detrás de las casas.` : 'Los botones de la Abuelita ya aparecieron todos. ¡Qué buen olfato!'],
+        ['narra', 'AVISO: hay tres caminos nuevos fuera del pueblo. El de los árboles va al Bosque Hondo, el de las caracolas a la Costa y el de las velas… mejor no ir de noche.'],
       ]);
     }
+    return null;
   }
 
   /** Va directo a un lugar ya visitado (desde el mapa del diario). */
   function viajar(clave) {
     const Z = ZONAS_ALDEA.find((q) => q.clave === clave);
-    if (!Z || !P.visitadas.includes(clave) || A.desmayo > 0) return false;
+    if (!Z || !P.visitadas.includes(clave) || A.desmayo > 0 || A.descosido?.estado === 'corre') return false;
     [A.heroe.x, A.heroe.z] = Z.llega;
     A.gio.x = A.heroe.x + 1; A.gio.z = A.heroe.z + 0.8;
     A.heroe.invul = 1.5;
@@ -671,6 +749,7 @@ export function crearAldea({ alXp } = {}) {
     const h = A.heroe, M = mision();
     for (const v of Object.values(A.vecinos)) {
       const base = VECINOS[v.clave], R = RUTINAS[v.clave];
+      if (v.sigue) { seguir(v, dt); continue; }
       const dh = Math.hypot(h.x - v.x, h.z - v.z);
       const loBuscan = M && ((P.paso === 'dar' && M.da === v.clave) || (P.paso === 'entregar' && M.entrega === v.clave));
       let meta = null;
@@ -699,6 +778,7 @@ export function crearAldea({ alXp } = {}) {
   /** Hablar o entrar. Devuelve { expedicion: n } si hay que ir a un mundo. */
   function interactuar() {
     if (A.charla || A.desmayo > 0) return null;
+    if (distraer()) return null;
     const c = cercano();
     if (!c) return null;
     const M = mision();
@@ -710,13 +790,22 @@ export function crearAldea({ alXp } = {}) {
       guardar();
       return { expedicion: c.mundo };
     }
-    if (c.tipo === 'sitio') { usarSitio(c.sitio); return null; }
+    if (c.tipo === 'pasaje') {
+      if (!c.abierto) { abrirCharla([['narra', T.cerrado?.[c.pasaje.a] || 'El paso está cerrado.']]); return null; }
+      if (A.descosido) A.descosido.estado = 'lejos';
+      guardar();
+      return { tierra: c.pasaje.a };
+    }
+    if (c.tipo === 'luz') { encender(c.luz); return null; }
+    if (c.tipo === 'sitio') return usarSitio(c.sitio);
     const quien = c.clave;
     if (M && P.paso === 'dar' && M.da === quien) {
       abrirCharla(M.dar || [], () => {
         if (M.tipo === 'hablar') completar();
-        else { P.paso = 'objetivo'; banner('Nueva misión', M.titulo); A.eventos.push({ tipo: 'carta' }); guardar(); }
+        else { P.paso = 'objetivo'; banner('Nueva misión', M.titulo); A.eventos.push({ tipo: 'carta' }); guardar(); alEmpezar(); }
       });
+    } else if (M && M.tipo === 'canasta' && P.paso === 'objetivo' && (M.da === quien || M.con === quien)) {
+      return { abrir: 'canasta', nivel: M.nivel };
     } else if (M && P.paso === 'entregar' && M.entrega === quien) {
       abrirCharla(M.entregar || [], completar);
     } else {
@@ -737,6 +826,188 @@ export function crearAldea({ alXp } = {}) {
     }
   }
 
+  // ── Tierras nuevas: seguir, encender, minijuego, compañía ──
+  /** Un vecino que va con Matías (la Abuelita en el Bosque Hondo). */
+  function seguir(v, dt) {
+    const h = A.heroe, dx = h.x - v.x, dz = h.z - v.z, d = Math.hypot(dx, dz) || 1;
+    mover(v, d > 1.7 ? { x: dx / d, z: dz / d, mag: 1 } : null, dt, d > 6 ? 4.4 : 3.2);
+    v.acto = v.moviendo ? 'camina' : 'atiende';
+    if (!v.moviendo) v.dir = Math.atan2(dz, dx);
+    empujar(v, 0.35);
+    const M = mision();
+    if (M?.tipo === 'escoltar' && P.paso === 'objetivo' && Math.hypot(v.x - M.meta.x, v.z - M.meta.z) < 3.4 && Math.hypot(h.x - M.meta.x, h.z - M.meta.z) < 3.4) { v.sigue = false; objetivoCumplido(); }
+  }
+  /** Lo que se prepara cuando una misión empieza (o al volver a entrar). */
+  function alEmpezar() {
+    const M = mision();
+    for (const v of Object.values(A.vecinos)) v.sigue = false;
+    if (M?.tipo === 'escoltar') {
+      const v = A.vecinos[M.quien];
+      v.sigue = true;
+      if (Math.hypot(v.x - A.heroe.x, v.z - A.heroe.z) > 14) { v.x = A.heroe.x + 1.4; v.z = A.heroe.z + 1; }
+    }
+    if (M?.tipo === 'encender' && P.encendidas.length >= M.meta) objetivoCumplido();
+    poblar(true);
+  }
+  function encender(l) {
+    P.encendidas.push(l.id);
+    A.eventos.push({ tipo: 'enciende', x: l.x, z: l.z }, { tipo: 'dinero', x: l.x, z: l.z, n: 5 });
+    moverGalletas(5);
+    const M = mision();
+    if (M?.tipo === 'encender' && P.paso === 'objetivo') {
+      P.cuenta = P.encendidas.length;
+      A.eventos.push({ tipo: 'texto', x: l.x, z: l.z, texto: `${Math.min(P.cuenta, M.meta)}/${M.meta}` });
+      if (P.cuenta >= M.meta) { objetivoCumplido(); return; }
+    }
+    guardar();
+  }
+  /** El minijuego avisa que se ganó: cuenta si una misión lo pedía. */
+  function ganoCanasta() {
+    const M = mision();
+    if (M?.tipo === 'canasta' && P.paso === 'objetivo') objetivoCumplido();
+  }
+  function prepararAmigo() {
+    const C = T.companero;
+    if (!C || !A.heroe || P.mision < C.desde) { A.amigo = null; return; }
+    if (!A.amigo) A.amigo = { clave: C.clave, x: A.heroe.x - 1.4, z: A.heroe.z + 1, dir: 0, vx: 0, vz: 0, andar: 0, moviendo: false, quieto: 0, ataque: 0, recarga: 0 };
+  }
+  /** Bruma corre al lado y embiste a los que se acercan. */
+  function moverAmigo(dt) {
+    const q = A.amigo, h = A.heroe;
+    if (!q) return;
+    q.ataque = Math.max(0, q.ataque - dt * 3);
+    q.recarga -= dt;
+    let presa = null, dm = 6.5;
+    for (const g of A.enemigos) { const d = Math.hypot(g.x - h.x, g.z - h.z); if (g.aparece < 0.5 && d < dm) { dm = d; presa = g; } }
+    const tx = presa ? presa.x : h.x + Math.cos(h.dir + 2.3) * 1.8, tz = presa ? presa.z : h.z + Math.sin(h.dir + 2.3) * 1.8;
+    const dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz) || 1;
+    if (d > 16) { q.x = h.x - 1.4; q.z = h.z + 1; return; }
+    mover(q, d > (presa ? 1 : 0.7) ? { x: dx / d, z: dz / d, mag: presa ? 1 : clamp(d / 2.4, 0, 1) } : null, dt, presa ? 7 : 5.4);
+    empujar(q, 0.5);
+    if (presa && d < 1.5 && q.recarga <= 0) {
+      q.recarga = 1.1; q.ataque = 1;
+      const a = Math.atan2(dz, dx);
+      golpear(presa, 11, a, false, 'zarpa');
+    }
+  }
+
+  // ── Galletas por el suelo ──
+  function sembrarGalletas() {
+    A.galletas.length = 0;
+    const az = semilla(Math.floor(Math.random() * 1e6) + 1);
+    for (let i = 0; i < 400 && A.galletas.length < 26; i++) {
+      const x = (az() * 2 - 1) * (ALDEA.x - 4), z = (az() * 2 - 1) * (ALDEA.z - 4);
+      if (choca(x, z, 0.8)) continue;
+      // En grupitos de tres: dan ganas de seguirlos.
+      for (let k = 0; k < 3; k++) {
+        const gx = x + k * 1.1 * Math.cos(i), gz = z + k * 1.1 * Math.sin(i);
+        if (!choca(gx, gz, 0.6)) A.galletas.push({ id: siguienteId++, x: gx, z: gz, vuelve: 0 });
+      }
+    }
+  }
+  function soltarGalleta(x, z, n) {
+    for (let k = 0; k < n; k++) { const a = Math.random() * TAU; A.galletas.push({ id: siguienteId++, x: x + Math.cos(a) * 0.9, z: z + Math.sin(a) * 0.9, vuelve: 0, suelta: true }); }
+  }
+  function juntarGalletas(dt) {
+    let n = 0;
+    for (let i = A.galletas.length - 1; i >= 0; i--) {
+      const g = A.galletas[i];
+      if (g.vuelve > 0) { g.vuelve -= dt; continue; }
+      const h = [A.heroe, A.gio].find((q) => Math.hypot(q.x - g.x, q.z - g.z) < 1);
+      if (!h) continue;
+      n++;
+      A.eventos.push({ tipo: 'dinero', x: g.x, z: g.z, n: 1 });
+      if (g.suelta) A.galletas.splice(i, 1); else g.vuelve = 100 + Math.random() * 80;
+    }
+    if (n) moverGalletas(n);
+  }
+
+  // ── El Descosido ──
+  const enLuz = (x, z) => LUCES.some((l) => P.encendidas.includes(l.id) && Math.hypot(l.x - x, l.z - z) < T.descosido.luz)
+    || ZONAS_ALDEA.some((Z) => Z.segura && Math.hypot(Z.x - x, Z.z - z) < Z.r);
+  function prepararDescosido() {
+    A.descosido = T.descosido ? { estado: 'lejos', x: 0, z: 0, dir: 0, vx: 0, vz: 0, andar: 0, quieto: 0, moviendo: false, t: 0, espera: 14 + Math.random() * 10, corrida: 0, senuelo: null } : null;
+    A.sustos = 0;
+  }
+  /**
+   * No se le puede pegar. Aparece lejos y mira; si te acercas o lo dejas mirar
+   * demasiado, corre más que tú, pero cada tanto pisa sus propios hilos. Se
+   * escapa llegando a una luz. Una vez por persecución, Gio le avienta su ovillo.
+   */
+  function moverDescosido(dt) {
+    const D = A.descosido, h = A.heroe, C = T.descosido;
+    if (!D || P.mision < C.desde) return;
+    const M = mision(), dx = h.x - D.x, dz = h.z - D.z, d = Math.hypot(dx, dz) || 1;
+    const pasa = (estado, tipo) => { D.estado = estado; D.t = 0; if (tipo) A.eventos.push({ tipo, x: D.x, z: D.z }); };
+    D.t += dt;
+    D.peligro = D.estado === 'corre' ? clamp(1.1 - d / 16, 0.25, 1) : D.estado === 've' ? 0.8 : D.estado === 'acecha' ? 0.3 : 0;
+    if (D.estado === 'lejos') {
+      const prisa = M?.tipo === 'huir' && P.paso === 'objetivo' ? 2.5 : 1;
+      if (!enLuz(h.x, h.z)) D.espera -= dt * prisa;
+      if (D.espera > 0) return;
+      for (let k = 0; k < 24; k++) {
+        const a = Math.random() * TAU, x = h.x + Math.cos(a) * 11.5, z = h.z + Math.sin(a) * 8.5;
+        if (Math.abs(x) > ALDEA.x - 3 || Math.abs(z) > ALDEA.z - 3 || choca(x, z, 0.8) || enLuz(x, z)) continue;
+        D.x = x; D.z = z; D.dir = Math.atan2(h.z - z, h.x - x);
+        D.senuelo = null; D.usado = false; D.corrida = 0; D.enredo = 0;
+        pasa('acecha', 'dz-susurro');
+        return;
+      }
+      D.espera = 2;
+    } else if (D.estado === 'acecha') {
+      D.dir = Math.atan2(dz, dx);
+      if (enLuz(h.x, h.z) && D.t > 2) { D.espera = 25; pasa('lejos'); }
+      else if (d < 7 || D.t > 5.5) pasa('ve', 'dz-ve');
+      else if (d > 24) { D.espera = 12; pasa('lejos'); }
+    } else if (D.estado === 've') {
+      D.dir = Math.atan2(dz, dx);
+      if (D.t > 1.1) { pasa('corre', 'dz-grito'); A.sacudida = 0.7; }
+    } else if (D.estado === 'corre') {
+      if (enLuz(h.x, h.z)) {
+        pasa('busca', 'dz-salvo');
+        A.sustos++;
+        soltarGalleta(h.x, h.z, 6);
+        A.eventos.push({ tipo: 'texto', x: h.x, z: h.z, texto: '¡A salvo!' });
+        if (M?.tipo === 'huir' && P.paso === 'objetivo') {
+          P.cuenta++;
+          if (P.cuenta >= M.meta) objetivoCumplido(); else guardar();
+        }
+        return;
+      }
+      let tx = h.x, tz = h.z, v = 4.9 * (B.vel || 1) * C.rapidez;
+      if (D.senuelo) { tx = D.senuelo.x; tz = D.senuelo.z; D.senuelo.t -= dt; if (D.senuelo.t <= 0) D.senuelo = null; }
+      D.corrida += dt;
+      if (D.enredo > 0) { D.enredo -= dt; v = 0; }
+      else if (D.corrida > 2.7) { D.corrida = 0; D.enredo = 0.85; A.eventos.push({ tipo: 'dz-paso', x: D.x, z: D.z }); }
+      const ex = tx - D.x, ez = tz - D.z, e = Math.hypot(ex, ez) || 1;
+      mover(D, e > 0.5 && v ? { x: ex / e, z: ez / e, mag: 1 } : null, dt, v || 1);
+      D.paso = (D.paso || 0) + (D.moviendo ? dt : 0);
+      if (D.paso > 0.26) { D.paso = 0; A.eventos.push({ tipo: 'dz-paso', x: D.x, z: D.z }); }
+      if (D.t > 24 || e > 30) { D.espera = 40; pasa('lejos', 'dz-pierde'); return; }
+      if (d < 1.15 && D.enredo <= 0) {
+        pasa('atrapa', 'dz-atrapa');
+        A.sacudida = 1;
+        A.quitadas = -moverGalletas(-15);
+        A.desmayo = 2.6; A.porDescosido = true;
+      }
+    } else if (D.estado === 'busca') {
+      // Da vueltas en la orilla de la luz, y se va caminando hacia atrás.
+      D.dir = Math.atan2(dz, dx);
+      if (D.t > 3.4) { D.espera = 38 + Math.random() * 30; pasa('lejos', 'dz-pierde'); }
+    } else if (D.estado === 'atrapa' && A.desmayo <= 0) { D.espera = 40; pasa('lejos'); }
+  }
+  /** Gio avienta su ovillo: El Descosido va por él unos segundos. */
+  function distraer() {
+    const D = A.descosido;
+    if (!D || D.estado !== 'corre' || D.usado) return false;
+    const a = Math.atan2(D.z - A.heroe.z, D.x - A.heroe.x) + (Math.random() < 0.5 ? 1.2 : -1.2);
+    D.usado = true;
+    D.senuelo = { x: D.x + Math.cos(a) * 6, z: D.z + Math.sin(a) * 6, t: 2.6 };
+    A.gio.ataque = 1;
+    A.eventos.push({ tipo: 'disparo', heroe: 'gio', x: A.gio.x, z: A.gio.z, a }, { tipo: 'texto', x: A.gio.x, z: A.gio.z, texto: '¡Miau! ¡Ve por él!' });
+    return true;
+  }
+
   // ── Objetos visibles según la misión ──
   function objetosVisibles() {
     const M = mision();
@@ -755,7 +1026,19 @@ export function crearAldea({ alXp } = {}) {
       const lista = objetosVisibles();
       if (!lista.length) return null;
       const o = lista.reduce((a, b) => (Math.hypot(a.x - h.x, a.z - h.z) < Math.hypot(b.x - h.x, b.z - h.z) ? a : b));
-      return { x: o.x, z: o.z, texto: { ovillo: 'Ovillo', huella: 'Huella', hongo: 'Hongo', bellota: 'Bellota' }[M.objeto] };
+      return { x: o.x, z: o.z, texto: T.nombresObjeto[M.objeto] };
+    }
+    if (M.tipo === 'encender') {
+      const h = A.heroe, l = LUCES.filter((q) => !P.encendidas.includes(q.id)).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+      return l ? { x: l.x, z: l.z, texto: 'Ofrenda' } : null;
+    }
+    if (M.tipo === 'ir' || M.tipo === 'escoltar') return { ...M.meta, texto: M.meta.texto };
+    if (M.tipo === 'canasta') { const v = A.vecinos[M.con || M.da]; return { x: v.x, z: v.z, texto: nombreVecino(M.con || M.da) }; }
+    if (M.tipo === 'huir') {
+      const h = A.heroe, D = A.descosido;
+      if (!D || !['corre', 've'].includes(D.estado)) return null;
+      const l = LUCES.filter((q) => P.encendidas.includes(q.id)).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+      return l ? { x: l.x, z: l.z, texto: '¡A la luz!' } : null;
     }
     if (M.tipo === 'liberar') {
       const Z = ZONAS_ALDEA.find((q) => q.clave === M.zona);
@@ -763,7 +1046,7 @@ export function crearAldea({ alXp } = {}) {
       const cerca = A.enemigos.filter((g) => g.zona === M.zona);
       if (Math.hypot(h.x - Z.x, h.z - Z.z) < Z.r && cerca.length) {
         const g = cerca.reduce((a, b) => (Math.hypot(a.x - h.x, a.z - h.z) < Math.hypot(b.x - h.x, b.z - h.z) ? a : b));
-        return { x: g.x, z: g.z, texto: 'Gato hechizado' };
+        return { x: g.x, z: g.z, texto: CLASES_SUELTAS[g.clase].nombre };
       }
       return { x: Z.x, z: Z.z, texto: Z.nombre };
     }
@@ -775,11 +1058,10 @@ export function crearAldea({ alXp } = {}) {
   }
 
   // ── Gatos sueltos ──
-  /** Cuántos gatos ronda cada zona según el avance de la historia. */
   function cupos() {
-    const c = { callejon: P.mision >= 1 ? 5 : 0, bosque: P.mision >= INDICE_EXP[1] ? 5 : 0, raices: P.mision >= INDICE_EXP[2] ? 3 : 0, cristal: P.mision >= INDICE_EXP[3] ? 3 : 0, guarida: P.mision >= INDICE_EXP[4] && !P.fin ? 4 : 0 };
+    const c = T.cupos(P);
     const M = mision();
-    if (M?.tipo === 'liberar' && P.paso === 'objetivo') c[M.zona] = Math.max(c[M.zona], M.meta > 5 ? 7 : 5);
+    if (M?.tipo === 'liberar' && P.paso === 'objetivo') c[M.zona] = Math.max(c[M.zona] || 0, M.meta > 5 ? 7 : 5);
     return c;
   }
   let relojSpawn = 0;
@@ -798,11 +1080,12 @@ export function crearAldea({ alXp } = {}) {
       const x = Z.x + Math.cos(a) * r, z = Z.z + Math.sin(a) * r;
       if (choca(x, z, R_GATO + 0.2)) continue;
       if (A.heroe && Math.hypot(x - A.heroe.x, z - A.heroe.z) < 7) continue;
-      const veloz = zona !== 'callejon' && Math.random() < 0.3;
-      const hp = (veloz ? 16 : 24) * (1 + Object.keys(cupos()).indexOf(zona) * 0.25);
+      if (T.descosido && enLuz(x, z)) continue;
+      const clase = T.clases[zona] || (zona !== 'callejon' && Math.random() < 0.3 ? 'veloz' : 'gato'), C = CLASES_SUELTAS[clase];
+      const hp = C.hp * (1 + Math.max(0, Object.keys(cupos()).indexOf(zona)) * 0.25);
       A.enemigos.push({
-        id: siguienteId++, tipo: veloz ? 'veloz' : 'normal', zona, x, z, dir: a, hp, hpMax: hp,
-        vel: veloz ? 3.3 : 2.4, estado: 'pasea', meta: null, reloj: Math.random() * 2, golpe: 0, recarga: 0, andar: 0, moviendo: false, vx: 0, vz: 0, aparece: 1,
+        id: siguienteId++, tipo: clase === 'veloz' ? 'veloz' : 'normal', clase, zona, x, z, dir: a, hp, hpMax: hp,
+        vel: C.vel, estado: 'pasea', meta: null, reloj: Math.random() * 2, golpe: 0, recarga: 0, andar: 0, moviendo: false, vx: 0, vz: 0, aparece: 1,
       });
       A.eventos.push({ tipo: 'aparece', x, z });
       return;
@@ -844,9 +1127,10 @@ export function crearAldea({ alXp } = {}) {
 
   function liberarGato(g, a) {
     A.enemigos.splice(A.enemigos.indexOf(g), 1);
-    A.libres.push({ id: g.id, tipo: g.tipo, x: g.x, z: g.z, dir: a, vida: 2.6, salto: 0 });
+    A.libres.push({ id: g.id, tipo: g.tipo, clase: g.clase, x: g.x, z: g.z, dir: a, vida: 2.6, salto: 0 });
     A.eventos.push({ tipo: 'liberado', x: g.x, z: g.z });
-    alXp?.(g.tipo === 'veloz' ? 14 : 10);
+    alXp?.(CLASES_SUELTAS[g.clase].xp);
+    soltarGalleta(g.x, g.z, g.clase === 'gato' || g.clase === 'veloz' ? 2 : 3);
     const M = mision();
     if (M?.tipo === 'liberar' && P.paso === 'objetivo' && g.zona === M.zona) {
       P.cuenta++;
@@ -854,6 +1138,15 @@ export function crearAldea({ alXp } = {}) {
       if (P.cuenta >= M.meta) objetivoCumplido();
       else guardar();
     }
+  }
+
+  function golpear(g, dano, a, critico, arma) {
+    g.hp -= dano;
+    g.golpe = 1;
+    g.x += Math.cos(a) * 0.35; g.z += Math.sin(a) * 0.35;
+    g.estado = 'persigue';
+    A.eventos.push({ tipo: 'impacto', x: g.x, z: g.z, critico, arma, a }, { tipo: 'numero', x: g.x, z: g.z, n: Math.round(dano), critico });
+    if (g.hp <= 0) liberarGato(g, a);
   }
 
   function herirHeroe(h, dano, desdeX, desdeZ) {
@@ -869,7 +1162,7 @@ export function crearAldea({ alXp } = {}) {
       h.vida = 0;
       A.desmayo = 2.2;
       A.eventos.push({ tipo: 'caido' });
-      banner('Matías se desmayó…', 'La Abuelita lo cuidará en casa', 'jefe');
+      banner('Matías se desmayó…', T.desmayo.texto, 'jefe');
     }
   }
 
@@ -901,8 +1194,14 @@ export function crearAldea({ alXp } = {}) {
     // Desmayo: volver a casa con la vida llena.
     if (A.desmayo > 0) {
       A.desmayo -= dt;
+      if (A.descosido) { A.descosido.t += dt; A.descosido.peligro = 0; }
       if (A.desmayo <= 0) {
-        h.x = VECINOS.abuelita.x + 1.6; h.z = VECINOS.abuelita.z - 1.2;
+        if (A.porDescosido) banner('El Descosido te alcanzó', A.quitadas ? `Se llevó ${A.quitadas} galletas` : 'Despiertas junto a una luz', 'jefe');
+        // Quien cayó en el valle despierta en la luz más cercana.
+        const luz = A.porDescosido && LUCES.filter((l) => P.encendidas.includes(l.id)).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+        h.x = luz ? luz.x : T.desmayo.x; h.z = luz ? luz.z + 1.8 : T.desmayo.z;
+        A.porDescosido = false;
+        if (A.amigo) { A.amigo.x = h.x - 1; A.amigo.z = h.z + 1; }
         gi.x = h.x + 1; gi.z = h.z + 0.8;
         h.vida = h.vidaMax; h.invul = 2;
         A.enemigos = A.enemigos.filter((g) => Math.hypot(g.x - h.x, g.z - h.z) > 10);
@@ -934,6 +1233,10 @@ export function crearAldea({ alXp } = {}) {
       mover(gi, d > 0.5 ? { x: dx / d, z: dz / d, mag: clamp(d / 2.2, 0, 1) } : null, dt, vel * 1.08);
     }
     empujar(gi, R_HEROE);
+    moverAmigo(dt);
+    juntarGalletas(dt);
+    moverDescosido(dt);
+    if (A.desmayo > 0) return;
 
     // Disparo automático: quieto y con un gato cerca.
     const objetivoH = masCercano(h.x, h.z, 7.5);
@@ -951,14 +1254,7 @@ export function crearAldea({ alXp } = {}) {
       if (!fuera) {
         for (const g of A.enemigos) {
           if (Math.hypot(g.x - p.x, g.z - p.z) > R_GATO + 0.2) continue;
-          g.hp -= p.dano;
-          g.golpe = 1;
-          const a = Math.atan2(p.vz, p.vx);
-          g.x += Math.cos(a) * 0.35; g.z += Math.sin(a) * 0.35;
-          g.estado = 'persigue';
-          A.eventos.push({ tipo: 'impacto', x: g.x, z: g.z, critico: p.critico, arma: p.tipo, a });
-          A.eventos.push({ tipo: 'numero', x: g.x, z: g.z, n: Math.round(p.dano), critico: p.critico });
-          if (g.hp <= 0) liberarGato(g, a);
+          golpear(g, p.dano, Math.atan2(p.vz, p.vx), p.critico, p.tipo);
           fuera = true;
           break;
         }
@@ -990,9 +1286,10 @@ export function crearAldea({ alXp } = {}) {
       if (g.aparece > 0.4) v = 0;
       const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz) || 1;
       mover(g, { x: dx / d, z: dz / d, mag: d > 0.6 ? 1 : 0 }, dt, v);
-      empujar(g, R_GATO);
-      if (dh < R_HEROE + R_GATO + 0.15 && g.recarga <= 0) {
-        herirHeroe(h, g.tipo === 'veloz' ? 7 : 9, g.x, g.z);
+      const C = CLASES_SUELTAS[g.clase];
+      if (!C.flota) empujar(g, C.r);
+      if (dh < R_HEROE + C.r + 0.15 && g.recarga <= 0) {
+        herirHeroe(h, C.dano, g.x, g.z);
         g.recarga = 0.9;
       }
     }
@@ -1032,14 +1329,18 @@ export function crearAldea({ alXp } = {}) {
       }
     }
 
-    // Botones perdidos de la Abuelita.
+    // Llegar a un lugar.
+    if (M?.tipo === 'ir' && P.paso === 'objetivo' && Math.hypot(h.x - M.meta.x, h.z - M.meta.z) < (M.meta.r || 2.6)) objetivoCumplido();
+
+    // Botones perdidos de la Abuelita (o el tesoro de cada tierra).
     for (const b of BOTONES) {
       if (P.botones.includes(b.id) || Math.hypot(b.x - h.x, b.z - h.z) > 1) continue;
       P.botones.push(b.id);
-      A.eventos.push({ tipo: 'recoge', x: b.x, z: b.z, objeto: 'boton', color: '#ffd36a' }, { tipo: 'aprende' }, { tipo: 'texto', x: b.x, z: b.z, texto: `Botón ${P.botones.length}/${BOTONES.length}` });
+      A.eventos.push({ tipo: 'recoge', x: b.x, z: b.z, objeto: 'boton', color: '#ffd36a' }, { tipo: 'aprende' }, { tipo: 'texto', x: b.x, z: b.z, texto: `${T.tesoro.uno} ${P.botones.length}/${BOTONES.length}` });
       const todos = P.botones.length === BOTONES.length;
-      alXp?.(todos ? 400 : 30);
-      if (todos) { banner('¡Todos los botones!', 'La Abuelita ya puede terminar su bufanda · +400 de experiencia'); A.eventos.push({ tipo: 'despejada' }); }
+      alXp?.(todos ? T.tesoro.xpTodos : T.tesoro.xp);
+      moverGalletas(todos ? 100 : 10);
+      if (todos) { banner(T.tesoro.titulo, `${T.tesoro.texto} · +${T.tesoro.xpTodos} de experiencia · +100 galletas`); A.eventos.push({ tipo: 'despejada' }); }
       guardar();
     }
 
@@ -1064,11 +1365,18 @@ export function crearAldea({ alXp } = {}) {
     let accion = null;
     if (c?.tipo === 'vecino') accion = { texto: `Hablar con ${nombreVecino(c.clave).replace(/^la /, '')}`, clave: c.clave };
     else if (c?.tipo === 'portal') accion = { texto: c.abierto ? `Entrar: ${MUNDOS[c.mundo].nombre}` : 'Portal enredado', portal: true, abierto: c.abierto };
+    else if (c?.tipo === 'pasaje') accion = { texto: c.abierto ? `Ir a ${c.pasaje.nombre}` : `${c.pasaje.nombre}: cerrado`, portal: true, abierto: c.abierto };
+    else if (c?.tipo === 'luz') accion = { texto: 'Encender la ofrenda', sitio: true };
     else if (c?.tipo === 'sitio') accion = { texto: c.sitio.accion, sitio: true };
+    const D = A.descosido;
+    if (D?.estado === 'corre' && !D.usado) accion = { texto: '¡Aventar el ovillo!', sitio: true, urge: true };
     let progreso = '';
-    if (M && P.paso === 'objetivo' && (M.tipo === 'recoger' || M.tipo === 'liberar')) progreso = `${P.cuenta}/${M.meta}`;
+    if (M && P.paso === 'objetivo' && ['recoger', 'liberar', 'encender', 'huir'].includes(M.tipo)) progreso = `${Math.min(P.cuenta, M.meta)}/${M.meta}`;
     const pasoTexto = !M ? '' : P.paso === 'dar' ? `Habla con ${nombreVecino(M.da)}` : P.paso === 'entregar' ? `Vuelve con ${nombreVecino(M.entrega)}` : M.texto;
     return {
+      tierra: T.clave, tierraNombre: T.nombre, tesoro: T.tesoro.uno,
+      atrapado: D?.estado === 'atrapa' && A.desmayo > 0,
+      persigue: D && ['corre', 've'].includes(D.estado) ? D.estado : null,
       zona: A.zona.nombre,
       vida: Math.ceil(A.heroe?.vida || 0), vidaMax: A.heroe?.vidaMax || 100,
       mision: M ? { titulo: M.titulo, texto: pasoTexto, progreso, paso: P.paso, numero: P.mision + 1, quien: P.paso === 'entregar' || M.da === 'auto' ? M.entrega : M.da } : null,
@@ -1092,7 +1400,8 @@ export function crearAldea({ alXp } = {}) {
 
   return {
     A, entrar, avanzar, interactuar, cerrarCharla, volverDeExpedicion, hud,
-    objetosVisibles, objetivo, presente, portalAbierto, guardar, viajar,
+    objetosVisibles, objetivo, presente, portalAbierto, pasajeAbierto, ganoCanasta, enLuz: (x, z) => !!T.descosido && enLuz(x, z), guardar, viajar, mapa: T,
+    encendida: (id) => P.encendidas.includes(id),
     botonesVisibles: () => BOTONES.filter((b) => !P.botones.includes(b.id)),
     /** '!' si tiene misión para dar, '?' si espera una entrega. */
     marcador: (clave) => {
@@ -1104,9 +1413,9 @@ export function crearAldea({ alXp } = {}) {
     },
     progreso: () => P,
     /** Solo pruebas: salta a una misión. */
-    saltar: (i, paso = 'objetivo') => { P.mision = clamp(i, 0, MISIONES.length); P.paso = paso; P.cuenta = 0; P.recogidos = []; guardar(); poblar(true); },
+    saltar: (i, paso = 'objetivo') => { P.mision = clamp(i, 0, MISIONES.length); P.paso = paso; P.cuenta = 0; P.recogidos = []; guardar(); prepararAmigo(); poblar(true); if (paso === 'objetivo') alEmpezar(); },
     /** Solo pruebas: lleva a Matías a un punto. */
     teletransportar: (x, z) => { A.heroe.x = x; A.heroe.z = z; A.gio.x = x + 1; A.gio.z = z + 0.8; },
-    reiniciar: () => { P = progresoVacio(); guardarAldea(P); },
+    reiniciar: () => { P = progresoVacio(T); guardarAldea(T, P); },
   };
 }

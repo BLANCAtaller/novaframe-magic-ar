@@ -7,7 +7,8 @@
  */
 
 import { crearCine } from './cine.js';
-import { dibujarMapaPueblo, LADO_PISO } from './pueblo-natura.js';
+import { montarCanasta, CSS_CANASTA } from './canasta-vista.js';
+import { montarBoutique, CSS_BOUTIQUE } from './boutique.js';
 import { crearJuego } from './motor.js';
 import { CSS } from './estilo.js';
 import { CSS_FUENTES } from './fuentes.js';
@@ -69,6 +70,10 @@ const CARAS = {
     <path d="M44 6 l2 4 4 1 -4 2 -2 4 -2 -4 -4 -2 4 -1z" fill="#ffc94d"/><path d="M14 8 l1.3 2.6 2.6.7 -2.6 1.3 -1.3 2.6 -1.3 -2.6 -2.6 -1.3 2.6 -.7z" fill="#ff8fb1"/></svg>`,
 };
 
+// Los de otras tierras: un color mientras llega la foto de su modelo 3D.
+for (const [k, c] of Object.entries({ vela: '#c9a06a', bruma: '#8fa3bd', roble: '#8a5a34', concha: '#5fae8a', pelayo: '#f4f0e4', xochi: '#ff9ec0', izel: '#4a4550', cempa: '#fff3e0', descosido: '#120d18' })) {
+  CARAS[k] = `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#f6e3c0"/><circle cx="30" cy="34" r="20" fill="${c}"/><circle cx="23" cy="32" r="3" fill="#1a1210"/><circle cx="37" cy="32" r="3" fill="#1a1210"/></svg>`;
+}
 for (const k of Object.keys(CARAS)) if (k !== 'narra') CARAS[k] = `<span class="vp-r3" data-r="${k}">${CARAS[k]}</span>`;
 
 const SVG_ESTRELLA = (llena) => `<svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.4 6.6L12 17.1l-6 3.3 1.4-6.6-5-4.6 6.7-.8z"
@@ -160,6 +165,7 @@ function arte(clave) {
 const SVG_ARBOL = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="6"/><circle cx="7" cy="11" r="4"/><circle cx="17" cy="11" r="4"/><rect x="10.6" y="12" width="2.8" height="9" rx="1.2"/></svg>';
 const SVG_LIBRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z" fill="currentColor" fill-opacity=".25"/><path d="M12 6v13.5"/></svg>';
 const SVG_MAPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#fff" fill-opacity=".25"/><path d="M9 4v14M15 6v14"/><circle cx="17.5" cy="9" r="1.6" fill="#fff"/></svg>';
+const SVG_GALLETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#e2a95e" stroke="#1f2440" stroke-width="2"/><g fill="#5a3216"><circle cx="8.5" cy="9" r="1.7"/><circle cx="14.5" cy="8" r="1.4"/><circle cx="15.5" cy="14" r="1.8"/><circle cx="9.5" cy="15" r="1.5"/></g></svg>';
 const SVG_HABLAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" opacity=".9"/><circle cx="8" cy="11" r="1.4" fill="#ffd76a"/><circle cx="12" cy="11" r="1.4" fill="#ffd76a"/><circle cx="16" cy="11" r="1.4" fill="#ffd76a"/></svg>';
 const SVG_PORTAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="12" cy="12" rx="7" ry="9"/><path d="M12 7c2.5 1 3 4 1 6s-4 1-3-1" stroke-linecap="round"/></svg>';
 const SVG_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
@@ -185,7 +191,7 @@ export function montarVillaPug(contenedor) {
   if (!document.getElementById('vp-estilos')) {
     const st = document.createElement('style');
     st.id = 'vp-estilos';
-    st.textContent = CSS_FUENTES + CSS;
+    st.textContent = CSS_FUENTES + CSS + CSS_CANASTA + CSS_BOUTIQUE;
     document.head.appendChild(st);
   }
   const raiz = document.createElement('div');
@@ -212,7 +218,9 @@ export function montarVillaPug(contenedor) {
       <div class="vp-fila-hud"><div class="vp-heroes">
         <div class="vp-chip vp-heroe" data-al-heroe><div class="vp-cara">${CARAS.matias}</div>
           <div class="vp-vida"><span>Matías<em data-al-vida></em></span><div class="vp-tubo"><s data-al-rastro></s><i data-al-barra></i></div></div></div></div>
-        <div class="vp-chip vp-nivel-hud" title="Nivel"><div class="vp-insignia" data-niv-n>1</div><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
+        <div class="vp-chip vp-nivel-hud" title="Nivel"><div class="vp-insignia" data-niv-n>1</div><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
+        <div class="vp-chip vp-galletas" title="Galletas">${SVG_GALLETA}<b data-galletas>0</b></div></div>
+      <div class="vp-huye" data-huye role="alert" hidden><b data-huye-titulo></b><span data-huye-texto></span></div>
       <button class="vp-mision" data-al-mision data-diario><span class="vp-cara" data-al-quien></span><span class="vp-mision-texto"><small data-al-num>Misión</small><b data-al-titulo></b><span data-al-texto></span></span><em data-al-progreso hidden></em></button>
       <div class="vp-abajo"><button class="vp-accion" data-interactuar hidden><span data-al-icono></span><span data-al-accion></span></button></div>
     </div>
@@ -295,7 +303,8 @@ export function montarVillaPug(contenedor) {
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
         ${AJUSTE_SONIDO}
-        <h3 class="vp-seccion">Mapa de Villa Pug</h3>
+        <div class="vp-locales"><button class="vp-btn rosa" data-local="boutique">Vestir a Matías y Gio</button><button class="vp-btn verde" data-local="canasta">Jugar La Canasta</button><p class="vp-nota">Tienes <b data-galletas>0</b> galletas. Se ganan con misiones, canastas y salas, o tiradas en el camino.</p></div>
+        <h3 class="vp-seccion" data-mapa-titulo>Mapa de Villa Pug</h3>
         <div class="vp-mapa"><canvas width="720" height="720" data-mapa role="img" aria-label="Mapa del pueblo"></canvas><div data-mapa-pines></div></div>
         <p class="vp-nota" data-mapa-nota></p>
         <h3 class="vp-seccion">Misiones</h3>
@@ -304,9 +313,11 @@ export function montarVillaPug(contenedor) {
         <div class="vp-partes" data-partes></div>
         <h3 class="vp-seccion">Pistas de la bruja</h3>
         <ol class="vp-diario" data-pistas></ol>
-        <div class="vp-acciones"><button class="vp-btn" data-cerrar-diario>Seguir explorando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir-aldea>Volver al inicio</button></div>
+        <div class="vp-acciones"><button class="vp-btn" data-cerrar-diario>Seguir explorando</button><button class="vp-btn suave" data-regresar-pueblo hidden>Regresar a Villa Pug</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir-aldea>Volver al inicio</button></div>
       </div>
     </div>
+    <div class="vp-pantalla vp-viaje" data-p="viaje" hidden><div><i></i><small>Rumbo a</small><b data-viaje-nombre></b><p data-viaje-dice></p></div></div>
+    <div class="vp-local" data-p="local" hidden></div>
     <div class="vp-pantalla" data-p="fin" hidden>
       <div class="vp-panel">
         <div class="vp-retrato vp-triste"><div class="vp-cara">${CARAS.matias}</div><div class="vp-cara">${CARAS.gio}</div></div>
@@ -667,11 +678,17 @@ export function montarVillaPug(contenedor) {
 
     pintarNivel(e.arbol);
     enPueblo = !!e.aldea;
+    if (VECINOS_DE[e.aldea?.tierra]) { retratar(VECINOS_DE[e.aldea.tierra]); delete VECINOS_DE[e.aldea.tierra]; }
+    $$('[data-galletas]').forEach((x) => fijar(x, e.galletas));
+    if (antes && e.galletas > antes.galletas && e.fase === 'aldea') { const g = $('.vp-galletas'); g.classList.remove('suma'); void g.offsetWidth; g.classList.add('suma'); }
+    atenderLocal(e);
     if (e.fase === 'aldea') { pintarAldea(e.aldea); mostrar(null); banner(e.aldea.banner); }
     else if (e.fase === 'charla' && e.charla) {
       pintarHistoria({ tipo: 'charla', mundo: e.charla.id, titulo: e.charla.zona, dialogo: e.charla.lineas, parrafos: [], video: [0, 0], stats: null });
       mostrar('historia');
     } else if (e.fase === 'diario') { pintarDiario(e.aldea); mostrar('diario'); }
+    else if (e.fase === 'viaje') { fijar($('[data-viaje-nombre]'), e.viaje.nombre); fijar($('[data-viaje-dice]'), DICHOS_VIAJE[e.viaje.clave]); $('[data-p="viaje"]').dataset.tierra = e.viaje.clave; mostrar('viaje'); }
+    else if (e.fase === 'boutique' || e.fase === 'canasta') mostrar('local');
     else if (e.fase === 'inicio') mostrar('inicio');
     else if (e.fase === 'arbol') { pintarArbol(e.arbol); mostrar('arbol'); }
     else if (e.fase === 'historia') { pintarHistoria(e.historia); mostrar('historia'); }
@@ -710,6 +727,34 @@ export function montarVillaPug(contenedor) {
     }
   }
 
+  // ── La tienda y la canasta: viven en su propia caja mientras dura la visita ──
+  const DICHOS_VIAJE = {
+    aldea: 'Huele a pan dulce. Ya casi llegan a casa.', hondo: 'Los árboles más viejos guardan los secretos más largos.',
+    costa: 'Primero se oye el mar. Después se ve.', medianoche: 'Quédense cerca de las velas. Lo demás no es suyo.',
+  };
+  // Las fotos de los vecinos de cada tierra se toman al llegar, para no alargar el arranque.
+  const VECINOS_DE = { hondo: ['vela', 'bruma', 'roble'], costa: ['concha', 'pelayo', 'xochi'], medianoche: ['izel', 'cempa', 'descosido'] };
+  let local = null, localDe = '';
+  function atenderLocal(e) {
+    const cual = e.fase === 'boutique' || e.fase === 'canasta' ? e.fase : '';
+    if (cual === localDe) return;
+    local?.destruir();
+    local = null;
+    const venia = localDe;
+    localDe = cual;
+    if (venia === 'boutique') retratar(['matias', 'gio']);
+    if (!cual) return;
+    const caja = pantallas.local, op = { sonar: juego.sonar, calma: () => juego.calmado(), alSalir: () => juego.cerrarLocal() };
+    if (cual === 'boutique') local = montarBoutique(caja, op);
+    else {
+      const abrir = (nivel) => {
+        local?.destruir();
+        local = montarCanasta(caja, { ...op, nivel, alTerminar: (r) => juego.terminarCanasta(r) });
+      };
+      abrir(e.nivelCanasta);
+    }
+  }
+
   // ── Mundo abierto ──
   const todosLosVideos = (() => {
     try {
@@ -726,7 +771,15 @@ export function montarVillaPug(contenedor) {
   let vidaAldea = null;
   function pintarAldea(a) {
     fijar($('[data-al-zona]'), a.zona);
-    fijar($('[data-al-sub]'), a.fin ? '¡Capítulo 1 completo!' : `Misión ${Math.min(a.mision?.numero || a.total, a.total)} de ${a.total}`);
+    const H = $('[data-huye]');
+    $('[data-hud-aldea]').classList.toggle('huyendo', !!a.persigue);
+    $('[data-hud-aldea]').classList.toggle('atrapado', !!a.atrapado);
+    H.hidden = !a.persigue;
+    if (a.persigue) {
+      fijar($('[data-huye-titulo]'), a.persigue === 've' ? 'Te vio.' : '¡CORRE!');
+      fijar($('[data-huye-texto]'), a.persigue === 've' ? 'No dejes que se acerque.' : 'En la luz de una ofrenda no puede entrar.');
+    }
+    fijar($('[data-al-sub]'), a.fin ? (a.tierra === 'aldea' ? '¡Capítulo 1 completo!' : '¡Historia completa!') : `Misión ${Math.min(a.mision?.numero || a.total, a.total)} de ${a.total}`);
     const m = a.mision;
     const tarjeta = $('[data-al-mision]');
     tarjeta.hidden = !m;
@@ -760,6 +813,7 @@ export function montarVillaPug(contenedor) {
     if (a.accion) {
       fijar($('[data-al-accion]'), a.accion.texto);
       const icono = a.accion.portal ? SVG_PORTAL : SVG_HABLAR;
+      b.classList.toggle('urge', !!a.accion.urge);
       const ic = $('[data-al-icono]');
       if (ic.dataset.tipo !== String(!!a.accion.portal)) { ic.innerHTML = icono; ic.dataset.tipo = String(!!a.accion.portal); }
       b.classList.toggle('cerrado', !!a.accion.portal && !a.accion.abierto);
@@ -787,10 +841,12 @@ export function montarVillaPug(contenedor) {
   function pintarDiario(a) {
     if (!a) return;
     const hechas = a.diario.filter((d) => d.estado === 'hecha').length;
-    fijar($('[data-di-progreso]'), a.fin ? '¡Capítulo 1 completo! Puedes seguir explorando.' : `${hechas} de ${a.total} misiones cumplidas`);
+    fijar($('[data-di-progreso]'), a.fin ? (a.tierra === 'aldea' ? '¡Capítulo 1 completo! Puedes seguir explorando.' : `¡Terminaste la historia de ${a.tierraNombre}!`) : `${hechas} de ${a.total} misiones cumplidas`);
     pintarMapa(a);
     const lista = $('[data-diario-lista]');
-    const firma = a.diario.map((d) => d.estado).join() + (ultimo?.pistas || []).join();
+    fijar($('[data-mapa-titulo]'), `Mapa de ${a.tierraNombre}`);
+    $('[data-regresar-pueblo]').hidden = a.tierra === 'aldea';
+    const firma = a.tierra + a.diario.map((d) => d.estado).join() + (ultimo?.pistas || []).join();
     if (lista.dataset.firma === firma) return;
     lista.dataset.firma = firma;
     lista.innerHTML = a.diario.map((d, i) => `<li class="${d.estado}"><i>${d.estado === 'hecha' ? '✓' : d.estado === 'bloqueada' ? '?' : i + 1}</i>
@@ -809,10 +865,31 @@ export function montarVillaPug(contenedor) {
     textoCalma();
   }
 
+  /** Dos letreros vecinos no se enciman: se empujan hacia arriba y hacia abajo, sin salirse del mapa. */
+  function separarPines(pines) {
+    const M = pines.parentElement.getBoundingClientRect(), els = [...pines.querySelectorAll('.vp-pin')];
+    if (!M.width) return;
+    const zoom = M.height / pines.parentElement.offsetHeight || 1;
+    const c = els.map((el) => { const r = el.getBoundingClientRect(); return { el, l: r.left, r: r.right, t: r.top, b: r.bottom, y: 0 }; });
+    for (let v = 0; v < 60; v++) {
+      let quieto = true;
+      for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {
+        const [a, b] = c[i].t + c[i].y <= c[j].t + c[j].y ? [c[i], c[j]] : [c[j], c[i]];
+        const encima = a.b + a.y + 2 - (b.t + b.y);
+        if (encima <= 0.5 || a.l >= b.r || b.l >= a.r) continue;
+        a.y -= encima / 2; b.y += encima / 2; quieto = false;
+      }
+      for (const q of c) q.y = Math.max(M.top + 4 - q.t, Math.min(M.bottom - 4 - q.b, q.y));
+      if (quieto) break;
+    }
+    for (const q of c) if (Math.abs(q.y) > 0.5) q.el.style.marginTop = `${parseFloat(getComputedStyle(q.el).marginTop) + q.y / zoom}px`;
+  }
+
   /** Mapa grande: los lugares ya visitados son botones que llevan ahí. */
   function pintarMapa(a) {
     const lienzo = $('[data-mapa]');
-    if (!lienzo.dataset.listo) { dibujarMapaPueblo(lienzo.getContext('2d'), lienzo.width); lienzo.dataset.listo = '1'; }
+    if (lienzo.dataset.listo !== a.tierra) { juego.pintarMapa(lienzo.getContext('2d'), lienzo.width); lienzo.dataset.listo = a.tierra; }
+    const LADO_PISO = juego.ladoMapa();
     const lugar = (q) => `left:${(((q.x + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%;top:${(((q.z + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%`;
     const M = a.mapa, pines = $('[data-mapa-pines]');
     const firma = JSON.stringify(M);
@@ -823,7 +900,8 @@ export function montarVillaPug(contenedor) {
       : `<span class="vp-pin cerrado" style="${lugar(z)}" aria-label="Lugar sin descubrir">?</span>`)).join('')
       + (M.objetivo ? `<i class="vp-pin-meta" style="${lugar(M.objetivo)}" title="Tu misión"></i>` : '')
       + (M.heroe ? `<div class="vp-pin-yo vp-cara" style="${lugar(M.heroe)}" title="Estás aquí">${CARAS.matias}</div>` : '');
-    fijar($('[data-mapa-nota]'), `Toca un lugar para ir directo. Botones de la Abuelita: ${a.botones} de ${a.botonesTotal}.`);
+    requestAnimationFrame(() => separarPines(pines));
+    fijar($('[data-mapa-nota]'), `Toca un lugar para ir directo. ${{ Botón: 'Botones de la Abuelita', Pluma: 'Plumas doradas', Estrella: 'Estrellas de mar', Vela: 'Velas perdidas' }[a.tesoro]}: ${a.botones} de ${a.botonesTotal}.`);
   }
 
   // ── Nivel y árbol de habilidades ──
@@ -893,10 +971,14 @@ export function montarVillaPug(contenedor) {
   // Las fotos de los personajes 3D reemplazan a los dibujos en cuanto están.
   const hojaRetratos = document.createElement('style');
   raiz.appendChild(hojaRetratos);
-  const soltarRetratos = crearRetratos((urls) => {
-    hojaRetratos.textContent = Object.entries(urls).map(([k, u]) => `.vp-r3[data-r="${k}"]{background-image:url("${u}")}.vp-r3[data-r="${k}"]>svg{display:none}`).join('');
-    raiz.classList.toggle('con-retratos', Object.keys(urls).length > 0);
-  });
+  const fotos = {};
+  const soltarFotos = [];
+  const retratar = (claves) => soltarFotos.push(crearRetratos((urls) => {
+    Object.assign(fotos, urls);
+    hojaRetratos.textContent = Object.entries(fotos).map(([k, u]) => `.vp-r3[data-r="${k}"]{background-image:url("${u}")}.vp-r3[data-r="${k}"]>svg{display:none}`).join('');
+    raiz.classList.toggle('con-retratos', Object.keys(fotos).length > 0);
+  }, claves));
+  retratar();
 
   // Botones.
   function seguirCuento() {
@@ -922,6 +1004,7 @@ export function montarVillaPug(contenedor) {
       if (ev.target.closest('[data-dialogo]')) seguirCuento();
       return;
     }
+    if (b.closest('.vp-local')) return; // la tienda y la canasta también
     if (b.closest('.vp-sala-cine')) return; // el cine atiende sus propios botones
     if (!b.hasAttribute('data-mudo') && !b.hasAttribute('data-aprender')) juego.sonar('boton');
     if (b.dataset.jugar) telon(() => juego.empezar(jugadores, undefined, Number(b.dataset.desde)));
@@ -930,6 +1013,8 @@ export function montarVillaPug(contenedor) {
     else if (b.hasAttribute('data-explorar')) telon(() => juego.explorar());
     else if (b.hasAttribute('data-interactuar')) juego.interactuar();
     else if (b.dataset.viajar) juego.viajar(b.dataset.viajar);
+    else if (b.dataset.local) juego.abrirLocal(b.dataset.local);
+    else if (b.hasAttribute('data-regresar-pueblo')) juego.irATierra('aldea');
     else if (b.hasAttribute('data-diario') || b.hasAttribute('data-cerrar-diario')) juego.alternarPausa();
     else if (b.hasAttribute('data-salir-aldea')) telon(() => juego.salirAldea());
     else if (b.hasAttribute('data-volver-aldea')) telon(() => juego.volverAldea());
@@ -959,6 +1044,7 @@ export function montarVillaPug(contenedor) {
     despierta();
     if (cineGrande.tecla(ev)) return;
     const f = juego.fase();
+    if (f === 'boutique' || f === 'canasta') return;
     const k = ev.key.toLowerCase();
     if (k === 'p' || k === 'escape') { if (['jugando', 'pausa', 'aldea', 'diario'].includes(f)) { ev.preventDefault(); juego.alternarPausa(); } return; }
     if (f === 'aldea' && (k === 'e' || k === ' ' || k === 'enter')) { ev.preventDefault(); juego.interactuar(); return; }
@@ -983,7 +1069,8 @@ export function montarVillaPug(contenedor) {
       clearTimeout(relojDicho);
       clearInterval(escribiendo);
       cineGrande.cerrar();
-      soltarRetratos();
+      local?.destruir();
+      soltarFotos.forEach((f) => f());
       juego.destruir();
       raiz.remove();
     },

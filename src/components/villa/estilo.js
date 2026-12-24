@@ -521,4 +521,21 @@ export const CSS = /* css */ `
   .vp-arbol .vp-acciones{grid-column:2;grid-row:5}
 }
 @media (prefers-reduced-motion:reduce){.vp-pantalla,.vp-picado,.vp-heroe,.vp-accion,.vp-carta .vp-icono,.vp-hab *,.vp-savia,.vp-quien.habla .vp-r3{animation:none!important}.vp-confeti{display:none}}
+/* ── Tierras, galletas, tienda y persecución ── */
+.vp-galletas{display:flex;align-items:center;gap:6px;padding:5px 11px 5px 7px}.vp-galletas svg{width:26px;height:26px;flex:none}.vp-galletas b{font:400 19px/1 var(--titulo);font-variant-numeric:tabular-nums}
+.vp-galletas.suma{animation:vp-pop .35s cubic-bezier(.2,1.6,.4,1)}
+.vp-hud.vp-hud-aldea>.vp-huye{align-self:center;width:auto;margin:6px auto 0;padding:9px 20px 11px;text-align:center;background:#0d0912;color:#fff;border:3px solid #fff;border-radius:6px;box-shadow:0 0 0 3px #0d0912}
+.vp-hud-aldea.huyendo .vp-mision{display:none}.vp-hud-aldea{transition:opacity .15s}.vp-hud-aldea.atrapado{opacity:0}
+.vp-huye[hidden]{display:none}.vp-huye b{display:block;font:400 30px/1 var(--titulo);color:#ffb03a}.vp-huye span{display:block;margin-top:4px;font-size:15px;font-weight:600}
+.vp-accion.urge{background:#ffb03a;animation:vp-late .32s ease-in-out infinite alternate}@keyframes vp-late{to{transform:scale(1.07)}}
+.vp-calma .vp-accion.urge,.vp-calma .vp-galletas.suma{animation:none}
+.vp-locales{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 4px}.vp-locales .vp-nota{grid-column:1/-1;margin:0}.vp-btn.rosa{background:var(--bugambilia);color:#fff}
+.vp-local{position:absolute;inset:0;z-index:30}.vp-local[hidden]{display:none}
+.vp-viaje{display:grid;place-items:center;text-align:center;color:#fff;background:#1f2440!important}
+.vp-viaje[hidden]{display:none}.vp-viaje[data-tierra=hondo]{background:#17382c!important}.vp-viaje[data-tierra=costa]{background:#0f5a78!important}.vp-viaje[data-tierra=medianoche]{background:#0b0e20!important}.vp-viaje[data-tierra=aldea]{background:#7a3a2a!important}
+.vp-viaje small{display:block;font-size:17px;font-weight:600}.vp-viaje b{display:block;font:400 clamp(34px,9vw,60px)/1.05 var(--titulo);margin:4px 0 10px}.vp-viaje p{margin:0 auto;font-size:17px;max-width:30ch}
+.vp-viaje i{display:block;width:76px;height:76px;margin:0 auto 18px;border-radius:50%;border:7px solid #ffc94d;border-right-color:transparent;animation:vp-ovillo 1s linear infinite}
+@keyframes vp-ovillo{to{transform:rotate(1turn)}}.vp-calma .vp-viaje i{animation:none}
+@media (orientation:landscape){.vp-hud.vp-hud-aldea>.vp-huye{position:absolute;top:10px;left:50%;transform:translateX(-50%);margin:0;padding:5px 18px 7px;max-width:46%}.vp-huye b{font-size:24px}.vp-huye span{font-size:14px;margin-top:1px}}
+@media (max-height:520px) and (orientation:landscape){.vp-huye b{font-size:19px}.vp-huye span{font-size:12.5px}}
 `;
