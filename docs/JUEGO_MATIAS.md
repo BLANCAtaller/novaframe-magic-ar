@@ -24,7 +24,7 @@ HTML de un solo archivo **generado** desde el repo:
 ```bash
 node scripts/armar-artifact.mjs           # → artifact/villa-pug.html (three.js desde jsDelivr)
 node scripts/armar-artifact.mjs --local   # → artifact/villa-pug.local.html (para probar sin red)
-node scripts/probar-juego.mjs movil 60    # lo juega de verdad 60 s y comprueba que va
+node scripts/pruebas/jugar.mjs /tmp/f 390x844     # un bot lo juega (ver sección 6)
 ```
 
 y luego se publica `artifact/villa-pug.html` en **la misma URL** del artifact.
@@ -82,10 +82,11 @@ enlace de respaldo a YouTube).
 | **Darwin, el Pug Chef** | Vecino de la plaza (misión del Callejón) | `crearPug({ oficio: 'chef' })`: gorro, mandil, cucharón |
 | **Chuy, el Pug Minero** | Vecino de la orilla del bosque | `crearPug({ oficio: 'minero' })`: casco con lámpara, pico |
 | **Jesús, la Nutria Minera** | Vecina del bosque (misión de los hongos) | `crearNutria()` |
-| **Maya** | Pug negra, amiga del detective (misión "Bosque libre"). No sale en el video: la pidió el autor | `crearPug({ pelo: '#3a3330', lazo })` |
+| **Maya** | Amiga del detective (misión "Bosque libre"). No sale en el video: la pidió el autor. **No es pug negra** (lo confirmó el autor); el color miel es provisional | `crearPug({ pelo: '#e9b877', lazo })` |
 | Yoda, el Guardia Real | Solo en diálogo (revela su máscara en el final) | — |
 | Gatos hechizados / pugs de sombra | Enemigos | Ojos púrpura, estambre enredado |
-| Gran Gato Ovillo | Jefe de los mundos 1–4 | Gato envuelto en estambre, con corona |
+| Gato ladrón | Mundo 1, sala 2: huye con las galletas | Gato con canasta |
+| Gran Gato Ovillo | Jefe de los mundos 1–4 (por ahora) | Gato envuelto en estambre, con corona; se hace bola y rueda |
 | La Bruja Mala del Este | Jefe final | Piel verde, túnica, sombrero y ovillos que orbitan |
 
 ### Arte del autor
@@ -170,6 +171,26 @@ apaga solo y se dibuja directo.
 - **Caer y levantarse:** si uno cae, el otro se acerca y en 1.8 s lo levanta.
   Si caen los dos, se acaba la partida.
 
+### Matías y Gio juegan distinto (`reglas-mundo.js`)
+
+- **Matías se planta:** quieto un momento entra en *foco* (círculo de luz):
+  +50 % de daño y su **lupa** devuelve los disparos que le llegan de frente.
+- **Gio corre:** al moverse deja un **hilo**; si encierra o cruza a varios gatos los
+  jala y los junta. Matías les pega +35 % mientras están enredados.
+
+### Mundo 1: La Banca de la Abuelita (rediseñado)
+
+| Sala | Objetivo |
+|---|---|
+| 1 | Liberar la plaza |
+| 2 | Atrapar al **gato ladrón** antes de que escape (suelta galletas) |
+| 3 | Seguir las **migas** hasta la primera pista de la bruja («La otra aguja») |
+| 4 | **Gran Gato Ovillo**: acecha → se enrolla (avisa con franja roja) → rueda → si choca queda **mareado** y recibe más daño. Bajo la mitad de vida se enfurece. Rompe macetas |
+
+Las pistas se guardan en `villapug.pistas.v1` y se leen en el Diario.
+Los mundos 2–5 conservan sus reglas anteriores, con la cámara, los materiales y
+la interfaz nuevos (etapas 2 y 3 del plan).
+
 ### Controles
 
 | | Solo (1 jugador) | Pareja (2 jugadores) |
@@ -185,6 +206,13 @@ apaga solo y se dibuja directo.
 ```
 src/components/villa/
   datos.js     Tablas y utilidades puras: héroes, gatos, mundos, cartas, récord
+  animacion.js Poses, gestos y desenredo de los personajes
+  plaza.js     Decorado del mundo 1 (plaza mexicana de noche, según la ilustración del autor)
+  guion.js     Frases dentro de la partida y pistas de la bruja
+  reglas-mundo.js  Objetivos por sala, ladrón, migas, foco, lupa e hilo
+  jefes.js     Fases de los jefes
+  estilo.js    Todo el CSS (los tamaños de pantalla van al final)
+  fuentes.js   Caprasimo y Fredoka incrustadas (licencia OFL 1.1)
   motor.js     Simulación (unidades de mundo), entrada, fases, IA de Gio
   modelos.js   Personajes, proyectiles, obstáculos y decorado con figuras three.js
   escena.js    Render three.js: cámara, luces, mundos, partículas y capa 2D
@@ -195,7 +223,7 @@ src/components/villa/
 src/components/VillaPug.jsx      Carcasa React: solo monta interfaz.js
 src/app/juego-matias/page.js     Ruta; esconde el botón de WhatsApp y el cursor dibujado
 scripts/armar-artifact.mjs       Aplana los módulos en un solo HTML
-scripts/probar-juego.mjs         Prueba jugando con Playwright
+scripts/pruebas/                 Pruebas (sección 6)
 ```
 
 Dependencias en una dirección: `interfaz → motor → (escena, sonido) → modelos → datos`.
@@ -209,7 +237,7 @@ para lanzar partículas y sonidos.
 
 | Método | Qué hace |
 |---|---|
-| `empezar(modo, dificultad?)` | `1` solo (Gio IA) o `2` pareja; `cuento · aventura · leyenda` |
+| `empezar(modo, dificultad?, desde?)` | `1` solo (Gio IA) o `2` pareja; `cuento · aventura · leyenda`; `desde` = mundo donde continuar (da 2 regalos por mundo saltado) |
 | `dificultad(clave?)` | Cambia y devuelve la dificultad (se guarda en `localStorage`) |
 | `continuar()` | Cierra el panel de historia |
 | `elegirCarta(i)` | Regalo 0-2 |
@@ -224,7 +252,7 @@ para lanzar partículas y sonidos.
 | `interactuar()` | Hablar con un vecino o cruzar un portal |
 | `volverAldea()`, `otra()` | Tras perder una expedición: volver al pueblo o reintentar el portal |
 | `salirAldea()` | Del pueblo a la pantalla de inicio |
-| `irAMundo(n, sala)`, `estado()`, `pollo()`, `xp(n)`, `aldea()`, `terminarMundo()` | **Solo pruebas** |
+| `irAMundo(n, sala)`, `estado()`, `pollo()`, `xp(n)`, `aldea()`, `terminarMundo()`, `adelantar(s, piloto)` | **Solo pruebas** |
 
 `onEstado` recibe un resumen (`fase, modo, puntos, mundo, sala, heroes[], ayudantes[], runa, jefe, cartas, historia…`)
 como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
@@ -289,10 +317,11 @@ como mucho ~12 veces por segundo, solo cuando algo cambió. Incluye `banner`
   - Súper: hilo dorado. Estambre enemigo: hilo morado y salpicadura al escupir.
   - Pug que embiste: **líneas de velocidad** y polvo. Tejedor: partículas que se
     juntan mientras carga.
-- **Diseño "tejido":** borde de puntada punteado, ovillo morado en cada panel,
-  fondo de punto, logo "VILLA **Pug**" con letras que saltan, barras de vida con
-  **barra de daño retrasada** y número, chip de puntos con hueso que rebota,
-  barra de jefe con corona, pausa con estadísticas.
+- **Diseño «papel picado y talavera»:** contorno tinta, paneles color cal con franja
+  de azulejo, y cempasúchil, bugambilia, turquesa y azul talavera. El **morado se
+  reserva para el hechizo y los jefes**. Títulos en Caprasimo, texto en Fredoka.
+  La portada usa la ilustración del autor a pantalla completa; entre pantallas
+  cruza un ovillo rodando (`telon()`).
 - **Movimiento reducido:** botón en la pausa (se guarda en `localStorage`):
   sin sacudida y con destellos y viñeta suaves.
 
@@ -391,7 +420,8 @@ vecinos, portales y objetos de misión (lo comprueba la simulación de prueba).
 | Tejedor | 26 | 1.4 | 24 | Guarda distancia y lanza ovillos púrpura |
 | Ovillo (gordo) | 80 | 1.0 | 34 | Lento y duro |
 | Pug hechizado | 34 | 1.6 | 28 | Se agacha, tiembla y embiste |
-| Gran Gato Ovillo | 420 (+35 %/mundo) | 0.95 | 180 | Ráfagas de 10 ovillos |
+| Ladrón | 60 | 4.1 | — | Huye con las galletas |
+| Gran Gato Ovillo | 1050 (+35 %/mundo) | 0.95 | 180 | Se enrolla, rueda y se marea al chocar |
 | Bruja | 900 | flota en ocho | 600 | Ráfagas de 14 + 3 dirigidos; llama refuerzos al 66 % y 33 % |
 
 Escala por sala: vida ×(1 + 0.12·sala), daño ×(1 + 0.06·sala). Gatos por sala:
@@ -446,30 +476,19 @@ partida (`B`) y nunca escribe el árbol durante el juego salvo al ganar XP.
 ## 6. Verificación
 
 ```bash
-node scripts/armar-artifact.mjs --local
-node scripts/probar-juego.mjs movil 60
-node scripts/probar-juego.mjs escritorio 30
-node scripts/probar-juego.mjs url http://localhost:3000/juego-matias/   # con npm run dev corriendo
+node --test "scripts/pruebas/*.test.mjs"          # reglas y partidas guardadas (sin navegador)
+node scripts/armar-artifact.mjs --local           # antes de las que siguen
+node scripts/pruebas/jugar.mjs    /tmp/f 390x844 0 4 aventura 1   # bot: mundo, veces, dificultad, jugadores
+node scripts/pruebas/momentos.mjs /tmp/f 390x844  # jefe, ladrón, hilo, lupa y pista
+node scripts/pruebas/pueblo.mjs   /tmp/f 390x844  # misión → portal → combate → regreso
+node scripts/pruebas/pantallas.mjs /tmp/f 390x844 a   # a: inicio…cierre · b: árbol, pueblo, diario
+node scripts/pruebas/foto.mjs     /tmp/f 390x844 0 3 4   # una sala concreta
 ```
 
-El bot juega (se mueve, se para a disparar, elige regalos, cruza puertas) y
-falla si hay errores de JS, no libera ningún gato, la página se desborda o el
-lienzo no llena la pantalla. Deja capturas en `artifact/capturas/` (ignorado
-por git). Los FPS se informan pero no se exigen: el Chromium sin GPU dibuja
-WebGL por software (5–10 fps); en un teléfono real va a la tasa de la pantalla.
-
-El cuento va por líneas, así que el bot toca "Siguiente" hasta que el panel
-se cierra, y tras elegir carta espera a que termine su animación.
-
-Última pasada (Aventura): móvil 60 s → 128 puntos y escritorio 30 s → 104,
-sin errores; con la dificultad nueva el bot ya no despeja la primera sala en
-ese tiempo. Con capturas se revisaron: selector de dificultad, diálogos,
-pollito en paracaídas y de salvación, cartel de sala, regalos con rareza,
-cartel del jefe y panel de mundo superado con estrellas.
-
-Pasada anterior: móvil 60 s → 128 puntos, 1 regalo, sin errores. Next.js en
-móvil y escritorio → sin errores, sin desborde. Los 5 mundos y las salas de
-jefe se revisaron con capturas.
+Fallan con cualquier error de consola. El bot corre la simulación sin dibujar, así
+que juega un mundo en segundos. Referencia del mundo 1: *Cuento* se pasa siempre,
+*Aventura* casi siempre pero con golpes, *Leyenda* derrota al bot. No es una medida
+de qué tan divertido es ni de la fluidez en un teléfono real.
 
 ---
 
@@ -504,7 +523,8 @@ hizo dentro de three.js (posprocesado, clips, efectos).
 - **Capítulo 2 · La Fuga y la Promesa:** Matías, Chopper y Topper escapan de la
   jaula y buscan volver a Villa Pug; dirección de arte steampunk de cañones,
   minas y trenes (referencias del autor). Enemigos: mineros hechizados.
-- **Maya:** confirmar su papel (¿es la pug negra de las ilustraciones?).
+- **Etapas 2 a 6** de `docs/PLAN_REDISENO.md` (van antes que el Capítulo 2).
+- **Mona y Maya:** confirmar sus colores reales (hoy, provisionales).
 - **Abuelita en escena:** que aparezca en 3D tejiendo junto a la puerta al repartir regalos.
 - **Rendimiento en teléfonos viejos:** bajar sombras y contornos si los FPS caen
   (cada pieza con contorno son dos dibujos).

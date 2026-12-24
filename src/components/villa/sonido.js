@@ -221,6 +221,44 @@ export function crearSonido() {
       case 'embiste':
         ruido({ dur: 0.25, vol: 0.2, filtro: 500 });
         break;
+      case 'lupa':
+        tono(1500, { dur: 0.35, tipo: 'sine', vol: 0.2, hasta: 2600 });
+        tono(hz(24), { t: 0.05, dur: 0.4, tipo: 'triangle', vol: 0.12 });
+        break;
+      case 'hilo':
+        // Hilo que se tensa y truena, como cuerda punteada.
+        ruido({ dur: 0.18, vol: 0.14, filtro: 2400, tipo: 'bandpass' });
+        tono(240, { dur: 0.2, tipo: 'triangle', vol: 0.18, hasta: 720 });
+        tono(hz(15), { t: 0.16, dur: 0.25, tipo: 'triangle', vol: 0.14 });
+        break;
+      case 'galleta':
+        if (limitar('gal', 60)) [0, 0.06].forEach((t) => ruido({ t, dur: 0.05, vol: 0.2, filtro: 2200, tipo: 'bandpass' }));
+        tono(hz(19), { t: 0.05, dur: 0.15, tipo: 'triangle', vol: 0.1 });
+        break;
+      case 'miga':
+        // Sube una escala conforme avanza el rastro.
+        tono(hz([3, 5, 7, 10, 12, 15, 17, 19, 22, 24][Math.min(9, Math.floor(ev.k * 10))]), { dur: 0.22, tipo: 'triangle', vol: 0.13 });
+        break;
+      case 'pista':
+        [0, 3, 7, 10, 14].forEach((st, i) => tono(hz(st + 3), { t: i * 0.12, dur: 0.7, tipo: 'sine', vol: 0.14, vibrato: 4 }));
+        break;
+      case 'escapo':
+        tono(700, { dur: 0.35, tipo: 'triangle', vol: 0.12, hasta: 220 });
+        break;
+      case 'enrolla':
+        tono(60, { dur: 0.9, tipo: 'sawtooth', vol: 0.1, hasta: 190, ataque: 0.2 });
+        break;
+      case 'rebote':
+        tono(110, { dur: 0.22, tipo: 'sine', vol: 0.4, hasta: 48 });
+        ruido({ dur: 0.14, vol: 0.25, filtro: 700 });
+        break;
+      case 'rompe':
+        ruido({ dur: 0.35, vol: 0.35, filtro: 3200, tipo: 'highpass' });
+        [0, 0.05, 0.11].forEach((t) => tono(900 + Math.random() * 1400, { t, dur: 0.12, tipo: 'triangle', vol: 0.1 }));
+        break;
+      case 'mareado':
+        [0, 0.18, 0.36, 0.54].forEach((t, i) => tono(hz(i % 2 ? 17 : 21), { t, dur: 0.2, tipo: 'sine', vol: 0.12, vibrato: 14 }));
+        break;
       case 'victoria':
         [0, 4, 7, 12, 7, 12, 16, 19, 24].forEach((s, i) => tono(hz(s + 3), { t: i * 0.12, dur: 0.6, tipo: 'triangle', vol: 0.15 }));
         break;

@@ -100,6 +100,8 @@ export const AYUDANTES = {
   topper: { nombre: 'Topper', titulo: 'el Inquieto', cadencia: 1.1, dano: 6, color: '#d9a873', panoleta: '#3aa0e0' },
 };
 
+/** Segundos que tarda un gato en desenredarse antes de irse. */
+export const DURA_DESENREDO = 0.62;
 export const INVUL = 0.8;
 export const ZONA_MUERTA = 0.16;
 /** Segundos juntos y quietos para cargar la Runa de las Patas. */
@@ -142,10 +144,14 @@ export const TIPOS = {
     // Los pugs rígidos del cristal: se quedan quietos y embisten.
     embiste: { cada: 2.6, vel: 8.5, dura: 0.45 },
   },
+  ladron: {
+    nombre: 'Gato ladrón', r: 0.4, vel: 4.1, hp: 60, puntos: 40, dano: 0,
+    escala: 1, peso: 0.7, huye: true,
+  },
   guardian: {
-    nombre: 'Gran Gato Ovillo', r: 1.15, vel: 0.95, hp: 420, puntos: 180, dano: 18,
+    nombre: 'Gran Gato Ovillo', r: 1.15, vel: 0.95, hp: 1050, puntos: 180, dano: 18,
     escala: 2.5, peso: 3, jefe: true,
-    recarga: 2.4, velBala: 4.6, danoBala: 10, rafaga: 10,
+    velBala: 4.6, danoBala: 10,
   },
   bruja: {
     nombre: 'La Bruja Mala del Este', r: 1.0, vel: 1.3, hp: 900, puntos: 600, dano: 20,
@@ -396,7 +402,7 @@ export const HABLANTES = {
   chuy: { nombre: 'Chuy, el Pug Minero', color: '#b58a10' },
   jesus: { nombre: 'Jesús, la Nutria Minera', color: '#6b4a2e' },
   yoda: { nombre: 'Yoda, el Guardia Real', color: '#4f8a3a' },
-  maya: { nombre: 'Maya', color: '#4a4a5a' },
+  maya: { nombre: 'Maya', color: '#b06a28' },
   bruja: { nombre: 'La Bruja Mala del Este', color: '#3f8a2a' },
 };
 
@@ -549,6 +555,17 @@ export function guardarRecord(v) {
   try { window.localStorage.setItem(CLAVE_RECORD, String(v)); } catch { /* sin almacenamiento */ }
 }
 /** Mundo más lejano al que se ha llegado, para poder ver sus partes del video. */
+/** Pistas de la bruja que ya se encontraron (números de mundo). Clave nueva: quien no la tiene, empieza vacío. */
+export function leerPistas() {
+  try { const p = JSON.parse(window.localStorage.getItem('villapug.pistas.v1') || '[]'); return Array.isArray(p) ? p.filter(Number.isInteger) : []; } catch { return []; }
+}
+export function guardarPista(mundo) {
+  const p = leerPistas();
+  if (p.includes(mundo)) return false;
+  try { window.localStorage.setItem('villapug.pistas.v1', JSON.stringify([...p, mundo])); } catch { /* sin almacenamiento */ }
+  return true;
+}
+
 export function leerProgreso() {
   try { return parseInt(window.localStorage.getItem(CLAVE_PROGRESO) || '0', 10) || 0; } catch { return 0; }
 }

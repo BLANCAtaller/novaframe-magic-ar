@@ -10,24 +10,27 @@
  */
 
 import { crearPosproceso } from './posproceso.js';
-import { posar } from './animacion.js';
+import { posar, desenredar, gesticular } from './animacion.js';
+import { crearPlaza, pintarPisoPlaza, texturaCalle, macetaTalavera, charcoDeLuz } from './plaza.js';
 import * as THREE from 'three';
-import { ARENA, PUERTA, MUNDOS, TIPOS, AYUDANTES, REVIVIR, RUNA_DISTANCIA, clamp, semilla, TAU } from './datos.js';
+import { ARENA, PUERTA, MUNDOS, TIPOS, AYUDANTES, REVIVIR, RUNA_DISTANCIA, DURA_DESENREDO, clamp, semilla, TAU } from './datos.js';
 import {
   crearPug, crearGato, crearBruja, crearProyectil, crearObstaculo, soltarModelo, crearEstela, crearHalo, crearPollo,
-  casita, arbolRedondo, pino, farol, hongo, roca, cristalGrande, caldero, cabana, portal, banca, fuente, jaula,
-  toon, plano, pieza, GEO, lienzoTextura,
+  arbolRedondo, pino, hongo, roca, cristalGrande, caldero, cabana, portal, jaula,
+  toon, plano, pieza, GEO, lienzoTextura, LUZ_BORDE,
+  crearGalleta, crearMigaja, crearBolaGigante,
 } from './modelos.js';
 
 /** Escala visual de los personajes respecto a su radio de choque. */
 const ESCALA_HEROE = 1.55;
-const INCLINACION = (58 * Math.PI) / 180;
+/** Más baja que antes (58°): se ven las caras y las fachadas, no solo los sombreros. */
+const INCLINACION = (50 * Math.PI) / 180;
 const FOV = 30;
 
 // ───────────────────────────── Ambientes ────────────────────────────────────
 
 const AMBIENTES = {
-  plaza: { cielo: '#f6d6b0', niebla: '#f2cfa8', sol: '#fff1d6', hemi: ['#ffe9cc', '#8a6a5a'], intensidad: 2.6, piso: 'adoquin', afuera: '#7fb65a', polvo: ['#e3cfb0', '#cdb38f'] },
+  plaza: { cielo: '#2a2358', niebla: '#2f2a66', sol: '#dcdcff', hemi: ['#a6b4ea', '#7a4c50'], intensidad: 2.2, relleno: 1.4, borde: ['#ffc488', 0.6], piso: 'plaza', afuera: '#33475a', polvo: ['#9fc4b8', '#7fa8a0'] },
   bosque: { cielo: '#20403a', niebla: '#244a40', sol: '#d8ffd0', hemi: ['#a8e0c0', '#2a2a30'], intensidad: 2.1, piso: 'pasto', afuera: '#244d33', polvo: ['#8fc27a', '#6aa35a'] },
   raices: { cielo: '#3c2c24', niebla: '#46332a', sol: '#ffd9a8', hemi: ['#ffd7b0', '#2c2424'], intensidad: 2.2, piso: 'tierra', afuera: '#3b4a2c', polvo: ['#b08a64', '#8d6a4c'] },
   cristal: { cielo: '#241f4a', niebla: '#2c2658', sol: '#cfe0ff', hemi: ['#c9c2ff', '#2a2440'], intensidad: 2.2, piso: 'cristal', afuera: '#3a3470', polvo: ['#cfc8ff', '#a9b8ff'] },
@@ -37,6 +40,7 @@ const AMBIENTES = {
 // ───────────────────────────── Pisos ────────────────────────────────────────
 
 function texturaPiso(tipo) {
+  if (tipo === 'plaza') return lienzoTextura(1024, 1518, pintarPisoPlaza);
   const W = 512, H = 768;
   return lienzoTextura(W, H, (c) => {
     const az = semilla(tipo.length * 31 + 7);
@@ -50,41 +54,7 @@ function texturaPiso(tipo) {
       }
       c.globalAlpha = 1;
     };
-    if (tipo === 'adoquin') {
-      c.fillStyle = '#8f7460';
-      c.fillRect(0, 0, W, H);
-      // Adoquines redondeados en filas desfasadas.
-      const fil = 24;
-      for (let y = 0, k = 0; y < H + fil; y += fil, k++) {
-        for (let x = (k % 2) * 18 - 18; x < W + 36; x += 36) {
-          const t = az();
-          c.fillStyle = t < 0.33 ? '#c9a888' : t < 0.66 ? '#bd9a7a' : '#d3b392';
-          c.beginPath();
-          c.roundRect(x + 2, y + 2, 32, fil - 4, 8);
-          c.fill();
-          c.fillStyle = 'rgba(255,255,255,0.18)';
-          c.fillRect(x + 6, y + 4, 18, 3);
-        }
-      }
-      // Rosetón central.
-      c.save();
-      c.translate(W / 2, H / 2);
-      for (let i = 0; i < 3; i++) {
-        c.strokeStyle = i % 2 ? '#c96f4f' : '#f2e2c4';
-        c.lineWidth = 10;
-        c.beginPath();
-        c.arc(0, 0, 110 - i * 30, 0, TAU);
-        c.stroke();
-      }
-      for (let i = 0; i < 8; i++) {
-        c.rotate(TAU / 8);
-        c.fillStyle = i % 2 ? '#e0a35a' : '#c96f4f';
-        c.beginPath();
-        c.ellipse(0, -48, 10, 24, 0, 0, TAU);
-        c.fill();
-      }
-      c.restore();
-    } else if (tipo === 'pasto') {
+    if (tipo === 'pasto') {
       c.fillStyle = '#3f7d4a';
       c.fillRect(0, 0, W, H);
       manchas(['#4f9a56', '#356b40', '#5aa960'], 160, 20, 70, 0.35);
@@ -435,6 +405,12 @@ export function crearEscena(lienzo, caja) {
     }
   }
 
+  function calleNoche() {
+    const t = texturaCalle();
+    t.userData.propia = true;
+    return t;
+  }
+
   function construirMundo(indice) {
     limpiarGrupo(mundo);
     decoAnimada = [];
@@ -447,9 +423,13 @@ export function crearEscena(lienzo, caja) {
     hemi.groundColor.set(A.hemi[1]);
     sol.color.set(A.sol);
     sol.intensity = A.intensidad;
+    hemi.intensity = A.relleno || 1.05;
+    const [colorBorde, fuerzaBorde] = A.borde || ['#ffffff', 0.3];
+    LUZ_BORDE.color.value.set(colorBorde);
+    LUZ_BORDE.fuerza.value = fuerzaBorde;
 
     // Terreno exterior.
-    const exterior = new THREE.Mesh(new THREE.PlaneGeometry(80, 90), toon(A.afuera));
+    const exterior = new THREE.Mesh(new THREE.PlaneGeometry(80, 90), M.clave === 'plaza' ? toon('#ffffff', { mapa: calleNoche() }) : toon(A.afuera));
     exterior.rotation.x = -Math.PI / 2;
     exterior.position.y = -0.02;
     exterior.receiveShadow = true;
@@ -499,7 +479,7 @@ export function crearEscena(lienzo, caja) {
 
   function construirMuros(clave) {
     const colores = {
-      plaza: ['#d9cbb8', '#b9a891'], bosque: ['#3f8a4a', '#2f6b3a'], raices: ['#7a5233', '#5f3e24'],
+      plaza: ['#cdb08c', '#9c7f6c'], bosque: ['#3f8a4a', '#2f6b3a'], raices: ['#7a5233', '#5f3e24'],
       cristal: ['#8f9cff', '#6f78d8'], guarida: ['#4a3460', '#3a2650'],
     }[clave];
     const mA = toon(colores[0]);
@@ -516,7 +496,8 @@ export function crearEscena(lienzo, caja) {
     tramos.push({ x: -PUERTA.ancho / 2 - mitad, z: -ARENA.z - grosor / 2, w: mitad * 2, d: grosor });
     tramos.push({ x: PUERTA.ancho / 2 + mitad, z: -ARENA.z - grosor / 2, w: mitad * 2, d: grosor });
 
-    for (const t of tramos) {
+    // La plaza trae su propia arquitectura (plaza.js): solo falta la puerta.
+    for (const t of clave === 'plaza' ? [] : tramos) {
       if (clave === 'bosque') {
         // Seto de arbustos redondos.
         const largo = Math.max(t.w, t.d);
@@ -544,9 +525,6 @@ export function crearEscena(lienzo, caja) {
           pieza(mundo, GEO.octa(), toon('#bfe6ff', { brillo: 0.6 }), { p: [x, alto + 0.4, z], s: [0.22, 0.5, 0.22], borde: 0.02 });
         } else if (clave === 'guarida') {
           pieza(mundo, GEO.cono(), mB, { p: [x, alto + 0.35, z], s: [0.2, 0.6, 0.2], borde: 0.02 });
-        } else if (clave === 'plaza') {
-          pieza(mundo, GEO.esfera(), toon(['#ff8fb1', '#ffd35c', '#ffffff'][i % 3]), { p: [x, alto + 0.22, z], s: [0.26, 0.18, 0.26], borde: 0.018 });
-          pieza(mundo, GEO.esfera(), toon('#5ea84a'), { p: [x, alto + 0.12, z], s: [0.34, 0.12, 0.34], borde: 0.015 });
         } else {
           pieza(mundo, GEO.cilindro(), mB, { p: [x, alto + 0.25, z], s: [0.18, 0.5, 0.18], borde: 0.02 });
         }
@@ -556,17 +534,25 @@ export function crearEscena(lienzo, caja) {
     // La puerta de arriba: dos hojas que giran y una telaraña de estambre.
     puerta = new THREE.Group();
     puerta.position.set(0, 0, -ARENA.z - 0.25);
-    const mHoja = toon(clave === 'plaza' ? '#a8693c' : clave === 'cristal' ? '#7b86e8' : clave === 'guarida' ? '#3a2650' : '#7a5233');
+    const mHoja = toon(clave === 'plaza' ? '#7a4a2e' : clave === 'cristal' ? '#7b86e8' : clave === 'guarida' ? '#3a2650' : '#7a5233');
     const hojas = [];
     for (const lado of [-1, 1]) {
       const bisagra = new THREE.Group();
       bisagra.position.x = lado * PUERTA.ancho / 2;
-      pieza(bisagra, GEO.caja(), mHoja, { p: [-lado * PUERTA.ancho / 4, 0.55, 0], s: [PUERTA.ancho / 2 - 0.05, 1.1, 0.12], borde: 0.02 });
+      // En la plaza, portón alto de madera con tableros y clavos; en los demás, hojas bajas.
+      const hp = clave === 'plaza' ? 2.5 : 1.1;
+      pieza(bisagra, GEO.caja(), mHoja, { p: [-lado * PUERTA.ancho / 4, hp / 2, 0], s: [PUERTA.ancho / 2 - 0.05, hp, 0.12], borde: 0.02 });
+      if (clave === 'plaza') {
+        for (let k = 0; k < 3; k++) {
+          pieza(bisagra, GEO.caja(), toon('#93603c'), { p: [-lado * PUERTA.ancho / 4, 0.42 + k * 0.72, 0.07], s: [PUERTA.ancho / 2 - 0.32, 0.54, 0.05], borde: 0.012 });
+          for (const c of [-1, 1]) pieza(bisagra, GEO.esferaBaja(), toon('#d9a441'), { p: [-lado * PUERTA.ancho / 4 + c * 0.42, 0.06 + k * 0.72, 0.08], s: 0.035, borde: 0, sombra: false });
+        }
+      }
       pieza(bisagra, GEO.esfera(), toon('#ffd24a', { brillo: 0.4 }), { p: [-lado * (PUERTA.ancho / 2 - 0.2), 0.6, 0.08], s: 0.06, borde: 0.01 });
       puerta.add(bisagra);
       hojas.push(bisagra);
     }
-    for (const lado of [-1, 1]) {
+    for (const lado of clave === 'plaza' ? [] : [-1, 1]) {
       pieza(puerta, GEO.cilindro(), mB, { p: [lado * (PUERTA.ancho / 2 + 0.15), 0.8, 0], s: [0.2, 1.6, 0.2], borde: 0.02 });
       pieza(puerta, GEO.esfera(), toon('#ffd36a', { brillo: 1.2 }), { p: [lado * (PUERTA.ancho / 2 + 0.15), 1.7, 0], s: 0.14, borde: 0.015 });
     }
@@ -578,6 +564,7 @@ export function crearEscena(lienzo, caja) {
     }
     pieza(tela, GEO.toroFino(), mTela, { p: [0, 0.55, 0.12], s: 0.35, borde: 0, sombra: false });
     pieza(tela, GEO.toroFino(), mTela, { p: [0, 0.55, 0.12], s: 0.65, borde: 0, sombra: false });
+    if (clave === 'plaza') { tela.scale.setScalar(1.25); tela.position.set(0, 0.55, 0.16); }
     puerta.add(tela);
     // Flecha de luz que invita a salir.
     const flecha = pieza(puerta, GEO.cono(), new THREE.MeshBasicMaterial({ color: '#fff0a8', transparent: true, opacity: 0 }), { p: [0, 0.1, 1.2], s: [0.35, 0.6, 0.12], r: [-Math.PI / 2, 0, 0], borde: 0, sombra: false });
@@ -609,23 +596,15 @@ export function crearEscena(lienzo, caja) {
     };
 
     if (clave === 'plaza') {
-      const colores = [['#f6d7a7', '#d0553f'], ['#ffd1dc', '#7b5ea7'], ['#cfe8ff', '#3f7cc9'], ['#fff1c4', '#d07a3f'], ['#e3f2d0', '#5f9a4a']];
-      // Casitas mirando a la plaza.
-      for (let i = 0; i < 10; i++) {
-        const [pared, techo] = colores[i % colores.length];
-        const c = casita(pared, techo);
-        const p = poner(c, i < 6 ? 'lado' : i < 8 ? 'arriba' : 'abajo', false);
-        if (p) p.rotation.y = Math.atan2(-p.position.x, -p.position.z);
-        if (p) p.scale.setScalar(0.9 + az() * 0.3);
+      const P = crearPlaza();
+      P.estatico.traverse((n) => { if (n.isMesh && n.material.isMeshToonMaterial) n.receiveShadow = true; });
+      mundo.add(P.estatico);
+      for (const [x, y, z] of P.luces) {
+        const luz = new THREE.PointLight('#ff9a3c', 17, 9, 1.7);
+        luz.position.set(x, y, z);
+        mundo.add(luz);
       }
-      for (let i = 0; i < 8; i++) poner(arbolRedondo(['#6cbf5a', '#8fd16a', '#5aa850'][i % 3]), i % 2 ? 'lado' : 'abajo');
-      for (let i = 0; i < 6; i++) poner(farol(), 'lado', false);
-      const b = poner(banca(), 'abajo', false);
-      if (b) b.rotation.y = Math.PI;
-      const f = fuente();
-      f.position.set(0, 0, -ARENA.z - 5.5);
-      mundo.add(f);
-      decoAnimada.push({ tipo: 'fuente', obj: f });
+      decoAnimada.push({ tipo: 'luciernagas', color: ['#ffd27a', '#ffb36a'] });
     } else if (clave === 'bosque') {
       for (let i = 0; i < 26; i++) {
         const o = az() < 0.6 ? pino(['#2f7a55', '#24614a', '#3a8a5a'][i % 3], 1 + az() * 0.8) : arbolRedondo('#3f8a4a', '#5b3b24', 1 + az() * 0.4);
@@ -695,11 +674,12 @@ export function crearEscena(lienzo, caja) {
     for (const o of obstaculos) { mundo.remove(o); soltarModelo(o); }
     obstaculos.length = 0;
     for (const ob of E.obstaculos) {
-      const o = crearObstaculo(ob.tipo);
+      const o = ob.tipo === 'barril' ? macetaTalavera(obstaculos.length) : crearObstaculo(ob.tipo);
       o.position.set(ob.x, 0, ob.z);
       o.rotation.y = ob.giro;
       o.scale.setScalar(ob.r);
       o.traverse((n) => { if (n.isMesh) n.receiveShadow = true; });
+      o.userData.idObstaculo = ob.id;
       mundo.add(o);
       obstaculos.push(o);
     }
@@ -735,6 +715,16 @@ export function crearEscena(lienzo, caja) {
       ? crearPug({ pelo: '#e0b077', detective: true })
       : crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
     m.scale.setScalar(ESCALA_HEROE);
+    if (clave === 'matias') {
+      // Foco del detective: círculo de luz que se cierra mientras está firme.
+      const foco = charcoDeLuz('#ffe08a', 1, 0);
+      const cerco = new THREE.Mesh(GEO.anillo(), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      cerco.rotation.x = -Math.PI / 2;
+      foco.position.y = 0.03; cerco.position.y = 0.04;
+      m.add(foco, cerco);
+      m.userData.foco = foco;
+      m.userData.cerco = cerco;
+    }
     // Burbuja de la Bufanda mágica: se ve mientras queda un golpe por aguantar.
     const burbuja = new THREE.Mesh(GEO.esferaBaja(), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.15, depthWrite: false, blending: THREE.AdditiveBlending }));
     burbuja.position.y = 0.55;
@@ -759,6 +749,7 @@ export function crearEscena(lienzo, caja) {
     let m;
     switch (g.tipo) {
       case 'veloz': m = crearGato({ hechizado: true, delgado: true, tam: 0.9 }); break;
+      case 'ladron': m = crearGato({ hechizado: true, delgado: true, canasta: true }); break;
       case 'tejedor': m = crearGato({ hechizado: true, tejedor: true }); break;
       case 'gordo': m = crearGato({ hechizado: true, ovillo: 1, tam: 1.45 }); break;
       case 'pug': m = crearPug({ hechizado: true }); break;
@@ -767,6 +758,15 @@ export function crearEscena(lienzo, caja) {
       default: m = crearGato({ hechizado: true });
     }
     if (g.tipo !== 'guardian' && g.tipo !== 'bruja' && g.tipo !== 'gordo') m.scale.setScalar(ESCALA_HEROE * 0.95);
+    if (g.tipo === 'guardian') {
+      const bola = new THREE.Group();
+      bola.add(crearBolaGigante());
+      bola.scale.setScalar(g.r);
+      bola.position.y = g.r * 0.95;
+      bola.visible = false;
+      m.add(bola);
+      m.userData.bola = bola;
+    }
     // Aura púrpura en el piso: se lee de un vistazo quién está hechizado.
     const aura = new THREE.Mesh(GEO.disco(), new THREE.MeshBasicMaterial({ color: '#b04cff', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
     aura.rotation.x = -Math.PI / 2;
@@ -797,7 +797,7 @@ export function crearEscena(lienzo, caja) {
   function modeloLibre(l) {
     const m = l.tipo === 'pug'
       ? crearPug({ pelo: '#d9b48a' })
-      : crearGato({ pelo: l.pelaje.base, raya: l.pelaje.raya, ojos: '#f2d14a', tam: l.tipo === 'gordo' ? 1.3 : l.tipo === 'guardian' ? 2 : 0.95 });
+      : crearGato({ pelo: l.pelaje.base, raya: l.pelaje.raya, ojos: '#f2d14a', tam: l.tipo === 'gordo' ? 1.3 : l.tipo === 'guardian' ? 2 : 0.95, enredado: true });
     m.scale.multiplyScalar(ESCALA_HEROE * 0.95);
     return m;
   }
@@ -895,7 +895,8 @@ export function crearEscena(lienzo, caja) {
             fx2d('corazon', ev.x, 0.7, ev.z, { dur: 0.4, color: '#ff6f9f' });
             brillo.emitir(ev.x, 0.7, ev.z, { n: 6, vel: 2, vy: 2, vida: 0.5, tam: 0.3, colores: ['#ff8fb1', '#ffc8da'], gravedad: 1 });
           }
-          if (ev.critico) saltar(ev.x, 1.5, ev.z, `¡${ev.dano}!`, '#ffb84d', true);
+          if (ev.duro) saltar(ev.x, 1.7, ev.z, '¡Tac!', '#c9b8e0', 'chico');
+          else if (ev.critico) saltar(ev.x, 1.5, ev.z, `¡${ev.dano}!`, '#ffb84d', true);
           else if (ev.dano) saltar(ev.x, 1.3, ev.z, String(ev.dano), ev.super ? '#ffd36a' : '#fff4e6', 'chico');
           break;
         }
@@ -916,6 +917,58 @@ export function crearEscena(lienzo, caja) {
           if (ev.elite) { saltar(ev.x, 2.2, ev.z, '¡Campeón libre!', '#ff8fb1', true); onda(ev.x, ev.z, { color: '#ff3b6b', r: 2.6, dur: 0.6 }); }
           break;
         }
+        case 'lupa':
+          // El hilo rebota en la lupa: anillo de cristal y destello celeste.
+          brillo.emitir(ev.x, 0.8, ev.z, { n: 1, vel: 0, vy: 0, vida: 0.16, tam: 2.6, gravedad: 0, colores: ['#dff4ff'] });
+          brillo.emitir(ev.x, 0.7, ev.z, { n: 16, vel: 7, vy: 1, vida: 0.4, tam: 0.35, dir: ev.a, abanico: 1.1, gravedad: 0, arrastre: 2, colores: ['#9fe0ff', '#ffffff', '#c05cff'] });
+          fx2d('lupa', ev.x, 0.9, ev.z, { a: ev.a, dur: 0.45, color: '#bfe8ff' });
+          saltar(ev.x, 2.1, ev.z, '¡Devuelto!', '#9fe0ff', true);
+          break;
+        case 'hilo': {
+          fx2d('jalon', ev.x, 0.4, ev.z, { dur: 0.55, color: '#ff9a3d', puntos: ev.puntos });
+          onda(ev.x, ev.z, { color: '#ff9a3d', r: 2.8, dur: 0.45, inverso: true });
+          onda(ev.x, ev.z, { color: '#ffd9a3', r: 1.6, dur: 0.6 });
+          brillo.emitir(ev.x, 0.5, ev.z, { n: 18, vel: 2.5, vy: 2.5, vida: 0.6, tam: 0.35, gravedad: 3, colores: ['#ffb46a', '#ffd9a3', '#ffffff'] });
+          saltar(ev.x, 1.9, ev.z, ev.presos > 1 ? `¡${ev.presos} enredados!` : '¡Enredado!', '#ffb46a', ev.presos > 2);
+          break;
+        }
+        case 'galleta':
+          brillo.emitir(ev.x, 0.7, ev.z, { n: 7, vel: 1.4, vy: 2, vida: 0.45, tam: 0.26, gravedad: 2, colores: ['#ffd36a', '#e2a95e'] });
+          saltar(ev.x, 1.7, ev.z, '¡Ñam! +4', '#ffd98a', 'chico');
+          break;
+        case 'miga':
+          brillo.emitir(ev.x, 0.2, ev.z, { n: 6, vel: 0.8, vy: 2.2, vida: 0.5, tam: 0.26, gravedad: 1, colores: ['#ffd36a', '#fff4c4'] });
+          onda(ev.x, ev.z, { color: '#ffd36a', r: 0.7, dur: 0.3 });
+          break;
+        case 'pista':
+          brillo.emitir(ev.x, 0.3, ev.z, { n: 60, vel: 1.6, vy: 7, vida: 1.3, tam: 0.5, gravedad: 0, arrastre: 0.9, colores: ['#c9a4ff', '#ffffff', '#ffd36a'] });
+          onda(ev.x, ev.z, { color: '#c9a4ff', r: 4, dur: 0.8 });
+          onda(ev.x, ev.z, { color: '#ffffff', r: 2, dur: 0.5 });
+          break;
+        case 'escapo':
+          polvo.emitir(ev.x, 0.3, ev.z, { n: 20, vel: 3, vy: 1.6, vida: 0.6, tam: 0.45, colores: ambiente.polvo, gravedad: 3 });
+          saltar(ev.x, 1.6, ev.z, '¡Se escapó!', '#ff9a9a', true);
+          break;
+        case 'enrolla':
+          onda(ev.x, ev.z, { color: '#c05cff', r: 3, dur: 0.8, inverso: true });
+          break;
+        case 'rebote':
+          polvo.emitir(ev.x, 0.6, ev.z, { n: 18, vel: 4.5, vy: 3, vida: 0.6, tam: 0.4, colores: ['#d98a52', '#cdb08c', '#8c4a3c'], gravedad: 8 });
+          fx2d('pum', ev.x, 0.7, ev.z, { dur: 0.22, color: '#ffd36a', tam: 1.9 });
+          onda(ev.x, ev.z, { color: '#ffffff', r: 2, dur: 0.3 });
+          break;
+        case 'rompe': {
+          const o = obstaculos.find((q) => q.userData.idObstaculo === ev.id);
+          if (o) o.visible = false;
+          polvo.emitir(ev.x, 0.5, ev.z, { n: 40, vel: 6, vy: 5, vida: 0.9, tam: 0.3, colores: ['#f4efe2', '#2a4fae', '#d3266e', '#1f6f63', '#4a2c22'], gravedad: 11 });
+          fx2d('pum', ev.x, 0.6, ev.z, { dur: 0.3, color: '#ffffff', tam: 2.6, puntas: 12 });
+          saltar(ev.x, 2, ev.z, '¡Crash!', '#ffffff', true);
+          break;
+        }
+        case 'mareado':
+          onda(ev.x, ev.z, { color: '#ffd36a', r: 3.4, dur: 0.5 });
+          saltar(ev.x, 4, ev.z, '¡Mareado!', '#ffd36a', true);
+          break;
         case 'esquiva':
           saltar(ev.x, 2, ev.z, '¡Esquivó!', '#9fe0ff');
           polvo.emitir(ev.x, 0.2, ev.z, { n: 8, vel: 2.5, vy: 0.6, vida: 0.4, tam: 0.3, colores: ambiente.polvo || ['#d8c8a8'], gravedad: 3 });
@@ -1035,7 +1088,7 @@ export function crearEscena(lienzo, caja) {
     if (E && margen > 0) {
       const vs = E.heroes.filter((h) => !h.caido);
       const zMedia = vs.length ? vs.reduce((s, h) => s + h.z, 0) / vs.length : 0;
-      objetivo = clamp(zMedia, -margen, margen);
+      objetivo = clamp(zMedia - (margen > 1 ? 1.2 : 0), -margen - 1.8, margen);
     }
     camZ.v += (objetivo - camZ.v) * Math.min(1, dt * 4);
     // La niebla empieza detrás de la arena: solo esfuma el horizonte.
@@ -1043,7 +1096,9 @@ export function crearEscena(lienzo, caja) {
     const s = E ? E.sacudida : 0;
     const k = calma ? 0 : s * s * 0.42;
     sacudidaVec.set(k * Math.sin(t * 41), 0, k * Math.sin(t * 33 + 1.3));
-    const cz = camZ.v + 0.5;
+    // Si sobra alto (teléfono vertical), la arena baja un poco: la fachada queda libre del HUD.
+    const sobra = Math.max(0, fondoVisible / 2 - ARENA.z - 1.2);
+    const cz = camZ.v + 0.5 - Math.min(2.2, sobra * 0.55);
     camara.position.set(sacudidaVec.x, Math.sin(INCLINACION) * d, cz + Math.cos(INCLINACION) * d + sacudidaVec.z);
     camara.lookAt(sacudidaVec.x * 0.5, 0, cz);
     sol.position.set(-7, 16, cz + 8);
@@ -1084,21 +1139,36 @@ export function crearEscena(lienzo, caja) {
       const R = h.rig;
       m.rotation.y = Math.PI / 2 - R.cuerpo.v;
       if (h.caido) {
-        // Acostado de lado, mareado.
-        m.rotation.z = Math.PI / 2 * 0.85;
-        m.position.y = 0.25;
-        posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.5, orejaD: -0.5, cola: 0, golpe: 0, t, desfase: i });
+        // Cae de lado con un rebote y se queda mareado, con estrellitas.
+        const c = Math.min(1, (m.userData.caida = (m.userData.caida || 0) + dt * 2.4));
+        const r = c < 0.55 ? (c / 0.55) ** 2 : 1 - Math.abs(Math.sin(((c - 0.55) / 0.45) * Math.PI)) * 0.14;
+        m.rotation.z = Math.PI / 2 * 0.85 * r;
+        m.position.y = 0.25 * r + Math.sin(Math.min(1, c / 0.55) * Math.PI) * 0.5;
+        if (Math.random() < dt * 9) { const a0 = t * 4; brillo.emitir(h.x + Math.cos(a0) * 0.55, 1.1, h.z + Math.sin(a0) * 0.4, { n: 1, vel: 0, vy: 0.1, vida: 0.5, tam: 0.34, gravedad: 0, colores: ['#ffd36a', '#fff4c4'] }); }
+        posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.5, orejaD: -0.5, cola: 0, golpe: 0, t, desfase: i, mareado: true });
         m.visible = true;
       } else {
         m.rotation.z = 0;
         m.position.y = 0;
+        m.userData.caida = 0;
+        // Sin gatos cerca y un rato quieto: se sienta a descansar.
+        const calmo = !h.moviendo && !E.enemigos.length;
+        m.userData.reposo = calmo ? (m.userData.reposo || 0) + dt : 0;
         posar(m, {
+          carga: h.carga, tranquilo: m.userData.reposo > 0.9, feliz: m.userData.reposo > 0.4,
           andar: h.andar, moviendo: h.moviendo, estira: R.estira.v, agacho: R.agacho.v,
           orejaI: R.orejaI.v, orejaD: R.orejaD.v, cola: R.cola.v, golpe: h.golpe, t, desfase: i * 1.7,
           salto: Math.max(0, R.salto.v), ataque: h.ataque, estilo: h.clave === 'gio' ? 'zarpazo' : 'ladrido',
           inclina: h.moviendo ? clamp(-h.velAngulo * 0.05, -0.3, 0.3) : 0,
         });
         pisadas(m, h.andar, h.moviendo, h.x, h.z, 1);
+        if (m.userData.foco) {
+          const f = E.estadoSala === 'luchando' ? h.foco || 0 : 0;
+          m.userData.foco.material.opacity = f * 0.5;
+          m.userData.foco.scale.setScalar(1.15);
+          m.userData.cerco.material.opacity = f >= 1 ? 0.75 + Math.sin(t * 8) * 0.2 : f * 0.45;
+          m.userData.cerco.scale.setScalar(1.15 - f * 0.55);
+        }
         const AS = m.userData.aroSuper;
         const objSuper = h.superListo && !h.moviendo ? 0.85 : 0;
         AS.material.opacity += (objSuper - AS.material.opacity) * Math.min(1, dt * 10);
@@ -1152,7 +1222,7 @@ export function crearEscena(lienzo, caja) {
         // Gatos: trote; el pug carga agachado y embiste estirado.
         const embiste = g.embiste?.fase === 'embiste';
         posar(m, {
-          andar: g.paso, moviendo: g.aparece <= 0, estira: g.aplaste.v + (embiste ? 1.5 : 0), agacho: g.cargando,
+          andar: g.paso, moviendo: g.aparece <= 0, estira: g.aplaste.v + (embiste ? 1.5 : 0), agacho: g.cargando, carga: T.rango ? g.cargando : 0,
           orejaI: Math.sin(g.paso) * 0.4 - g.golpe, orejaD: -Math.sin(g.paso) * 0.4 + g.golpe, cola: Math.sin(t * 5 + g.id), golpe: g.golpe, t, desfase: g.id * 0.37,
         });
         if (g.cargando > 0 && g.embiste) m.position.x += Math.sin(t * 60) * 0.03; // tiembla antes de embestir
@@ -1164,6 +1234,33 @@ export function crearEscena(lienzo, caja) {
         // Embestida: polvo y estela de velocidad detrás del pug.
         if (embiste) polvo.emitir(g.x, 0.15, g.z, { n: 2, vel: 0.8, vy: 0.8, vida: 0.4, tam: 0.35, colores: ambiente.polvo || ['#c9b8a0'], gravedad: 2 });
         if (g.aparece <= 0) pisadas(m, g.paso, true, g.x, g.z, T.escala * (embiste ? 2 : 0.6));
+        // Gran Gato Ovillo: se enrolla, rueda y se marea.
+        if (g.jefe && m.userData.bola) {
+          const J = g.jefe, bola = m.userData.bola;
+          const hecho = J.fase === 'rueda' || (J.fase === 'enrolla' && g.cargando > 0.35);
+          bola.visible = hecho;
+          m.userData.partes.cuerpo.visible = !hecho;
+          if (hecho) {
+            // La bola gira sobre el eje perpendicular a donde va.
+            m.rotation.y = Math.PI / 2 - Math.atan2(J.dz, J.dx);
+            bola.rotation.x = J.giro;
+            bola.position.y = g.r * 0.95 + (J.fase === 'rueda' ? Math.abs(Math.sin(t * 14)) * 0.08 : Math.sin(t * 50) * 0.04);
+            const a = clamp(g.aplaste.v * 0.02, -0.25, 0.25);
+            bola.scale.set(g.r * (1 - a), g.r * (1 + a), g.r * (1 - a));
+            if (J.fase === 'rueda') polvo.emitir(g.x, 0.15, g.z, { n: 2, vel: 2, vy: 1.2, vida: 0.5, tam: 0.5, colores: ambiente.polvo, gravedad: 2 });
+            else if (Math.random() < 0.5) brillo.emitir(g.x, 0.3, g.z, { n: 1, vel: 3, vy: 1, vida: 0.4, tam: 0.35, gravedad: 0, colores: ['#c05cff', '#f3d6ff'] });
+          } else if (J.fase === 'mareado') {
+            const C = m.userData.partes.cuerpo;
+            C.rotation.z = Math.sin(t * 3.4) * 0.2; C.rotation.y = Math.sin(t * 2.1) * 0.3;
+            gesticular(m.userData.partes, { ojos: 'apretado', ceja: -0.8, boca: 0.7 });
+            for (let k = 0; k < 2; k++) { const a0 = t * 3.5 + k * Math.PI; brillo.emitir(g.x + Math.cos(a0) * 1.1, 3.4, g.z + Math.sin(a0) * 0.8, { n: 1, vel: 0, vy: 0, vida: 0.35, tam: 0.55, gravedad: 0, colores: ['#ffd36a', '#fff4c4'] }); }
+          }
+        }
+        // Atrapado en el hilo de Gio: vueltas naranjas y forcejeo.
+        if (g.enredado > 0) {
+          m.rotation.z = Math.sin(t * 22 + g.id) * 0.07;
+          if (Math.random() < dt * 8) polvo.emitir(g.x, 0.5, g.z, { n: 1, vel: 0.8, vy: 0.6, vida: 0.4, tam: 0.14, colores: ['#ff9a3d', '#ffd9a3'], gravedad: 3 });
+        } else m.rotation.z = 0;
         const P = m.userData.partes;
         if (P.extra.bola) {
           const k = g.cargando;
@@ -1185,12 +1282,17 @@ export function crearEscena(lienzo, caja) {
     // Gatos liberados: color natural, saltitos de alegría y se van.
     for (const l of E.libres) {
       const m = obtener(l.id, () => modeloLibre(l));
-      m.position.set(l.x, Math.abs(Math.sin(l.salto * 9)) * 0.35, l.z);
+      const libre = l.salto - DURA_DESENREDO;
+      m.position.set(l.x, libre > 0 ? Math.abs(Math.sin(libre * 9)) * 0.4 : 0, l.z);
       m.rotation.y = Math.PI / 2 - l.angulo;
       const base = m.userData.escalaBase ?? (m.userData.escalaBase = m.scale.x);
       const f = clamp(l.vida / 0.5, 0, 1);
-      m.scale.setScalar(base * (l.salto < 0.15 ? 0.6 + l.salto * 2.6 : 1) * f);
-      posar(m, { andar: l.paso, moviendo: true, estira: Math.sin(l.salto * 9) * 0.8, agacho: 0, orejaI: 0.4, orejaD: -0.4, cola: Math.sin(t * 14), golpe: 0, t, feliz: true, contento: true });
+      m.scale.setScalar(base * f);
+      posar(m, { andar: l.paso, moviendo: libre > 0, estira: libre > 0 ? Math.sin(libre * 18) * 0.7 : 0, agacho: 0, orejaI: 0.4, orejaD: -0.4, cola: Math.sin(t * 14), golpe: 0, t, feliz: true, contento: true });
+      if (libre <= 0 && !calma) desenredar(m, l.salto / DURA_DESENREDO);
+      else if (m.userData.partes.hilos.length && m.userData.partes.hilos[0].visible) {
+        desenredar(m, 1);
+      }
       if (Math.random() < dt * 4) brillo.emitir(l.x, 0.9, l.z, { n: 1, vel: 0.4, vy: 1.4, vida: 0.7, tam: 0.3, colores: ['#ff8fb1', '#ffd36a'], gravedad: -0.5 });
     }
 
@@ -1219,6 +1321,26 @@ export function crearEscena(lienzo, caja) {
       brillo.emitir(d.x, 0.62, d.z, { n: 1, vel: 0.1, vy: 0, vida: 0.25, tam: d.super ? 0.7 : 0.42, gravedad: 0, colores: estela });
       if (d.super && Math.random() < 0.6) brillo.emitir(d.x, 0.62, d.z, { n: 1, vel: 1.2, vy: 0.8, vida: 0.4, tam: 0.25, gravedad: 1, colores: ['#ffffff', '#ffd36a'] });
       if (d.tipo === 'ovillo' && Math.random() < 0.5) polvo.emitir(d.x, 0.6, d.z, { n: 1, vel: 0.3, vy: 0.2, vida: 0.4, tam: 0.12, colores: ['#ffb46a'], gravedad: 3 });
+    }
+    // Galletas que saltan y migas del rastro.
+    for (const q of E.galletas) {
+      const m = obtener(q.id, crearGalleta);
+      m.position.set(q.x, 0.12 + q.y, q.z);
+      m.rotation.set(q.y > 0 ? t * 9 : 0.5, t * 2.5, 0);
+      m.visible = q.vida > 3 || Math.floor(t * 8) % 2 === 0;
+    }
+    const siguiente = E.migas.findIndex((q) => !q.comida);
+    E.migas.forEach((q, i) => {
+      if (q.comida) return;
+      const m = obtener('miga' + i, () => crearMigaja(i));
+      // Las próximas laten para decir por dónde seguir.
+      const cerca = i - siguiente < 3 ? 1 : 0;
+      m.position.set(q.x, 0.02 + cerca * Math.abs(Math.sin(t * 4 - (i - siguiente) * 0.7)) * 0.14, q.z);
+      m.scale.setScalar(1.15 + cerca * 0.35);
+      if (cerca && Math.random() < dt * 3) brillo.emitir(q.x, 0.2, q.z, { n: 1, vel: 0.2, vy: 1, vida: 0.7, tam: 0.24, gravedad: 0, colores: ['#ffd36a', '#fff4c4'] });
+    });
+    if (E.pista && !E.pista.hallada && siguiente === -1) {
+      if (Math.random() < dt * 24) brillo.emitir(E.pista.x + (Math.random() - 0.5) * 0.8, 0.2, E.pista.z, { n: 1, vel: 0.2, vy: 2.4, vida: 1, tam: 0.35, gravedad: 0, colores: ['#c9a4ff', '#ffffff', '#ffd36a'] });
     }
     // Pollitos: bajan en paracaídas con una columna de luz, y en el piso brillan.
     for (const p of E.premios || []) {
@@ -1413,6 +1535,35 @@ export function crearEscena(lienzo, caja) {
       }
     }
 
+    // Hacia dónde va a rodar el jefe: franja ancha que se llena.
+    for (const g of E.enemigos) {
+      if (!g.aviso) continue;
+      const nx = -g.aviso.dz * g.r, nz = g.aviso.dx * g.r;
+      const L = [];
+      for (const [k, s] of [[0, 1], [1, 1], [1, -1], [0, -1]]) {
+        const l = g.aviso.largo * k * (0.35 + 0.65 * g.cargando);
+        L.push(aPantalla(g.x + g.aviso.dx * l + nx * s, 0.04, g.z + g.aviso.dz * l + nz * s));
+      }
+      c2.fillStyle = `rgba(255,60,90,${0.16 + g.cargando * 0.22})`;
+      c2.strokeStyle = `rgba(255,120,140,${0.5 + g.cargando * 0.4})`;
+      c2.lineWidth = 2.5;
+      c2.beginPath(); L.forEach((p, i) => (i ? c2.lineTo(p.x, p.y) : c2.moveTo(p.x, p.y))); c2.closePath(); c2.fill(); c2.stroke();
+    }
+
+    // El hilo que Gio va dejando al correr.
+    for (const h of E.heroes) {
+      if (!h.hilo || h.hilo.length < 2) continue;
+      const listo = h.corrido >= 3;
+      c2.lineCap = c2.lineJoin = 'round';
+      for (const [w, col] of [[7, `rgba(255,154,61,${listo ? 0.35 : 0.15})`], [2.6, `rgba(255,200,130,${listo ? 1 : 0.6})`]]) {
+        c2.lineWidth = w; c2.strokeStyle = col;
+        c2.beginPath();
+        h.hilo.forEach((q, i) => { const p = aPantalla(q.x + Math.sin(i * 1.7) * 0.1, 0.08, q.z); if (i) c2.lineTo(p.x, p.y); else c2.moveTo(p.x, p.y); });
+        const p = aPantalla(h.x, 0.3, h.z); c2.lineTo(p.x, p.y);
+        c2.stroke();
+      }
+    }
+
     // Barras del hechizo sobre los gatos tocados.
     for (const g of E.enemigos) {
       const T = TIPOS[g.tipo];
@@ -1600,6 +1751,25 @@ export function crearEscena(lienzo, caja) {
           c2.arc(0, 0, r, -0.55 - j * 0.08, 0.55 + j * 0.08);
           c2.stroke();
         }
+      } else if (f.tipo === 'lupa') {
+        // Lente que se abre frente a Matías, con mango y brillo.
+        const r = (0.35 + e * 0.35) * u;
+        c2.rotate(ang);
+        c2.strokeStyle = f.color; c2.lineWidth = 5 * (1 - k) + 1.5;
+        c2.beginPath(); c2.ellipse(0, 0, r * 0.55, r, 0, 0, TAU); c2.stroke();
+        c2.fillStyle = 'rgba(200,235,255,0.25)'; c2.fill();
+        c2.strokeStyle = '#ffffff'; c2.lineWidth = 2.5;
+        c2.beginPath(); c2.arc(0, 0, r * 0.7, -2.4, -1.6); c2.stroke();
+      } else if (f.tipo === 'jalon') {
+        // El hilo se tensa: del recorrido de Gio hacia el centro.
+        c2.translate(-p.x, -p.y);
+        c2.strokeStyle = f.color; c2.lineWidth = 5 * (1 - k) + 1;
+        c2.beginPath();
+        f.puntos.forEach((q, i) => {
+          const s0 = aPantalla(q.x + (f.x - q.x) * e, 0.35, q.z + (f.z - q.z) * e);
+          if (i) c2.lineTo(s0.x, s0.y); else c2.moveTo(s0.x, s0.y);
+        });
+        c2.stroke();
       } else if (f.tipo === 'zarpazo') {
         // Tres arañazos curvos que se trazan de un lado al otro.
         c2.rotate(ang);
@@ -1692,5 +1862,16 @@ export function crearEscena(lienzo, caja) {
     c2.clearRect(0, 0, capa.width, capa.height);
   }
 
-  return { medir, montarSala, pintar, destruir, limpiarCapa, render, post, calma: fijarCalma, calmado: () => calma };
+  /** Peso de la escena, para vigilarlo desde las pruebas. */
+  function peso() {
+    let mallas = 0, triangulos = 0;
+    escena.traverseVisible((n) => {
+      if (!n.isMesh) return;
+      mallas++;
+      triangulos += (n.geometry.index ? n.geometry.index.count : n.geometry.attributes.position.count) / 3;
+    });
+    return { mallas, triangulos: Math.round(triangulos) };
+  }
+
+  return { peso, medir, montarSala, pintar, destruir, limpiarCapa, render, post, calma: fijarCalma, calmado: () => calma };
 }

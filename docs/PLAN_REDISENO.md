@@ -203,12 +203,15 @@ después de hacer cinco mundos.
 | Que dos jugadores se estorben en la «luz» del mundo 4 | La luz crece cuando están juntos; salir enfría poco a poco, no castiga de golpe |
 | Que la bruja pierda chiste al tener motivo | Sigue siendo burlona; su pasado se cuenta en pistas, no en discursos |
 
-## 10. Preguntas para el autor
+## 10. Respuestas del autor y estado
 
-1. ¿Se aprueba el pasado de la bruja (sección 2)? Es lo único inventado de peso.
-2. El cuento la llama «la Abuelita Mona Pug», así que la trato como una sola
-   persona. ¿Correcto?
-3. ¿De qué color es su pelaje, y el de Maya? ¿Maya es la pug negra de las
-   ilustraciones?
-4. El pollito que cura: ¿pierna de pollo o pollito vivo?
-5. Capítulo 2: la propuesta es cerrar bien el 1 y dejarlo sembrado. ¿De acuerdo?
+| Tema | Respuesta |
+|---|---|
+| Pasado de la bruja | **Pendiente.** Mientras, solo hay una pista ligera en el mundo 1, fácil de cambiar |
+| Abuelita Mona = un solo personaje | Sin respuesta expresa; se sigue tratando así |
+| Colores de Mona y Maya | Maya **no** es pug negra. Colores reales pendientes (provisional: miel) |
+| Pollito | Pierna de pollo |
+| Capítulo 2 | De acuerdo: primero cerrar bien el 1 |
+| Diseño general | Lo quiere mucho mejor: se adelantó a la etapa 1 parte de la etapa 5 (inicio, HUD, regalos, pausa, historia, diario) |
+
+**Estado:** etapas 0 y 1 hechas. Sigue el visto bueno del mundo 1 antes de la etapa 2.

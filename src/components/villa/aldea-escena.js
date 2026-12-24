@@ -187,7 +187,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     darwin: crearPug({ pelo: '#dcae76', oficio: 'chef' }),
     chuy: crearPug({ pelo: '#d8a96f', oficio: 'minero' }),
     jesus: crearNutria(),
-    maya: crearPug({ pelo: '#3a3330', mascara: '#1e1a18', lazo: '#ffd35c' }),
+    maya: crearPug({ pelo: '#e9b877', mascara: '#6b4a34', lazo: '#ffd35c' }),
   };
   for (const [clave, m] of Object.entries(vecinos)) {
     const v = VECINOS[clave];

@@ -21,8 +21,15 @@ import {
   plantillaSala, escoltaJefe, escalaSala, mejorasVacias, repartirCartas,
   leerRecord, guardarRecord, guardarProgreso, semilla, SALAS_TOTALES,
   DIFICULTADES, ELITE, POLLO, SUPER_CADA, CRITICO,
+  DURA_DESENREDO, leerProgreso, leerPistas, guardarPista,
   HABILIDADES, leerArbol, guardarArbol, ganarXp, bonosArbol, puedeAprender, xpParaNivel,
 } from './datos.js';
+import { linea, PISTAS } from './guion.js';
+import {
+  prepararReglas, progresoObjetivo, bonoDano, avanzarHabilidades, avanzarLadron,
+  ladronTocado, ladronLibre, avanzarMundo, HILO,
+} from './reglas-mundo.js';
+import { avanzarGranOvillo } from './jefes.js';
 import { crearEscena } from './escena.js';
 import { crearSonido } from './sonido.js';
 import { crearAldea } from './aldea.js';
@@ -158,8 +165,12 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   window.addEventListener('keyup', alSoltarTecla);
   window.addEventListener('blur', alPerderFoco);
 
+  /** Solo pruebas: función que mueve a los jugadores en lugar de los controles. */
+  let piloto = null;
+
   /** Dirección pedida para el jugador i (0 = Matías, 1 = Gio). */
   function direccion(i) {
+    if (piloto) return piloto(i);
     let x = 0, z = 0;
     // Solo: WASD y flechas mueven a Matías. Dos jugadores: WASD Matías, flechas Gio.
     const usaWasd = i === 0;
@@ -203,6 +214,10 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         : { progreso: 0, lista: false, carga: 0 },
       jefe: jefe ? { nombre: TIPOS[jefe.tipo].nombre, hp: Math.max(0, jefe.hp), hpMax: jefe.hpMax } : null,
       puerta: E ? E.estadoSala === 'puerta' : false,
+      objetivo: E ? progresoObjetivo(E) : '',
+      globo: E ? E.globo : null,
+      pistas: leerPistas(),
+      progreso: leerProgreso(),
       mejoras: E ? { ...E.mejoras } : mejorasVacias(),
       cartas: E ? [...E.cartas] : [],
       historia: E ? E.historia : null,
@@ -253,6 +268,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       cautiva: null,
       historia: null,
       banner: null,
+      globo: null, dichos: {},
       runaMeta: runaMeta(),
       xpPartida: 0,
       salvaciones: 0,
@@ -269,6 +285,31 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.banner = { id: ++contadorBanner, tipo, titulo, sub };
     ensuciar();
   }
+
+  // ── Globos: lo que dicen mientras se juega ──
+
+  /** Dice la línea de ese momento. `maximo` limita cuántas veces por partida. */
+  function hablar(momento, maximo = 3) {
+    if (!E) return;
+    const veces = E.dichos[momento] || 0;
+    if (veces >= maximo) return;
+    const l = linea(E.mundo, momento, veces);
+    if (!l) return;
+    E.dichos[momento] = veces + 1;
+    E.globo = { id: ++contadorBanner, quien: l[0], texto: l[1] };
+    ensuciar();
+  }
+
+  /** Lo que el motor les presta a las reglas de cada mundo y a los jefes. */
+  const prestado = {
+    nuevoId: () => nuevoId(), hablar, congelar: (s) => congelar(s), curar: (h, n) => curar(h, n), ensuciar: () => ensuciar(),
+    rafaga: (g, n) => rafaga(g, TIPOS[g.tipo], n),
+    pista: (m) => {
+      const nueva = guardarPista(m);
+      lanzarBanner('pista', nueva ? '¡Nueva pista!' : 'La pista', PISTAS[m][0]);
+      hablar('pista');
+    },
+  };
 
   function fijarDificultad(clave) {
     if (!DIFICULTADES[clave]) return;
@@ -292,6 +333,16 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     prepararSala();
     mostrarHistoria('intro');
     sonido.musica(E.mundo);
+  }
+
+  /** Quien continúa más adelante recibe los regalos que habría juntado. */
+  function equipar(n) {
+    for (let i = 0; i < n; i++) {
+      const [clave] = repartirCartas(E.mejoras, 1);
+      if (!clave) return;
+      E.mejoras[clave]++;
+      if (clave === 'croqueta') for (const h of E.heroes) { h.vidaMax += 12; h.vida = h.vidaMax; }
+    }
   }
 
   // ── Mundo abierto ────────────────────────────────────────────────────────
@@ -353,7 +404,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.historia = {
       tipo,
       mundo: E.mundo,
-      titulo: tipo === 'intro' ? `Mundo ${E.mundo + 1} · ${M.nombre}` : M.nombre,
+      titulo: M.nombre,
       parrafos: tipo === 'intro' ? M.historia : [M.cierre],
       dialogo: (tipo === 'intro' ? M.dialogo : M.dialogoCierre) || [],
       video: M.video,
@@ -393,6 +444,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     }
     E.historia = null;
     if (tipo === 'intro') {
+      anunciarSala();
       fase = 'jugando';
       E.stats = nuevasStats();
       guardarProgreso(E.mundo);
@@ -474,6 +526,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       E.cola = plantillaSala(E.mundo, E.salaEnMundo, E.salaGlobal, dif);
       E.cautiva = null;
     }
+    prepararReglas(E, prestado);
     E.desdeSpawn = 0.6;
     escena.montarSala(E);
     ensuciar();
@@ -483,9 +536,10 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   function generarObstaculos() {
     E.obstaculos = [];
     const azar = semilla(E.semilla);
-    const clave = MUNDOS[E.mundo].clave;
+    const M0 = E.mundo;
+    const clave = MUNDOS[M0].clave;
     const tipoObs = { plaza: 'barril', bosque: 'tocon', raices: 'raiz', cristal: 'cristal', guarida: 'ovillo' }[clave];
-    const cuantos = E.esJefe ? 2 : 2 + Math.floor(azar() * 3);
+    const cuantos = E.esJefe ? (M0 === 0 ? 4 : 2) : 2 + Math.floor(azar() * 3);
     let intentos = 0;
     while (E.obstaculos.length < cuantos && intentos++ < 200) {
       const r = 0.45 + azar() * 0.4;
@@ -514,7 +568,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (T.jefe) x = 0;
 
     const esc = escalaSala(E.salaGlobal);
-    const elite = !T.jefe && Math.random() < dif.elite + E.salaGlobal * 0.004 * (dif.elite > 0 ? 1 : 0);
+    const elite = !T.jefe && !T.huye && Math.random() < dif.elite + E.salaGlobal * 0.004 * (dif.elite > 0 ? 1 : 0);
     const hp = Math.round(T.hp * (T.jefe ? 1 + E.mundo * 0.35 : esc.vida) * dif.vida * (elite ? ELITE.vida : 1));
     E.enemigos.push({
       id: nuevoId(), tipo, x, z, r: T.r * (elite ? ELITE.radio : 1), elite,
@@ -527,10 +581,12 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       aplaste: muelle(0), giro: muelle(0),
       llamo: 0,
     });
+    if (tipo === 'ladron') hablar('sala-2');
     E.eventos.push({ tipo: 'aparece', x, z, jefe: !!T.jefe });
     if (T.jefe) {
       E.eventos.push({ tipo: 'jefe', nombre: T.nombre });
-      lanzarBanner('jefe', T.nombre, tipo === 'bruja' ? '¡La jefa final!' : '¡Prepárense!');
+      lanzarBanner('jefe', T.nombre, tipo === 'bruja' ? '¡La jefa final!' : '¡Haz que se estrelle!');
+      hablar('jefe-sala');
       E.sacudida = Math.max(E.sacudida, 0.6);
     }
   }
@@ -583,8 +639,19 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     }
     E.transicion = 1;
     prepararSala();
+    anunciarSala();
     E.eventos.push({ tipo: 'aviso', texto: E.esJefe ? '¡CUIDADO!' : `Sala ${E.salaEnMundo}` });
     notificar();
+  }
+
+  /** Cartel con el objetivo de la sala y la línea de quien la abre. */
+  function anunciarSala() {
+    if (E.esJefe) return;
+    const M = MUNDOS[E.mundo];
+    if (E.objetivo) lanzarBanner('objetivo', E.objetivo.titulo, E.objetivo.texto);
+    else if (E.salaEnMundo === 1) lanzarBanner('objetivo', M.nombre, 'Libera a los gatos hechizados');
+    else lanzarBanner('objetivo', `Sala ${E.salaEnMundo}`, 'Libera a los gatos hechizados');
+    if (E.objetivo?.clave !== 'ladron') hablar(`sala-${E.salaEnMundo}`, 1);
   }
 
   // ── Disparo ───────────────────────────────────────────────────────────────
@@ -657,11 +724,22 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     return mejor;
   }
 
+  /** Obstáculo que tapa la línea entre dos puntos, o null. */
+  function tapadoPor(x0, z0, x1, z1) {
+    const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
+    for (const o of E.obstaculos) {
+      const t = clamp(((o.x - x0) * dx + (o.z - z0) * dz) / l2, 0, 1);
+      if (Math.hypot(x0 + dx * t - o.x, z0 + dz * t - o.z) < o.r + 0.2) return o;
+    }
+    return null;
+  }
+
+  /** El más cercano; quien está detrás de un obstáculo queda al final de la lista. */
   function enemigoMasCercano(x, z, excluir) {
     let mejor = null, dm = Infinity;
     for (const g of E.enemigos) {
       if (g.aparece > 0 || (excluir && excluir.includes(g))) continue;
-      const d = Math.hypot(g.x - x, g.z - z);
+      const d = Math.hypot(g.x - x, g.z - z) + (tapadoPor(x, z, g.x, g.z) ? 20 : 0);
       if (d < dm) { dm = d; mejor = g; }
     }
     return mejor;
@@ -680,9 +758,15 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     } else if (E.runa.liberados >= runaMeta() && E.enemigos.length) {
       tx = otro.x + 0.9; tz = otro.z + 0.2;         // ir a juntar patas
     } else {
-      // Se queda a un costado de Matías, un poco atrás.
-      tx = otro.x + (otro.x > 0 ? -1.6 : 1.6);
-      tz = otro.z + 0.8;
+      // Acompaña a Matías por un costado. Cuando su hilo está listo y hay varios
+      // gatos, cruza al otro lado: al frenar los junta.
+      if (h.lado === undefined) h.lado = otro.x > 0 ? -1 : 1;
+      if (h.jalon <= 0 && E.enemigos.length > 2 && !h.moviendo && h.desde < 0.2) h.lado *= -1;
+      const ancho = E.enemigos.length > 2 ? 2.5 : 1.7;
+      if (Math.abs(otro.x + h.lado * ancho) > ARENA.x - 0.6) h.lado *= -1;
+      tx = otro.x + h.lado * ancho;
+      // Al cruzar pasa por delante de Matías, nunca encima.
+      tz = Math.abs(h.x - tx) > 1 ? Math.max(otro.z - 1.7, -ARENA.z + 1) : otro.z + 0.5;
     }
 
     // Esquiva: si un gato o una bola se le echa encima, se aparta.
@@ -709,7 +793,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const m = E.mejoras;
     const R = h.rig;
     h.retroceso = Math.max(0, h.retroceso - dt * 7);
-    h.ataque = Math.max(0, h.ataque - dt * 5.5);
+    h.ataque = Math.max(0, h.ataque - dt * 3.6);
     h.invul = Math.max(0, h.invul - dt);
     h.golpe = Math.max(0, h.golpe - dt * 4);
 
@@ -892,6 +976,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       h.caido = true;
       h.revivir = 0;
       E.eventos.push({ tipo: 'caido', x: h.x, z: h.z, heroe: h.clave });
+      hablar('caido');
     }
     ensuciar();
     return true;
@@ -913,6 +998,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (E.mejoras.abrazo) for (const h of E.heroes) curar(h, 3 * E.mejoras.abrazo);
     congelar(T.jefe ? 0.3 : 0.05);
     if (T.jefe) E.sacudida = 1;
+    if (g.tipo === 'ladron') ladronLibre(E, g, prestado);
 
     if (g.tipo !== 'bruja') {
       // Huye hacia el borde más cercano dando saltitos de alegría.
@@ -920,7 +1006,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       E.libres.push({
         id: nuevoId(), tipo: g.tipo, x: g.x, z: g.z, r: g.r, pelaje: g.pelaje, elite: g.elite,
         vx: huye.x * 3.2 + Math.cos(dir) * 1.5, vz: huye.z * 3.2 + Math.sin(dir) * 1.5,
-        vida: 3.2, salto: 0, angulo: Math.atan2(huye.z, huye.x), paso: g.paso,
+        vida: 3.8, salto: 0, angulo: Math.atan2(huye.z, huye.x), paso: g.paso,
       });
     }
     E.eventos.push({ tipo: 'liberado', x: g.x, z: g.z, jefe: !!T.jefe, gatoTipo: g.tipo, puntos, elite: !!g.elite });
@@ -1040,7 +1126,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     const dist = Math.hypot(dx, dz) || 1;
     const hacia = Math.atan2(dz, dx);
 
-    let avance = 1;
+    let avance = g.enredado > 0 ? HILO.lento : 1;
     if (T.rango) {
       // Los tejedores guardan distancia y lanzan ovillos.
       if (dist > T.rango * 0.9) avance = 1;
@@ -1069,6 +1155,22 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     } else if (avance) {
       vx = (dx / dist) * g.vel * avance;
       vz = (dz / dist) * g.vel * avance;
+    } else if (T.rango) {
+      // Con algo enfrente ni él ni los héroes atinan: rodea por el lado más corto.
+      const o = tapadoPor(g.x, g.z, h.x, h.z);
+      if (o) {
+        const lado = dx * (o.z - g.z) - dz * (o.x - g.x) > 0 ? 1 : -1;
+        vx = (dz / dist) * g.vel * lado;
+        vz = (-dx / dist) * g.vel * lado;
+      }
+    }
+
+    if (g.tipo === 'ladron') {
+      const v = avanzarLadron(E, g, dt, h, prestado);
+      if (!v) return;
+      vx = v.vx * (g.enredado > 0 ? HILO.lento : 1); vz = v.vz * (g.enredado > 0 ? HILO.lento : 1);
+    } else if (g.tipo === 'guardian') {
+      ({ vx, vz } = avanzarGranOvillo(E, g, dt, h, prestado));
     }
 
     if (T.jefe && g.tipo === 'bruja') {
@@ -1080,7 +1182,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
     g.x += vx * dt; g.z += vz * dt;
     if (vx || vz) g.paso += dt * clamp((TAU * Math.hypot(vx, vz)) / (g.r * 4.2), 3, 16);
-    g.angulo += corto((g.tipo === 'bruja' ? Math.PI / 2 : hacia) - g.angulo) * Math.min(1, dt * 6);
+    const mira = g.tipo === 'bruja' ? Math.PI / 2 : T.huye && (vx || vz) ? Math.atan2(vz, vx) : hacia;
+    if (g.jefe?.fase !== 'mareado') g.angulo += corto(mira - g.angulo) * Math.min(1, dt * (T.huye ? 12 : 6));
     const tasa = dt > 0 ? corto(hacia - g.angulo) / dt : 0;
     g.giro.obj = clamp(tasa * 0.08, -0.4, 0.4);
     resolverMuelle(g.giro, dt, 120, 11);
@@ -1175,9 +1278,10 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         if (Math.hypot(d.x - g.x, d.z - g.z) > g.r + 0.15) continue;
         d.tocados.push(g);
         const critico = !d.super && Math.random() < CRITICO.prob + B.critico;
-        const golpeDano = d.dano * (critico ? (B.critDano || CRITICO.dano) : 1);
+        const golpeDano = d.dano * (critico ? (B.critDano || CRITICO.dano) : 1) * bonoDano(E, d.heroe, g);
         g.hp -= golpeDano;
         g.golpe = 1;
+        if (g.tipo === 'ladron') ladronTocado(E, g);
         g.aplaste.vel -= critico || d.super ? 20 : 12;
         // Empujón hacia atrás (los jefes casi no se mueven).
         const vd = Math.hypot(d.vx, d.vz) || 1;
@@ -1186,7 +1290,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         g.z = clamp(g.z + (d.vz / vd) * emp, -ARENA.z + g.r, ARENA.z - g.r);
         if (critico) { E.stats.criticos++; congelar(0.035); }
         if (d.super) congelar(0.03);
-        E.eventos.push({ tipo: 'impacto', x: d.x, z: d.z, proyectil: d.tipo, dano: Math.round(golpeDano), critico, super: !!d.super, a: Math.atan2(d.vz, d.vx) });
+        E.eventos.push({ tipo: 'impacto', x: d.x, z: d.z, proyectil: d.tipo, dano: Math.round(golpeDano), critico, super: !!d.super, a: Math.atan2(d.vz, d.vx), duro: (g.debil || 1) < 1 });
         if (g.hp <= 0) {
           E.enemigos.splice(j, 1);
           liberar(g, Math.atan2(d.vz, d.vx));
@@ -1200,7 +1304,9 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     }
 
     // ── Gatos ──
-    for (const g of E.enemigos) avanzarEnemigo(g, dt);
+    for (const g of [...E.enemigos]) avanzarEnemigo(g, dt);
+    avanzarHabilidades(E, dt, prestado);
+    avanzarMundo(E, dt, prestado);
 
     // ── Ovillos púrpura de los tejedores ──
     for (let i = E.balas.length - 1; i >= 0; i--) {
@@ -1224,7 +1330,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
     // ── Contacto gato-héroe ──
     for (const g of E.enemigos) {
-      if (g.aparece > 0 || TIPOS[g.tipo].rango) continue;
+      if (g.aparece > 0 || TIPOS[g.tipo].rango || TIPOS[g.tipo].huye || g.jefe?.fase === 'mareado') continue;
       for (const h of E.heroes) {
         if (h.caido) continue;
         if (Math.hypot(g.x - h.x, g.z - h.z) < g.r + HEROES[h.clave].radio) herir(h, g.dano);
@@ -1235,9 +1341,9 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     for (let i = E.libres.length - 1; i >= 0; i--) {
       const l = E.libres[i];
       l.vida -= dt;
-      l.x += l.vx * dt; l.z += l.vz * dt;
-      l.paso += dt * 16;
       l.salto += dt;
+      // Primero se desenreda en su lugar; luego se va dando saltitos.
+      if (l.salto > DURA_DESENREDO) { l.x += l.vx * dt; l.z += l.vz * dt; l.paso += dt * 16; }
       if (l.vida <= 0) E.libres.splice(i, 1);
     }
 
@@ -1348,7 +1454,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   }
 
   return {
-    empezar: (m, d) => { expedicion = null; ultimaExpedicion = null; empezar(m, d); },
+    empezar: (m, d, desde = 0) => { expedicion = null; ultimaExpedicion = null; empezar(m, d, desde); if (desde > 0) equipar(desde * 2); },
+    jugadores: (n) => { modo = n === 2 ? 2 : 1; },
     continuar,
     explorar: () => explorar(),
     interactuar,
@@ -1400,5 +1507,14 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     },
     /** Solo para pruebas: estado crudo. */
     estado: () => E,
+    medidas: () => escena.peso(),
+    /** Solo pruebas: simula `s` segundos de golpe, sin dibujar, con ese piloto. Devuelve los eventos. */
+    adelantar: (s2, fn) => {
+      const vistos = [];
+      piloto = fn;
+      for (let k = 0; k < s2 * 60 && fase === 'jugando'; k++) { avanzar(1 / 60); vistos.push(...E.eventos.map((e) => e.tipo)); E.eventos.length = 0; }
+      piloto = null;
+      return vistos;
+    },
   };
 }
