@@ -18,13 +18,13 @@ import { prendasPuestas } from './ropa.js';
 const ELENCO = {
   matias: (ropa) => crearPug({ pelo: '#e0b077', detective: true, ...(ropa ? { ropa } : {}) }),
   gio: (ropa) => crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0', ...(ropa ? { ropa } : {}) }),
-  abuelita: () => crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.3 }),
-  chopper: () => crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true }),
-  topper: () => crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true }),
-  darwin: () => crearPug({ pelo: '#dcae76', oficio: 'chef' }),
-  chuy: () => crearPug({ pelo: '#d8a96f', oficio: 'minero' }),
+  abuelita: () => crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.75, rasgos: { cachete: 0.045, canas: true, iris: '#9a5f2c', ojos: 0.106 } }),
+  chopper: () => crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true, rasgos: { pecas: true, oreja: 1, iris: '#8f5a24' } }),
+  topper: () => crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true, rasgos: { diente: 1, cachete: 0.02, oreja: -1, iris: '#c9822a' } }),
+  darwin: () => crearPug({ pelo: '#dcae76', oficio: 'chef', gordura: 1.3, rasgos: { cachete: 0.035, iris: '#7f4a1e', ceja: 1.2 } }),
+  chuy: () => crearPug({ pelo: '#d8a96f', oficio: 'minero', gordura: 1.1, rasgos: { hocico: 0.014, colmillos: true, tizne: true, iris: '#a87a2a', ojos: 0.104, ceja: 1.35 } }),
   jesus: () => crearNutria(),
-  maya: () => crearPug({ pelo: '#e9b877', mascara: '#6b4a34', corona: true, gordura: 0.92 }),
+  maya: () => crearPug({ pelo: '#e9b877', mascara: '#6b4a34', corona: true, gordura: 0.92, rasgos: { ancho: -0.02, hocico: -0.012, iris: '#c98a24', ojos: 0.118 } }),
   bruja: () => crearBruja(),
   vela: () => crearBuho(),
   bruma: () => crearLobo({}),
@@ -69,8 +69,19 @@ export function crearRetratos(alListo, claves = Object.keys(ELENCO).filter((k) =
     camara.lookAt(c);
     LUZ_BORDE.color.value.set('#ffe6c0');
     LUZ_BORDE.fuerza.value = 0.5;
+    // Los que tienen sonrisa pintada salen con la boca cerrada.
+    if (['pug', 'gato'].includes(m.userData.especie) && !CRIATURAS.includes(clave)) { P.boca.visible = false; if (P.lengua) P.lengua.visible = false; }
     render.render(escena, camara);
     urls[clave] = render.domElement.toDataURL('image/webp', 0.92);
+    // Otra igual pero con la boca abierta: alternándolas, el retrato habla.
+    if (P?.boca && P.ojos.length) {
+      const y = P.boca.scale.y, ve = P.boca.visible;
+      P.boca.visible = true; P.boca.scale.y = clave === 'bruja' ? 0.045 : 0.074;
+      if (P.lengua) P.lengua.visible = true;
+      render.render(escena, camara);
+      urls[`${clave}~`] = render.domElement.toDataURL('image/webp', 0.9);
+      P.boca.scale.y = y; P.boca.visible = ve;
+    }
     const img = new Image();
     img.src = urls[clave];
     RETRATOS[clave] = img;

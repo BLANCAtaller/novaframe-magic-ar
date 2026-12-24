@@ -592,7 +592,7 @@ export function mascada(cuerpo, P, color, { y = 0.63, z = 0.14, r = 0.27, puntas
  * de una corona se dibujaría por separado.
  */
 export function planchar(raiz) {
-  const P = raiz.userData.partes, ojos = P.ojos.flatMap((o) => [o, ...['abierto', 'feliz', 'apretado', 'parpado'].map((k) => o.userData[k])]);
+  const P = raiz.userData.partes, ojos = P.ojos.flatMap((o) => [o, ...['abierto', 'bola', 'feliz', 'apretado', 'parpado'].map((k) => o.userData[k])]);
   const vivos = new Set([raiz, P.cuerpo, P.cabeza, P.orejaI, P.orejaD, P.lengua, P.boca, ...P.patas, ...P.cola, ...P.cejas, ...P.hilos, ...ojos, ...Object.values(P.extra).flat()]);
   const mallas = [];
   raiz.traverse((n) => { if (n.isMesh && !n.parent.isMesh && !vivos.has(n)) mallas.push(n); });

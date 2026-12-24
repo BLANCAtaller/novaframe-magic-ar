@@ -16,10 +16,12 @@ const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.le
 const solo = arg('solo'), carpeta = arg('guarda');
 const FUENTE = readFileSync(join(import.meta.dirname, '../../src/components/villa/sonido.js'), 'utf8');
 
-const ANIMALES = { gallo: 1, gallina: 2, pollito: 2, pato: 1, paloma: 1, rana: 2, ardilla: 1, grillo: 1, buho: 2, gaviota: 2, pelicano: 1, lobo: 2, lobogrunido: 2, oso: 2, cangrejo: 1, pug: 4, gato: 5, xolo: 2, calaca: 2 };
+const ANIMALES = { gallo: 1, gallina: 2, pollito: 2, pato: 1, paloma: 1, rana: 2, ardilla: 1, grillo: 1, buho: 2, gaviota: 2, pelicano: 1, lobo: 2, lobogrunido: 2, oso: 2, cangrejo: 1, pug: 4, gato: 5, xolo: 2, calaca: 2, cachorro: 3, abuelita: 4, darwin: 4, chuy: 3, maya: 3, nutria: 2 };
+// Los de siempre que ahora usan la misma garganta que los animales.
+const HEROES_SUENAN = [['ladra'], ['disparo', { heroe: 'matias' }], ['disparo', { heroe: 'gio' }], ['herido', { heroe: 'matias' }], ['herido', { heroe: 'gio' }], ['liberado'], ['paso', { quien: 'matias', suelo: 'piedra' }], ['paso', { quien: 'matias', suelo: 'tierra' }], ['paso', { quien: 'gio', suelo: 'tierra' }]];
 const EVENTOS = ['dinero', 'cofre', 'hojas', 'chapoteo', 'secreto', 'encargo', 'encargolisto', 'cn-toma', 'cn-cambia', 'cn-no', 'cn-junta', 'cn-especial', 'cn-rompe', 'cn-gana', 'cn-pierde', 'bq-prueba', 'bq-compra', 'bq-no', 'dz-susurro', 'dz-ve', 'dz-paso', 'dz-grito', 'dz-atrapa', 'dz-salvo', 'dz-pierde'];
 const TEMAS = ['aldea', 'hondo', 'costa', 'medianoche', 'persecucion', 'canasta', 'boutique'];
-const VOCES = ['bruma', 'roble', 'vela', 'concha', 'pelayo', 'xochi', 'izel', 'cempa', 'descosido'];
+const VOCES = ['matias', 'gio', 'abuelita', 'maya', 'chopper', 'topper', 'darwin', 'chuy', 'jesus', 'bruja', 'bruma', 'roble', 'vela', 'concha', 'pelayo', 'xochi', 'izel', 'cempa', 'descosido'];
 // Lo más fuerte que ya tenía el juego: es el techo para todo lo nuevo.
 const VIEJOS = [{ tipo: 'ladra' }, { tipo: 'aparece', jefe: true }, { tipo: 'runa' }, { tipo: 'sitio', sitio: 'campana' }, { tipo: 'sitio', sitio: 'kiosco' }, { tipo: 'rebote' }, { tipo: 'rompe' }, { tipo: 'golpepiso' }, { tipo: 'liberado', jefe: true }];
 
@@ -119,10 +121,17 @@ try {
     const r = await prueba(tipo, [[0.2, 'evento', { tipo, dato: 3 }]], 4.5);
     revisa(tipo, r.pico > 0.04 && r.pico <= techo && !r.malo && r.dura >= 0.03, texto(r));
   }
+  for (const [tipo, extra] of HEROES_SUENAN) {
+    const nombre = [tipo, ...Object.values(extra || {})].join('-');
+    if (!toca(nombre)) continue;
+    // Seis veces seguidas: algunos sacan una toma al azar.
+    const r = await prueba(nombre, Array.from({ length: 6 }, (_, i) => [0.2 + i * 0.5, 'evento', { tipo, ...extra }]), 3.6);
+    revisa(nombre, r.pico > (tipo === 'paso' ? 0.006 : 0.04) && r.pico <= Math.max(techo, 0.5) && !r.malo, texto(r));
+  }
   // 4. Voces.
   for (const quien of VOCES) {
     if (!toca(`voz-${quien}`)) continue;
-    const r = await prueba(`voz-${quien}`, Array.from({ length: 16 }, (_, i) => [0.2 + i * 0.07, 'voz', quien]), 2);
+    const r = await prueba(`voz-${quien}`, Array.from({ length: 16 }, (_, i) => [0.2 + i * 0.13, 'voz', quien, 'aeiouáéíóú'[i % 10]]), 2.8);
     revisa(`voz ${quien}`, r.pico > 0.03 && r.pico <= techo && !r.malo, texto(r));
   }
   // 5. Temas.

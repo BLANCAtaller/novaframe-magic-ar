@@ -373,6 +373,11 @@ export const CSS = /* css */ `
 .con-retratos .vp-quien b{align-self:flex-end;margin:0 0 -17px -14px;padding:7px 16px 8px;border-radius:12px;border:var(--linea);background:var(--quien,var(--talavera));color:#fff;font-size:19px;z-index:1;text-align:left}
 .con-retratos .vp-quien.narra{bottom:calc(100% - 26px)}.con-retratos .vp-quien.narra b{margin:0 0 8px 8px}
 .vp-quien.habla .vp-r3{animation:vp-habla .24s ease-in-out infinite alternate;transform-origin:50% 100%}
+.vp-quien .vp-r3{position:relative}
+/* La primera línea del texto le deja su lugar al botón Saltar. */
+.vp-linea::before{content:"";float:right;width:58px;height:1em}
+.vp-quien .vp-r3::after{content:"";position:absolute;inset:0;background:center/cover no-repeat;opacity:0}
+.vp-quien.abre .vp-r3::after{opacity:1}
 @keyframes vp-habla{from{transform:scale(1.02,.975)}to{transform:scale(.985,1.03) rotate(.6deg)}}
 .vp-calma .vp-quien.habla .vp-r3{animation:none}
 .vp-pantalla[data-p="historia"].en-pueblo{background:linear-gradient(transparent 45%,rgba(18,12,40,.62))}

@@ -295,6 +295,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
           onda(ev.x, ev.z, '#ffd36a', 2.6, 0.7);
           break;
         case 'dice':
+          hablando.push({ x: ev.x, z: ev.z, hasta: relojAldea + 0.5 + (ev.texto || '').length * 0.045 });
           textos.push({ x: ev.x, z: ev.z, y: 2.1, texto: ev.texto, color: '#fff6e6', t: 0, dur: 1.6 });
           break;
         case 'texto':
@@ -314,6 +315,10 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
   // Resortes de cada héroe: arrancar estira, frenar aplasta y levanta polvo,
   // girar ladea el cuerpo, y las orejas y la cola llegan tarde.
   const resortes = [0, 1].map(() => ({ estira: muelle(0), ladeo: muelle(0), oreja: muelle(0), cola: muelle(0), antes: false, giro: 0 }));
+  /** Quién está diciendo algo ahora: el globo guarda dónde salió. */
+  const hablando = [];
+  let relojAldea = 0;
+  const diceAlgo = (x, z) => (hablando.some((d) => Math.hypot(d.x - x, d.z - z) < 0.7) ? 1 : 0);
   function poseDe(q, t, i, dt) {
     const R = resortes[i], paso = Math.max(dt, 0.001);
     const vuelta = clamp(corto(q.dir - R.giro) / paso, -9, 9);
@@ -334,14 +339,14 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
     return {
       andar: q.andar, moviendo: q.moviendo, estira: R.estira.v, agacho: 0, inclina: clamp(R.ladeo.v, -0.3, 0.3), orejaI: R.oreja.v + R.ladeo.v, orejaD: R.oreja.v - R.ladeo.v,
       tranquilo: !q.moviendo && q.quieto > 6 && !q.ataque, cola: R.cola.v, golpe: q.golpe || 0, t, desfase: i * 1.7,
-      ataque: q.ataque || 0, estilo: q.clave === 'gio' ? 'zarpazo' : 'ladrido',
+      ataque: q.ataque || 0, estilo: q.clave === 'gio' ? 'zarpazo' : 'ladrido', habla: diceAlgo(q.x, q.z), serio: q.invul > 0,
     };
   }
 
   /** Actuación de un vecino según lo que la simulación dice que hace. */
   function actuar(m, v, t, dt, n) {
     const acto = v.acto, E = m.userData.partes?.extra || {};
-    const pose = { andar: v.andar, moviendo: v.moviendo, estira: 0, agacho: 0, orejaI: 0.3, orejaD: -0.3, cola: Math.sin(t * 2.5 + n) * 0.6, golpe: 0, t, desfase: n };
+    const pose = { andar: v.andar, moviendo: v.moviendo, estira: 0, agacho: 0, orejaI: 0.3, orejaD: -0.3, cola: Math.sin(t * 2.5 + n) * 0.6, golpe: 0, t, desfase: n, habla: diceAlgo(v.x, v.z), serio: ['atiende', 'saluda', 'cocina', 'teje', 'riega', 'pica'].includes(acto) };
     if (acto === 'atiende' || acto === 'saluda') Object.assign(pose, { feliz: true, cola: Math.sin(t * 9) * 0.9 });
     if (acto === 'baila') Object.assign(pose, { contento: true, salto: Math.abs(Math.sin(t * 6 + n)) * 0.22, inclina: Math.sin(t * 6 + n) * 0.2, estira: Math.sin(t * 12 + n * 2) * 0.6 });
     if (acto === 'juega') Object.assign(pose, { feliz: true, salto: Math.abs(Math.sin(t * 8 + n)) * 0.3, estira: Math.cos(t * 16 + n * 2) * 0.7 });
@@ -475,6 +480,8 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
   }
 
   function sincronizar(A, dt, t) {
+    relojAldea = t;
+    for (let i = hablando.length - 1; i >= 0; i--) if (hablando[i].hasta < t) hablando.splice(i, 1);
     moverExtras(A, dt, t);
     moverFauna(A, dt, t);
     const h = A.heroe, gi = A.gio;

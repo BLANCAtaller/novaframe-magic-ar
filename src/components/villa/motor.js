@@ -1660,11 +1660,11 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     zancada[h.clave] = (zancada[h.clave] || 0) + dt;
     if (zancada[h.clave] < largo) return;
     zancada[h.clave] = 0;
-    sonido.evento({ tipo: 'paso', suelo });
+    sonido.evento({ tipo: 'paso', suelo, quien: h.clave });
   }
   /** Animales que se oyen al pasar cerca, y los comentarios de los héroes. */
   let relojVoces = 1.5, relojHeroes = 8;
-  const VOZ_VECINO = { bruma: 'lobogrunido', roble: 'oso', vela: 'buho', izel: 'xolo', cempa: 'calaca', pelayo: 'pelicano', chopper: 'pug', topper: 'pug', darwin: 'pug', maya: 'pug', abuelita: 'pug', chuy: 'pug' };
+  const VOZ_VECINO = { bruma: 'lobogrunido', roble: 'oso', vela: 'buho', izel: 'xolo', cempa: 'calaca', pelayo: 'pelicano', chopper: 'cachorro', topper: 'cachorro', darwin: 'darwin', maya: 'maya', abuelita: 'abuelita', chuy: 'chuy', jesus: 'nutria' };
   const VOZ_FAUNA = { cangrejito: 'cangrejo', conejo: null, mariposa: null };
   function voces(dt) {
     const h = aldea.A.heroe, A = aldea.A;
@@ -1841,7 +1841,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     silenciado: () => sonido.silenciado(),
     callar: (s) => sonido.callar(s),
     volumen: (cual, v) => sonido.volumen(cual, v),
-    voz: (quien) => sonido.voz(quien),
+    voz: (quien, vocal) => sonido.voz(quien, vocal),
     sonar: (tipo, dato) => sonido.evento({ tipo, dato }),
     despertar: () => sonido.despertar(),
     /** Movimiento reducido: sin sacudida de cámara y destellos suaves. */

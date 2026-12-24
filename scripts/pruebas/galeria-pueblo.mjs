@@ -15,6 +15,7 @@ const HTML = `<!doctype html><body style="margin:0;background:#2a2358"><canvas i
 import * as THREE from 'three';
 import * as M from '/villa/modelos.js';
 import * as A from '/villa/animacion.js';
+import * as Q from '/villa/personajes.js';
 const r = new THREE.WebGLRenderer({ canvas: c, antialias: true }); r.setSize(1500, 900);
 r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
 const e = new THREE.Scene(); e.background = new THREE.Color('#3f7a70');
@@ -24,14 +25,14 @@ Object.assign(s.shadow.camera, { left: -8, right: 8, top: 6, bottom: -6 }); s.sh
 M.LUZ_BORDE.color.value.set('#ffc488'); M.LUZ_BORDE.fuerza.value = 0.6;
 const piso = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), M.toon('#4a8a7c')); piso.rotation.x = -Math.PI / 2; piso.receiveShadow = true; e.add(piso);
 const cam = new THREE.PerspectiveCamera(26, 1500 / 900, 0.1, 100); cam.position.set(0, 5.2, 9.2); cam.lookAt(0, 0.35, -0.9);
-const mat = () => M.crearPug({ pelo: '#e0b077', detective: true });
-const gio = () => M.crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
-const mal = () => M.crearGato({ hechizado: true });
+const mat = () => Q.crearPug({ pelo: '#e0b077', detective: true });
+const gio = () => Q.crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
+const mal = () => Q.crearGato({ hechizado: true });
 const b = { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0, orejaD: 0, cola: 0.4, golpe: 0, t: 1 };
-const pose=(o)=>()=>M.crearPug(o); const L = [ [pose({abuelita:true,pelo:'#d9c3a0',mascara:'#5a4a44',gordura:1.3}),{}],[pose({pelo:'#e9b877',mascara:'#6b4a34',corona:true,gordura:.92}),{}],[pose({pelo:'#dcae76',oficio:'chef'}),{}],[pose({pelo:'#d8a96f',oficio:'minero'}),{}],[()=>M.crearNutria(),{}],[mat,{}],[pose({abuelita:true,pelo:'#d9c3a0',mascara:'#5a4a44',gordura:1.3}),{tranquilo:true}],[pose({pelo:'#e9b877',mascara:'#6b4a34',corona:true,gordura:.92}),{contento:true,feliz:true}],[pose({cachorro:true,pelo:'#e6bd86',panoleta:'#e2574c'}),{feliz:true}],[mat,{moviendo:true,andar:1.3}],[mat,{ataque:.8}],[mat,{tranquilo:true}], ];const viejos=[
+const pose=(o)=>()=>Q.crearPug(o); const L = [ [pose({abuelita:true,pelo:'#d9c3a0',mascara:'#5a4a44',gordura:1.3}),{}],[pose({pelo:'#e9b877',mascara:'#6b4a34',corona:true,gordura:.92}),{}],[pose({pelo:'#dcae76',oficio:'chef'}),{}],[pose({pelo:'#d8a96f',oficio:'minero'}),{}],[()=>Q.crearNutria(),{}],[mat,{}],[pose({abuelita:true,pelo:'#d9c3a0',mascara:'#5a4a44',gordura:1.3}),{tranquilo:true}],[pose({pelo:'#e9b877',mascara:'#6b4a34',corona:true,gordura:.92}),{contento:true,feliz:true}],[pose({cachorro:true,pelo:'#e6bd86',panoleta:'#e2574c'}),{feliz:true}],[mat,{moviendo:true,andar:1.3}],[mat,{ataque:.8}],[mat,{tranquilo:true}], ];const viejos=[
   [mat, {}], [mat, { carga: 1, agacho: 0.9 }], [mat, { ataque: 0.8 }], [mat, { moviendo: true, andar: 1.3 }], [mat, { golpe: 1 }], [mat, { tranquilo: true, feliz: true }],
   [gio, {}], [gio, { carga: 1, agacho: 0.9 }], [gio, { ataque: 0.8 }], [gio, { moviendo: true, andar: 0.4 }], [gio, { contento: true, feliz: true }], [gio, { tranquilo: true }],
-  [mal, { moviendo: true, andar: 2.4 }], [() => M.crearGato({ hechizado: true, tejedor: true }), {}], [() => M.crearGato({ hechizado: true, ovillo: 1, tam: 1.2 }), {}], [() => M.crearPug({ hechizado: true }), {}], [() => M.crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44' }), {}], [() => M.crearGato({ pelo: '#f4f1ea', raya: '#b9b2a6', ojos: '#f2d14a', enredado: true }), {}, 0.45],
+  [mal, { moviendo: true, andar: 2.4 }], [() => Q.crearGato({ hechizado: true, tejedor: true }), {}], [() => Q.crearGato({ hechizado: true, ovillo: 1, tam: 1.2 }), {}], [() => Q.crearPug({ hechizado: true }), {}], [() => Q.crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44' }), {}], [() => Q.crearGato({ pelo: '#f4f1ea', raya: '#b9b2a6', ojos: '#f2d14a', enredado: true }), {}, 0.45],
 ];
 window.cuenta = [];
 L.forEach(([f, p, des], i) => {

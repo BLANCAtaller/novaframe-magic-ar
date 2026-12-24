@@ -78,7 +78,7 @@ enlace de respaldo a YouTube).
 |---|---|---|
 | **Matías, el Alcalde Detective** | Jugador 1 | `crearPug({ detective: true })`: gorro de cuadros, capa, lupa |
 | **Gio** | Jugador 2 o IA. La gatita naranja que guía | `crearGato({ bufanda: '#33c0b0' })` |
-| **La Abuelita Mona** | Da los regalos; capturada por la bruja hasta el mundo 3 | `crearPug({ abuelita: true, gordura: 1.3 })`: color confirmado por el autor; es **más gordita que Maya** |
+| **La Abuelita Mona** | Da los regalos; capturada por la bruja hasta el mundo 3 | `crearPug({ abuelita: true, gordura: 1.75 })`: color confirmado por el autor; es **la más gordita de todos** (panza, pompas, papada). Chal corto de punto, mandil bordado, flor en el chongo |
 | **Chopper el Intrépido** | Gemelo; se rescata en el mundo 3 y ayuda con corazones | `crearPug({ cachorro: true, panoleta: '#e04b3c' })` |
 | **Topper el Inquieto** | Gemelo; se rescata en el mundo 4 | `crearPug({ cachorro: true, panoleta: '#3aa0e0' })` |
 | **Darwin, el Pug Chef** | Vecino de la plaza (misión del Callejón) | `crearPug({ oficio: 'chef' })`: gorro, mandil, cucharón |
@@ -90,6 +90,27 @@ enlace de respaldo a YouTube).
 | Gato ladrón | Mundo 1, sala 2: huye con las galletas | Gato con canasta |
 | Gran Gato Ovillo | Jefe de los mundos 1–4 (por ahora) | Gato envuelto en estambre, con corona; se hace bola y rueda |
 | La Bruja Mala del Este | Jefe final | Piel verde, túnica, sombrero y ovillos que orbitan |
+
+#### Cómo se distingue cada quien
+
+- `rasgos` en `crearPug` (y en `ELENCO`, retratos.js) cambia la cara: `ancho`, `alto`,
+  `cachete`, `hocico`, `iris`, `ojos`, `ceja`, `canas`, `pecas`, `tizne`, `colmillos`,
+  `diente`, `oreja` (−1 o 1: cuál queda parada). Chopper tiene pecas; Topper, un dientito;
+  Chuy, colmillos y tizne; Darwin es cachetón; la Abuelita tiene canas.
+- `gordura` arriba de 1.5 agrega panza que cuelga, pompas y doble papada. **La forma de
+  Matías (gordura 1, sin rasgos) y la de Gio no se deben cambiar** sin revisar la ropa
+  de la tienda con `galeria-ropa.mjs`: las prendas están cortadas a su medida.
+
+#### Cómo se mueven (`animacion.js`)
+
+- **Gestos de ocio:** cada 6.4 s, si no están ocupados. Pugs: ladean la cabeza, olfatean,
+  se rascan, se sacuden, bostezan. Gatos: se lamen la pata, se estiran, se sacuden,
+  bostezan. En combate no salen (`serio: true`).
+- **Peso:** `userData.peso` hace que la panza rebote tarde, que se bamboleen más y que
+  respiren más hondo.
+- **Mirada:** el globo del ojo (`bola`) brinca de un punto a otro; `miraX`/`miraY` lo dirigen.
+- **Hablar:** `habla` mueve la quijada en el pueblo. En los diálogos, el retrato alterna dos
+  fotos (`clave` y `clave~`, con la boca abierta) mientras se escribe el texto.
 
 ### Arte del autor
 
@@ -631,6 +652,10 @@ Una sola partida del bot no prueba nada: los dobles de sombra (mundo 4) tardan d
 - **Sonido** (`sonido.js`): canales de música, efectos y ambiente. Un tema por
   mundo y uno del pueblo; voces por personaje, pasos según el piso, agua y
   pájaros. Se guarda en `villapug.volumen.v1`. La clave vieja `mudo.v1` ya no se lee.
+- **Voces:** cada sílaba dice la vocal que se está escribiendo (`voz(quien, vocal)`). Los
+  vecinos tienen sonidos propios al pasar cerca: la Abuelita tararea y choca las agujas,
+  Darwin prueba el guiso, Chuy pica y silba, Maya riega y canta, los gemelos ladran agudo.
+  `sonidos-nuevos.mjs` mide que todos suenen y que ninguno se pase de volumen.
 - **Prueba de sonido:** `node scripts/pruebas/sonido.mjs raton` (y `dedo`) toca los
   botones de verdad y mide la señal. Un `.click()` por código no detecta el error
   que hubo: el HUD rehacía el ícono 10 veces por segundo y se comía el toque. Por eso

@@ -418,11 +418,13 @@ export function montarVillaPug(contenedor) {
       n += 2;
       el.textContent = texto.slice(0, n);
       // Una sílaba cada pocas letras; en los espacios y puntos se respira.
-      if (n % 6 === 0 && /[a-záéíóúñü]/i.test(texto[n - 1] || '')) juego.voz(voz);
+      const vocal = texto.slice(Math.max(0, n - 6), n).match(/[aeiouáéíóúü](?=[^aeiouáéíóúü]*$)/i)?.[0];
+      if (n % 6 === 0 && vocal) juego.voz(voz, vocal);
+      quien.classList.toggle('abre', n % 8 < 4 && /[a-záéíóúñü]/i.test(texto[n - 1] || ''));
       if (n >= texto.length) callarLinea();
     }, 22);
   }
-  function callarLinea() { clearInterval(escribiendo); escribiendo = 0; $('[data-quien]').classList.remove('habla'); }
+  function callarLinea() { clearInterval(escribiendo); escribiendo = 0; $('[data-quien]').classList.remove('habla', 'abre'); }
   const ultimoCalma = () => { try { return juego.calmado(); } catch { return false; } };
 
   function mostrarLinea(i) {
@@ -975,7 +977,7 @@ export function montarVillaPug(contenedor) {
   const soltarFotos = [];
   const retratar = (claves) => soltarFotos.push(crearRetratos((urls) => {
     Object.assign(fotos, urls);
-    hojaRetratos.textContent = Object.entries(fotos).map(([k, u]) => `.vp-r3[data-r="${k}"]{background-image:url("${u}")}.vp-r3[data-r="${k}"]>svg{display:none}`).join('');
+    hojaRetratos.textContent = Object.entries(fotos).map(([k, u]) => k.endsWith('~') ? `.vp-quien .vp-r3[data-r="${k.slice(0, -1)}"]::after{background-image:url("${u}")}` : `.vp-r3[data-r="${k}"]{background-image:url("${u}")}.vp-r3[data-r="${k}"]>svg{display:none}`).join('');
     raiz.classList.toggle('con-retratos', Object.keys(fotos).length > 0);
   }, claves));
   retratar();

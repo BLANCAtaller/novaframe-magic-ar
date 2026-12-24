@@ -262,25 +262,11 @@ export function crearSonido() {
     return true;
   }
 
-  /** "¡Guau!": garganta con filtro que se abre y se cierra, más un soplo de aire. */
+  /** "¡Guau!" del combate y los botones: la misma garganta de los animales, en corto. */
   function ladrido(tam = 1, v = 0.4, t = 0) {
     if (!ctx) return;
-    const t0 = ctx.currentTime + t, f = (300 / tam) * (0.92 + Math.random() * 0.16), dur = 0.13 * tam;
-    const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f * 0.8, t0);
-    o.frequency.exponentialRampToValueAtTime(f * 1.35, t0 + dur * 0.25);
-    o.frequency.exponentialRampToValueAtTime(f * 0.55, t0 + dur);
-    b.type = 'bandpass'; b.Q.value = 1.8;
-    b.frequency.setValueAtTime(500, t0);
-    b.frequency.exponentialRampToValueAtTime(1500 / tam, t0 + dur * 0.35);
-    b.frequency.exponentialRampToValueAtTime(420, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(v, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.03);
-    o.connect(b).connect(g).connect(efectosGan);
-    o.start(t0); o.stop(t0 + dur + 0.05);
-    ruido({ t, dur: 0.05, vol: v * 0.3, filtro: 1400, tipo: 'bandpass' });
+    const D = caja();
+    if (D) guau(D, t, (430 / tam) * az(0.92, 1.1), 0.115 * tam, v * 1.25, 0.4);
   }
 
   function evento(ev) {
@@ -290,8 +276,12 @@ export function crearSonido() {
         tono(520, { dur: 0.05, tipo: 'triangle', vol: 0.13, hasta: 760 });
         break;
       case 'paso':
-        if (ev.suelo === 'piedra') { ruido({ dur: 0.035, vol: 0.09, filtro: 1900 + Math.random() * 500, tipo: 'bandpass' }); tono(170 + Math.random() * 30, { dur: 0.04, vol: 0.05, hasta: 100 }); }
-        else ruido({ dur: 0.07, vol: 0.055, filtro: 800 + Math.random() * 500, tipo: 'bandpass' });
+        if (ev.quien === 'gio') ruido({ dur: 0.05, vol: ev.suelo === 'piedra' ? 0.045 : 0.035, filtro: 600 + Math.random() * 300, tipo: 'bandpass' });
+        else if (ev.suelo === 'piedra') {
+          // Uñitas de pug en la piedra: dos toques casi juntos.
+          for (const t of [0, 0.028]) ruido({ t, dur: 0.022, vol: 0.085, filtro: 2300 + Math.random() * 900, tipo: 'bandpass' });
+          tono(150 + Math.random() * 30, { dur: 0.05, vol: 0.06, hasta: 90 });
+        } else { ruido({ dur: 0.07, vol: 0.06, filtro: 700 + Math.random() * 500, tipo: 'bandpass' }); tono(110 + Math.random() * 20, { dur: 0.05, vol: 0.045, hasta: 70 }); }
         break;
       case 'ladra':
         ladrido(ev.tam || 1, 0.5); ladrido(ev.tam || 1, 0.42, 0.2);
@@ -303,7 +293,13 @@ export function crearSonido() {
           ruido({ dur: 0.15, vol: 0.12, filtro: 4000, tipo: 'highpass' });
         }
         if (ev.heroe === 'gio') {
-          if (limitar('dg', 70)) tono(880 + Math.random() * 120, { dur: 0.08, tipo: 'triangle', vol: 0.12, hasta: 1300 });
+          if (limitar('dg', 70)) {
+            // Zarpazo que corta el aire; de vez en cuando con su maullidito.
+            const D = caja();
+            if (D) soplo(D, { dur: 0.13, f: [[0, 1400], [0.5, 4200], [1, 2200]], q: 1.3, amp: [[0, 0], [0.35, 1], [1, 0]], vol: 0.2 });
+            tono(880 + Math.random() * 120, { dur: 0.07, tipo: 'triangle', vol: 0.07, hasta: 1300 });
+            if (D && Math.random() < 0.16 && limitar('dgm', 1800)) miau(D, 0.02, 700 * az(0.95, 1.08), 0.22, 0.26, [[0, 640], [0.4, 820], [1, 700]]);
+          }
         } else if (limitar('dm', 70)) {
           ladrido(1, 0.34);
         }
@@ -347,10 +343,12 @@ export function crearSonido() {
         if (ev.jefe) {
           [0, 4, 7, 12, 16].forEach((s, i) => tono(hz(s + 3), { t: i * 0.08, dur: 0.5, tipo: 'triangle', vol: 0.2 }));
         } else if (limitar('lib', 60)) {
-          // Maullido feliz: sube y baja con vibrato, más un brillito.
-          const f = 620 + Math.random() * 180;
-          tono(f, { dur: 0.28, tipo: 'sawtooth', vol: 0.05, hasta: f * 1.45, vibrato: 18, ataque: 0.03 });
-          tono(f * 1.01, { dur: 0.28, tipo: 'sine', vol: 0.12, hasta: f * 1.5, vibrato: 18, ataque: 0.03 });
+          // Maullido feliz de verdad: pregunta hacia arriba y a veces un "prrrt".
+          const D = caja({ vol: 0.94 }), f = az(560, 760);
+          if (D) {
+            if (Math.random() < 0.3) garganta(D, { dur: 0.3, f: [[0, f * 0.7], [0.6, f * 0.95], [1, f * 1.3]], boca: [[0, 380, 1100, 2400], [1, 620, 1900, 2900]], amp: [[0, 0], [0.2, 0.8], [0.8, 1], [1, 0]], vol: 0.34, ronco: [27, 0.85], q: 3 });
+            else miau(D, 0, f, az(0.3, 0.42), 0.3, [[0, f * 0.85], [0.35, f * 1.1], [1, f * 1.38]]);
+          }
           tono(hz(27 + Math.floor(Math.random() * 4) * 2), { t: 0.12, dur: 0.25, vol: 0.08 });
         }
         break;
@@ -359,8 +357,14 @@ export function crearSonido() {
         if (ev.jefe) [0, 0.25, 0.5].forEach((t) => tono(70, { t, dur: 0.3, tipo: 'sine', vol: 0.35, hasta: 45 }));
         break;
       case 'herido':
-        tono(200, { dur: 0.2, tipo: 'square', vol: 0.1, hasta: 90 });
         ruido({ dur: 0.1, vol: 0.15, filtro: 700 });
+        tono(150, { dur: 0.16, vol: 0.2, hasta: 60 });
+        if (limitar('ay', 160)) {
+          // Matías chilla "¡aif!"; Gio bufa.
+          const D = caja();
+          if (D && ev.heroe === 'gio') { miau(D, 0, 760, 0.2, 0.3, [[0, 700], [0.3, 1050], [1, 620]]); soplo(D, { t: 0.06, dur: 0.24, f: [[0, 5200], [1, 3800]], q: 0.8, amp: [[0, 0], [0.2, 1], [1, 0]], vol: 0.13 }); }
+          else if (D) garganta(D, { dur: 0.2, f: [[0, 520], [0.25, 980], [1, 560]], boca: [[0, 700, 1500, 2700], [0.4, 900, 1900, 3000], [1, 480, 1500, 2600]], amp: GOLPE, vol: 0.42, aire: 0.15, q: 4, pesos: [1, 1, 0.5], pecho: 0.05 });
+        }
         break;
       case 'cura':
         if (limitar('cura', 150)) [7, 12].forEach((x, i) => tono(hz(x + 3), { t: i * 0.07, dur: 0.25, tipo: 'sine', vol: 0.12 }));
@@ -682,6 +686,44 @@ export function crearSonido() {
       (D, k) => { guau(D, 0, 450 * k, 0.11, 0.55); guau(D, 0.17, 440 * k, 0.1, 0.55); guau(D, 0.43, 410 * k, 0.16, 0.72); },
       (D, k) => { guau(D, 0, 400 * k, 0.17, 0.72); resoplido(D, 0.3, 0.2, 0.4, false); },
       (D) => { resoplido(D, 0, 0.17, 0.4, true); resoplido(D, 0.24, 0.27, 0.5, false); },
+    ],
+    // Los vecinos del cuento, cada quien con lo suyo.
+    cachorro: [
+      (D, k) => { [0, 0.13, 0.3].forEach((t, i) => guau(D, t, (690 + i * 40) * k, 0.075, 0.4, 0.3)); },
+      (D, k) => { guau(D, 0, 720 * k, 0.09, 0.42, 0.3); garganta(D, { t: 0.16, dur: 0.3, f: [[0, 820 * k], [0.4, 1180 * k], [1, 760 * k]], boca: [[0, 500, 1700, 2900], [1, 420, 1500, 2700]], amp: GOLPE, vol: 0.24, aire: 0.1, q: 4, pecho: 0.02 }); },
+      (D) => { for (let i = 0; i < 6; i++) soplo(D, { t: i * 0.15, dur: 0.1, f: i % 2 ? [[0, 1500], [1, 900]] : [[0, 1100], [1, 1900]], q: 1.2, amp: GOLPE, vol: 0.2 }); },
+    ],
+    abuelita: [
+      // Tararea una cancioncita mientras teje.
+      (D, k) => { const s = toma('tarareo', 2) ? [0, 4, 7, 4, 5, 2] : [7, 5, 4, 0, 2, 0]; s.forEach((n, i) => { const f = 262 * k * Math.pow(2, n / 12), dur = i === s.length - 1 ? 0.6 : 0.3; garganta(D, { t: i * 0.33, dur, f: [[0, f * 0.96], [0.2, f], [1, f * 0.985]], forma: 'triangle', boca: [[0, 300, 900, 2200], [1, 320, 950, 2200]], amp: [[0, 0], [0.18, 1], [0.8, 0.75], [1, 0]], vol: 0.25, aire: 0.05, vibra: [5.5, f * 0.018], q: 2, pecho: 0.3 }); }); },
+      // Risita: "jo, jo, jo".
+      (D, k) => { [0, 0.19, 0.37, 0.56].forEach((t, i) => { const f = (300 - i * 18) * k; garganta(D, { t, dur: 0.15, f: [[0, f * 1.1], [1, f * 0.85]], boca: [[0, 520, 950, 2400], [1, 440, 850, 2300]], amp: GOLPE, vol: 0.42 - i * 0.05, aire: 0.3, vibra: [7, 8], q: 3, pecho: 0.15 }); }); },
+      // Agujas que chocan.
+      (D) => { for (let i = 0; i < 7; i++) madera(D, i % 2 ? 1750 : 2150, i * 0.17 + az(0, 0.02), 0.16); },
+      (D, k) => { resoplido(D, 0, 0.24, 0.3, true); guau(D, 0.32, 300 * k, 0.17, 0.4, 0.4); },
+    ],
+    darwin: [
+      // "Mmm" de probar el guiso, y el cucharón en la olla.
+      (D, k) => garganta(D, { dur: 0.85, f: [[0, 150 * k], [0.35, 205 * k], [0.7, 185 * k], [1, 140 * k]], boca: [[0, 270, 850, 2100], [1, 290, 900, 2100]], amp: [[0, 0], [0.15, 1], [0.8, 0.8], [1, 0]], vol: 0.6, q: 2, pecho: 0.4 }),
+      (D) => { [0, 0.16, 0.42].forEach((t) => { nota(D, 940, { t, dur: 0.5, vol: 0.12, ataque: 0.001 }); nota(D, 2510, { t, dur: 0.2, vol: 0.05, ataque: 0.001 }); }); },
+      (D) => soplo(D, { dur: 1.3, f: [[0, 5200], [0.5, 6400], [1, 4800]], q: 0.6, amp: [[0, 0], [0.1, 1], [0.5, 0.6], [1, 0]], vol: 0.12, ronco: [37, 0.5] }),
+      (D, k) => guau(D, 0, 290 * k, 0.18, 0.55),
+    ],
+    chuy: [
+      (D, k) => { [0, 0.52].forEach((t) => { nota(D, 1480 * k, { t, dur: 0.45, vol: 0.14, ataque: 0.001 }); nota(D, 3890 * k, { t, dur: 0.18, vol: 0.07, ataque: 0.001 }); madera(D, 300, t, 0.3); }); },
+      (D, k) => { guau(D, 0, 250 * k, 0.19, 0.62, 0.7); guau(D, 0.28, 235 * k, 0.2, 0.62, 0.7); },
+      // Silbido de quien trabaja contento.
+      (D, k) => [12, 16, 19, 16, 14].forEach((n, i) => nota(D, hz(n) * k, { t: i * 0.17, dur: 0.2, vol: 0.13, ataque: 0.03, vibrato: 9 })),
+    ],
+    maya: [
+      (D, k) => { guau(D, 0, 540 * k, 0.1, 0.42, 0.3); guau(D, 0.19, 590 * k, 0.11, 0.42, 0.3); },
+      (D, k) => [0, 3, 7, 5].forEach((n, i) => { const f = 392 * k * Math.pow(2, n / 12); garganta(D, { t: i * 0.26, dur: 0.27, f: [[0, f * 0.96], [0.3, f], [1, f]], forma: 'triangle', boca: [[0, 760, 1250, 2700], [1, 700, 1200, 2700]], amp: [[0, 0], [0.2, 1], [1, 0]], vol: 0.34, vibra: [6, f * 0.01], q: 2.5, pecho: 0.15 }); }),
+      // Regadera.
+      (D) => { soplo(D, { dur: 1.1, f: [[0, 3200], [0.5, 4200], [1, 3000]], q: 0.7, amp: [[0, 0], [0.15, 1], [0.8, 0.8], [1, 0]], vol: 0.13 }); for (let i = 0; i < 6; i++) { const f = az(900, 1700); nota(D, f, { t: i * 0.16, dur: 0.05, vol: 0.07, hasta: f * 1.7 }); } },
+    ],
+    nutria: [
+      (D, k) => { const n = 3 + Math.floor(az(0, 3)); for (let i = 0; i < n; i++) garganta(D, { t: i * 0.13, dur: 0.1, f: [[0, 900 * k], [0.4, 1500 * k], [1, 1050 * k]], boca: [[0, 900, 2200, 3300], [1, 700, 2000, 3200]], amp: GOLPE, vol: 0.28, q: 3, pecho: 0.02 }); },
+      (D, k) => [0, 0.14, 0.28, 0.42].forEach((t) => madera(D, 640 * k, t, 0.24)),
     ],
     gato: [
       (D, k) => miau(D, 0, 560 * k, az(0.62, 0.85), 0.5),
@@ -1203,27 +1245,21 @@ export function crearSonido() {
   /** 0 = paz, 1 = jefe. Sube rápido y baja despacio para no brincar. */
   function tension(k) { peligro += (k - peligro) * (k > peligro ? 0.25 : 0.04); }
 
-  /** Una sílaba de quien habla. */
-  function voz(quien) {
+  /** Una sílaba de quien habla: dice la vocal que va escrita, con su propio tamaño de boca. */
+  const VOCALES = { a: [800, 1300, 2600], e: [520, 1850, 2700], i: [330, 2250, 3000], o: [500, 900, 2500], u: [350, 760, 2350] };
+  function voz(quien, vocal = 'aeiou'[Math.floor(Math.random() * 5)]) {
     const V = VOCES[quien];
     if (!ctx || !V || vol.mudo || !limitar('voz', V.cada || 62)) return;
-    const t0 = ctx.currentTime, f = V.f * (0.88 + Math.random() * 0.3), dur = V.dur || 0.075;
-    const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = V.forma;
-    o.frequency.setValueAtTime(f, t0);
-    o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.18 : 0.84), t0 + dur);
-    b.type = 'bandpass'; b.frequency.value = V.boca * (0.8 + Math.random() * 0.5); b.Q.value = 1.6;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    if (V.tiembla) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 26; lg.gain.value = V.tiembla; l.connect(lg).connect(o.frequency); l.start(t0); l.stop(t0 + dur); }
-    if (V.aire) {
-      const s = ctx.createBufferSource(), a = ctx.createGain();
-      s.buffer = ruidoBlanco; a.gain.value = V.aire * 0.4;
-      s.connect(a).connect(b); s.start(t0, Math.random() * 1.7); s.stop(t0 + dur + 0.02);
-    }
-    o.connect(b).connect(g).connect(efectosGan);
-    o.start(t0); o.stop(t0 + dur + 0.02);
+    const D = caja();
+    if (!D) return;
+    const t0 = ctx.currentTime, letra = vocal.toLowerCase().normalize('NFD')[0], B = VOCALES[letra] || VOCALES.a;
+    // Las bocas chicas suben las resonancias; la tilde sube el tono, como al hablar.
+    const k = Math.pow(V.boca / 900, 0.4), fuerte = vocal.normalize('NFD').length > 1;
+    const f = V.f * az(0.92, 1.12) * (fuerte ? 1.16 : 1), dur = (V.dur || 0.075) * 1.45, sube = Math.random() < 0.5;
+    const F = B.map((x) => x * k);
+    garganta(D, { dur, f: [[0, f * 0.93], [0.35, f * 1.05], [1, f * (sube ? 1.12 : 0.86)]], forma: V.forma,
+      boca: [[0, F[0] * 0.6, F[1] * 0.85, F[2]], [0.3, ...F], [0.75, ...F], [1, F[0] * 0.65, F[1] * 0.88, F[2]]],
+      amp: [[0, 0], [0.18, 1], [0.6, 0.8], [1, 0]], vol: V.forma === 'triangle' ? 0.3 : 0.5, aire: Math.min(1.4, (V.aire || 0) * 0.5 + 0.04), vibra: V.tiembla ? [26, V.tiembla] : null, q: 4, pesos: [1, 0.8, 0.35], pecho: 0.22 });
     // La música se hace a un lado mientras alguien habla.
     musicaBaja.gain.cancelScheduledValues(t0);
     musicaBaja.gain.setTargetAtTime(0.5, t0, 0.08);

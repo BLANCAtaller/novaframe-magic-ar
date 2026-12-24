@@ -1033,7 +1033,7 @@ export function crearEscena(lienzo, caja) {
         const calmo = !h.moviendo && !E.enemigos.length;
         m.userData.reposo = calmo ? (m.userData.reposo || 0) + dt : 0;
         posar(m, {
-          carga: h.carga, tranquilo: m.userData.reposo > 0.9, feliz: m.userData.reposo > 0.4,
+          serio: E.enemigos.length > 0, carga: h.carga, tranquilo: m.userData.reposo > 0.9, feliz: m.userData.reposo > 0.4,
           andar: h.andar, moviendo: h.moviendo, estira: R.estira.v, agacho: R.agacho.v,
           orejaI: R.orejaI.v, orejaD: R.orejaD.v, cola: R.cola.v, golpe: h.golpe, t, desfase: i * 1.7,
           salto: Math.max(0, R.salto.v), ataque: h.ataque, estilo: h.clave === 'gio' ? 'zarpazo' : 'ladrido',
@@ -1098,6 +1098,12 @@ export function crearEscena(lienzo, caja) {
         m.position.y = 0.35 + Math.sin(t * 2) * 0.15;
         P.extra.orbita.rotation.y = t * 1.8;
         P.extra.punta.rotation.z = 0.2 + Math.sin(t * 3) * 0.15;
+        // Cabeza que acecha, vestido que se mece y una carcajada de vez en cuando.
+        const rie = g.cargando < 0.1 ? Math.max(0, Math.sin(t * 0.8) - 0.72) * 3.5 : 0;
+        P.cabeza.rotation.set(-0.24 - rie * 0.3 + Math.sin(t * 1.3) * 0.05 + g.cargando * 0.2, Math.sin(t * 0.9) * 0.24, Math.sin(t * 1.7) * 0.07 + Math.sin(t * 24) * rie * 0.05);
+        P.boca.scale.y = 0.02 + Math.max(rie * (0.5 + Math.sin(t * 24) * 0.5), g.cargando * 0.8) * 0.05;
+        P.cejas.forEach((c) => { c.rotation.z = c.userData.lado * (0.3 + g.cargando * 0.5 - rie * 0.6); });
+        P.cuerpo.rotation.x = -g.cargando * 0.12 + Math.sin(t * 2) * 0.03;
         P.orejaI.rotation.z = -0.7 - g.cargando * 1.6;
         P.orejaD.rotation.z = 0.7 + g.cargando * 1.6;
         P.cuerpo.scale.y = P.cuerpo.scale.x * (1 + g.aplaste.v * 0.08);

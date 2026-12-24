@@ -44,6 +44,37 @@ export function gesticular(P, { ojos = 'abierto', parpado = 1, ceja = 0, alza = 
   }
 }
 
+/** Número de 0 a 1 que siempre sale igual para el mismo `n`. */
+const azarFijo = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+
+/** La mirada: brinca de un punto a otro, como la de verdad. `a.miraX` y `a.miraY` la dirigen. */
+function mirar(P, U, a, dt) {
+  const t = a.t * 0.62 + (a.desfase || 0) * 5, n = Math.floor(t), libre = 1 - Math.min(1, (a.ataque || 0) * 3 + (a.carga || 0));
+  // Dos de cada cinco veces regresa al frente.
+  const suelto = azarFijo(n + 3) > 0.4 ? libre : 0;
+  const x = clamp((a.miraX || 0) + (azarFijo(n) - 0.5) * 0.5 * suelto, -0.34, 0.34), y = clamp((a.miraY || 0) + (azarFijo(n + 9) - 0.5) * 0.26 * suelto, -0.2, 0.2);
+  const G = U.gaze || (U.gaze = { x: 0, y: 0 }), k = Math.min(1, dt * 22);
+  G.x += (x - G.x) * k; G.y += (y - G.y) * k;
+  for (const o of P.ojos) if (o.userData.bola) o.userData.bola.rotation.set(-G.y, G.x, 0);
+}
+
+// Ratitos de ocio: cada cual dura `DURA_GESTO` y sale cada `CADA_GESTO` segundos.
+const CADA_GESTO = 6.4;
+const DURA_GESTO = 2.3;
+const GESTOS_PUG = ['ladea', 'olfatea', 'rasca', 'sacude', 'bosteza', 'ladea'];
+const GESTOS_GATO = ['ladea', 'lame', 'estira', 'sacude', 'bosteza', 'lame'];
+
+/** Qué gesto toca y cuánto pesa (entra y sale suave). `null` si anda ocupado. */
+function gestoDeOcio(U, a, gato, dt) {
+  const ocupado = a.moviendo || a.serio || a.mareado || a.contento || U.hechizado || (a.ataque || 0) > 0 || (a.carga || 0) > 0 || (a.golpe || 0) > 0.05 || (a.salto || 0) > 0.03 || (a.agacho || 0) > 0.2;
+  U.ocio = clamp((U.ocio || 0) + (ocupado ? -dt * 9 : dt * 2.5), 0, 1);
+  const t = a.t + (a.desfase || 0) * 3.7, n = Math.floor(t / CADA_GESTO), k = (t - n * CADA_GESTO - (CADA_GESTO - DURA_GESTO)) / DURA_GESTO;
+  if (k <= 0 || U.ocio <= 0) return null;
+  const lista = gato ? GESTOS_GATO : GESTOS_PUG;
+  const cual = lista[Math.floor(azarFijo(n + (a.desfase || 0) * 13) * lista.length)];
+  return { cual, k, w: suave(k / 0.16) * suave((1 - k) / 0.2) * U.ocio, lado: azarFijo(n + 40) > 0.5 ? 1 : -1 };
+}
+
 /** Pose de un personaje de cuatro patas. */
 export function posar(m, a) {
   const U = m.userData;
@@ -57,18 +88,22 @@ export function posar(m, a) {
   // Arrancar y frenar toma un instante: nada salta de una pose a otra.
   U.marcha += ((a.moviendo ? 1 : 0) - U.marcha) * Math.min(1, dt * 14);
   U.sentado += ((a.tranquilo && !a.moviendo ? 1 : 0) - U.sentado) * Math.min(1, dt * 7);
-  const mov = U.marcha, quieto = 1 - mov, sent = suave(U.sentado);
+  const mov = U.marcha, quieto = 1 - mov, peso = U.peso || 0;
+  const G = gestoDeOcio(U, a, gato, dt), w = G ? G.w : 0, es = (n) => (G && G.cual === n ? w : 0);
+  // Para rascarse y para lamerse la pata, primero se sienta.
+  const sent = Math.max(suave(U.sentado), es('rasca') * 0.9, es('lame') * 0.9);
   const s = Math.sin(a.andar), c = Math.cos(a.andar);
 
   const atk = a.ataque || 0;
   const golpe = latigazo(1 - atk);
   const carga = a.moviendo ? 0 : a.carga || 0;
   const dolor = a.golpe || 0;
-  const respira = Math.sin(a.t * 2.6 + (a.desfase || 0));
+  // Entre más llenito, más hondo y despacio respira.
+  const respira = Math.sin(a.t * (2.6 - peso * 0.7) + (a.desfase || 0));
 
   // ── Cuerpo ──
   let y = 0, z = 0, rx = 0, ry = 0, rz = a.inclina || 0;
-  let alto = 1 + clamp(a.estira * 0.12, -0.28, 0.32) - a.agacho * 0.13 + respira * 0.014 * quieto;
+  let alto = 1 + clamp(a.estira * 0.12, -0.28, 0.32) - a.agacho * 0.13 + respira * (0.014 + peso * 0.012) * quieto;
   let largo = 1;
   if (gato) {
     // Galope: el lomo se arquea y se estira, y el cuerpo cabecea.
@@ -78,13 +113,26 @@ export function posar(m, a) {
     alto -= mov * Math.max(0, -s) * 0.09;
   } else {
     // Pug: trotecito corto, bamboleo de lado a lado y panza que rebota.
-    y += mov * Math.abs(s) * 0.09;
-    rz += mov * s * 0.1;
+    y += mov * Math.abs(s) * (0.09 - peso * 0.035);
+    rz += mov * s * (0.1 + peso * 0.055);
     ry += mov * c * 0.07;
     rx += mov * 0.09;
     alto += mov * (Math.abs(s) - 0.55) * 0.13;
   }
   y += a.salto || 0;
+  // La panza llega tarde: rebota a cada paso y sigue temblando al frenar.
+  if (a.moviendo) U.freno = 0; else U.freno = Math.min(3, (U.freno ?? 3) + dt);
+  const gelatina = (mov * Math.sin(a.andar * 2 - 1.3) * 0.035 + (1 - mov) * Math.exp(-U.freno * 3.6) * Math.sin(U.freno * 21) * 0.09) * (gato ? 0.35 : 0.6 + peso * 1.1);
+  alto -= gelatina;
+  // Quieto cambia el peso de una pata a otra.
+  rz += quieto * (1 - sent) * Math.sin(a.t * 0.7 + (a.desfase || 0) * 2) * 0.022;
+  // Gestos que mueven todo el cuerpo.
+  const tiembla = Math.sin(a.t * 38);
+  rz += es('sacude') * tiembla * 0.13 + es('rasca') * (0.16 + Math.sin(a.t * 30) * 0.02) * -(G?.lado || 0);
+  ry += es('sacude') * Math.cos(a.t * 38) * 0.1;
+  rx += es('olfatea') * 0.12 + es('estira') * 0.3 - es('bosteza') * 0.05;
+  z -= es('estira') * 0.12;
+  largo += es('estira') * 0.13;
 
   // Ataque: se echa atrás, se lanza y regresa.
   z += -carga * 0.12 + golpe * (gato ? 0.13 : 0.2);
@@ -114,6 +162,12 @@ export function posar(m, a) {
     // Al ir hacia delante la pata se recoge; al apoyar se estira.
     pt.scale.y = 1 - mov * Math.max(0, Math.cos(a.andar + fase)) * 0.32 + (delante ? sent * 0.32 : -sent * 0.25);
   });
+  if (G && w > 0.01) {
+    const atras = P.patas[G.lado > 0 ? 3 : 2], mano = P.patas[G.lado > 0 ? 1 : 0];
+    if (G.cual === 'rasca') { atras.rotation.x = -1.05 - w * (0.75 + Math.sin(a.t * 30) * 0.35); atras.rotation.z = G.lado * w * 0.55; }
+    if (G.cual === 'lame') { mano.rotation.x += -w * (1.75 + Math.sin(a.t * 8) * 0.12); mano.rotation.z = -G.lado * w * 0.35; mano.scale.y = 1 + w * 0.3; }
+    if (G.cual === 'estira') for (const i of [0, 1]) { P.patas[i].rotation.x -= w * 0.75; P.patas[i].scale.y = 1 + w * 0.18; }
+  }
   if (gato && (carga > 0 || golpe !== 0)) {
     const pata = P.patas[1];
     pata.rotation.x = -1.9 * carga - 2.5 * Math.max(0, golpe);
@@ -124,7 +178,7 @@ export function posar(m, a) {
   // ── Cabeza: va un poco tarde y conserva el nivel, como la de un animal ──
   const K = P.cabeza;
   if (K) {
-    const k0 = U.k0 ?? (U.k0 = { y: K.position.y, z: K.position.z });
+    const k0 = U.k0 ?? (U.k0 = { y: K.position.y, z: K.position.z, s: K.scale.x });
     const mira = Math.sin(a.t * 0.9 + (a.desfase || 0) * 2) * 0.22 * sent;
     K.rotation.x = -rx * 0.55 + respira * 0.025 * quieto + (gato ? 0 : carga * 0.32 - golpe * 0.5) - dolor * 0.35;
     K.rotation.y = -ry * 0.6 + mira;
@@ -132,9 +186,29 @@ export function posar(m, a) {
     K.position.y = k0.y + mov * (gato ? -Math.max(0, s) * 0.03 : Math.abs(Math.sin(a.andar - 0.6)) * 0.035) - carga * 0.05;
     K.position.z = k0.z + (gato ? golpe * 0.04 : golpe * 0.12) - carga * 0.04;
   }
+  // Hablar mueve la quijada y la cabeza; `habla` va de 0 a 1.
+  const habla = a.habla ? a.habla * clamp(0.5 + Math.sin(a.t * 17 + (a.desfase || 0)) * 0.42 + Math.sin(a.t * 27) * 0.24, 0, 1) : 0;
+  if (K) {
+    const huele = es('olfatea'), lado = G?.lado || 0;
+    K.rotation.z += es('ladea') * lado * 0.42 + es('sacude') * tiembla * -0.3 + es('rasca') * lado * -0.4;
+    K.rotation.x += huele * (0.42 + Math.sin(a.t * 24) * 0.05) - es('bosteza') * 0.34 - es('estira') * 0.35 + es('lame') * (0.36 + Math.sin(a.t * 8) * 0.12) - habla * 0.07;
+    K.rotation.y += huele * Math.sin(a.t * 2.6) * 0.35 + es('lame') * -lado * 0.25;
+    // El temblor de la panza no le llega a la cabeza.
+    K.scale.set(U.k0.s, U.k0.s / (1 - gelatina * 0.8), U.k0.s);
+  }
   const miedo = dolor * 0.8;
   if (P.orejaI) P.orejaI.rotation.x = clamp(a.orejaI, -0.9, 0.9) * 0.7 - miedo - carga * 0.25;
   if (P.orejaD) P.orejaD.rotation.x = clamp(a.orejaD, -0.9, 0.9) * 0.7 - miedo - carga * 0.25;
+
+  // Las orejas pesan: aletean con el paso, con la sacudida y se paran de curiosidad.
+  const aleteo = mov * Math.abs(Math.sin(a.andar - 0.7)) * (gato ? 0.06 : 0.2) + es('sacude') * Math.abs(tiembla) * 0.5 + es('ladea') * 0.16;
+  [P.orejaI, P.orejaD].forEach((o, i) => {
+    if (!o) return;
+    const b = o.userData.z0 ?? (o.userData.z0 = o.rotation.z);
+    // Los gatos mueven una oreja sola de vez en cuando.
+    const tic = gato && quieto > 0.9 && azarFijo(Math.floor(a.t * 0.8 + i * 5 + (a.desfase || 0))) > 0.78 ? Math.sin(a.t * 34) * 0.1 : 0;
+    o.rotation.z = b + (i ? 1 : -1) * (gato ? -aleteo : aleteo) + tic;
+  });
 
   // ── Cola ──
   if (P.cola.length === 1) {
@@ -152,19 +226,22 @@ export function posar(m, a) {
   // ── Cara ──
   const ladra = Math.max(0, golpe);
   if (P.lengua) {
-    P.lengua.visible = !dolor && (mov > 0.4 || !!a.feliz || ladra > 0.2 || sent > 0.6);
+    P.lengua.visible = !dolor && !es('olfatea') && (mov > 0.4 || !!a.feliz || ladra > 0.2 || sent > 0.6 || es('bosteza') > 0.4);
     P.lengua.scale.y = 0.02 * (1 + ladra * 2.5);
     P.lengua.rotation.x = 0.35 + Math.sin(a.t * 11) * 0.18;
   }
   const guino = (a.t + (a.desfase || 0)) % 3.6 < 0.13 ? 0.12 : 1;
   const enojo = U.hechizado ? 1 : 0;
+  const bosteza = es('bosteza');
+  mirar(P, U, a, dt);
   gesticular(P, a.mareado || dolor > 0.35 ? { ojos: 'apretado', ceja: -0.8, boca: dolor }
-    : a.contento ? { ojos: 'feliz', alza: 1, boca: 0.6 }
+    : a.contento ? { ojos: 'feliz', alza: 1, boca: Math.max(0.6 * (a.habla ? 0.4 : 1), habla) }
+      : bosteza > 0.35 || es('rasca') > 0.4 || es('sacude') > 0.4 ? { ojos: bosteza ? 'apretado' : 'feliz', alza: 0.6, boca: bosteza * (gato ? 0.62 : 1.2) }
       : {
-        parpado: Math.min(guino, 1 - carga * 0.35),
+        parpado: Math.min(guino, 1 - carga * 0.35, 1 - es('lame') * 0.75),
         ceja: Math.max(enojo, carga, ladra) - (enojo ? 0 : sent * 0.2),
-        alza: a.feliz ? 0.7 : 0,
-        boca: ladra + (a.feliz ? 0.35 : 0),
+        alza: (a.feliz ? 0.7 : 0) + es('ladea') * 0.9 + habla * 0.4,
+        boca: Math.max(ladra + (a.feliz && !a.habla ? 0.35 : 0), habla),
       });
 
   if (P.extra.capa) {
