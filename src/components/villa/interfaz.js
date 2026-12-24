@@ -13,6 +13,8 @@ import { CSS } from './estilo.js';
 import { CSS_FUENTES } from './fuentes.js';
 import { AYUDANTES, CARTAS, VIDEO_ID, MUNDOS, DIFICULTADES, CLAVES_DIFICULTAD, HABLANTES, RAMAS, HABILIDADES, puedeAprender } from './datos.js';
 import { PISTAS } from './guion.js';
+import { crearRetratos } from './retratos.js';
+import { htmlRamas, htmlPestanas, htmlDetalle } from './arbol-vista.js';
 
 
 /** Caritas para el HUD y los paneles. */
@@ -67,6 +69,8 @@ const CARAS = {
     <path d="M44 6 l2 4 4 1 -4 2 -2 4 -2 -4 -4 -2 4 -1z" fill="#ffc94d"/><path d="M14 8 l1.3 2.6 2.6.7 -2.6 1.3 -1.3 2.6 -1.3 -2.6 -2.6 -1.3 2.6 -.7z" fill="#ff8fb1"/></svg>`,
 };
 
+for (const k of Object.keys(CARAS)) if (k !== 'narra') CARAS[k] = `<span class="vp-r3" data-r="${k}">${CARAS[k]}</span>`;
+
 const SVG_ESTRELLA = (llena) => `<svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.4 6.6L12 17.1l-6 3.3 1.4-6.6-5-4.6 6.7-.8z"
   fill="${llena ? '#ffc94d' : '#e6d2b6'}" stroke="${llena ? '#c9871b' : '#cdb594'}" stroke-width="1.6" stroke-linejoin="round"/>${llena ? '<path d="M8.5 8.8l2-.3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>' : ''}</svg>`;
 
@@ -93,6 +97,27 @@ const ICONOS = {
   escudo: '<path d="M12 2.4 20.2 5.6v6.2c0 5-3.6 8.6-8.2 10-4.6-1.4-8.2-5-8.2-10V5.6z"/>',
   corazon: '<path d="M12 21.2S3.2 15.8 3.2 9.6A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8.8 2.6c0 6.2-8.8 11.6-8.8 11.6z"/>',
   estrella: '<path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.4 6.6L12 17.1l-6 3.3 1.4-6.6-5-4.6 6.7-.8z"/>',
+  ojo: '<path d="M1.8 12C5 6.6 8.300 4.600 12 4.600S19 6.600 22.200 12C19 17.400 15.700 19.400 12 19.400S5 17.400 1.800 12z"/>',
+  ladrido: '<path d="M3 9.200h4.200L13 4.200v15.600l-5.800-5H3z"/><path d="M15 8.200q3.200 3.800 0 7.600l1.500 1.200q4.200-5 0-10zM18.200 5.200q5.400 6.800 0 13.600l1.500 1.200q6.400-8 0-16z"/>',
+  foco: '<path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zm0 3.200a6.300 6.300 0 1 1 0 12.600 6.300 6.300 0 0 1 0-12.600z"/><circle cx="12" cy="12" r="3.200"/>',
+  espejo: '<path d="M12 2a7 7 0 0 1 2 13.700V22h-4v-6.300A7 7 0 0 1 12 2z"/>',
+  placa: '<path d="M12 1.800l3 2.700 4-.3.3 4 2.700 3-2.700 3-.3 4-4-.3-3 2.700-3-2.700-4 .3-.3-4-2.700-3 2.700-3 .3-4 4 .3z"/>',
+  esquiva: '<path d="M10.500 3.500c5.800 0 9.500 3.700 9.500 8.700s-4 8.300-9 8.300c-3 0-5-1-6.500-2.700l2.700-2.200c1 1 2.200 1.500 3.800 1.500 3 0 5.200-2 5.200-4.900S14 7 10.500 7v3.300L4 5.300 10.500.500z"/>',
+  ovillo: '<circle cx="11" cy="11" r="8.600"/><path d="M12 18.200c4 2.800 7 2.600 10 1.200l.6 2.200c-4 1.800-8 1.600-12-1.200z"/>',
+  nudo: '<path fill-rule="evenodd" d="M7.500 6.500A5.500 5.500 0 0 1 12 9a5.500 5.500 0 1 1 0 6 5.500 5.500 0 1 1-4.500-8.500zm0 3.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600zm9 0a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z"/>',
+  vidas: '<path d="M3.500 2.800 8.800 6a11 11 0 0 1 6.400 0l5.300-3.200v9.700c0 5-3.700 8.300-8.500 8.300S3.500 17.500 3.500 12.500z"/>',
+  sueter: '<path d="M8 3.200q4 2.600 8 0l6 4.300-2.800 5-2.200-1.300v9.600H7v-9.600l-2.200 1.300-2.800-5z"/>',
+  olla: '<path d="M3 9.500h18V12h1.500v2.500H20.500a7 7 0 0 1-6.500 6h-4a7 7 0 0 1-6.500-6H1.500V12H3zM4.500 5.800h15v2.500h-15zM10.400 3h3.200v2.200h-3.200z"/>',
+  pollo: '<path d="M14.500 2.500c4.200 0 7 2.900 7 6.600 0 4.200-3.500 6.700-7.300 6.700-1.200 0-2.300 0-3.300.8l-2.700 2.200c.3 1.700-.6 3-2 3s-2-.8-2-1.900c-1.200 0-2-.8-2-2 0-1.500 1.500-2.300 3-1.900l2.200-2.700c.8-1 .8-2 .8-3.300 0-4.200 2.300-7.500 6.300-7.500z"/>',
+  te: '<path fill-rule="evenodd" d="M3 9h14v1.500h1.500a3.700 3.700 0 0 1 0 7.400h-2.200A6 6 0 0 1 11 21H9a6 6 0 0 1-6-6zm14 3.500v3.400h1.400a1.700 1.700 0 0 0 0-3.400z"/><path d="M6.800 2.500q2 2.200 0 5H8.800q2-2.800 0-5zM11.300 2.500q2 2.200 0 5h2q2-2.800 0-5z"/>',
+  aguja: '<path fill-rule="evenodd" d="M21.500 2.500c1.600 1.600 1 4-1 6L5.500 21.200 2 22l.8-3.500L15.500 3.500c2-2 4.400-2.600 6-1zm-2 2c-.6-.6-1.600-.2-2.300.6s-1.200 1.700-.600 2.300 1.500.100 2.300-.600 1.200-1.700.600-2.300z"/>',
+  luna: '<path d="M15.500 2.500a9.700 9.700 0 1 0 6.300 13.300A8 8 0 0 1 15.500 2.500z"/>',
+  runa: '<path fill-rule="evenodd" d="M12 1.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21zm0 2.600a7.900 7.900 0 1 1 0 15.800 7.900 7.900 0 0 1 0-15.800z"/><ellipse cx="12" cy="14.300" rx="3.300" ry="2.700"/><circle cx="8.200" cy="10.700" r="1.500"/><circle cx="10.700" cy="8.500" r="1.500"/><circle cx="13.300" cy="8.500" r="1.500"/><circle cx="15.800" cy="10.700" r="1.500"/>',
+  levantar: '<path d="M12 2 20 10h-4.500v6h-7v-6H4z"/><rect x="5" y="18" width="14" height="3.600" rx="1.800"/>',
+  regalo: '<path d="M3 7.500h18v4.200H3zM4.500 12.700h15V21h-15zM12 7c-5 0-7-1.500-6.500-3.700S9.500 1 12 7c2.500-6 6-5.900 6.500-3.700S17 7 12 7z"/>',
+  trebol: '<circle cx="8" cy="8" r="4.300"/><circle cx="16" cy="8" r="4.300"/><circle cx="8" cy="15" r="4.300"/><circle cx="16" cy="15" r="4.300"/><path d="M11 12h2.200q0 6 3 9.500l-2 .800q-3-3.800-3.200-10.300z"/>',
+  cachorro: '<path d="M5 3.500c2 0 3.300.8 4 1.800a10 10 0 0 1 6 0c.7-1 2-1.800 4-1.800 2.200 0 3 2.500 2.500 5-.4 2-1.300 3.300-2.300 3.700.2 5.300-3 8.600-7.200 8.600s-7.400-3.300-7.200-8.600c-1-.4-1.900-1.700-2.300-3.700-.5-2.500.3-5 2.500-5z"/>',
+  manada: '<path d="M9 18.500S1.500 14 1.500 8.700A4 4 0 0 1 9 6.500a4 4 0 0 1 5-2c-2.700 2.500-3.700 7-1.700 11.200z"/><path d="M16.300 21.500s-6.300-3.800-6.300-8.200a3.400 3.400 0 0 1 6.300-1.800 3.400 3.400 0 0 1 6.200 1.800c0 4.400-6.200 8.200-6.200 8.200z"/>',
 };
 /** Detalles de color encima del blanco. */
 const DETALLES = {
@@ -100,7 +125,22 @@ const DETALLES = {
   olfato: '<circle cx="10" cy="10" r="4.2"/>',
   escudo: '<path d="M12 6v12c-3-1.2-5-3.8-5-7V7.8z"/>',
   corazon: '<circle cx="8.6" cy="10" r="1.6" fill="#fff"/>',
+  ojo: '<circle cx="12" cy="12" r="4.600"/><circle cx="12" cy="12" r="2" fill="#2a1b2e"/>',
+  foco: '<circle cx="12" cy="12" r="2.600"/>',
+  espejo: '<circle cx="12" cy="9" r="4.700"/>',
+  placa: '<path d="M12 7l1.500 3.200 3.500.4-2.600 2.400.700 3.500-3.100-1.700-3.100 1.700.700-3.500L7 10.600l3.500-.4z"/>',
+  ovillo: '<path d="M5 8q6-3 12 2M4 12q7-3 13 3M7 4.500q7 1 10 9M5 15.500q5-1 9 3" fill="none" stroke="#2a1b2e" stroke-width="1.300"/>',
+  vidas: '<circle cx="8.700" cy="12" r="1.500" fill="#2a1b2e"/><circle cx="15.300" cy="12" r="1.500" fill="#2a1b2e"/><path d="M10.800 15h2.400L12 16.600z"/>',
+  sueter: '<path d="M7 12.500h10M7 16h10" stroke="#2a1b2e" stroke-width="1.600" stroke-dasharray="1.800 1.500"/>',
+  regalo: '<path d="M10.600 7.500h2.800V21h-2.800z"/>',
+  cachorro: '<circle cx="8.800" cy="11.500" r="1.400" fill="#2a1b2e"/><circle cx="15.200" cy="11.500" r="1.400" fill="#2a1b2e"/><ellipse cx="12" cy="15" rx="3.200" ry="2.300"/>',
 };
+/** Volumen de música y efectos por separado, y silencio total. */
+const AJUSTE_SONIDO = `<fieldset class="vp-sonido"><legend>Sonido</legend>
+  <button class="vp-boton-hud" data-mudo aria-label="Sonido"></button>
+  <label><span>Música</span><input type="range" min="0" max="100" step="5" data-vol="musica"></label>
+  <label><span>Efectos</span><input type="range" min="0" max="100" step="5" data-vol="efectos"></label></fieldset>`;
+
 const icono = (tipo, color = '#ff8fb1') =>
   `<svg viewBox="0 0 24 24"><g fill="#2a1b2e" stroke="#2a1b2e" stroke-width="3.4" stroke-linejoin="round">${ICONOS[tipo] || ''}</g>` +
   `<g fill="#fffaf0">${ICONOS[tipo] || ''}</g><g fill="${color}" opacity=".85">${DETALLES[tipo] || ''}</g>` +
@@ -171,7 +211,7 @@ export function montarVillaPug(contenedor) {
         <div class="vp-chip vp-heroe" data-al-heroe><div class="vp-cara">${CARAS.matias}</div>
           <div class="vp-vida"><span>Matías<em data-al-vida></em></span><div class="vp-tubo"><s data-al-rastro></s><i data-al-barra></i></div></div></div></div>
         <div class="vp-chip vp-nivel-hud" title="Nivel"><div class="vp-insignia" data-niv-n>1</div><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
-      <button class="vp-mision" data-al-mision data-diario><small data-al-num>MISIÓN</small><b data-al-titulo></b><span data-al-texto></span><em data-al-progreso hidden></em></button>
+      <button class="vp-mision" data-al-mision data-diario><span class="vp-cara" data-al-quien></span><span class="vp-mision-texto"><small data-al-num>Misión</small><b data-al-titulo></b><span data-al-texto></span></span><em data-al-progreso hidden></em></button>
       <div class="vp-abajo"><button class="vp-accion" data-interactuar hidden><span data-al-icono></span><span data-al-accion></span></button></div>
     </div>
     <div class="vp-aviso" data-aviso></div>
@@ -181,6 +221,7 @@ export function montarVillaPug(contenedor) {
     <div class="vp-pantalla" data-p="inicio">
       <video class="vp-fondo-video" data-fondo-video muted loop playsinline preload="none" aria-hidden="true"></video>
       <div class="vp-picado" aria-hidden="true"></div>
+      <button class="vp-chip vp-boton-hud vp-mudo-inicio" data-mudo aria-label="Sonido"></button>
       <div class="vp-portada">
         <h1 class="vp-logo"><span>Villa</span><span>Pug</span></h1>
         <p class="vp-capitulo">Capítulo 1: El hechizo del estambre púrpura</p>
@@ -228,12 +269,13 @@ export function montarVillaPug(contenedor) {
     <div class="vp-pantalla" data-p="arbol" hidden>
       <div class="vp-panel vp-arbol">
         <h2>Árbol de habilidades</h2>
-        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
-        <div class="vp-ar-puntos">✦ <b data-ar-puntos>0</b> puntos para aprender</div>
+        <div class="vp-ar-cabeza"><div class="vp-ar-puntos"><b data-ar-puntos>0</b> <span data-ar-palabra>puntos</span></div>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div></div>
+        <div class="vp-pestanas" role="tablist" aria-label="Ramas" data-pestanas></div>
         <div class="vp-ramas" data-ramas></div>
-        <div class="vp-ar-detalle" data-ar-detalle></div>
+        <div class="vp-ar-detalle" data-ar-detalle aria-live="polite"></div>
         <div class="vp-acciones"><button class="vp-btn" data-cerrar-arbol>Listo</button><button class="vp-btn suave" data-reiniciar-arbol>Devolver todos los puntos</button></div>
-        <p class="vp-nota">Liberar gatos da experiencia. Cada nivel da 1 punto. Lo aprendido se queda para siempre (en este teléfono).</p>
+        <p class="vp-nota">Liberar gatos y cumplir misiones da experiencia. Cada nivel da 1 punto. Lo aprendido se guarda en este dispositivo.</p>
       </div>
     </div>
     <div class="vp-pantalla" data-p="pausa" hidden>
@@ -241,7 +283,8 @@ export function montarVillaPug(contenedor) {
         <div class="vp-pausa-stats"><div><b data-pa-gatos>0</b><span>gatos libres</span></div><div><b data-pa-puntos>0</b><span>puntos</span></div><div><b data-pa-dif></b><span>dificultad</span></div></div>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
         <p class="vp-nota">Arrastra el dedo para moverte. Quieto, disparas solo.<br>Con teclado: <span class="vp-tecla">WASD</span> Matías, <span class="vp-tecla">flechas</span> Gio, <span class="vp-tecla">P</span> pausa.</p>
-        <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-mudo-texto></button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
+        ${AJUSTE_SONIDO}
+        <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
     </div>
     <div class="vp-pantalla" data-p="diario" hidden>
       <div class="vp-panel">
@@ -249,6 +292,7 @@ export function montarVillaPug(contenedor) {
         <p class="vp-sub" data-di-progreso></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
+        ${AJUSTE_SONIDO}
         <h3 class="vp-seccion">Mapa de Villa Pug</h3>
         <div class="vp-mapa"><canvas width="720" height="720" data-mapa role="img" aria-label="Mapa del pueblo"></canvas><div data-mapa-pines></div></div>
         <p class="vp-nota" data-mapa-nota></p>
@@ -302,8 +346,6 @@ export function montarVillaPug(contenedor) {
   let firmaHistoria = '';
   let firmaHeroes = '';
   let avisoReloj = 0;
-  /** Mientras suena el video, el juego se calla; al seguir se restaura. */
-  let mudoAntesVideo = null;
 
   const fijar = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; };
 
@@ -321,8 +363,8 @@ export function montarVillaPug(contenedor) {
   }
   /** El cuento a pantalla completa. Mientras se ve, el juego se calla. */
   const cineGrande = crearCine(raiz, {
-    alAbrir: () => { if (mudoAntesVideo === null) mudoAntesVideo = juego.silenciado(); juego.silenciar(true); },
-    alCerrar: () => { if (mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; } },
+    alAbrir: () => juego.callar(true),
+    alCerrar: () => juego.callar(false),
   });
   function verParte(i) {
     const [nombre, titulo] = PARTES_CUENTO[i];
@@ -355,13 +397,19 @@ export function montarVillaPug(contenedor) {
     textoCompleto = texto;
     let n = 0;
     el.textContent = '';
-    if (ultimoCalma()) { el.textContent = texto; escribiendo = 0; return; }
+    const quien = $('[data-quien]'), voz = lineas[lineaActual]?.[0];
+    quien.classList.remove('habla');
+    if (ultimoCalma()) { el.textContent = texto; escribiendo = 0; juego.voz(voz); return; }
+    quien.classList.add('habla');
     escribiendo = setInterval(() => {
       n += 2;
       el.textContent = texto.slice(0, n);
-      if (n >= texto.length) { clearInterval(escribiendo); escribiendo = 0; }
+      // Una sílaba cada pocas letras; en los espacios y puntos se respira.
+      if (n % 6 === 0 && /[a-záéíóúñü]/i.test(texto[n - 1] || '')) juego.voz(voz);
+      if (n >= texto.length) callarLinea();
     }, 22);
   }
+  function callarLinea() { clearInterval(escribiendo); escribiendo = 0; $('[data-quien]').classList.remove('habla'); }
   const ultimoCalma = () => { try { return juego.calmado(); } catch { return false; } };
 
   function mostrarLinea(i) {
@@ -394,7 +442,7 @@ export function montarVillaPug(contenedor) {
 
   /** Avanza el cuento. Devuelve true si ya no quedan líneas. */
   function avanzarCuento() {
-    if (escribiendo) { clearInterval(escribiendo); escribiendo = 0; $('[data-linea]').textContent = textoCompleto; return false; }
+    if (escribiendo) { callarLinea(); $('[data-linea]').textContent = textoCompleto; return false; }
     if (lineaActual < lineas.length - 1) { mostrarLinea(lineaActual + 1); return false; }
     return true;
   }
@@ -405,6 +453,8 @@ export function montarVillaPug(contenedor) {
     if (firma === firmaHistoria) return;
     firmaHistoria = firma;
     histActual = h;
+    // En el pueblo se platica viendo el pueblo; el cuento lleva su ilustración.
+    pantallas.historia.classList.toggle('en-pueblo', h.tipo === 'charla');
     $('[data-h-titulo]').textContent = h.tipo === 'intro' || h.tipo === 'charla' ? h.titulo : '¡Mundo superado!';
     lineas = h.dialogo?.length ? h.dialogo : h.parrafos.map((p) => ['narra', p]);
     const premio = $('[data-h-premio]');
@@ -669,12 +719,15 @@ export function montarVillaPug(contenedor) {
     const tarjeta = $('[data-al-mision]');
     tarjeta.hidden = !m;
     if (m) {
-      fijar($('[data-al-num]'), m.paso === 'entregar' ? '¡Lista! Ve a contarlo' : m.paso === 'dar' ? 'Nueva misión' : 'Tu misión');
+      fijar($('[data-al-num]'), m.paso === 'entregar' ? '¡Misión cumplida!' : m.paso === 'dar' ? 'Nueva misión' : 'Tu misión');
       fijar($('[data-al-titulo]'), m.titulo);
       fijar($('[data-al-texto]'), m.texto);
       const pr = $('[data-al-progreso]');
       pr.hidden = !m.progreso;
       fijar(pr, m.progreso);
+      tarjeta.classList.toggle('lista', m.paso === 'entregar');
+      const cq = $('[data-al-quien]');
+      if (cq.dataset.de !== m.quien) { cq.dataset.de = m.quien; cq.innerHTML = CARAS[m.quien] || CARAS.narra; }
       const firma = `${m.titulo}|${m.paso}`;
       if (firma !== firmaMision) {
         firmaMision = firma;
@@ -699,7 +752,24 @@ export function montarVillaPug(contenedor) {
       if (ic.dataset.tipo !== String(!!a.accion.portal)) { ic.innerHTML = icono; ic.dataset.tipo = String(!!a.accion.portal); }
       b.classList.toggle('cerrado', !!a.accion.portal && !a.accion.abierto);
     }
-    $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; });
+  }
+
+  /** Íconos y barras de sonido. Solo tocan la página si algo cambió. */
+  function pintarSonido() {
+    const mudo = juego.silenciado();
+    for (const x of $$('[data-mudo]')) {
+      if (x.dataset.va === String(mudo)) continue;
+      x.dataset.va = String(mudo);
+      x.innerHTML = mudo ? SVG_MUDO : SVG_SONIDO;
+      x.setAttribute('aria-label', mudo ? 'Activar el sonido' : 'Silenciar');
+      x.setAttribute('aria-pressed', String(mudo));
+    }
+    for (const x of $$('[data-vol]')) {
+      const v = Math.round(juego.volumen(x.dataset.vol) * 100);
+      if (Number(x.value) !== v) x.value = v;
+      x.style.setProperty('--va', `${v}%`);
+      x.closest('fieldset').classList.toggle('mudo', mudo);
+    }
   }
 
   function pintarDiario(a) {
@@ -732,8 +802,11 @@ export function montarVillaPug(contenedor) {
     const lienzo = $('[data-mapa]');
     if (!lienzo.dataset.listo) { dibujarMapaPueblo(lienzo.getContext('2d'), lienzo.width); lienzo.dataset.listo = '1'; }
     const lugar = (q) => `left:${(((q.x + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%;top:${(((q.z + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%`;
-    const M = a.mapa;
-    $('[data-mapa-pines]').innerHTML = M.zonas.map((z) => (z.visitada
+    const M = a.mapa, pines = $('[data-mapa-pines]');
+    const firma = JSON.stringify(M);
+    if (pines.dataset.firma === firma) return;
+    pines.dataset.firma = firma;
+    pines.innerHTML = M.zonas.map((z) => (z.visitada
       ? `<button class="vp-pin" style="${lugar(z)}" data-viajar="${z.clave}" aria-label="Ir a ${z.nombre}">${z.nombre}</button>`
       : `<span class="vp-pin cerrado" style="${lugar(z)}" aria-label="Lugar sin descubrir">?</span>`)).join('')
       + (M.objetivo ? `<i class="vp-pin-meta" style="${lugar(M.objetivo)}" title="Tu misión"></i>` : '')
@@ -753,39 +826,29 @@ export function montarVillaPug(contenedor) {
     $$('[data-niv-puntos]').forEach((el) => fijar(el, a.puntos > 0 ? a.puntos : ''));
   }
 
+  let ramaVer = RAMAS[0].clave;
+  let firmaArbol = '';
+  /** Se repinta solo si algo cambió: rehacer los botones a cada rato se come los toques. */
   function pintarArbol(a) {
+    if (!habSel) habSel = Object.keys(HABILIDADES).find((k) => HABILIDADES[k].rama === ramaVer && puedeAprender(a, k)) || Object.keys(HABILIDADES).find((k) => HABILIDADES[k].rama === ramaVer);
+    const firma = JSON.stringify([a.aprendidas, a.puntos, habSel, ramaVer]);
+    if (firma === firmaArbol) return;
+    firmaArbol = firma;
     fijar($('[data-ar-puntos]'), a.puntos);
-    const caja = $('[data-ramas]');
-    caja.innerHTML = RAMAS.map((R) => {
-      const nodos = Object.entries(HABILIDADES).filter(([, H]) => H.rama === R.clave).sort((x, y) => x[1].fila - y[1].fila);
-      return `<div class="vp-rama" style="--rama:${R.color}"><div class="vp-rama-cab"><div class="vp-cara">${CARAS[R.quien]}</div><b>${R.nombre}</b><span>${R.texto}</span></div>` +
-        nodos.map(([clave, H]) => {
-          const n = a.aprendidas[clave] || 0;
-          const abierta = !H.requiere || (a.aprendidas[H.requiere] || 0) > 0;
-          const estado = n > 0 ? 'aprendida' : puedeAprender(a, clave) ? 'disponible' : abierta ? '' : 'bloqueada';
-          const pips = `<div class="vp-pips">${Array.from({ length: H.max }, (_, i) => `<i class="${i < n ? 'ya' : ''}"></i>`).join('')}</div>`;
-          return `<button class="vp-nodo ${estado} ${abierta && H.requiere ? 'conectado' : ''} ${habSel === clave ? 'elegido' : ''} ${recien === clave ? 'recien' : ''}" data-hab="${clave}" aria-label="${H.nombre}">
-            <div class="vp-circulo">${icono(H.icono, R.color)}</div>${abierta ? '' : '<span class="vp-candado">🔒</span>'}${pips}</button>`;
-        }).join('') + '</div>';
-    }).join('');
+    fijar($('[data-ar-palabra]'), a.puntos === 1 ? 'punto' : 'puntos');
+    $('[data-pestanas]').innerHTML = htmlPestanas(a, ramaVer, CARAS);
+    $('[data-ramas]').innerHTML = htmlRamas(a, { rama: ramaVer, elegida: habSel, recien, icono });
     recien = null;
     const det = $('[data-ar-detalle]');
-    if (!habSel) {
-      det.style.removeProperty('--rama');
-      det.innerHTML = '<p style="text-align:center;margin:18px 0!important">Toca una habilidad para ver qué hace.</p>';
-      return;
+    det.style.setProperty('--rama', RAMAS.find((r) => r.clave === HABILIDADES[habSel].rama).color);
+    det.innerHTML = htmlDetalle(a, habSel, icono);
+    // Si la tarjeta tapa la habilidad elegida, se desliza lo justo.
+    const nodo = $('.vp-arbolito .vp-hab.elegida');
+    if (nodo?.offsetParent) {
+      const N = nodo.getBoundingClientRect(), T = det.getBoundingClientRect();
+      const tapa = N.left < T.right && N.right > T.left ? N.bottom + 6 - T.top : 0;
+      if (tapa > 0) pantallas.arbol.scrollBy({ top: tapa, behavior: ultimoCalma() ? 'auto' : 'smooth' });
     }
-    const H = HABILIDADES[habSel];
-    const R = RAMAS.find((r) => r.clave === H.rama);
-    const n = a.aprendidas[habSel] || 0;
-    let motivo = '';
-    if (n >= H.max) motivo = '¡Al máximo!';
-    else if (H.requiere && !(a.aprendidas[H.requiere] > 0)) motivo = `Primero aprende «${HABILIDADES[H.requiere].nombre}»`;
-    else if (a.puntos < H.costo) motivo = `Te ${H.costo - a.puntos === 1 ? 'falta 1 punto' : `faltan ${H.costo - a.puntos} puntos`}`;
-    det.style.setProperty('--rama', R.color);
-    det.innerHTML = `<h3>${H.nombre}</h3><p>${H.texto}</p>
-      <div class="vp-fila"><small>Nivel ${n} de ${H.max} · cuesta ${H.costo} ✦${motivo ? `<br>${motivo}` : ''}</small>
-      <button class="vp-aprender" data-aprender ${puedeAprender(a, habSel) ? '' : 'disabled'}>${n ? 'Mejorar' : 'Aprender'}</button></div>`;
   }
 
   function pintarDificultad(clave) {
@@ -810,10 +873,18 @@ export function montarVillaPug(contenedor) {
   const juego = crearJuego(lienzo, { onEstado: alEstado, contenedor: raiz });
   function textoCalma() {
     raiz.classList.toggle('vp-calma', juego.calmado());
-    fijar($('[data-mudo-texto]'), juego.silenciado() ? 'Sonido: no' : 'Sonido: sí');
+    pintarSonido();
     $$('[data-calma]').forEach((el) => { el.textContent = juego.calmado() ? 'Movimiento reducido: sí' : 'Movimiento reducido: no'; });
   }
   textoCalma();
+
+  // Las fotos de los personajes 3D reemplazan a los dibujos en cuanto están.
+  const hojaRetratos = document.createElement('style');
+  raiz.appendChild(hojaRetratos);
+  const soltarRetratos = crearRetratos((urls) => {
+    hojaRetratos.textContent = Object.entries(urls).map(([k, u]) => `.vp-r3[data-r="${k}"]{background-image:url("${u}")}.vp-r3[data-r="${k}"]>svg{display:none}`).join('');
+    raiz.classList.toggle('con-retratos', Object.keys(urls).length > 0);
+  });
 
   // Botones.
   function seguirCuento() {
@@ -822,6 +893,17 @@ export function montarVillaPug(contenedor) {
     else telon(() => juego.continuar());
   }
 
+  // El navegador solo deja sonar después de un toque; el iPhone además exige
+  // que sea al soltar el dedo. Se intenta en todos: despertar de más no cuesta.
+  const despierta = () => juego.despertar();
+  for (const g of ['pointerdown', 'pointerup', 'touchend']) raiz.addEventListener(g, despierta, { passive: true });
+  raiz.addEventListener('input', (ev) => {
+    const v = ev.target.dataset?.vol;
+    if (!v) return;
+    juego.volumen(v, Number(ev.target.value) / 100);
+    pintarSonido();
+    if (v === 'efectos') juego.sonar('ladra');
+  });
   raiz.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) {
@@ -829,19 +911,20 @@ export function montarVillaPug(contenedor) {
       return;
     }
     if (b.closest('.vp-sala-cine')) return; // el cine atiende sus propios botones
+    if (!b.hasAttribute('data-mudo') && !b.hasAttribute('data-aprender')) juego.sonar('boton');
     if (b.dataset.jugar) telon(() => juego.empezar(jugadores, undefined, Number(b.dataset.desde)));
     else if (b.hasAttribute('data-desde-cero')) telon(() => juego.empezar(jugadores, undefined, 0));
     else if (b.dataset.jugadores) { jugadores = Number(b.dataset.jugadores); juego.jugadores(jugadores); pintarPortada(ultimo); }
     else if (b.hasAttribute('data-explorar')) telon(() => juego.explorar());
-    else if (b.hasAttribute('data-mudo-texto')) { juego.silenciar(!juego.silenciado()); textoCalma(); }
     else if (b.hasAttribute('data-interactuar')) juego.interactuar();
     else if (b.dataset.viajar) juego.viajar(b.dataset.viajar);
     else if (b.hasAttribute('data-diario') || b.hasAttribute('data-cerrar-diario')) juego.alternarPausa();
     else if (b.hasAttribute('data-salir-aldea')) telon(() => juego.salirAldea());
     else if (b.hasAttribute('data-volver-aldea')) telon(() => juego.volverAldea());
-    else if (b.hasAttribute('data-abrir-arbol')) { habSel = null; juego.arbol(true); }
+    else if (b.hasAttribute('data-abrir-arbol')) { habSel = null; firmaArbol = ''; juego.arbol(true); }
     else if (b.hasAttribute('data-cerrar-arbol')) juego.arbol(false);
-    else if (b.dataset.hab) { habSel = b.dataset.hab; if (ultimo) pintarArbol(ultimo.arbol); }
+    else if (b.dataset.rama) { ramaVer = b.dataset.rama; habSel = null; pintarArbol(ultimo.arbol); }
+    else if (b.dataset.hab) { habSel = b.dataset.hab; ramaVer = HABILIDADES[habSel].rama; if (ultimo) pintarArbol(ultimo.arbol); }
     else if (b.hasAttribute('data-aprender')) {
       recien = habSel; // antes de aprender: el motor repinta al avisar
       if (juego.aprender(habSel)) confeti(18); else recien = null;
@@ -857,10 +940,11 @@ export function montarVillaPug(contenedor) {
     else if (b.dataset.parte) verParte(Number(b.dataset.parte));
     else if (b.hasAttribute('data-salir')) location.reload();
     else if (b.hasAttribute('data-calma')) { juego.calma(!juego.calmado()); textoCalma(); }
-    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }); }
+    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); pintarSonido(); }
   });
 
   function alTecla(ev) {
+    despierta();
     if (cineGrande.tecla(ev)) return;
     const f = juego.fase();
     const k = ev.key.toLowerCase();
@@ -887,6 +971,7 @@ export function montarVillaPug(contenedor) {
       clearTimeout(relojDicho);
       clearInterval(escribiendo);
       cineGrande.cerrar();
+      soltarRetratos();
       juego.destruir();
       raiz.remove();
     },

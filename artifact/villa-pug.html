@@ -471,36 +471,53 @@ function repartirCartas(mejoras, cuantas = 3) {
 /**
  * Progresión de RPG que se guarda entre partidas. Liberar gatos da
  * experiencia (la misma cantidad que sus puntos); cada nivel da 1 punto de
- * habilidad. Cuatro ramas de cuatro filas: para aprender una habilidad hace
- * falta al menos un nivel en la de arriba (`requiere`).
+ * habilidad.
+ *
+ * Cuatro ramas con la misma forma: dos raíces, una bifurcación de dos caminos
+ * y una corona arriba. `fila` 0 es la raíz y 4 la corona; `lado` es −1, 0 o 1.
+ * `requiere` lista las habilidades que la abren: basta con tener UNA.
+ * `mide(n)` dice en números lo que da el nivel n.
  */
 const RAMAS = [
-  { clave: 'detective', nombre: 'Detective', quien: 'matias', color: '#e0a030', texto: 'Daño y críticos' },
-  { clave: 'agilidad', nombre: 'Agilidad', quien: 'gio', color: '#ff8a3d', texto: 'Velocidad y esquiva' },
-  { clave: 'cuidado', nombre: 'Cuidado', quien: 'abuelita', color: '#e0507f', texto: 'Vida y pollitos' },
-  { clave: 'equipo', nombre: 'Equipo', quien: 'chopper', color: '#9a5ae8', texto: 'Runa y regalos' },
+  { clave: 'detective', nombre: 'Detective', quien: 'matias', color: '#f0ae35', texto: 'Matías pega más fuerte' },
+  { clave: 'agilidad', nombre: 'Agilidad', quien: 'gio', color: '#ff8246', texto: 'Gio corre, enreda y esquiva' },
+  { clave: 'cuidado', nombre: 'Cuidado', quien: 'abuelita', color: '#ee5c8c', texto: 'Más vida para los dos' },
+  { clave: 'equipo', nombre: 'Equipo', quien: 'chopper', color: '#35b8ab', texto: 'La runa, los cachorros y los regalos' },
 ];
 
+const pct = (n, uno) => `+${Math.round(n * uno)} %`;
 const HABILIDADES = {
-  colmillos: { rama: 'detective', fila: 0, nombre: 'Colmillos afilados', texto: '+8 % de daño por nivel', icono: 'colmillo', costo: 1, max: 3 },
-  ojo: { rama: 'detective', fila: 1, nombre: 'Ojo de detective', texto: '+4 % de probabilidad de crítico por nivel', icono: 'olfato', costo: 1, max: 3, requiere: 'colmillos' },
-  lupa: { rama: 'detective', fila: 2, nombre: 'Lupa mágica', texto: 'Los críticos hacen ×2.6 en vez de ×2', icono: 'estrella', costo: 2, max: 1, requiere: 'ojo' },
-  ladrido: { rama: 'detective', fila: 3, nombre: 'Gran ladrido', texto: 'El disparo súper sale 1 tiro antes por nivel', icono: 'rayo', costo: 2, max: 2, requiere: 'lupa' },
+  colmillos: { rama: 'detective', fila: 0, lado: 0, nombre: 'Colmillos afilados', texto: 'Todos los disparos hacen más daño.', icono: 'colmillo', costo: 1, max: 3, mide: (n) => `${pct(n, 8)} de daño` },
+  ojo: { rama: 'detective', fila: 1, lado: 0, nombre: 'Ojo de detective', texto: 'Es más fácil dar golpes críticos.', icono: 'ojo', costo: 1, max: 3, requiere: ['colmillos'], mide: (n) => `${pct(n, 4)} de críticos` },
+  lupa: { rama: 'detective', fila: 2, lado: -1, nombre: 'Lupa mágica', texto: 'Los golpes críticos pegan mucho más fuerte.', icono: 'olfato', costo: 2, max: 1, requiere: ['ojo'], mide: (n) => `Críticos ×${n ? '2.6' : '2'}` },
+  ladrido: { rama: 'detective', fila: 3, lado: -1, nombre: 'Gran ladrido', texto: 'El disparo súper sale más seguido.', icono: 'ladrido', costo: 2, max: 2, requiere: ['lupa'], mide: (n) => `${n} tiro${n === 1 ? '' : 's'} antes` },
+  firme: { rama: 'detective', fila: 2, lado: 1, nombre: 'Patas firmes', texto: 'Al quedarse quieto, Matías se concentra más rápido.', icono: 'foco', costo: 1, max: 2, requiere: ['ojo'], mide: (n) => `${pct(n, 25)} de rapidez` },
+  reflejo: { rama: 'detective', fila: 3, lado: 1, nombre: 'Espejo de la verdad', texto: 'La lupa que regresa disparos se recarga antes y pega más.', icono: 'espejo', costo: 2, max: 2, requiere: ['firme'], mide: (n) => `${pct(n, 30)} de fuerza y recarga` },
+  caso: { rama: 'detective', fila: 4, lado: 0, nombre: 'Caso resuelto', texto: 'Un gato al que casi no le queda hechizo se libera al siguiente golpe. No funciona con jefes.', icono: 'placa', costo: 3, max: 1, requiere: ['ladrido', 'reflejo'], mide: (n) => (n ? 'Libera con 20 % de vida' : 'Sin efecto') },
 
-  patitas: { rama: 'agilidad', fila: 0, nombre: 'Patitas ligeras', texto: '+5 % de velocidad por nivel', icono: 'pata', costo: 1, max: 3 },
-  reflejos: { rama: 'agilidad', fila: 1, nombre: 'Reflejos', texto: 'Disparan 6 % más rápido por nivel', icono: 'rayo', costo: 1, max: 3, requiere: 'patitas' },
-  esquiva: { rama: 'agilidad', fila: 2, nombre: 'Esquiva felina', texto: '8 % de esquivar un golpe por nivel', icono: 'lados', costo: 2, max: 2, requiere: 'reflejos' },
-  arranque: { rama: 'agilidad', fila: 3, nombre: 'Doble desde el inicio', texto: 'Empiezan cada partida con Doble disparo', icono: 'hueso', costo: 3, max: 1, requiere: 'esquiva' },
+  patitas: { rama: 'agilidad', fila: 0, lado: 0, nombre: 'Patitas ligeras', texto: 'Matías y Gio corren más rápido.', icono: 'pata', costo: 1, max: 3, mide: (n) => `${pct(n, 5)} de velocidad` },
+  reflejos: { rama: 'agilidad', fila: 1, lado: 0, nombre: 'Reflejos', texto: 'Disparan más seguido.', icono: 'rayo', costo: 1, max: 3, requiere: ['patitas'], mide: (n) => `${pct(n, 6)} de rapidez al disparar` },
+  esquiva: { rama: 'agilidad', fila: 2, lado: -1, nombre: 'Esquiva felina', texto: 'A veces un golpe no les pega.', icono: 'esquiva', costo: 2, max: 2, requiere: ['reflejos'], mide: (n) => `${n * 8} % de esquivar` },
+  arranque: { rama: 'agilidad', fila: 3, lado: -1, nombre: 'Doble desde el inicio', texto: 'Empiezan cada partida con Doble disparo.', icono: 'hueso', costo: 3, max: 1, requiere: ['esquiva'], mide: (n) => (n ? 'Doble disparo al empezar' : 'Un disparo al empezar') },
+  hilo: { rama: 'agilidad', fila: 2, lado: 1, nombre: 'Hilo veloz', texto: 'Gio puede volver a enredar gatos más pronto.', icono: 'ovillo', costo: 1, max: 2, requiere: ['reflejos'], mide: (n) => `${pct(n, 20)} de recarga` },
+  nudo: { rama: 'agilidad', fila: 3, lado: 1, nombre: 'Nudo ciego', texto: 'Los gatos enredados tardan más en soltarse.', icono: 'nudo', costo: 2, max: 2, requiere: ['hilo'], mide: (n) => `${pct(n, 35)} de tiempo enredados` },
+  vidas: { rama: 'agilidad', fila: 4, lado: 0, nombre: 'Siete vidas', texto: 'Una vez por sala, quien fuera a caer se queda de pie.', icono: 'vidas', costo: 3, max: 1, requiere: ['arranque', 'nudo'], mide: (n) => (n ? 'Una salvada por sala' : 'Sin efecto') },
 
-  estambre: { rama: 'cuidado', fila: 0, nombre: 'Suéter tejido', texto: '+10 de vida máxima por nivel', icono: 'corazon', costo: 1, max: 3 },
-  caldo: { rama: 'cuidado', fila: 1, nombre: 'Caldo de pollo', texto: 'Los pollitos curan 10 % más por nivel', icono: 'croqueta', costo: 1, max: 2, requiere: 'estambre' },
-  canasta: { rama: 'cuidado', fila: 2, nombre: 'Canasta llena', texto: '+3 % de que caiga un pollito por nivel', icono: 'croqueta', costo: 2, max: 2, requiere: 'caldo' },
-  abrazo: { rama: 'cuidado', fila: 3, nombre: 'Abrazo de abuela', texto: 'Cada sala empieza con un escudo extra', icono: 'escudo', costo: 3, max: 1, requiere: 'canasta' },
+  estambre: { rama: 'cuidado', fila: 0, lado: 0, nombre: 'Suéter tejido', texto: 'Matías y Gio tienen más vida.', icono: 'sueter', costo: 1, max: 3, mide: (n) => `+${n * 10} de vida` },
+  caldo: { rama: 'cuidado', fila: 1, lado: 0, nombre: 'Caldo de pollo', texto: 'Las piernas de pollo curan más.', icono: 'olla', costo: 1, max: 2, requiere: ['estambre'], mide: (n) => `${pct(n, 10)} de curación` },
+  canasta: { rama: 'cuidado', fila: 2, lado: -1, nombre: 'Canasta llena', texto: 'Caen más piernas de pollo.', icono: 'pollo', costo: 2, max: 2, requiere: ['caldo'], mide: (n) => `${pct(n, 3)} de que caiga una` },
+  abrazo: { rama: 'cuidado', fila: 3, lado: -1, nombre: 'Abrazo de abuela', texto: 'Cada sala empieza con un escudo.', icono: 'escudo', costo: 3, max: 1, requiere: ['canasta'], mide: (n) => (n ? '1 escudo por sala' : 'Sin escudo') },
+  te: { rama: 'cuidado', fila: 2, lado: 1, nombre: 'Té de canela', texto: 'Al liberar una sala, los dos se curan un poco.', icono: 'te', costo: 1, max: 3, requiere: ['caldo'], mide: (n) => `${pct(n, 5)} de vida por sala` },
+  remiendo: { rama: 'cuidado', fila: 3, lado: 1, nombre: 'Remiendo', texto: 'Cuando un escudo aguanta un golpe, también cura.', icono: 'aguja', costo: 2, max: 1, requiere: ['te'], mide: (n) => `+${n * 10} de vida por escudo` },
+  cuna: { rama: 'cuidado', fila: 4, lado: 0, nombre: 'Canción de cuna', texto: 'Si alguien queda con poca vida, los gatos se adormecen 3 segundos. Una vez por sala.', icono: 'luna', costo: 3, max: 1, requiere: ['abrazo', 'remiendo'], mide: (n) => (n ? 'Una vez por sala' : 'Sin efecto') },
 
-  unidos: { rama: 'equipo', fila: 0, nombre: 'Patas unidas', texto: 'La runa necesita 1 gato menos por nivel', icono: 'pata', costo: 1, max: 3 },
-  levantar: { rama: 'equipo', fila: 1, nombre: '¡Levántate!', texto: 'Levantan al compañero 25 % más rápido por nivel', icono: 'corazon', costo: 1, max: 2, requiere: 'unidos' },
-  generosa: { rama: 'equipo', fila: 2, nombre: 'Abuelita generosa', texto: 'Eligen entre 4 regalos en vez de 3', icono: 'estrella', costo: 2, max: 1, requiere: 'levantar' },
-  fortuna: { rama: 'equipo', fila: 3, nombre: 'Fortuna', texto: '+15 % de puntos y experiencia por nivel', icono: 'estrella', costo: 2, max: 2, requiere: 'generosa' },
+  unidos: { rama: 'equipo', fila: 0, lado: 0, nombre: 'Patas unidas', texto: 'La runa se carga liberando menos gatos.', icono: 'runa', costo: 1, max: 3, mide: (n) => `${n} gato${n === 1 ? '' : 's'} menos` },
+  levantar: { rama: 'equipo', fila: 1, lado: 0, nombre: '¡Levántate!', texto: 'Levantan más rápido a quien se cayó.', icono: 'levantar', costo: 1, max: 2, requiere: ['unidos'], mide: (n) => `${pct(n, 25)} de rapidez` },
+  generosa: { rama: 'equipo', fila: 2, lado: -1, nombre: 'Abuelita generosa', texto: 'Hay más regalos para escoger.', icono: 'regalo', costo: 2, max: 1, requiere: ['levantar'], mide: (n) => `${n ? 4 : 3} regalos` },
+  fortuna: { rama: 'equipo', fila: 3, lado: -1, nombre: 'Fortuna', texto: 'Ganan más puntos y experiencia.', icono: 'trebol', costo: 2, max: 2, requiere: ['generosa'], mide: (n) => `${pct(n, 15)} de experiencia` },
+  cachorros: { rama: 'equipo', fila: 2, lado: 1, nombre: 'Cachorros valientes', texto: 'Los amigos que rescatas pegan más fuerte.', icono: 'cachorro', costo: 1, max: 2, requiere: ['levantar'], mide: (n) => `${pct(n, 30)} de daño de los amigos` },
+  bendita: { rama: 'equipo', fila: 3, lado: 1, nombre: 'Runa que cura', texto: 'Al usar la runa, los dos recuperan vida.', icono: 'corazon', costo: 2, max: 2, requiere: ['cachorros'], mide: (n) => `${pct(n, 15)} de vida` },
+  manada: { rama: 'equipo', fila: 4, lado: 0, nombre: 'Mejor juntos', texto: 'Matías y Gio pegan más fuerte cuando están cerca.', icono: 'manada', costo: 3, max: 1, requiere: ['fortuna', 'bendita'], mide: (n) => (n ? '+15 % de daño juntos' : 'Sin efecto') },
 };
 const CLAVES_HABILIDADES = Object.keys(HABILIDADES);
 
@@ -524,12 +541,17 @@ function guardarArbol(a) {
   try { window.localStorage.setItem(CLAVE_ARBOL, JSON.stringify(a)); } catch { /* sin almacenamiento */ }
 }
 
-/** Puede aprenderse (o subir) ahora: hay puntos, no está al máximo y la de arriba tiene nivel. */
+/** Está abierta: es raíz o ya se tiene una de las que la abren. */
+function habilidadAbierta(a, clave) {
+  const R = HABILIDADES[clave].requiere;
+  return !R || (a.aprendidas[clave] || 0) > 0 || R.some((k) => (a.aprendidas[k] || 0) > 0);
+}
+/** Puede aprenderse (o subir) ahora: hay puntos, no está al máximo y su camino está abierto. */
 function puedeAprender(a, clave) {
   const H = HABILIDADES[clave];
   const ya = a.aprendidas[clave] || 0;
   if (ya >= H.max || a.puntos < H.costo) return false;
-  return !H.requiere || (a.aprendidas[H.requiere] || 0) > 0;
+  return habilidadAbierta(a, clave);
 }
 
 /** Suma experiencia y sube los niveles que toquen. Devuelve cuántos niveles subió. */
@@ -560,6 +582,18 @@ function bonosArbol(a) {
     revivir: 1 + n('levantar') * 0.25,
     cartas: n('generosa') ? 4 : 3,
     fortuna: 1 + n('fortuna') * 0.15,
+    foco: 1 + n('firme') * 0.25,
+    lupa: 1 + n('reflejo') * 0.3,
+    caso: n('caso') ? 0.2 : 0,
+    hiloPrisa: 1 + n('hilo') * 0.2,
+    hiloDura: 1 + n('nudo') * 0.35,
+    vidas: n('vidas') > 0,
+    te: n('te') * 0.05,
+    remiendo: n('remiendo') * 10,
+    cuna: n('cuna') > 0,
+    amigos: 1 + n('cachorros') * 0.3,
+    runaCura: n('bendita') * 0.15,
+    manada: n('manada') ? 0.15 : 0,
   };
 }
 
@@ -1181,47 +1215,97 @@ function panoletaAlCuello(cuerpo, color) {
 }
 
 /**
- * Jesús, la Nutria Minera: cuerpo largo, cabecita redonda, bigotes, cola
- * gruesa y casco de minero.
+ * Jesús, la Nutria Minera: parado en dos patas, barriga clara, cola ancha de
+ * remo, manitas con un pico y casco con lámpara.
  */
 function crearNutria() {
   const raiz = new THREE.Group();
   const mats = [];
   const P = partesBase();
-  const mPelo = toon('#7a5536');
-  const mClaro = toon('#d9b48a');
+  const mPelo = toon('#8a5c38'), mOscuro = toon('#5f3d24'), mClaro = toon('#f0d3a6'), mTela = toon('#2f9f98');
   const cuerpo = eje(raiz);
   P.cuerpo = cuerpo;
-  P.torso = pieza(cuerpo, GEO.capsula(), mPelo, { p: [0, 0.38, -0.05], s: [0.26, 0.42, 0.26], r: [Math.PI / 2 - 0.25, 0, 0] });
-  pieza(cuerpo, GEO.esfera(), mClaro, { p: [0, 0.46, 0.3], s: [0.24, 0.28, 0.32], borde: 0 });
-  pieza(cuerpo, GEO.toro(), toon('#33a8a0'), { p: [0, 0.65, 0.12], s: [0.17, 0.17, 0.26], r: [Math.PI / 2 - 0.3, 0, 0], borde: 0.012 });
-  pieza(cuerpo, GEO.cono(), toon('#33a8a0'), { p: [0, 0.55, 0.3], s: [0.1, 0.13, 0.04], r: [Math.PI + 0.3, 0, 0], borde: 0.01 });
-  for (const [x, z] of [[-0.17, 0.22], [0.17, 0.22], [-0.17, -0.28], [0.17, -0.28]]) {
-    const cadera = eje(cuerpo, [x, 0.22, z]);
-    pieza(cadera, GEO.capsula(), mPelo, { p: [0, -0.1, 0], s: [0.07, 0.05, 0.07] });
+  // Cuerpo de pera: cadera ancha, pecho angosto y panza clara al frente.
+  P.torso = pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.38, 0], s: [0.31, 0.34, 0.28] });
+  pieza(cuerpo, GEO.esfera(), mPelo, { p: [0, 0.64, 0.01], s: [0.235, 0.27, 0.21] });
+  pieza(cuerpo, GEO.esfera(), mClaro, { p: [0, 0.42, 0.09], s: [0.225, 0.29, 0.215], borde: 0 });
+  pieza(cuerpo, GEO.esfera(), mClaro, { p: [0, 0.66, 0.07], s: [0.155, 0.2, 0.17], borde: 0 });
+  // Paliacate con su nudo.
+  pieza(cuerpo, GEO.toro(), mTela, { p: [0, 0.8, 0.02], s: [0.185, 0.185, 0.34], r: [Math.PI / 2 - 0.1, 0, 0], borde: 0.014 });
+  pieza(cuerpo, GEO.cono(), mTela, { p: [0, 0.71, 0.215], s: [0.12, 0.15, 0.035], r: [Math.PI + 0.12, 0, 0], borde: 0.012 });
+  // Cinturón de herramienta.
+  pieza(cuerpo, GEO.toro(), toon('#6a4326'), { p: [0, 0.31, 0], s: [0.305, 0.285, 0.36], r: [Math.PI / 2, 0, 0], borde: 0.012 });
+  pieza(cuerpo, GEO.caja(), toon('#f2c230', { brillo: 0.2 }), { p: [0, 0.31, 0.285], s: [0.09, 0.075, 0.03], borde: 0.012 });
+  // Brazos (0 y 1) y patas de pato (2 y 3).
+  for (const x of [-1, 1]) {
+    const hombro = eje(cuerpo, [x * 0.21, 0.69, 0.05]);
+    pieza(hombro, GEO.capsula(), mPelo, { p: [x * 0.035, -0.12, 0.05], s: [0.066, 0.085, 0.066], r: [-0.35, 0, x * 0.22], borde: 0.016 });
+    pieza(hombro, GEO.esfera(), mOscuro, { p: [x * 0.06, -0.235, 0.1], s: [0.062, 0.055, 0.066], borde: 0.012 });
+    P.patas.push(hombro);
+  }
+  for (const x of [-1, 1]) {
+    const cadera = eje(cuerpo, [x * 0.16, 0.17, 0.02]);
+    pieza(cadera, GEO.esfera(), mPelo, { p: [0, 0, 0.02], s: [0.14, 0.14, 0.15], borde: 0.014 });
+    pieza(cadera, GEO.esfera(), mOscuro, { p: [x * 0.02, -0.12, 0.1], s: [0.11, 0.05, 0.17], borde: 0.014 });
     P.patas.push(cadera);
   }
-  const colaEje = eje(cuerpo, [0, 0.24, -0.5], [-0.5, 0, 0]);
-  pieza(colaEje, GEO.cono(), mPelo, { p: [0, 0, -0.18], s: [0.1, 0.32, 0.07], r: [-Math.PI / 2, 0, 0], borde: 0.012 });
+  // Pico al hombro.
+  const pico = eje(P.patas[1], [0.07, -0.24, 0.13], [0.55, 0, -0.2]);
+  pieza(pico, GEO.cilindro(), toon('#a8713d'), { p: [0, 0.2, 0], s: [0.024, 0.62, 0.024], borde: 0.012 });
+  for (const x of [-1, 1]) pieza(pico, GEO.cono(), toon('#b9c4d0', { brillo: 0.35 }), { p: [x * 0.12, 0.485, 0], s: [0.045, 0.25, 0.045], r: [0, 0, -x * (Math.PI / 2 + 0.25)], borde: 0.012 });
+  P.extra.herramienta = pico;
+  // Cola ancha, en dos tramos para que ondule.
+  const colaEje = eje(cuerpo, [0, 0.2, -0.2], [0.15, 0, 0]);
+  pieza(colaEje, GEO.esfera(), mPelo, { p: [0, -0.03, -0.16], s: [0.13, 0.075, 0.24], r: [-0.25, 0, 0], borde: 0.016 });
+  pieza(colaEje, GEO.esfera(), mOscuro, { p: [0, -0.045, -0.42], s: [0.095, 0.05, 0.2], r: [0.1, 0, 0], borde: 0.014 });
   P.cola.push(colaEje);
-  const cabeza = eje(cuerpo, [0, 0.82, 0.12]);
+  // Cabeza ancha y aplanada, cachetes grandes y bigotes.
+  const cabeza = eje(cuerpo, [0, 0.99, 0.05]);
   P.cabeza = cabeza;
-  pieza(cabeza, GEO.esfera(), mPelo, { s: [0.24, 0.21, 0.22] });
-  for (const x of [-1, 1]) pieza(cabeza, GEO.esfera(), mClaro, { p: [x * 0.065, -0.07, 0.17], s: [0.1, 0.08, 0.09], borde: 0.012 });
-  pieza(cabeza, GEO.esfera(), mClaro, { p: [0, -0.14, 0.1], s: [0.13, 0.07, 0.12], borde: 0.01 });
-  pieza(cabeza, GEO.esfera(), plano('#1a1210'), { p: [0, -0.03, 0.25], s: [0.05, 0.035, 0.03], borde: 0, sombra: false });
-  for (const x of [-0.1, 0.1]) {
-    P.ojos.push(ojo(cabeza, x, 0.05, 0.17, { tam: 0.05, iris: '#1d140f', mats }));
-    pieza(cabeza, GEO.esfera(), mPelo, { p: [x * 1.6, 0.15, -0.02], s: 0.05, borde: 0.01 });
-    for (const dy of [-0.07, -0.1]) {
-      pieza(cabeza, GEO.cilindro(), plano('#f4ead8'), { p: [x * 1.5, dy, 0.17], s: [0.004, 0.1, 0.004], r: [0, 0, Math.sign(x) * (Math.PI / 2 - 0.15)], borde: 0, sombra: false });
+  pieza(cabeza, GEO.esfera(), mPelo, { s: [0.29, 0.235, 0.25] });
+  for (const x of [-1, 1]) {
+    pieza(cabeza, GEO.esfera(), mClaro, { p: [x * 0.085, -0.075, 0.18], s: [0.125, 0.095, 0.1], borde: 0.012 });
+    const oreja = eje(cabeza, [x * 0.25, 0.09, -0.02]);
+    pieza(oreja, GEO.esfera(), mPelo, { s: [0.062, 0.062, 0.04], borde: 0.012 });
+    pieza(oreja, GEO.esfera(), mClaro, { p: [0, 0, 0.025], s: [0.034, 0.034, 0.02], borde: 0, sombra: false });
+    for (const [dy, a] of [[-0.055, 0.12], [-0.085, -0.02], [-0.115, -0.16]]) {
+      pieza(cabeza, GEO.cilindro(), plano('#fff6e6'), { p: [x * 0.24, dy, 0.2], s: [0.0045, 0.15, 0.0045], r: [0, 0, x * (Math.PI / 2 - a)], borde: 0, sombra: false });
     }
+    P.ojos.push(ojo(cabeza, x * 0.115, 0.045, 0.205, { tam: 0.062, iris: '#3a2416', mats }));
   }
-  const casco = eje(cabeza, [0, 0.13, -0.01]);
-  pieza(casco, GEO.esfera(), toon('#f2c230', { brillo: 0.15 }), { p: [0, 0.03, 0], s: [0.2, 0.13, 0.2] });
-  P.extra.lampara = pieza(casco, GEO.disco(), toon('#fff6b0', { emisivo: '#ffe066' }), { p: [0, 0.04, 0.2], s: 0.035, borde: 0, sombra: false });
-  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', especie: 'nutria', alturaCabeza: 1.05 };
+  cejasVivas(cabeza, P, 0.115, 0.135, 0.225, '#4a2f1b', 0.8);
+  pieza(cabeza, GEO.esfera(), mClaro, { p: [0, -0.15, 0.14], s: [0.12, 0.06, 0.1], borde: 0.012 });
+  pieza(cabeza, GEO.esfera(), plano('#1a1210'), { p: [0, -0.025, 0.268], s: [0.062, 0.043, 0.035], borde: 0, sombra: false });
+  pieza(cabeza, GEO.esfera(), plano('#ffffff'), { p: [-0.018, -0.012, 0.297], s: [0.014, 0.01, 0.008], borde: 0, sombra: false });
+  pieza(cabeza, GEO.caja(), plano('#fffdf5'), { p: [0, -0.125, 0.262], s: [0.05, 0.045, 0.015], borde: 0.008, sombra: false });
+  // Casco con ala y lámpara.
+  const casco = eje(cabeza, [0, 0.13, -0.01], [-0.08, 0, 0]);
+  pieza(casco, GEO.esfera(), toon('#f2c230', { brillo: 0.25 }), { p: [0, 0.03, 0], s: [0.235, 0.165, 0.23] });
+  pieza(casco, GEO.cilindro(), toon('#d99a1c'), { p: [0, 0.0, 0.03], s: [0.275, 0.028, 0.285], borde: 0.014 });
+  pieza(casco, GEO.cilindro(), toon('#59606e'), { p: [0, 0.085, 0.2], s: [0.062, 0.07, 0.062], r: [Math.PI / 2 - 0.2, 0, 0], borde: 0.012 });
+  P.extra.lampara = pieza(casco, GEO.disco(), toon('#fff6b0', { emisivo: '#ffe066' }), { p: [0, 0.09, 0.242], s: 0.05, r: [-0.2, 0, 0], borde: 0, sombra: false });
+  raiz.userData = { partes: P, mats, tipo: 'cuadrupedo', especie: 'nutria', alturaCabeza: 1.2 };
   return compactar(raiz);
+}
+
+/**
+ * Silueta: cuando algo tapa al personaje se ve su forma en un solo color, en
+ * vez de abrirle un hoyo a la casa. Se pinta después del escenario y antes que
+ * el personaje, solo donde hay algo más cerca de la cámara.
+ */
+function conSilueta(m, color) {
+  const mat = new THREE.MeshBasicMaterial({ color, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -400 });
+  const mallas = [];
+  m.traverse((n) => { if (n.isMesh) mallas.push(n); });
+  for (const n of mallas) {
+    n.renderOrder = 3;
+    if (n.userData.esBorde || n.material.transparent) continue;
+    const s = new THREE.Mesh(n.geometry, mat);
+    s.renderOrder = 2;
+    s.userData.esBorde = true; // ni sombras ni destellos
+    n.add(s);
+  }
+  return m;
 }
 
 // ───────────────────────────── Gatos ────────────────────────────────────────
@@ -2180,6 +2264,91 @@ function desenredar(m, k) {
     mat.color.setRGB(0.5 + 0.5 * tinte, 0.36 + 0.64 * tinte, 0.72 + 0.28 * tinte);
   }
   gesticular(P, k < 0.6 ? { ojos: 'apretado', ceja: -0.6 } : { ojos: 'feliz', alza: 1, boca: 0.8 });
+}
+
+/**
+ * Elenco del cuento y sus retratos.
+ *
+ * `crearDelElenco(clave)` arma a cada personaje: así el que habla en un cuadro
+ * de diálogo es el mismo que camina por el pueblo. `crearRetratos` les toma una
+ * foto de busto, una sola vez, y las deja en RETRATOS para la interfaz y el
+ * minimapa. Si el equipo no puede, se quedan los dibujos de respaldo.
+ */
+
+
+const ELENCO = {
+  matias: () => crearPug({ pelo: '#e0b077', detective: true }),
+  gio: () => crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' }),
+  abuelita: () => crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.3 }),
+  chopper: () => crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true }),
+  topper: () => crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true }),
+  darwin: () => crearPug({ pelo: '#dcae76', oficio: 'chef' }),
+  chuy: () => crearPug({ pelo: '#d8a96f', oficio: 'minero' }),
+  jesus: () => crearNutria(),
+  maya: () => crearPug({ pelo: '#e9b877', mascara: '#6b4a34', corona: true, gordura: 0.92 }),
+  bruja: () => crearBruja(),
+};
+const crearDelElenco = (clave) => ELENCO[clave]();
+
+/** clave → imagen ya lista. */
+const RETRATOS = {};
+
+const LADO_FOTO = 360;
+
+/** Toma las fotos poco a poco para no trabar la pantalla. `alListo(urls)` al final. */
+function crearRetratos(alListo) {
+  const claves = Object.keys(ELENCO), urls = {};
+  let camara, escena, render, turno = 0;
+  const cerrar = () => { try { render?.dispose(); render?.forceContextLoss(); } catch { /* ya cerrado */ } render = null; };
+
+  function foto(clave) {
+    const m = ELENCO[clave]();
+    const P = m.userData.partes;
+    if (P?.patas) posar(m, { andar: 0, moviendo: false, estira: 0, agacho: 0, orejaI: 0.15, orejaD: -0.15, cola: 0.4, golpe: 0, t: 1, desfase: 0, feliz: clave !== 'bruja' });
+    m.rotation.y = clave === 'gio' ? 0.42 : 0.34;
+    escena.add(m);
+    m.updateMatrixWorld(true);
+    // Se encuadra la cabeza (con sombrero y todo) y un poco de hombros.
+    const caja = new THREE.Box3().setFromObject(P?.cabeza || m);
+    const c = caja.getCenter(new THREE.Vector3()), t = caja.getSize(new THREE.Vector3());
+    const lado = Math.max(t.x, t.y * 1.02) * 1.24;
+    const d = lado / 2 / Math.tan((camara.fov * Math.PI) / 360) + t.z / 2;
+    c.y -= lado * 0.07;
+    camara.position.set(c.x, c.y + d * 0.13, c.z + d);
+    camara.lookAt(c);
+    LUZ_BORDE.color.value.set('#ffe6c0');
+    LUZ_BORDE.fuerza.value = 0.5;
+    render.render(escena, camara);
+    urls[clave] = render.domElement.toDataURL('image/webp', 0.92);
+    const img = new Image();
+    img.src = urls[clave];
+    RETRATOS[clave] = img;
+    escena.remove(m);
+    soltarModelo(m);
+  }
+
+  function siguiente() {
+    if (turno < 0) return;
+    try {
+      if (!render) {
+        render = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        render.setPixelRatio(1);
+        render.setSize(LADO_FOTO, LADO_FOTO, false);
+        escena = new THREE.Scene();
+        camara = new THREE.PerspectiveCamera(22, 1, 0.1, 50);
+        escena.add(new THREE.HemisphereLight('#fff3e0', '#8a78b0', 1.7));
+        const sol = new THREE.DirectionalLight('#ffe2b4', 2.6);
+        sol.position.set(-3, 4, 5);
+        escena.add(sol);
+      }
+      foto(claves[turno++]);
+    } catch { turno = claves.length; }
+    if (turno < claves.length) { reloj = setTimeout(siguiente, 40); return; }
+    cerrar();
+    alListo(urls);
+  }
+  let reloj = setTimeout(siguiente, 300);
+  return () => { clearTimeout(reloj); turno = -1; cerrar(); };
 }
 
 /**
@@ -3587,6 +3756,8 @@ function crearEscena(lienzo, caja) {
           // Chispas que salen en la dirección del golpe.
           brillo.emitir(ev.x, 0.55, ev.z, { n: fuerte ? 16 : 8, vel: fuerte ? 6 : 4, vy: 2.2, vida: 0.35, tam: 0.3, dir: ev.a, abanico: 1.4, colores: ['#ffffff', '#ffe08a', '#e0b4ff'] });
           polvo.emitir(ev.x, 0.6, ev.z, { n: fuerte ? 6 : 3, vel: 2.5, vy: 2, vida: 0.5, tam: 0.18, colores: ['#b25cff', '#d9a8ff'], gravedad: 8 });
+          // Rayas de fuerza que atraviesan al gato en la dirección del golpe.
+          fx2d('tajo', ev.x, 0.65, ev.z, { a: ev.a || 0, dur: fuerte ? 0.26 : 0.17, color: col, tam: fuerte ? 1.7 : 1 });
           onda(ev.x, ev.z, { color: fuerte ? col : '#e0b4ff', r: fuerte ? 1.4 : 0.8, dur: 0.25, y: 0.5, alfa: 0.6 });
           // Golpe de cómic distinto para cada proyectil.
           if (ev.proyectil === 'hueso') {
@@ -3616,6 +3787,8 @@ function crearEscena(lienzo, caja) {
           onda(ev.x, ev.z, { color: '#ffd36a', r: ev.jefe ? 5 : 1.7, dur: ev.jefe ? 0.8 : 0.45 });
           onda(ev.x, ev.z, { color: '#c27bff', r: ev.jefe ? 3.5 : 1.1, dur: ev.jefe ? 0.6 : 0.35, alfa: 0.7 });
           saltar(ev.x, 1.4, ev.z, `+${ev.puntos || 10}`, ev.jefe || ev.elite ? '#ffd36a' : '#fff4d0', ev.jefe || ev.elite);
+          // El estambre se desenreda: la hebra suelta el hechizo y se vuelve dorada.
+          for (let i = 0; i < (ev.jefe ? 5 : 2); i++) fx2d('hebra', ev.x, 0.6, ev.z, { dur: 0.75 + i * 0.12, tam: ev.jefe ? 2 : 1, giro: -Math.PI / 2 + (i - (ev.jefe ? 2 : 0.5)) * 0.75 });
           fx2d('pum', ev.x, 0.7, ev.z, { dur: ev.jefe ? 0.4 : 0.24, color: '#ffd36a', tam: ev.jefe ? 3.4 : 1.9, puntas: 12 });
           if (ev.jefe) saltar(ev.x, 2.4, ev.z, '¡Libre!', '#ff8fb1', true);
           if (ev.elite) { saltar(ev.x, 2.2, ev.z, '¡Campeón libre!', '#ff8fb1', true); onda(ev.x, ev.z, { color: '#ff3b6b', r: 2.6, dur: 0.6 }); }
@@ -3711,12 +3884,22 @@ function crearEscena(lienzo, caja) {
         case 'escudo':
           brillo.emitir(ev.x, 0.7, ev.z, { n: 18, vel: 3.5, vy: 1, vida: 0.5, tam: 0.35, colores: ['#6fd0ff', '#ffffff'], gravedad: 0 });
           onda(ev.x, ev.z, { color: '#6fd0ff', r: 1.6, dur: 0.4, y: 0.6 });
-          saltar(ev.x, 2, ev.z, '¡Bloqueado!', '#9fe0ff');
+          saltar(ev.x, 2, ev.z, ev.texto || '¡Bloqueado!', '#9fe0ff', !!ev.texto);
+          break;
+        case 'cura':
+          brillo.emitir(ev.x, 0.2, ev.z, { n: 14, vel: 1, vy: 3.2, vida: 0.8, tam: 0.34, gravedad: -0.4, arrastre: 1.2, colores: ['#9dff8a', '#ffffff', '#ff8fb1'] });
+          saltar(ev.x, 1.9, ev.z, `+${ev.cura}`, '#9dff8a');
+          break;
+        case 'cuna':
+          // La canción sale en ondas suaves y las notas suben meciéndose.
+          for (let i = 0; i < 3; i++) onda(ev.x, ev.z, { color: ['#9fb8ff', '#ff9fc4', '#fff4c4'][i], r: 2.4 + i * 1.6, dur: 0.8 + i * 0.35, alfa: 0.35 });
+          for (let i = 0; i < 7; i++) fx2d('nota', ev.x + Math.cos(i * 0.9) * (1 + i * 0.35), 0.9, ev.z + Math.sin(i * 0.9) * (1 + i * 0.35), { dur: 1.3 + i * 0.12, color: i % 2 ? '#ff9fc4' : '#fff4c4', giro: i });
+          saltar(ev.x, 2.4, ev.z, 'Canción de cuna…', '#c9d6ff', true);
           break;
         case 'revive':
           brillo.emitir(ev.x, 0.2, ev.z, { n: 30, vel: 1.2, vy: 4, vida: 1, tam: 0.4, colores: ['#ffe08a', '#ffffff', '#a8ffb0'], gravedad: -0.5 });
           onda(ev.x, ev.z, { color: '#a8ffb0', r: 2.4, dur: 0.6 });
-          saltar(ev.x, 2.2, ev.z, '¡Arriba!', '#a8ffb0', true);
+          saltar(ev.x, 2.2, ev.z, ev.texto || '¡Arriba!', '#a8ffb0', true);
           break;
         case 'caido':
           polvo.emitir(ev.x, 0.3, ev.z, { n: 14, vel: 2, vy: 1.4, vida: 0.6, tam: 0.35, colores: ['#c9b8a0'] });
@@ -4514,6 +4697,36 @@ function crearEscena(lienzo, caja) {
         c2.stroke();
         c2.fillStyle = '#ffffff';
         c2.beginPath(); c2.arc(0, 0, R * 0.25, 0, TAU); c2.fill();
+      } else if (f.tipo === 'hebra') {
+        // Hebra ondulada: crece hacia afuera y luego la cola alcanza a la punta.
+        c2.rotate(f.giro);
+        const largo = u * 2.6 * f.tam, ini = clamp(k * 1.7 - 0.7, 0, 1), fin = salida(Math.min(1, k * 1.5));
+        const trazo = () => {
+          c2.beginPath();
+          for (let j = 0; j <= 26; j++) {
+            const q = ini + (fin - ini) * (j / 26);
+            c2[j ? 'lineTo' : 'moveTo'](q * largo, Math.sin(q * 13 - k * 7) * u * 0.17 * f.tam * (0.3 + q));
+          }
+          c2.stroke();
+        };
+        c2.strokeStyle = '#2a1b2e'; c2.lineWidth = u * 0.13; trazo();
+        c2.strokeStyle = k < 0.35 ? '#b46cff' : '#ffd36a'; c2.lineWidth = u * 0.075; trazo();
+      } else if (f.tipo === 'tajo') {
+        c2.rotate(ang);
+        for (const [dy, l] of [[-0.2, 0.75], [0, 1.15], [0.2, 0.75]]) {
+          const x0 = (-0.5 + e * 1.1) * u * l * f.tam, x1 = (0.15 + e * 1.3) * u * l * f.tam, w = u * 0.07 * f.tam * (1 - k);
+          c2.fillStyle = dy ? f.color : '#ffffff';
+          c2.beginPath(); c2.moveTo(x0, dy * u * f.tam); c2.lineTo(x1 - w * 2, dy * u * f.tam - w); c2.lineTo(x1, dy * u * f.tam); c2.lineTo(x1 - w * 2, dy * u * f.tam + w); c2.closePath(); c2.fill();
+        }
+      } else if (f.tipo === 'nota') {
+        const s = u * 0.16;
+        c2.translate(Math.sin(k * 7 + f.giro) * u * 0.25, -e * u * 1.5);
+        c2.rotate(Math.sin(k * 6 + f.giro) * 0.3);
+        for (const [color, g] of [['#2a1b2e', 5], [f.color, 0]]) {
+          c2.fillStyle = c2.strokeStyle = color; c2.lineWidth = s * 0.45 + g;
+          c2.beginPath(); c2.moveTo(s, 0); c2.lineTo(s, -s * 3); c2.quadraticCurveTo(s * 2.4, -s * 2.4, s * 2.2, -s * 1.3); c2.stroke();
+          c2.beginPath(); c2.ellipse(0, 0, s * 1.15 + g / 2, s * 0.85 + g / 2, -0.35, 0, TAU); c2.fill();
+        }
       } else if (f.tipo === 'rizo') {
         // El ovillo se deshace en un rizo de hilo.
         c2.rotate(f.giro);
@@ -4583,62 +4796,137 @@ function crearEscena(lienzo, caja) {
 /**
  * Sonido de Villa Pug, generado al vuelo con WebAudio: no hay archivos.
  *
- * - Efectos: ladrido corto del hueso, "plin" del ovillo, maullido feliz al
- *   liberar un gato, campanita de la puerta, acorde de la runa…
- * - Música: una cajita musical distinta por mundo.
+ * Mezcla:  música ─┐
+ *          efectos ─┼─ maestro ─ compresor ─ salida
+ *          ambiente ┘        (más un eco corto compartido)
+ *
+ * - Música: guitarra, marimba, bajo y cajón. Un tema por lugar; la percusión
+ *   entra cuando hay peligro.
+ * - Voces: cada personaje "habla" con su propio gruñidito mientras se escribe
+ *   su texto.
+ * - Ambiente del pueblo: viento, pájaros, agua cerca de la laguna, grillos.
  *
  * El navegador no deja sonar nada hasta el primer toque: `despertar()` se
- * llama desde los gestos del jugador.
+ * llama desde cualquier gesto del jugador.
  */
 
-const CLAVE_MUDO = 'villapug.mudo.v1';
+const CLAVE_VOLUMEN = 'villapug.volumen.v1';
 
-/** Escalas y tempo de la cajita musical por mundo. Notas en semitonos desde La 440. */
-const MELODIAS = [
-  { bpm: 104, base: 3, notas: [0, 4, 7, 12, 7, 4, 5, 9, 12, 9, 7, 4, 2, 5, 7, 11], bajo: [0, 5, 7, 0] },     // plaza
-  { bpm: 88, base: -2, notas: [0, 3, 7, 10, 7, 3, 5, 8, 12, 8, 7, 3, 2, 5, 7, 3], bajo: [0, 8, 5, 7] },      // bosque
-  { bpm: 80, base: -4, notas: [0, 2, 3, 7, 3, 2, 0, -2, 0, 3, 5, 7, 8, 7, 5, 3], bajo: [0, -4, -2, 0] },    // raíces
-  { bpm: 96, base: 1, notas: [0, 7, 12, 14, 12, 7, 4, 11, 12, 16, 14, 11, 7, 9, 11, 14], bajo: [0, 4, 9, 7] }, // cristal
-  { bpm: 112, base: -5, notas: [0, 1, 4, 7, 8, 7, 4, 1, 0, 3, 6, 8, 6, 3, 1, -1], bajo: [0, 1, 0, -1] },    // guarida
-];
+const MAYOR = [0, 2, 4, 5, 7, 9, 11], MENOR = [0, 2, 3, 5, 7, 8, 10], FRIGIA = [0, 1, 4, 5, 7, 8, 10];
+
+/**
+ * Temas. `raiz` en semitonos desde La 440; `grados` es el acorde de cada compás
+ * (1 a 7); cada compás de melodía tiene un signo por pulso: grado, ' = octava
+ * arriba, "," = octava abajo, "." = silencio.
+ */
+const TEMAS = {
+  aldea: { raiz: -7, escala: MAYOR, pulso: 0.205, grados: [1, 5, 4, 1, 6, 4, 5, 1], lider: 'marimba', melodia: [
+    "5 . 5 6 5 3", "2 . 2 3 2 .", "4 . 4 5 4 2", "3 . . 1 2 3", "6 . 6 7 6 5", "4 . 6 1' . 6", "7 . 5 4 2 7,", "1 . . . . ."] },
+  mundo0: { raiz: -5, escala: MENOR, pulso: 0.215, grados: [1, 4, 5, 1, 6, 7, 5, 1], lider: 'guitarra', melodia: [
+    "1 . 3 5 . 5 4 3", "4 . 6 1' . . 6 4", "5 . 4 3 2 . 7, .", "1 . . . 5 . . .", "6 . 1' 6 5 . 4 .", "7 . 5 7 2' . . .", "5 . 4 . 2 . 3 .", "1 . . . . . . ."] },
+  mundo1: { raiz: -9, escala: MENOR, pulso: 0.25, grados: [1, 6, 4, 5], lider: 'celesta', melodia: [
+    "1' . . 5 . . 3 .", ". . 6 . 5 . 3 .", "4 . . 6 . 4 . .", "5 . 7, . 2 . . ."] },
+  mundo2: { raiz: -2, escala: MENOR, pulso: 0.23, grados: [1, 7, 6, 5], lider: 'marimba', melodia: [
+    "1 3 5 3 1 3 5 .", "7, 2 4 2 7, 2 4 .", "6, 1 3 1 6, 1 3 .", "5, 7, 2 4 3 2 7, ."] },
+  mundo3: { raiz: 0, escala: MAYOR, pulso: 0.26, grados: [1, 3, 6, 4], lider: 'celesta', melodia: [
+    "5 . 1' . 7 . 5 .", "3 . 7 . 5 . . .", "6 . 1' . 3' . 2' .", "1' . 6 . 4 . . ."] },
+  mundo4: { raiz: -8, escala: FRIGIA, pulso: 0.185, grados: [1, 2, 1, 7, 1, 2, 7, 1], lider: 'guitarra', melodia: [
+    "1 . 1 3 2 1 . .", "2 . 4 3 2 1 2 .", "3 . 5 4 3 2 1 .", "7, . 2 1 7, . . .", "1' . 1' 7 6 5 . .", "6 . 5 4 3 2 . .", "2 3 4 2 1 7, 2 .", "1 . . . 1 . . ."] },
+};
+
+/** Cómo "habla" cada quien: tono, forma y qué tan rápido. */
+const VOCES = {
+  matias: { f: 205, forma: 'sawtooth', boca: 700 }, gio: { f: 480, forma: 'triangle', boca: 1500 },
+  abuelita: { f: 255, forma: 'sawtooth', boca: 900, tiembla: 9 }, maya: { f: 330, forma: 'triangle', boca: 1200 },
+  chopper: { f: 390, forma: 'sawtooth', boca: 1300 }, topper: { f: 430, forma: 'sawtooth', boca: 1450 },
+  darwin: { f: 165, forma: 'sawtooth', boca: 620 }, chuy: { f: 145, forma: 'square', boca: 520 },
+  jesus: { f: 350, forma: 'triangle', boca: 1800, tiembla: 14 }, bruja: { f: 230, forma: 'sawtooth', boca: 1000, tiembla: 22 },
+};
 
 function crearSonido() {
   let ctx = null;
   let maestro = null;
   let musicaGan = null;
+  let musicaBaja = null;
   let efectosGan = null;
-  let mudo = false;
-  try { mudo = localStorage.getItem(CLAVE_MUDO) === '1'; } catch { /* sin almacenamiento */ }
+  let ambienteGan = null;
+  let eco = null;
+  let viento = null;
+  let agua = null;
+  let ruidoBlanco = null;
+  // Lo elegido por quien juega. La clave vieja de "mudo" no se lee: el
+  // reproductor de video podía dejarla encendida sin querer.
+  const vol = { musica: 0.7, efectos: 0.85, mudo: false };
+  try { Object.assign(vol, JSON.parse(localStorage.getItem(CLAVE_VOLUMEN) || '{}')); } catch { /* sin almacenamiento */ }
+  let callado = false; // mientras suena un video
 
-  let melodia = 0;
-  let siguienteNota = 0;
+  let tema = 'aldea';
+  let peligro = 0;
+  let siguiente = 0;
   let paso = 0;
+  let adelanto = 0.3;
+  let ultimaVuelta = 0;
   let reloj = 0;
+  let sitioAmbiente = null;
+  let proxPajaro = 0;
   const ultimos = {};
+  const cuerdas = new Map();
+
+  const nivelMaestro = () => (vol.mudo || callado ? 0 : 1);
+  const curva = (v) => v * v;
 
   function despertar() {
     try {
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
+        // En iPhone, que suene aunque el interruptor lateral esté en silencio, como un video.
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* no disponible */ }
         ctx = new AC();
         maestro = ctx.createGain();
-        maestro.gain.value = mudo ? 0 : 0.8;
+        maestro.gain.value = nivelMaestro();
         const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -14;
-        comp.ratio.value = 4;
+        comp.threshold.value = -16;
+        comp.ratio.value = 5;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.2;
         maestro.connect(comp).connect(ctx.destination);
-        musicaGan = ctx.createGain();
-        musicaGan.gain.value = 0.16;
-        musicaGan.connect(maestro);
-        efectosGan = ctx.createGain();
-        efectosGan.gain.value = 0.55;
-        efectosGan.connect(maestro);
-        siguienteNota = ctx.currentTime + 0.1;
-        reloj = window.setInterval(programar, 60);
+        const bus = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(maestro); return g; };
+        musicaGan = bus(curva(vol.musica) * 1.1);
+        musicaBaja = ctx.createGain();
+        musicaBaja.connect(musicaGan);
+        efectosGan = bus(curva(vol.efectos) * 1.5);
+        ambienteGan = bus(curva(vol.efectos) * 0.9);
+        ruidoBlanco = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        const r = ruidoBlanco.getChannelData(0);
+        for (let i = 0; i < r.length; i++) r[i] = Math.random() * 2 - 1;
+        // Eco corto de patio: le da aire a todo sin embarrar.
+        const n = Math.floor(ctx.sampleRate * 1.1), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+        for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.4); }
+        eco = ctx.createConvolver();
+        eco.buffer = ir;
+        const vuelta = ctx.createGain();
+        vuelta.gain.value = 0.22;
+        eco.connect(vuelta).connect(maestro);
+        for (const g of [musicaGan, efectosGan]) g.connect(eco);
+        viento = lecho(420, 0.5, 'lowpass');
+        agua = lecho(1100, 0.8, 'bandpass');
+        siguiente = ctx.currentTime + 0.15;
+        reloj = window.setInterval(programar, 70);
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume();
     } catch { /* sin audio */ }
+  }
+
+  /** Un ruido continuo y filtrado (viento, agua) que arranca callado. */
+  function lecho(frec, q, tipo) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = ruidoBlanco; s.loop = true;
+    f.type = tipo; f.frequency.value = frec; f.Q.value = q;
+    g.gain.value = 0;
+    s.connect(f).connect(g).connect(ambienteGan);
+    s.start();
+    return { f, g };
   }
 
   const hz = (semi) => 440 * Math.pow(2, semi / 12);
@@ -4696,9 +4984,40 @@ function crearSonido() {
     return true;
   }
 
+  /** "¡Guau!": garganta con filtro que se abre y se cierra, más un soplo de aire. */
+  function ladrido(tam = 1, v = 0.4, t = 0) {
+    if (!ctx) return;
+    const t0 = ctx.currentTime + t, f = (300 / tam) * (0.92 + Math.random() * 0.16), dur = 0.13 * tam;
+    const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * 0.8, t0);
+    o.frequency.exponentialRampToValueAtTime(f * 1.35, t0 + dur * 0.25);
+    o.frequency.exponentialRampToValueAtTime(f * 0.55, t0 + dur);
+    b.type = 'bandpass'; b.Q.value = 1.8;
+    b.frequency.setValueAtTime(500, t0);
+    b.frequency.exponentialRampToValueAtTime(1500 / tam, t0 + dur * 0.35);
+    b.frequency.exponentialRampToValueAtTime(420, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.03);
+    o.connect(b).connect(g).connect(efectosGan);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+    ruido({ t, dur: 0.05, vol: v * 0.3, filtro: 1400, tipo: 'bandpass' });
+  }
+
   function evento(ev) {
-    if (!ctx || mudo) return;
+    if (!ctx || vol.mudo) return;
     switch (ev.tipo) {
+      case 'boton':
+        tono(520, { dur: 0.05, tipo: 'triangle', vol: 0.13, hasta: 760 });
+        break;
+      case 'paso':
+        if (ev.suelo === 'piedra') { ruido({ dur: 0.035, vol: 0.09, filtro: 1900 + Math.random() * 500, tipo: 'bandpass' }); tono(170 + Math.random() * 30, { dur: 0.04, vol: 0.05, hasta: 100 }); }
+        else ruido({ dur: 0.07, vol: 0.055, filtro: 800 + Math.random() * 500, tipo: 'bandpass' });
+        break;
+      case 'ladra':
+        ladrido(ev.tam || 1, 0.5); ladrido(ev.tam || 1, 0.42, 0.2);
+        break;
       case 'disparo':
         if (ev.super) {
           tono(hz(12), { dur: 0.25, tipo: 'triangle', vol: 0.14, hasta: hz(24) });
@@ -4708,9 +5027,7 @@ function crearSonido() {
         if (ev.heroe === 'gio') {
           if (limitar('dg', 70)) tono(880 + Math.random() * 120, { dur: 0.08, tipo: 'triangle', vol: 0.12, hasta: 1300 });
         } else if (limitar('dm', 70)) {
-          // "¡Guf!" corto: dos osciladores que bajan.
-          tono(420, { dur: 0.09, tipo: 'square', vol: 0.07, hasta: 220 });
-          tono(260, { dur: 0.1, tipo: 'triangle', vol: 0.12, hasta: 150 });
+          ladrido(1, 0.34);
         }
         break;
       case 'impacto':
@@ -4766,6 +5083,12 @@ function crearSonido() {
       case 'herido':
         tono(200, { dur: 0.2, tipo: 'square', vol: 0.1, hasta: 90 });
         ruido({ dur: 0.1, vol: 0.15, filtro: 700 });
+        break;
+      case 'cura':
+        if (limitar('cura', 150)) [7, 12].forEach((x, i) => tono(hz(x + 3), { t: i * 0.07, dur: 0.25, tipo: 'sine', vol: 0.12 }));
+        break;
+      case 'cuna':
+        [12, 9, 5, 9, 7, 4, 0].forEach((x, i) => tono(hz(x + 3), { t: i * 0.17, dur: 0.45, tipo: 'sine', vol: 0.16, ataque: 0.02 }));
         break;
       case 'escudo':
         tono(1200, { dur: 0.25, tipo: 'sine', vol: 0.15, hasta: 1800 });
@@ -4862,55 +5185,181 @@ function crearSonido() {
     }
   }
 
-  /** Programa la cajita musical un poco por adelantado (patrón clásico de WebAudio). */
-  function programar() {
-    if (!ctx || ctx.state !== 'running') return;
-    const M = MELODIAS[melodia] || MELODIAS[0];
-    const corchea = 60 / M.bpm / 2;
-    while (siguienteNota < ctx.currentTime + 0.25) {
-      const t = siguienteNota - ctx.currentTime;
-      const n = M.notas[paso % M.notas.length];
-      tonoMusica(hz(M.base + n + 12), t, corchea * 1.8, 0.22);
-      if (paso % 4 === 0) {
-        const b = M.bajo[Math.floor(paso / 4) % M.bajo.length];
-        tonoMusica(hz(M.base + b - 12), t, corchea * 3.6, 0.3, 'triangle');
-      }
-      siguienteNota += corchea;
-      paso++;
+  // ── Instrumentos ──
+
+  /** Cuerda pulsada (Karplus-Strong): se calcula una vez por nota y se guarda. */
+  function cuerda(f) {
+    const clave = Math.round(f * 10);
+    let b = cuerdas.get(clave);
+    if (b) return b;
+    const sr = ctx.sampleRate, n = Math.floor(sr * 1.5), N = Math.max(2, Math.round(sr / f));
+    b = ctx.createBuffer(1, n, sr);
+    const d = b.getChannelData(0), anillo = new Float32Array(N);
+    let previo = 0;
+    for (let i = 0; i < N; i++) { previo += (Math.random() * 2 - 1 - previo) * 0.55; anillo[i] = previo; }
+    for (let i = 0, j = 0; i < n; i++) {
+      const k = (j + 1) % N;
+      d[i] = anillo[j] * Math.min(1, (n - i) / (sr * 0.2));
+      anillo[j] = (anillo[j] + anillo[k]) * 0.4985;
+      j = k;
+    }
+    cuerdas.set(clave, b);
+    return b;
+  }
+
+  function tocar(instrumento, f, t0, dur, v) {
+    if (instrumento === 'guitarra') {
+      const s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = cuerda(f);
+      g.gain.setValueAtTime(v * 1.7, t0);
+      g.gain.setTargetAtTime(0.0001, t0 + dur, 0.12);
+      s.connect(g).connect(musicaBaja);
+      s.start(t0); s.stop(t0 + Math.min(1.5, dur + 0.7));
+      return;
+    }
+    // Marimba y celesta: seno con un armónico que se apaga antes.
+    const [m, k, cae] = instrumento === 'marimba' ? [3.93, 0.32, 0.42] : instrumento === 'celesta' ? [4, 0.2, 1.3] : [2, 0.3, 0.5];
+    for (const [mult, amp, largo] of [[1, 1, cae], [m, k, cae * 0.3]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f * mult;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(v * amp, t0 + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + largo + 0.02);
+      o.connect(g).connect(musicaBaja);
+      o.start(t0); o.stop(t0 + largo + 0.05);
     }
   }
 
-  function tonoMusica(f, t, dur, vol, tipo = 'sine') {
-    const t0 = ctx.currentTime + Math.max(0, t);
-    const o = ctx.createOscillator();
-    const o2 = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = tipo;
-    o.frequency.value = f;
-    // Armónico suave: suena a campanita de cajita musical.
-    o2.type = 'sine';
-    o2.frequency.value = f * 3;
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.12;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g);
-    o2.connect(g2).connect(g);
-    g.connect(musicaGan);
-    o.start(t0); o2.start(t0);
-    o.stop(t0 + dur + 0.02); o2.stop(t0 + dur + 0.02);
+  function golpeCajon(t0, grave, v) {
+    if (grave) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(130, t0); o.frequency.exponentialRampToValueAtTime(52, t0 + 0.12);
+      g.gain.setValueAtTime(v * 1.6, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+      o.connect(g).connect(musicaBaja); o.start(t0); o.stop(t0 + 0.22);
+      return;
+    }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = ruidoBlanco;
+    f.type = 'bandpass'; f.frequency.value = 3800; f.Q.value = 0.8;
+    g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
+    s.connect(f).connect(g).connect(musicaBaja); s.start(t0, Math.random()); s.stop(t0 + 0.08);
   }
 
-  function musica(mundo) {
-    melodia = mundo;
+  const semitono = (T, grado, octava = 0) => T.raiz + T.escala[(grado - 1) % 7] + 12 * (octava + Math.floor((grado - 1) / 7));
+
+  /** Programa la música un poco por adelantado (patrón clásico de WebAudio). */
+  function programar() {
+    if (!ctx || ctx.state !== 'running') return;
+    // Si el equipo va lento, este reloj se atrasa: entonces se programa más
+    // música por adelantado para que no se corte.
+    const ahora = ctx.currentTime, hueco = ahora - ultimaVuelta;
+    ultimaVuelta = ahora;
+    adelanto = Math.max(0.3, Math.min(1.8, Math.max(hueco * 2.2, adelanto * 0.985)));
+    if (siguiente < ahora) siguiente = ahora + 0.08;
+    const T = TEMAS[tema] || TEMAS.aldea;
+    if (!T.compases) T.compases = T.melodia.map((m) => m.split(' '));
+    const largo = T.compases[0].length;
+    while (siguiente < ahora + adelanto) {
+      const c = Math.floor(paso / largo), i = paso % largo;
+      const vuelta = Math.floor(c / T.compases.length) % 4;
+      const grado = T.grados[c % T.grados.length];
+      const t0 = siguiente + Math.random() * 0.006;
+      const nota = T.compases[c % T.compases.length][i];
+      // La tercera vuelta descansa la melodía para que no canse.
+      if (nota && nota !== '.' && vuelta !== 2) {
+        const f = hz(semitono(T, parseInt(nota, 10), nota.includes("'") ? 1 : nota.includes(',') ? -1 : 0) + (T.lider === 'guitarra' ? 0 : 12));
+        tocar(T.lider, f, t0, T.pulso * 2.4, 0.2 + (i === 0 ? 0.05 : 0));
+      }
+      // Arpegio de guitarra sobre el acorde.
+      const arp = largo === 6 ? [0, 2, 4, 2, 4, 2] : [0, 4, 2, 4, 7, 4, 2, 4];
+      if (T.lider !== 'guitarra' || i % 2 === 0) tocar('guitarra', hz(semitono(T, grado + arp[i], -1)), t0, T.pulso * 2, 0.085 + (vuelta === 2 ? 0.05 : 0));
+      if (i === 0 || (largo === 6 ? i === 3 : i === 4)) tocar('bajo', hz(semitono(T, i ? grado + 4 : grado, -2)), t0, T.pulso * 2, 0.26);
+      // Percusión: apenas un susurro en paz, completa en peligro.
+      const fuerza = tema === 'aldea' ? 0.05 : 0.03 + peligro * 0.13;
+      if (i === 0 || (peligro > 0.6 && i === 5)) golpeCajon(t0, true, 0.1 + peligro * 0.2);
+      if (largo === 6 ? i === 2 || i === 4 || i === 5 : i % 2 === 1 || peligro > 0.6) golpeCajon(t0, false, fuerza * (i % 3 === 2 ? 1 : 0.6));
+      siguiente += T.pulso * (1 - peligro * 0.07);
+      paso++;
+    }
+    cantar();
+  }
+
+  /** Pájaros de día, grillos en lo oscuro. */
+  function cantar() {
+    if (!sitioAmbiente || ctx.currentTime < proxPajaro) return;
+    const { oscuro = 0, arboles = 0.5 } = sitioAmbiente;
+    proxPajaro = ctx.currentTime + 1.2 + Math.random() * 4.5;
+    if (oscuro > 0.5) { for (let i = 0; i < 6; i++) tono(4300, { t: i * 0.055, dur: 0.03, vol: 0.03, destino: ambienteGan }); return; }
+    if (Math.random() > 0.35 + arboles * 0.65) return;
+    const f = 2100 + Math.random() * 1500, n = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) tono(f * (1 + (i % 2) * 0.16), { t: i * 0.11, dur: 0.08, vol: 0.05, hasta: f * (1.25 - (i % 3) * 0.16), destino: ambienteGan, ataque: 0.015 });
+  }
+
+  /** Dónde está el jugador: { agua, arboles, oscuro } de 0 a 1. `null` apaga el ambiente. */
+  function ambiente(a) {
+    sitioAmbiente = a;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    viento.g.gain.setTargetAtTime(a ? 0.05 + (a.arboles || 0) * 0.07 : 0, t, 0.8);
+    viento.f.frequency.setTargetAtTime(330 + Math.sin(t * 0.4) * 130, t, 0.8);
+    agua.g.gain.setTargetAtTime(a ? (a.agua || 0) * 0.16 : 0, t, 0.5);
+  }
+
+  /** Cambia el tema: 'aldea' o el número de mundo. */
+  function musica(cual) {
+    const nuevo = typeof cual === 'number' ? `mundo${cual}` : cual;
+    if (nuevo === tema) return;
+    tema = nuevo;
     paso = 0;
+    peligro = 0;
+    if (ctx) siguiente = Math.max(siguiente, ctx.currentTime + 0.25);
   }
 
-  function silenciar(s) {
-    mudo = s;
-    try { localStorage.setItem(CLAVE_MUDO, s ? '1' : '0'); } catch { /* sin almacenamiento */ }
-    if (maestro) maestro.gain.value = s ? 0 : 0.8;
+  /** 0 = paz, 1 = jefe. Sube rápido y baja despacio para no brincar. */
+  function tension(k) { peligro += (k - peligro) * (k > peligro ? 0.25 : 0.04); }
+
+  /** Una sílaba de quien habla. */
+  function voz(quien) {
+    const V = VOCES[quien];
+    if (!ctx || !V || vol.mudo || !limitar('voz', 62)) return;
+    const t0 = ctx.currentTime, f = V.f * (0.88 + Math.random() * 0.3), dur = 0.075;
+    const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = V.forma;
+    o.frequency.setValueAtTime(f, t0);
+    o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.18 : 0.84), t0 + dur);
+    b.type = 'bandpass'; b.frequency.value = V.boca * (0.8 + Math.random() * 0.5); b.Q.value = 1.6;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    if (V.tiembla) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 26; lg.gain.value = V.tiembla; l.connect(lg).connect(o.frequency); l.start(t0); l.stop(t0 + dur); }
+    o.connect(b).connect(g).connect(efectosGan);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+    // La música se hace a un lado mientras alguien habla.
+    musicaBaja.gain.cancelScheduledValues(t0);
+    musicaBaja.gain.setTargetAtTime(0.5, t0, 0.08);
+    musicaBaja.gain.setTargetAtTime(1, t0 + 0.4, 0.4);
+  }
+
+  function aplicar() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    maestro.gain.setTargetAtTime(nivelMaestro(), t, 0.02);
+    musicaGan.gain.setTargetAtTime(curva(vol.musica) * 1.1, t, 0.03);
+    efectosGan.gain.setTargetAtTime(curva(vol.efectos) * 1.5, t, 0.03);
+    ambienteGan.gain.setTargetAtTime(curva(vol.efectos) * 0.9, t, 0.03);
+  }
+  function guardar() { try { localStorage.setItem(CLAVE_VOLUMEN, JSON.stringify(vol)); } catch { /* sin almacenamiento */ } }
+
+  /** Botón de sonido: se recuerda para la próxima vez. */
+  function silenciar(si) { vol.mudo = si; guardar(); despertar(); aplicar(); if (!si) tono(hz(12), { t: 0.05, dur: 0.18, tipo: 'triangle', vol: 0.2, hasta: hz(19) }); }
+  /** Silencio pasajero mientras corre un video: no se guarda. */
+  function callar(si) { callado = si; aplicar(); }
+  function volumen(cual, v) {
+    if (v === undefined) return vol[cual];
+    vol[cual] = Math.max(0, Math.min(1, v));
+    if (v > 0) vol.mudo = false;
+    guardar(); despertar(); aplicar();
+    return vol[cual];
   }
 
   function destruir() {
@@ -4919,7 +5368,7 @@ function crearSonido() {
     ctx = null;
   }
 
-  return { despertar, evento, musica, silenciar, silenciado: () => mudo, destruir };
+  return { despertar, evento, musica, tension, ambiente, voz, silenciar, callar, volumen, silenciado: () => vol.mudo, destruir };
 }
 
 /**
@@ -5928,7 +6377,7 @@ function crearAldea({ alXp } = {}) {
     return {
       zona: A.zona.nombre,
       vida: Math.ceil(A.heroe?.vida || 0), vidaMax: A.heroe?.vidaMax || 100,
-      mision: M ? { titulo: M.titulo, texto: pasoTexto, progreso, paso: P.paso, numero: P.mision + 1 } : null,
+      mision: M ? { titulo: M.titulo, texto: pasoTexto, progreso, paso: P.paso, numero: P.mision + 1, quien: P.paso === 'entregar' || M.da === 'auto' ? M.entrega : M.da } : null,
       total: MISIONES.length,
       fin: P.fin,
       mundosHechos: P.fin ? MUNDOS.length : MUNDOS.filter((_, i) => rescatado(i)).length,
@@ -5980,31 +6429,6 @@ function crearAldea({ alXp } = {}) {
 
 /** Reloj del viento y el agua, común a todo el pueblo. */
 const VIENTO = { value: 0 };
-/** Mirilla: lo alto que tapa a Matías se deshace en un círculo. xy = centro en pixeles, z = radio, w = distancia. */
-const MIRILLA = { value: new THREE.Vector4(0, 0, 0, 0) };
-
-const MIRILLA_GLSL = `
-  float lejosM = distance(gl_FragCoord.xy, mirilla.xy) / max(mirilla.z, 1.0);
-  if (lejosM < 1.0 && 1.0 / gl_FragCoord.w < mirilla.w - 1.1) {
-    ivec2 pm = ivec2(gl_FragCoord.xy) % 4;
-    float bayer = float((pm.x ^ pm.y) * 2 + (pm.y & 1) * 5 + pm.x) / 14.0;
-    if (smoothstep(0.62, 1.0, lejosM) <= clamp(bayer, 0.04, 0.96)) discard;
-  }`;
-
-/** Agrega la mirilla a un material (conserva lo que ya tuviera). */
-function conMirilla(m) {
-  const antes = m.onBeforeCompile, clave = m.customProgramCacheKey?.bind(m);
-  m.onBeforeCompile = (sh, r) => {
-    antes?.call(m, sh, r);
-    sh.uniforms.mirilla = MIRILLA;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 mirilla;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MIRILLA_GLSL}`);
-  };
-  m.customProgramCacheKey = () => `${clave ? clave() : ''}-mirilla`;
-  return m;
-}
-
 // ───────────────────────────── Dibujos de hojas ─────────────────────────────
 
 /** Un racimo de hojas en blanco y grises (el color lo pone cada especie). La esquina es opaca: sirve para troncos. */
@@ -6352,11 +6776,10 @@ function crearArbolado(decor, sombras = true) {
   }
   return g;
 }
-/** Al clonar un material se pierde su receta de sombreado: aquí se le devuelve, con mirilla. */
+/** Al clonar un material se pierde su receta de sombreado: aquí se le devuelve. */
 function copiarCompilado(m, origen) {
   m.onBeforeCompile = origen.onBeforeCompile;
   m.customProgramCacheKey = origen.customProgramCacheKey;
-  conMirilla(m);
 }
 
 // ───────────────────────────── Pasto y flores ───────────────────────────────
@@ -7347,24 +7770,8 @@ function crearConstrucciones(decor) {
   for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; tira(fiesta, V(Math.cos(a) * 2.6, 2.75, Math.sin(a) * 2.6), V(Math.cos(a) * 7.5, 2.95, Math.sin(a) * 7.5), { n: 11, cuelga: 0.35, focos: i % 2 === 1 }); }
   const calle = celda(24, 2, true);
   for (const [a, b, f] of [[19, 20.4, 0], [23.4, 24.4, 1], [27.4, 28.8, 0], [31, 30.6, 1]]) tira(calle, V(a, 3, -2.2), V(b, 3, 7), { n: 17, cuelga: 0.3, focos: !!f });
-  const bordeMirilla = conMirilla(new THREE.MeshBasicMaterial({ color: '#3a2420', side: THREE.BackSide }));
-  const vistos = new Set();
-  for (const { g, alto } of celdas.values()) {
-    const f = fusionar(g);
-    for (const m of [...f.children]) {
-      if (m.userData.esBorde) m.material = alto ? bordeMirilla : m.material;
-      else if (alto) { if (m.material.isMeshToonMaterial && !m.material.vertexColors) { m.material = clonarToon(m.material); } if (!vistos.has(m.material)) { conMirilla(m.material); vistos.add(m.material); } }
-      raiz.add(m);
-    }
-  }
+  for (const { g } of celdas.values()) raiz.add(...fusionar(g).children);
   return { raiz, vivo };
-}
-/** Copia de un material de `toon` con su luz de borde (clone() no la conserva). */
-function clonarToon(m) {
-  const c = m.clone();
-  c.onBeforeCompile = m.onBeforeCompile;
-  c.customProgramCacheKey = m.customProgramCacheKey;
-  return c;
 }
 
 /**
@@ -7410,6 +7817,8 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   // ── Terreno, plantas y construcciones ──
   escena.add(crearPiso(), crearCerros(), crearArbolado(DECOR_ALDEA));
   const pasto = crearPasto(DECOR_ALDEA);
+  // El pasto va al final: sus hojas no deben encender la silueta de nadie.
+  pasto.traverse((n) => { n.renderOrder = 4; });
   escena.add(pasto);
   for (const o of DECOR_ALDEA) {
     if (o.tipo === 'cempasuchil') escena.add(crearCempasuchil(o));
@@ -7437,15 +7846,7 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   for (const [x, z] of [[-28, 4], [-18, 16], [6, 16], [-8, 14], [26, -24], [-1, -21]]) suelta('mariposa', x, z, 3, 3);
 
   // ── Vecinos ──
-  const vecinos = {
-    abuelita: crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.3 }),
-    chopper: crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true }),
-    topper: crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true }),
-    darwin: crearPug({ pelo: '#dcae76', oficio: 'chef' }),
-    chuy: crearPug({ pelo: '#d8a96f', oficio: 'minero' }),
-    jesus: crearNutria(),
-    maya: crearPug({ pelo: '#e9b877', mascara: '#6b4a34', corona: true, gordura: 0.92 }),
-  };
+  const vecinos = Object.fromEntries(['abuelita', 'chopper', 'topper', 'darwin', 'chuy', 'jesus', 'maya'].map((k) => [k, crearDelElenco(k)]));
   for (const [clave, m] of Object.entries(vecinos)) {
     m.scale.setScalar(ESCALA_PERSONAJE * (clave === 'abuelita' ? 1.06 : 1));
     m.userData.clave = clave;
@@ -7453,8 +7854,8 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   }
 
   // ── Héroes ──
-  const matias = crearPug({ pelo: '#e0b077', detective: true });
-  const gio = crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
+  const matias = conSilueta(crearDelElenco('matias'), '#ffcf5c');
+  const gio = conSilueta(crearDelElenco('gio'), '#5fe0d2');
   for (const m of [matias, gio]) { m.scale.setScalar(ESCALA_PERSONAJE); escena.add(m); }
 
   // ── Actores que van y vienen ──
@@ -7505,13 +7906,13 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
 
   // Minimapa pre-pintado.
   const mini = document.createElement('canvas');
-  mini.width = mini.height = 220;
-  dibujarMapaPueblo(mini.getContext('2d'), 220);
+  mini.width = mini.height = 1100;
+  dibujarMapaPueblo(mini.getContext('2d'), 1100);
 
   const textos = [];
   const tmp = new THREE.Vector3();
   const tamRender = new THREE.Vector2();
-  let camX = 0, camZ = 0, primera = true, repique = 0, recorteX = 1e9, recorteZ = 0, recorteM = 0;
+  let camX = 0, camZ = 0, acerca = 0, primera = true, repique = 0, recorteX = 1e9, recorteZ = 0, recorteM = 0;
   const gasto = { mallas: 0, triangulos: 0 };
 
   function aPantalla(x, y, z) {
@@ -7597,10 +7998,29 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     }
   }
 
-  function poseDe(q, t, i) {
+  // Resortes de cada héroe: arrancar estira, frenar aplasta y levanta polvo,
+  // girar ladea el cuerpo, y las orejas y la cola llegan tarde.
+  const resortes = [0, 1].map(() => ({ estira: muelle(0), ladeo: muelle(0), oreja: muelle(0), cola: muelle(0), antes: false, giro: 0 }));
+  function poseDe(q, t, i, dt) {
+    const R = resortes[i], paso = Math.max(dt, 0.001);
+    const vuelta = clamp(corto(q.dir - R.giro) / paso, -9, 9);
+    R.giro = q.dir;
+    if (q.moviendo !== R.antes) {
+      R.antes = q.moviendo;
+      R.estira.vel += q.moviendo ? 9 : -12;
+      R.oreja.vel += q.moviendo ? -7 : 9;
+      polvo.emitir(q.x, 0.08, q.z, { n: q.moviendo ? 4 : 7, vel: 1.5, vy: 0.5, vida: 0.5, tam: 0.32, colores: ['#e3cfb0', '#cdb38f'], gravedad: 0.6, arrastre: 3, dir: q.moviendo ? q.dir + Math.PI : q.dir, abanico: 1.4 });
+    }
+    R.ladeo.obj = q.moviendo ? -vuelta * 0.035 : 0;
+    R.oreja.obj = q.moviendo ? -0.45 : 0.1;
+    R.cola.obj = Math.sin(t * (q.moviendo ? 11 : 4)) * (q.moviendo ? 1 : 0.6) - vuelta * 0.06;
+    resolverMuelle(R.estira, paso, 230, 13);
+    resolverMuelle(R.ladeo, paso, 120, 13);
+    resolverMuelle(R.oreja, paso, 130, 7);
+    resolverMuelle(R.cola, paso, 220, 12);
     return {
-      andar: q.andar, moviendo: q.moviendo, estira: 0, agacho: 0, orejaI: q.moviendo ? -0.4 : 0.3, orejaD: q.moviendo ? -0.4 : -0.3,
-      cola: Math.sin(t * (q.moviendo ? 9 : 3)) * 0.8, golpe: q.golpe || 0, t, desfase: i * 1.7,
+      andar: q.andar, moviendo: q.moviendo, estira: R.estira.v, agacho: 0, inclina: clamp(R.ladeo.v, -0.3, 0.3), orejaI: R.oreja.v + R.ladeo.v, orejaD: R.oreja.v - R.ladeo.v,
+      tranquilo: !q.moviendo && q.quieto > 6 && !q.ataque, cola: R.cola.v, golpe: q.golpe || 0, t, desfase: i * 1.7,
       ataque: q.ataque || 0, estilo: q.clave === 'gio' ? 'zarpazo' : 'ladrido',
     };
   }
@@ -7617,6 +8037,13 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     if (acto === 'riega') pose.inclina = 0.1 + Math.sin(t * 2) * 0.05;
     posar(m, pose);
     const P = m.userData.partes;
+    // Si Matías anda cerca, lo siguen con la mirada.
+    const he = aldea.A.heroe, dhe = Math.hypot(he.x - v.x, he.z - v.z), K = P.cabeza;
+    if (K) {
+      const hacia = dhe < 4.5 ? clamp(corto(v.dir - Math.atan2(he.z - v.z, he.x - v.x)), -0.95, 0.95) : 0;
+      const g = m.userData.mirada = (m.userData.mirada || 0) + (hacia - (m.userData.mirada || 0)) * Math.min(1, dt * 5);
+      K.rotation.y += g;
+    }
     if (acto === 'saluda') { P.patas[1].rotation.x = -1.9 + Math.sin(t * 11) * 0.35; P.patas[1].scale.y = 1.35; }
     if (E.tejido) { E.tejido.rotation.z = acto === 'teje' ? Math.sin(t * 9) * 0.22 : 0; E.tejido.rotation.x = acto === 'teje' ? Math.sin(t * 9 + 1.4) * 0.14 : 0; }
     if (E.herramienta) {
@@ -7688,7 +8115,7 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       let d = objetivo - m.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       m.rotation.y += d * Math.min(1, dt * 12);
-      posar(m, poseDe(q, t, i));
+      posar(m, poseDe(q, t, i, dt));
       m.visible = q.invul <= 0 || Math.floor(t * 20) % 2 === 0;
       if (q.moviendo && Math.random() < dt * 8) polvo.emitir(q.x, 0.08, q.z, { n: 1, vel: 0.6, vy: 0.4, vida: 0.45, tam: 0.3, colores: ['#e3cfb0', '#cdb38f'], gravedad: 0.6, arrastre: 3 });
     }
@@ -7713,6 +8140,7 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
         const o = crearGato({ hechizado: true, delgado: g.tipo === 'veloz', tam: g.tipo === 'veloz' ? 0.9 : 1 });
         o.scale.setScalar(ESCALA_PERSONAJE * 0.95);
         const aura = new THREE.Mesh(GEO.disco(), new THREE.MeshBasicMaterial({ color: '#b04cff', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+        conSilueta(o, '#b46cff');
         aura.rotation.x = -Math.PI / 2;
         aura.position.y = 0.03;
         aura.scale.setScalar(0.55);
@@ -7913,6 +8341,8 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       c2.fillRect(0, 0, ancho, alto);
     }
 
+    if (ui.fase === 'charla') return; // platicando, solo se ve la escena
+
     // Vecinos: nombre y marcador de misión.
     for (const [clave, m] of Object.entries(vecinos)) {
       if (!m.visible) continue;
@@ -7929,6 +8359,7 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     for (const P of PORTALES_ALDEA) {
       const p = aPantalla(P.x, 4.5, P.z);
       if (!p.delante || p.x < -60 || p.x > ancho + 60 || p.y < -40 || p.y > alto + 40) continue;
+      if (p.y < 118 * escalaUi) continue; // ahí van los datos de la partida
       const abierto = aldea.portalAbierto(P.mundo);
       etiqueta(p.x, p.y, `${abierto ? '' : '🔒 '}${MUNDOS[P.mundo].nombre}`, abierto ? 'rgba(122,63,184,0.85)' : 'rgba(32,18,40,0.6)');
     }
@@ -8011,50 +8442,7 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       }
     }
 
-    // Minimapa.
-    const lado = Math.round(clamp(Math.min(ancho, alto) * 0.24, 88, 150));
-    const mx = ancho - lado - 12, my = 112 * escalaUi;
-    c2.save();
-    c2.beginPath();
-    c2.roundRect(mx - 4, my - 4, lado + 8, lado + 8, 14);
-    c2.fillStyle = 'rgba(32,18,40,0.72)';
-    c2.fill();
-    c2.beginPath();
-    c2.roundRect(mx, my, lado, lado, 10);
-    c2.clip();
-    c2.drawImage(mini, mx, my, lado, lado);
-    const aMini = (x, z) => [mx + ((x + LADO_PISO / 2) / LADO_PISO) * lado, my + ((z + LADO_PISO / 2) / LADO_PISO) * lado];
-    for (const P of PORTALES_ALDEA) {
-      const [x, y] = aMini(P.x, P.z);
-      c2.fillStyle = aldea.portalAbierto(P.mundo) ? '#c98cff' : 'rgba(80,60,100,0.8)';
-      c2.beginPath(); c2.arc(x, y, 3.2, 0, TAU); c2.fill();
-    }
-    for (const [clave] of Object.entries(vecinos)) {
-      if (!aldea.presente(clave)) continue;
-      const v = A.vecinos[clave];
-      const [x, y] = aMini(v.x, v.z);
-      c2.fillStyle = aldea.marcador(clave) ? '#ffc94d' : '#fff6e6';
-      c2.beginPath(); c2.arc(x, y, 2.6, 0, TAU); c2.fill();
-    }
-    c2.fillStyle = '#ff5a8a';
-    for (const g of A.enemigos) { const [x, y] = aMini(g.x, g.z); c2.fillRect(x - 1.2, y - 1.2, 2.4, 2.4); }
-    if (obj) {
-      const [x, y] = aMini(obj.x, obj.z);
-      c2.fillStyle = '#ffc94d';
-      c2.strokeStyle = '#2a1b2e';
-      c2.lineWidth = 1.5;
-      c2.beginPath();
-      for (let i = 0; i < 10; i++) { const r = i % 2 ? 2.6 : 6 + Math.sin(t * 5); const a = (i / 10) * TAU - Math.PI / 2; c2.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-      c2.closePath(); c2.fill(); c2.stroke();
-    }
-    const [hx, hy] = aMini(h.x, h.z);
-    c2.translate(hx, hy);
-    c2.rotate(h.dir);
-    c2.fillStyle = '#ffffff';
-    c2.strokeStyle = '#2a1b2e';
-    c2.lineWidth = 1.5;
-    c2.beginPath(); c2.moveTo(6, 0); c2.lineTo(-4, -4); c2.lineTo(-2, 0); c2.lineTo(-4, 4); c2.closePath(); c2.fill(); c2.stroke();
-    c2.restore();
+    pintarMinimapa(A, obj, t, escalaUi);
 
     // Joysticks.
     for (const s of ui.sticks) {
@@ -8071,6 +8459,62 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     if (A.desmayo > 0) {
       c2.fillStyle = `rgba(20,10,26,${clamp((2.2 - A.desmayo) / 1.2, 0, 0.85)})`;
       c2.fillRect(0, 0, ancho, alto);
+    }
+  }
+
+  /**
+   * Minimapa redondo: lo que hay alrededor de Matías, con caras en vez de
+   * puntos. La misión que queda fuera se asoma por la orilla.
+   */
+  function pintarMinimapa(A, obj, t, escalaUi) {
+    const h = A.heroe, r = clamp(Math.min(ancho, alto) * 0.135, 50, 84);
+    const cx = ancho - r - 16, cy = 118 * escalaUi + r, ALCANCE = 15, k = r / ALCANCE;
+    const aMini = (x, z) => [cx + (x - h.x) * k, cy + (z - h.z) * k];
+    c2.save();
+    c2.fillStyle = 'rgba(20,16,40,0.35)';
+    c2.beginPath(); c2.arc(cx, cy + 4, r + 5, 0, TAU); c2.fill();
+    c2.beginPath(); c2.arc(cx, cy, r, 0, TAU); c2.clip();
+    c2.fillStyle = '#86a85a'; c2.fillRect(cx - r, cy - r, r * 2, r * 2);
+    const [ox, oy] = aMini(-LADO_PISO / 2, -LADO_PISO / 2);
+    c2.drawImage(mini, ox, oy, LADO_PISO * k, LADO_PISO * k);
+    const cara = (clave, x, y, q, aro) => {
+      c2.fillStyle = '#fdf6e6'; c2.beginPath(); c2.arc(x, y, q, 0, TAU); c2.fill();
+      if (RETRATOS[clave]?.complete) { c2.save(); c2.clip(); c2.drawImage(RETRATOS[clave], x - q, y - q, q * 2, q * 2); c2.restore(); }
+      c2.strokeStyle = aro; c2.lineWidth = 2; c2.beginPath(); c2.arc(x, y, q, 0, TAU); c2.stroke();
+    };
+    for (const P of PORTALES_ALDEA) {
+      const [x, y] = aMini(P.x, P.z), abierto = aldea.portalAbierto(P.mundo);
+      c2.fillStyle = abierto ? '#9b4be0' : '#5a5270'; c2.strokeStyle = abierto ? '#f0dcff' : '#a9a2bd'; c2.lineWidth = 2.5;
+      c2.beginPath(); c2.arc(x, y, 6, 0, TAU); c2.fill(); c2.stroke();
+    }
+    c2.fillStyle = '#ff4f8a'; c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 1.5;
+    for (const g of A.enemigos) { const [x, y] = aMini(g.x, g.z); c2.beginPath(); c2.arc(x, y, 3.4, 0, TAU); c2.fill(); c2.stroke(); }
+    for (const clave of Object.keys(vecinos)) {
+      if (!aldea.presente(clave)) continue;
+      const v = A.vecinos[clave], [x, y] = aMini(v.x, v.z);
+      cara(clave, x, y, r * 0.17, aldea.marcador(clave) ? '#ffb020' : '#2a1b2e');
+    }
+    c2.restore();
+    // Orilla de talavera.
+    c2.strokeStyle = '#fdf6e6'; c2.lineWidth = 6; c2.beginPath(); c2.arc(cx, cy, r, 0, TAU); c2.stroke();
+    c2.strokeStyle = '#2f5fb3'; c2.lineWidth = 2.5; c2.setLineDash([3, 5]); c2.beginPath(); c2.arc(cx, cy, r, 0, TAU); c2.stroke(); c2.setLineDash([]);
+    c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 2; c2.beginPath(); c2.arc(cx, cy, r + 4, 0, TAU); c2.stroke();
+    // Hacia dónde mira Matías, y él al centro.
+    c2.save();
+    c2.translate(cx, cy); c2.rotate(h.dir);
+    c2.fillStyle = '#ffc94d'; c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 2; c2.lineJoin = 'round';
+    c2.beginPath(); c2.moveTo(r * 0.36, 0); c2.lineTo(r * 0.12, -r * 0.16); c2.lineTo(r * 0.12, r * 0.16); c2.closePath(); c2.fill(); c2.stroke();
+    c2.restore();
+    cara('matias', cx, cy, r * 0.2, '#2a1b2e');
+    if (obj) {
+      let [x, y] = aMini(obj.x, obj.z);
+      const d = Math.hypot(x - cx, y - cy), tope = r - 1;
+      if (d > tope) { x = cx + ((x - cx) / d) * tope; y = cy + ((y - cy) / d) * tope; }
+      const q = (d > tope ? 9 : 8) + Math.sin(t * 5);
+      c2.fillStyle = '#ffc94d'; c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 2.5; c2.lineJoin = 'round';
+      c2.beginPath();
+      for (let i = 0; i < 10; i++) { const l = i % 2 ? q * 0.45 : q, a = (i / 10) * TAU - Math.PI / 2; c2.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); }
+      c2.closePath(); c2.stroke(); c2.fill();
     }
   }
 
@@ -8116,19 +8560,20 @@ function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     const k = Math.min(1, dt * 5);
     camX += (h.x - camX) * k;
     camZ += (h.z - camZ) * k;
-    const d = distanciaAldea();
+    // Al platicar la cámara se acerca y encuadra a los dos.
+    const platica = ui.fase === 'charla';
+    acerca += ((platica ? 1 : 0) - acerca) * Math.min(1, dt * 4);
+    const d = distanciaAldea() * (1 - acerca * 0.42);
+    let ex = 0, ez = acerca * 1.1;
+    if (acerca > 0.01) {
+      const v = Object.entries(A.vecinos).filter(([c]) => aldea.presente(c)).map(([, q]) => q).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+      if (v && Math.hypot(v.x - h.x, v.z - h.z) < 4) { ex = ((v.x - h.x) / 2) * acerca; ez += ((v.z - h.z) / 2) * acerca; }
+    }
     const s = A.sacudida * A.sacudida * 0.35;
     const sx = s * Math.sin(t * 41), sz = s * Math.sin(t * 33 + 1.3);
-    camara.position.set(camX + sx, Math.sin(INCLINA_ALDEA) * d, camZ + 1 + Math.cos(INCLINA_ALDEA) * d + sz);
-    camara.lookAt(camX + sx * 0.5, 0, camZ + 1);
+    camara.position.set(camX + ex + sx, Math.sin(INCLINA_ALDEA) * d, camZ + ez + 1 + Math.cos(INCLINA_ALDEA) * d + sz);
+    camara.lookAt(camX + ex + sx * 0.5, 0, camZ + ez + 1);
     sol.position.set(camX - 14, 19, camZ + 9);
-    // Mirilla sobre Matías: lo que lo tape se deshace.
-    camara.updateMatrixWorld();
-    render.getDrawingBufferSize(tamRender);
-    tmp.set(h.x, 0.75, h.z);
-    const lejos = -tmp.clone().applyMatrix4(camara.matrixWorldInverse).z;
-    tmp.project(camara);
-    MIRILLA.value.set((tmp.x * 0.5 + 0.5) * tamRender.x, (tmp.y * 0.5 + 0.5) * tamRender.y, (tamRender.y / (2 * Math.tan((FOV_ALDEA * Math.PI) / 360) * lejos)) * 2.3, lejos);
     sol.target.position.set(camX, 0, camZ);
     escena.fog.near = d + 6;
     escena.fog.far = d + 40;
@@ -8277,6 +8722,10 @@ function bonoDano(E, clave, g) {
   let k = 1;
   if (clave === 'matias' && h) k += h.foco * FOCO.dano;
   if (g.enredado > 0 && clave === 'matias') k *= HILO.bono;
+  if (E.bonos?.manada) {
+    const [a, b] = E.heroes;
+    if (a && b && !a.caido && !b.caido && Math.hypot(a.x - b.x, a.z - b.z) < 3.4) k *= 1 + E.bonos.manada;
+  }
   return k * (g.debil || 1);
 }
 
@@ -8284,7 +8733,7 @@ function avanzarHabilidades(E, dt, R) {
   for (const h of E.heroes) {
     if (h.caido) { h.foco = 0; h.hilo.length = 0; h.corrido = 0; continue; }
     if (h.clave === 'matias') {
-      h.foco = h.moviendo ? Math.max(0, h.foco - dt * 5) : Math.min(1, h.foco + dt / FOCO.tarda);
+      h.foco = h.moviendo ? Math.max(0, h.foco - dt * 5) : Math.min(1, h.foco + (dt * (E.bonos?.foco || 1)) / FOCO.tarda);
       h.lupa = Math.max(0, h.lupa - dt);
       if (!h.moviendo && h.lupa <= 0 && h.foco > LUPA.espera / FOCO.tarda) usarLupa(E, h, R);
     } else {
@@ -8325,9 +8774,9 @@ function usarLupa(E, h, R) {
     const a = h.angulo, v = HEROES.matias.velProyectil * 1.1;
     E.disparos.push({
       id: R.nuevoId(), tipo: 'estambre', x: h.x + Math.cos(a) * 0.9, z: h.z + Math.sin(a) * 0.9,
-      vx: Math.cos(a) * v, vz: Math.sin(a) * v, dano: LUPA.dano, perfora: 1, rebotes: 0, tocados: [], vida: 2.2, giro: 0, super: true, heroe: 'matias',
+      vx: Math.cos(a) * v, vz: Math.sin(a) * v, dano: LUPA.dano * (E.bonos?.lupa || 1), perfora: 1, rebotes: 0, tocados: [], vida: 2.2, giro: 0, super: true, heroe: 'matias',
     });
-    h.lupa = LUPA.recarga;
+    h.lupa = LUPA.recarga / (E.bonos?.lupa || 1);
     E.eventos.push({ tipo: 'lupa', x: h.x + Math.cos(a) * 0.8, z: h.z + Math.sin(a) * 0.8, a });
     R.congelar(0.07);
     R.hablar('lupa', 1);
@@ -8347,11 +8796,11 @@ function jalarHilo(E, h, R) {
     g.jx = clamp(cx + Math.cos(a) * r, -ARENA.x + 1, ARENA.x - 1);
     g.jz = clamp(cz + Math.sin(a) * r, -ARENA.z + 1, ARENA.z - 1);
     g.tiron = 0.35;
-    g.enredado = HILO.dura;
+    g.enredado = HILO.dura * (E.bonos?.hiloDura || 1);
     if (g.embiste) Object.assign(g.embiste, { fase: 'anda', reloj: 1.2 });
     g.cargando = 0;
   });
-  h.jalon = HILO.recarga;
+  h.jalon = HILO.recarga / (E.bonos?.hiloPrisa || 1);
   h.rig.estira.vel += 14;
   h.ataque = 1;
   E.eventos.push({ tipo: 'hilo', x: cx, z: cz, puntos: h.hilo.map((p) => ({ ...p })), presos: presos.length });
@@ -8788,6 +9237,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
   function nuevaPartida() {
     E = {
+      bonos: B,
       heroes: [crearHeroe('matias', -0.9, ARENA.z - 2.2, false), crearHeroe('gio', 0.9, ARENA.z - 2.2, modo === 1)],
       ayudantes: [],
       enemigos: [], disparos: [], balas: [], libres: [], obstaculos: [], premios: [],
@@ -8891,7 +9341,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     escena.limpiarCapa();
     vistaAldea.mostrar(true);
     alSoltar(null);
-    sonido.musica(0);
+    sonido.musica('aldea');
     notificar();
   }
 
@@ -9037,12 +9487,14 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.libres.length = 0;
     E.premios.length = 0;
     E.salvaciones = dif.salvaciones;
+    E.arrullo = false;
     E.liberadosSala = 0;
     E.runa.carga = 0;
     E.semilla = E.mundo * 97 + E.salaEnMundo * 13 + 7;
 
     for (const h of E.heroes) {
       h.escudo = E.mejoras.bufanda + B.escudoSala;
+      h.salvada = false;
       h.z = ARENA.z - 2;
       h.x = h.clave === 'matias' ? -0.9 : 0.9;
       h.angulo = -Math.PI / 2;
@@ -9427,7 +9879,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
           E.disparos.push({
             id: nuevoId(), tipo: 'corazon', x: a.x, z: a.z,
             vx: Math.cos(ang) * 9, vz: Math.sin(ang) * 9,
-            dano: A.dano * (1 + E.mejoras.mordida * 0.22), perfora: 0, rebotes: 0, tocados: [], vida: 1.8, giro: 0,
+            dano: A.dano * (1 + E.mejoras.mordida * 0.22) * B.amigos, perfora: 0, rebotes: 0, tocados: [], vida: 1.8, giro: 0,
           });
           a.salto.vel += 6;
         }
@@ -9470,6 +9922,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         }
       }
       E.balas.length = 0;
+      if (B.runaCura) for (const h of E.heroes) curar(h, h.vidaMax * B.runaCura);
       ensuciar();
     }
   }
@@ -9477,7 +9930,13 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   // ── Simulación ────────────────────────────────────────────────────────────
 
   function congelar(s) { E.congelado = Math.max(E.congelado, s); }
-  function curar(h, n) { if (!h.caido) h.vida = Math.min(h.vidaMax, h.vida + n); }
+  function curar(h, n) {
+    if (h.caido) return;
+    const antes = h.vida;
+    h.vida = Math.min(h.vidaMax, h.vida + n);
+    const sano = Math.round(h.vida - antes);
+    if (sano >= 5) E.eventos.push({ tipo: 'cura', x: h.x, z: h.z, cura: sano });
+  }
 
   /** @returns {boolean} si el golpe llegó a contar. */
   function herir(h, dano) {
@@ -9490,6 +9949,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     h.invul = INVUL;
     if (h.escudo > 0) {
       h.escudo--;
+      curar(h, B.remiendo);
       E.eventos.push({ tipo: 'escudo', x: h.x, z: h.z });
       congelar(0.06);
       ensuciar();
@@ -9504,6 +9964,17 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     h.rig.orejaD.vel += 12;
     congelar(0.09);
     E.eventos.push({ tipo: 'herido', x: h.x, z: h.z, heroe: h.clave });
+    if (h.vida <= 0 && B.vidas && !h.salvada) {
+      h.salvada = true;
+      h.vida = 1;
+      h.invul = INVUL * 2;
+      E.eventos.push({ tipo: 'revive', x: h.x, z: h.z, heroe: h.clave, texto: '¡Siete vidas!' });
+    }
+    if (B.cuna && !E.arrullo && h.vida > 0 && h.vida < h.vidaMax * 0.3) {
+      E.arrullo = true;
+      for (const g of E.enemigos) if (!TIPOS[g.tipo].jefe) g.enredado = Math.max(g.enredado || 0, 3);
+      E.eventos.push({ tipo: 'cuna', x: h.x, z: h.z });
+    }
     if (h.vida <= 0) {
       h.vida = 0;
       h.caido = true;
@@ -9813,6 +10284,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         const critico = !d.super && Math.random() < CRITICO.prob + B.critico;
         const golpeDano = d.dano * (critico ? (B.critDano || CRITICO.dano) : 1) * bonoDano(E, d.heroe, g);
         g.hp -= golpeDano;
+        if (B.caso && g.hp > 0 && g.hp < g.hpMax * B.caso && !TIPOS[g.tipo].jefe) g.hp = 0;
         g.golpe = 1;
         if (g.tipo === 'ladron') ladronTocado(E, g);
         g.aplaste.vel -= critico || d.super ? 20 : 12;
@@ -9900,6 +10372,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       E.estadoSala = 'despejada';
       E.relojSala = 0;
       E.eventos.push({ tipo: 'despejada' });
+      if (B.te) for (const h of E.heroes) curar(h, h.vidaMax * B.te);
       if (E.esJefe) lanzarBanner('jefe-vencido', '¡Jefe liberado!', MUNDOS[E.mundo].cautiva ? '¡Rescataron a alguien!' : 'El estambre se deshace');
       else lanzarBanner('sala', '¡Sala liberada!', `${E.liberadosSala} gatos libres · sala ${E.salaEnMundo} de ${MUNDOS[E.mundo].salas}`);
       if (E.cautiva) {
@@ -9940,6 +10413,44 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   medir();
   notificar();
 
+  // Lo que se oye de fondo según dónde anda el jugador: pasos, agua, pájaros
+  // y qué tan tensa va la música.
+  let relojFondo = 0;
+  const zancada = {};
+  function pasos(h, dt, suelo, largo) {
+    if (!h || h.caido || !h.moviendo) { if (h) zancada[h.clave] = largo * 0.6; return; }
+    zancada[h.clave] = (zancada[h.clave] || 0) + dt;
+    if (zancada[h.clave] < largo) return;
+    zancada[h.clave] = 0;
+    sonido.evento({ tipo: 'paso', suelo });
+  }
+  const LAGUNA = DECOR_ALDEA.find((d) => d.tipo === 'laguna'), FUENTE = DECOR_ALDEA.find((d) => d.tipo === 'fuente');
+  function ambientar(dt) {
+    const pueblo = enAldea();
+    if (fase === 'aldea') {
+      const piso = ['plaza', 'callejon'].includes(aldea.A.zona.clave) ? 'piedra' : 'tierra';
+      pasos(aldea.A.heroe, dt, piso, 0.24);
+    } else if (fase === 'jugando' && E) {
+      for (const h of E.heroes) if (!h.ia) pasos(h, dt, MUNDOS[E.mundo].clave === 'plaza' ? 'piedra' : 'tierra', 0.22);
+    }
+    relojFondo += dt;
+    if (relojFondo < 0.15) return;
+    relojFondo = 0;
+    if (pueblo && aldea.A.heroe) {
+      const h = aldea.A.heroe, z = aldea.A.zona.clave;
+      const orilla = (d, r) => clamp(1 - (Math.hypot(d.x - h.x, d.z - h.z) - d.r) / r, 0, 1);
+      sonido.ambiente({
+        agua: Math.max(orilla(LAGUNA, 9), orilla(FUENTE, 6)),
+        arboles: ['bosque', 'raices'].includes(z) ? 1 : 0.5,
+        oscuro: ['guarida', 'raices'].includes(z) ? 1 : 0,
+      });
+      sonido.tension(aldea.A.enemigos.some((g) => g.estado === 'persigue') ? 0.7 : 0);
+    } else if (E && !['inicio', 'fin', 'victoria'].includes(fase)) {
+      sonido.ambiente({ agua: 0, arboles: E.mundo === 1 ? 0.8 : 0.3, oscuro: 1 });
+      sonido.tension(fase === 'jugando' && E.estadoSala === 'luchando' ? (E.esJefe ? 1 : 0.65) : 0);
+    } else { sonido.ambiente(null); sonido.tension(0); }
+  }
+
   let anterior = performance.now();
   function cuadro(ahora) {
     if (!vivo) return;
@@ -9951,6 +10462,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         if (aldea.A.charla) { idCharla++; fase = 'charla'; alSoltar(null); notificar(); }
       }
       for (const ev of aldea.A.eventos) sonido.evento(ev);
+      ambientar(dt);
       vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
       aldea.A.eventos.length = 0;
       relojHud += dt;
@@ -9962,6 +10474,7 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (E && E.eventos.length) {
       for (const ev of E.eventos) sonido.evento(ev);
     }
+    ambientar(dt);
     escena.pintar(E, dt, ahora / 1000, { sticks, modo, fase, radioStick });
     if (E) E.eventos.length = 0;
     rafId = requestAnimationFrame(cuadro);
@@ -10029,6 +10542,11 @@ function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     },
     silenciar: (s) => sonido.silenciar(s),
     silenciado: () => sonido.silenciado(),
+    callar: (s) => sonido.callar(s),
+    volumen: (cual, v) => sonido.volumen(cual, v),
+    voz: (quien) => sonido.voz(quien),
+    sonar: (tipo) => sonido.evento({ tipo }),
+    despertar: () => sonido.despertar(),
     /** Movimiento reducido: sin sacudida de cámara y destellos suaves. */
     calma: (s) => escena.calma(s),
     calmado: () => escena.calmado(),
@@ -10161,33 +10679,12 @@ const CSS = /* css */ `
 .vp-btn-arbol em{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;border-radius:10px;background:#ff5b6b;color:#fff;font-style:normal;font-size:11px;
   display:grid;place-items:center;padding:0 4px;box-shadow:0 0 0 2px #fff;animation:vp-latido 1.1s ease-in-out infinite}
 .vp-btn-arbol em:empty{display:none}
-.vp-arbol{width:min(100%,520px);padding:20px 14px 16px}
 .vp-pantalla > .vp-panel{margin:auto}
 .vp-fila-hud{display:flex;gap:8px;align-items:center}
 .vp-fila-hud .vp-heroes{flex-wrap:wrap;min-width:0}
 .vp-fila-hud .vp-nivel-hud{margin-left:auto;flex:none}
-.vp-ar-puntos b{font-size:20px}
-.vp-ramas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.vp-rama-cab{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:6px}
-.vp-rama-cab .vp-cara{width:38px;height:38px;box-shadow:0 0 0 2.5px var(--rama)}
-.vp-nodo{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0}
-.vp-nodo + .vp-nodo{margin-top:12px}
-.vp-nodo + .vp-nodo::before{content:'';position:absolute;top:-12px;left:50%;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:#e0ccae}
-.vp-nodo.conectado::before{background:var(--rama)}
-.vp-circulo svg{width:30px;height:30px}
-.vp-nodo.bloqueada .vp-circulo{filter:grayscale(1);opacity:.5}
-.vp-nodo.elegido .vp-circulo{transform:scale(1.12);outline:3px solid #2a1b2e;outline-offset:2px}
-.vp-nodo.recien .vp-circulo{animation:vp-aprende .6s cubic-bezier(.2,1.8,.4,1)}
-@keyframes vp-aprende{0%{transform:scale(.6)}50%{transform:scale(1.35) rotate(10deg)}100%{transform:scale(1.12)}}
-.vp-candado{position:absolute;top:30px;right:calc(50% - 30px);font-size:13px}
-.vp-nodo .vp-pips{margin-top:0}
-.vp-nodo .vp-pips i{width:8px;height:4px}
-.vp-nodo .vp-pips i.ya{background:var(--rama);opacity:1}
-.vp-ar-detalle .vp-fila{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.vp-aprender{border-radius:12px;padding:9px 14px;font-weight:700;font-size:14px;color:#fff;background:linear-gradient(180deg,#7fd36a,#3f9e4a);box-shadow:0 3px 0 #2b7a35}
 .vp-nivel-hud .vp-insignia{width:28px;height:28px;font-size:12px}
 .vp-nivel-hud .vp-tubo{width:46px;height:6px}
-@media (max-width:360px){.vp-circulo{width:42px;height:42px}.vp-circulo svg{width:24px;height:24px}}
 /* ── Mundo abierto ── */
 .vp-mision em{display:inline-block;margin-top:5px;font-style:normal;font-weight:700;font-size:12px;background:var(--oro);color:var(--tinta);border-radius:999px;padding:1px 9px}
 .vp-mision.nueva{animation:vp-pop .5s cubic-bezier(.2,1.6,.4,1)}
@@ -10229,8 +10726,7 @@ const CSS = /* css */ `
 .vp-btn.suave{background:#fff;color:var(--tinta);min-height:46px;font-size:16px;box-shadow:0 3px 0 var(--tinta)}
 .vp-btn small{display:block;font-size:13px;font-weight:500;opacity:.9}
 .vp-btn svg{width:28px;height:28px;flex:none}
-.vp-aprender,.vp-btn-arbol{position:relative;display:flex;align-items:center;gap:6px;min-height:44px;border-radius:12px;padding:8px 14px;font-weight:600;font-size:15px;color:#fff;background:var(--turquesa);border:var(--linea);box-shadow:0 3px 0 var(--tinta)}
-.vp-aprender:disabled{background:#c9d2d0;color:var(--gris);box-shadow:none;border-color:#9aa5a8;cursor:default}
+.vp-btn-arbol{position:relative;display:flex;align-items:center;gap:6px;min-height:44px;border-radius:12px;padding:8px 14px;font-weight:600;font-size:15px;color:#fff;background:var(--turquesa);border:var(--linea);box-shadow:0 3px 0 var(--tinta)}
 .vp-btn-arbol{flex:none}
 .vp-btn-arbol em,.vp-btn em{position:absolute;top:-9px;right:-7px;min-width:22px;height:22px;border-radius:11px;background:var(--bugambilia);color:#fff;font-style:normal;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid var(--tinta)}
 .vp-btn em:empty{display:none}
@@ -10362,17 +10858,6 @@ const CSS = /* css */ `
 .vp-nivelbar{display:flex;align-items:center;gap:10px;margin:4px 0 10px;padding:8px;border-radius:14px;background:#fff;border:2px solid var(--tinta)}
 .vp-nivelbar small{display:block;font-size:13px;color:var(--gris);font-weight:500;margin-bottom:3px}
 .vp-nivelbar .vp-tubo{height:10px;background:var(--cal2)}
-.vp-rama{display:flex;flex-direction:column;align-items:center;padding:8px 2px 10px;border-radius:14px;background:#fff;border:2px solid var(--cal2)}
-.vp-rama-cab span{font-size:12px;color:var(--gris);line-height:1.15}
-.vp-rama-cab b{font:400 15px/1.1 var(--titulo);color:var(--tinta)}
-.vp-circulo{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--cal2);border:2px solid var(--tinta);transition:transform .15s}
-.vp-nodo.disponible .vp-circulo{background:#fff;box-shadow:0 0 0 4px var(--rama);animation:vp-latido 1.2s ease-in-out infinite}
-.vp-nodo.aprendida .vp-circulo{background:var(--rama);box-shadow:inset 0 -5px 0 rgba(0,0,0,.18)}
-.vp-ar-puntos{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--turquesa);font-size:16px;margin:0 0 8px}
-.vp-ar-detalle{margin:12px 0 0;padding:14px;border-radius:14px;background:#fff;border:2px solid var(--tinta);text-align:left;min-height:96px}
-.vp-ar-detalle h3{margin:0 0 4px;font:400 20px/1.1 var(--titulo);color:var(--tinta)}
-.vp-ar-detalle p{margin:0 0 8px!important;font-size:15.5px!important}
-.vp-ar-detalle small{font-size:13.5px;color:var(--gris);font-weight:500}
 .vp-diario{list-style:none;margin:10px 0 4px;padding:0;display:grid;gap:0;text-align:left;max-height:46vh;overflow-y:auto;border-top:2px solid var(--cal2)}
 .vp-diario li{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:2px solid var(--cal2)}
 .vp-diario li i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px;background:var(--cal2);color:var(--gris)}
@@ -10453,8 +10938,102 @@ const CSS = /* css */ `
 .vp-parte i{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--cempa);color:var(--tinta);font-style:normal;font-weight:700}
 .vp-parte.cerrada{background:var(--cal2);color:#5b5866;border-style:dashed;cursor:default}
 .vp-parte.cerrada i{background:#c9cfcf}
-@media (max-width:360px){.vp-circulo{width:44px;height:44px}.vp-circulo svg{width:24px;height:24px}.vp-vida .vp-tubo{width:50px}}
+@media (max-width:360px){.vp-vida .vp-tubo{width:50px}}
 .vp-hud.vp-hud-aldea>*{max-width:none;width:100%;box-sizing:border-box}.vp-hud.vp-hud-aldea>.vp-mision{width:auto;max-width:min(66%,340px);align-self:flex-start;margin-inline:0}
+/* ── Retratos 3D ── */
+.vp-r3{display:block;width:100%;height:100%;background:radial-gradient(circle at 50% 35%,#fff6dc,#f3cf9b) center/cover no-repeat}
+.con-retratos .vp-r3{background-color:#f6dcae}
+.vp-r3[data-r="gio"],.vp-r3[data-r="topper"]{background-color:#bfe6ee}.vp-r3[data-r="abuelita"],.vp-r3[data-r="maya"]{background-color:#ffd3df}.vp-r3[data-r="bruja"]{background-color:#d9b8f2}.vp-r3[data-r="jesus"],.vp-r3[data-r="chuy"]{background-color:#c9e6c4}
+.con-retratos .vp-cuento .vp-dialogo{margin-top:auto}.con-retratos .vp-cuento::before{content:'';order:2;flex:none;height:clamp(130px,25vh,205px)}.con-retratos .vp-cuento .vp-premio{margin-bottom:0}
+.con-retratos .vp-quien{position:absolute;left:8px;bottom:100%;margin:0;gap:0;transform-origin:50% 100%}
+.con-retratos .vp-quien:not(.narra) .vp-cara{width:clamp(150px,27vh,220px);height:clamp(150px,27vh,220px);border:0;border-radius:0;box-shadow:none;background:none;overflow:visible;transform-origin:50% 100%;filter:drop-shadow(0 0 0 var(--tinta)) drop-shadow(0 6px 10px rgba(10,14,32,.45))}
+.con-retratos .vp-quien:not(.narra) .vp-r3{background-color:transparent}
+.con-retratos .vp-quien b{align-self:flex-end;margin:0 0 -17px -14px;padding:7px 16px 8px;border-radius:12px;border:var(--linea);background:var(--quien,var(--talavera));color:#fff;font-size:19px;z-index:1;text-align:left}
+.con-retratos .vp-quien.narra{bottom:calc(100% - 26px)}.con-retratos .vp-quien.narra b{margin:0 0 8px 8px}
+.vp-quien.habla .vp-r3{animation:vp-habla .24s ease-in-out infinite alternate;transform-origin:50% 100%}
+@keyframes vp-habla{from{transform:scale(1.02,.975)}to{transform:scale(.985,1.03) rotate(.6deg)}}
+.vp-calma .vp-quien.habla .vp-r3{animation:none}
+.vp-pantalla[data-p="historia"].en-pueblo{background:linear-gradient(transparent 45%,rgba(18,12,40,.62))}
+.en-pueblo .vp-cuento h2{visibility:hidden;height:0;margin:0}
+/* ── Misión ── */
+.vp-mision{display:flex;align-items:center;gap:10px;position:relative}
+.vp-mision[hidden]{display:none}
+.vp-mision .vp-cara{display:block;width:46px;height:46px;margin:0;border:2.5px solid var(--tinta)}
+.vp-mision .vp-r3{margin:0}
+.vp-mision .vp-mision-texto{display:block;min-width:0;margin:0}
+.vp-mision em{flex:none;margin:0 0 0 auto;font:400 18px/1 var(--titulo);background:var(--cempa);border:2px solid var(--tinta);border-radius:10px;padding:5px 8px}
+.vp-mision.lista{background:var(--cempa)!important}.vp-mision.lista small{color:#7a2340}
+/* ── Sonido ── */
+.vp-sonido{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;margin:12px 0 0;padding:10px 14px 12px;border:2px solid var(--tinta);border-radius:14px;background:#fff;text-align:left}
+.vp-sonido legend{padding:0 6px;font:400 16px/1 var(--titulo);color:var(--tinta)}
+.vp-sonido .vp-boton-hud{grid-row:1/3;width:52px;height:52px;border:2px solid var(--tinta)}
+.vp-sonido label{display:grid;grid-template-columns:66px 1fr;align-items:center;gap:10px;font-size:15px;font-weight:600;min-height:36px}
+.vp-sonido.mudo label{opacity:.45}
+.vp-sonido input{appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;background:none;cursor:pointer;touch-action:none}
+.vp-sonido input::-webkit-slider-runnable-track{height:12px;border-radius:8px;border:2px solid var(--tinta);background:linear-gradient(90deg,var(--turquesa) var(--va,50%),var(--cal2) var(--va,50%))}
+.vp-sonido input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:var(--cempa);border:2.5px solid var(--tinta)}
+.vp-sonido input::-moz-range-track{height:10px;border-radius:8px;border:2px solid var(--tinta);background:var(--cal2)}
+.vp-sonido input::-moz-range-progress{height:10px;border-radius:8px;background:var(--turquesa)}
+.vp-sonido input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--cempa);border:2.5px solid var(--tinta)}
+.vp-boton-hud svg{pointer-events:none}
+.vp-mudo-inicio{position:absolute;right:14px;top:max(14px,env(safe-area-inset-top));z-index:3}
+/* ── Árbol de habilidades ── */
+.vp-panel.vp-arbol{zoom:1;width:min(100%,460px);padding:18px 12px 16px;color:#fff;background:radial-gradient(circle 2px at 18% 9%,#fff 98%,transparent),radial-gradient(circle 1.5px at 72% 6%,#ffe9a8 98%,transparent),radial-gradient(circle 1.5px at 88% 22%,#fff 98%,transparent),radial-gradient(circle 2px at 8% 34%,#ffe9a8 98%,transparent),radial-gradient(circle 1.5px at 40% 15%,#fff 98%,transparent),linear-gradient(#1a2352,#2f2f6b 62%,#3c3a72)}
+.vp-arbol::before{border-color:rgba(255,255,255,.22)!important}
+.vp-arbol h2{color:#fff;margin-bottom:6px}
+.vp-arbol .vp-nota{color:#cfd3f0}
+.vp-ar-cabeza{display:flex;align-items:center;gap:8px}.vp-ar-cabeza .vp-nivelbar{flex:1;margin:0;min-width:0;padding:5px 10px 5px 6px}
+.vp-ar-puntos{flex:none;display:inline-flex;align-items:center;gap:8px;margin:0;padding:5px 12px 5px 6px;border-radius:20px;background:var(--cempa);color:var(--tinta);border:2px solid var(--tinta);font-weight:600;font-size:15px}
+.vp-ar-puntos b{min-width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid var(--tinta);box-sizing:border-box;font:400 18px/1 var(--titulo)}
+.vp-pestanas{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.vp-pestanas button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;color:#dfe2fa;background:rgba(255,255,255,.08);border:2px solid transparent;font-family:inherit}
+.vp-pestanas .vp-cara{display:block;width:48px;height:48px;border:2.5px solid var(--rama)}
+.vp-pestanas b{font-size:13.5px;font-weight:600}.vp-pestanas small{font-size:12.5px;opacity:.85}
+.vp-pestanas button.si{background:var(--rama);color:var(--tinta);border-color:var(--tinta)}
+.vp-pestanas button.si .vp-cara{border-color:var(--tinta)}
+.vp-pestanas button i{position:absolute;top:5px;right:12px;width:13px;height:13px;border-radius:50%;background:#8df06f;border:2.5px solid #1a1630}
+.vp-arbolito{display:none}.vp-arbolito.ver{display:block;animation:vp-brota .4s cubic-bezier(.2,1.3,.4,1)}
+@keyframes vp-brota{from{transform:translateY(26px) scale(.94);opacity:0}}
+.vp-arbolito header{display:flex;flex-direction:column;align-items:center;margin:10px 0 0}
+.vp-arbolito header b{display:none;font:400 21px/1.1 var(--titulo);color:var(--rama)}
+.vp-arbolito header span{display:none;font-size:14.5px;color:#dfe2fa}
+.vp-copa{position:relative;width:clamp(246px,calc((100vh - 478px)*.68),350px);aspect-ratio:340/500;margin:0 auto}
+.vp-tronco{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.vp-savia{animation:vp-savia 2.6s linear infinite;opacity:.75}
+@keyframes vp-savia{from{stroke-dashoffset:70}to{stroke-dashoffset:0}}
+.vp-hab{position:absolute;width:132px;margin-left:-66px;margin-top:-35px;padding:0;display:flex;flex-direction:column;align-items:center;gap:1px;color:#fff;font-family:inherit;background:none;border:0;cursor:pointer}
+.vp-medalla{position:relative;display:grid;place-items:center;width:70px;height:70px;transition:transform .18s cubic-bezier(.2,1.6,.4,1)}
+.vp-medalla>svg{width:34px;height:34px;grid-area:1/1;position:relative}
+.vp-medalla>svg.vp-aro{width:100%;height:100%}
+.vp-hab b{position:relative;z-index:1;font-size:13.5px;font-weight:600;line-height:1.1;text-align:center;white-space:nowrap;padding:2px 7px 3px;border-radius:8px;background:rgba(26,22,48,.86)}
+.vp-hab.corona{margin-top:-44px}.vp-hab.corona .vp-medalla{width:88px;height:88px}.vp-hab.corona .vp-medalla>svg:not(.vp-aro):not(.vp-cerrojo){width:44px;height:44px}
+.vp-hab.corona .vp-medalla::before{content:'';position:absolute;inset:-9px;background:conic-gradient(from 0deg,var(--rama) 0 8deg,transparent 8deg 30deg,var(--rama) 30deg 38deg,transparent 38deg 60deg,var(--rama) 60deg 68deg,transparent 68deg 90deg,var(--rama) 90deg 98deg,transparent 98deg 120deg,var(--rama) 120deg 128deg,transparent 128deg 150deg,var(--rama) 150deg 158deg,transparent 158deg 180deg,var(--rama) 180deg 188deg,transparent 188deg 210deg,var(--rama) 210deg 218deg,transparent 218deg 240deg,var(--rama) 240deg 248deg,transparent 248deg 270deg,var(--rama) 270deg 278deg,transparent 278deg 300deg,var(--rama) 300deg 308deg,transparent 308deg 330deg,var(--rama) 330deg 338deg,transparent 338deg);border-radius:50%;opacity:.35}
+.vp-hab.corona.llena .vp-medalla::before{opacity:1;animation:vp-gira 14s linear infinite}
+@keyframes vp-gira{to{transform:rotate(1turn)}}
+.vp-hab.cerrada .vp-medalla>svg:not(.vp-aro):not(.vp-cerrojo){filter:grayscale(1);opacity:.4}
+.vp-hab.cerrada b{color:#b9b7d6}
+.vp-medalla>svg.vp-cerrojo{position:absolute;right:-2px;bottom:-2px;width:25px;height:25px}
+.vp-mas{position:absolute;right:-5px;top:-3px;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#8df06f;border:2.5px solid #1a1630;color:#1a1630;font:700 21px/1 Fredoka,sans-serif;box-sizing:border-box;padding-bottom:2px}
+.vp-hab.puede .vp-medalla{animation:vp-latido 1.5s ease-in-out infinite}
+.vp-hab.elegida .vp-medalla{transform:scale(1.13);animation:none}
+.vp-hab.elegida .vp-medalla::after{content:'';position:absolute;inset:-5px;border:3.5px solid #fff;border-radius:50%}
+.vp-hab.elegida b{background:#fff;color:var(--tinta)}
+.vp-hab.recien .vp-medalla{animation:vp-florece .75s cubic-bezier(.2,1.5,.4,1)}
+.vp-hab.recien .vp-aro{animation:vp-gira .75s cubic-bezier(.2,.9,.3,1)}
+@keyframes vp-florece{0%{transform:scale(.5)}35%{transform:scale(1.5) rotate(9deg);filter:brightness(1.7)}100%{transform:scale(1.13)}}
+.vp-calma .vp-hab *,.vp-calma .vp-savia,.vp-calma .vp-arbolito{animation:none!important}
+.vp-ar-detalle{position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;margin:8px 0 0;padding:12px;border-radius:16px;background:var(--cal);color:var(--tinta);border:var(--linea);box-shadow:0 5px 0 var(--rama),0 5px 0 2.5px var(--tinta);text-align:left}
+.vp-det-icono{width:58px;height:58px;border-radius:16px;border:var(--linea);display:grid;place-items:center;align-self:start}
+.vp-det-icono svg{width:40px;height:40px}
+.vp-ar-detalle h3{margin:0;font:400 20px/1.1 var(--titulo);color:var(--tinta)}
+.vp-ar-detalle p{margin:2px 0 0!important;font-size:15px!important;line-height:1.3!important;color:#3f4058!important}
+.vp-cambio{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:14.5px;font-weight:600;line-height:1.2}
+.vp-cambio small{display:block;font-size:12.5px;font-weight:500;color:var(--gris)}
+.vp-cambio>svg{width:20px;height:20px;flex:none;color:var(--gris)}
+.vp-cambio .nuevo{color:#1c7a4f}
+.vp-ar-detalle>.vp-btn{grid-column:1/-1;margin:6px 0 3px;min-height:46px;display:flex;justify-content:center;align-items:center;gap:10px}
+.vp-ar-detalle>.vp-btn small{font-size:14px;font-weight:600;opacity:.9;margin:0}
+.vp-ar-detalle>.vp-det-pie{grid-column:1/-1;margin-top:8px!important;padding:8px 10px;border-radius:10px;background:var(--cal2);text-align:center;font-weight:600}
 @media (min-width:700px) and (min-height:600px){.vp-hud{padding:16px 18px}.vp-hud>*{zoom:1.15}}
 @media (min-width:900px) and (min-height:600px){
   .vp-panel{width:min(100%,480px)}
@@ -10490,7 +11069,34 @@ const CSS = /* css */ `
   .vp-cuento .vp-acciones{flex-direction:row;margin-top:12px;justify-content:center}
   .vp-cuento .vp-btn{min-height:44px;flex:1}
 }
-@media (prefers-reduced-motion:reduce){.vp-pantalla,.vp-picado,.vp-heroe,.vp-accion,.vp-carta .vp-icono{animation:none!important}.vp-confeti{display:none}}
+/* El árbol completo cuando hay ancho: las cuatro ramas juntas y el detalle abajo. */
+@media (min-width:1120px) and (min-height:560px){
+  .vp-panel.vp-arbol{width:min(100%,1180px);zoom:1;padding:18px 24px}
+  .vp-pestanas{display:none}
+  .vp-ramas{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .vp-arbolito,.vp-arbolito.ver{display:block;animation:none}
+  .vp-arbolito header b,.vp-arbolito header span{display:block}
+  .vp-arbolito .vp-copa{width:min(100%,clamp(250px,calc((100vh - 330px)*.68),350px))}
+  .vp-hab{margin-top:-28px}.vp-medalla{width:56px;height:56px}.vp-medalla>svg{width:28px;height:28px}
+  .vp-hab.corona{margin-top:-35px}.vp-hab.corona .vp-medalla{width:70px;height:70px}.vp-hab.corona .vp-medalla>svg:not(.vp-aro):not(.vp-cerrojo){width:36px;height:36px}
+  .vp-hab b{font-size:12.5px}
+  .vp-ar-detalle{grid-template-columns:auto 1fr auto;max-width:860px;margin-inline:auto}
+  .vp-ar-detalle>.vp-btn{grid-column:3;min-width:190px;margin:0}.vp-ar-detalle>.vp-det-pie{grid-column:3;margin:0!important;max-width:230px}
+  .vp-arbol .vp-acciones{flex-direction:row;justify-content:center}
+}
+@media (min-width:1120px) and (min-height:860px){.vp-hab{margin-top:-35px}.vp-medalla{width:70px;height:70px}.vp-medalla>svg{width:34px;height:34px}.vp-hab.corona{margin-top:-44px}.vp-hab.corona .vp-medalla{width:88px;height:88px}.vp-hab b{font-size:13.5px}}
+@media (max-height:520px) and (orientation:landscape){
+  .con-retratos .vp-cuento::before{height:92px}.con-retratos .vp-quien{margin:0}
+  .con-retratos .vp-quien:not(.narra) .vp-cara{width:118px;height:118px}
+  /* Acostado: el árbol a la izquierda y la habilidad elegida siempre a la vista. */
+  .vp-panel.vp-arbol{zoom:1;width:min(100%,780px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}
+  .vp-arbol h2,.vp-ar-cabeza,.vp-pestanas,.vp-arbol .vp-nota{grid-column:1/-1}
+  .vp-arbol h2,.vp-arbol .vp-nota{display:none}
+  .vp-pestanas button{flex-direction:row;justify-content:center;gap:6px;padding:4px}.vp-pestanas .vp-cara{width:30px;height:30px}.vp-pestanas button i{top:-3px;right:-2px}
+  .vp-ramas{grid-column:1;grid-row:4/6}.vp-arbol .vp-ar-detalle{grid-column:2;grid-row:4;position:sticky;top:6px;bottom:auto}
+  .vp-arbol .vp-acciones{grid-column:2;grid-row:5}
+}
+@media (prefers-reduced-motion:reduce){.vp-pantalla,.vp-picado,.vp-heroe,.vp-accion,.vp-carta .vp-icono,.vp-hab *,.vp-savia,.vp-quien.habla .vp-r3{animation:none!important}.vp-confeti{display:none}}
 `;
 
 /**
@@ -10662,6 +11268,110 @@ function crearCine(raiz, { alAbrir, alCerrar } = {}) {
 }
 
 /**
+ * Dibujo del árbol de habilidades: cada rama es un arbolito de estambre que
+ * crece de abajo hacia arriba y florece con lo que se aprende.
+ *
+ * Solo arma HTML a partir de los datos; la interfaz decide cuándo pintarlo.
+ */
+
+
+const LIENZO_ARBOL = { w: 340, h: 500 };
+const FILA_Y = [438, 346, 250, 152, 58];
+const LADO_XX = { '-1': 78, 0: 170, 1: 262 };
+const posNodo = (H) => ({ x: LADO_XX[H.lado], y: FILA_Y[H.fila] });
+
+/** Punto de una curva cúbica vertical entre dos nodos. */
+function enCurva(a, b, k) {
+  const m = (a.y + b.y) / 2, u = 1 - k;
+  return {
+    x: u * u * u * a.x + 3 * u * u * k * a.x + 3 * u * k * k * b.x + k * k * k * b.x,
+    y: u * u * u * a.y + 3 * u * u * k * m + 3 * u * k * k * m + k * k * k * b.y,
+  };
+}
+
+function hojas(a, b, viva, color, n) {
+  let s = '';
+  for (let i = 1; i <= n; i++) {
+    const p = enCurva(a, b, i / (n + 1)), l = i % 2 ? 1 : -1;
+    const giro = l * 58 + (b.x - a.x) * 0.12 - 90;
+    s += `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${giro.toFixed(0)})"><path d="M5 0C11-9 23-9 30 0 23 9 11 9 5 0Z" fill="${viva ? (i % 3 ? '#6fbf63' : '#a5d86a') : '#3a4a6b'}" stroke="#1a1630" stroke-width="2"/><path d="M9 0h14" stroke="${viva ? '#3f8a48' : '#2c3a58'}" stroke-width="1.6"/></g>`;
+    if (viva && i === 2) s += `<g transform="translate(${(p.x - l * 17).toFixed(1)} ${p.y.toFixed(1)})">${[0, 72, 144, 216, 288].map((g) => `<circle r="4.6" cx="0" cy="-5.6" transform="rotate(${g})" fill="${color}" stroke="#1a1630" stroke-width="1.4"/>`).join('')}<circle r="3.4" fill="#fff3c4"/></g>`;
+  }
+  return s;
+}
+
+function dibujoRama(R, nodos, a) {
+  const tiene = (k) => (a.aprendidas[k] || 0) > 0;
+  let atras = '', cuerda = '', verde = '';
+  const suelo = { x: 170, y: 492 };
+  const tramos = [];
+  for (const [clave, H] of nodos) {
+    const p = posNodo(H);
+    if (!H.requiere) tramos.push([suelo, p, tiene(clave), 0, clave]);
+    else for (const k of H.requiere) tramos.push([posNodo(HABILIDADES[k]), p, tiene(clave) && tiene(k), H.fila, clave]);
+    if (tiene(clave)) atras += `<circle cx="${p.x}" cy="${p.y}" r="${H.fila === 4 ? 78 : 62}" fill="${R.color}" opacity=".13"/>`;
+  }
+  for (const [p, q, viva, fila, clave] of tramos) {
+    const m = (p.y + q.y) / 2, d = `M${p.x} ${p.y}C${p.x} ${m} ${q.x} ${m} ${q.x} ${q.y}`, g = [22, 18, 14, 12, 10][fila];
+    cuerda += `<path d="${d}" stroke="#1a1630" stroke-width="${g + 5}"/><path d="${d}" stroke="${viva ? R.color : '#4d4a6e'}" stroke-width="${g}"/>`
+      + `<path d="${d}" stroke="${viva ? '#fff' : '#8481a8'}" stroke-opacity="${viva ? 0.42 : 0.25}" stroke-width="${g}" stroke-dasharray="2.5 6.5"/>`
+      + (viva ? `<path class="vp-savia" data-hacia="${clave}" d="${d}" stroke="#fff6cf" stroke-width="3" stroke-dasharray="10 60"/>` : '');
+    if (fila) verde += hojas(p, q, viva, R.color, fila === 1 ? 2 : 3);
+  }
+  return `<svg class="vp-tronco" viewBox="0 0 ${LIENZO_ARBOL.w} ${LIENZO_ARBOL.h}" aria-hidden="true">${atras}
+    <path d="M22 500C60 474 118 480 170 480s112-6 148 20Z" fill="#5c8f4c" stroke="#1a1630" stroke-width="3"/><path d="M60 494c30-10 60-8 100-8M210 488c30 0 50 2 72 8" stroke="#8cc46a" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <g fill="none" stroke-linecap="round">${cuerda}</g>${verde}</svg>`;
+}
+
+/** Medallón con un aro partido en tantos pedazos como niveles tiene. */
+function medallon(clave, H, R, a, { elegida, recien, icono }) {
+  const n = a.aprendidas[clave] || 0, abierta = habilidadAbierta(a, clave), puede = puedeAprender(a, clave);
+  const p = posNodo(H), corona = H.fila === 4, r = 31, vuelta = 2 * Math.PI * r, parte = vuelta / H.max, hueco = H.max > 1 ? 7 : 0;
+  const aro = Array.from({ length: H.max }, (_, i) => `<circle cx="36" cy="36" r="${r}" stroke="${i < n ? R.color : '#59577d'}" stroke-width="6" stroke-dasharray="${(parte - hueco).toFixed(1)} ${vuelta.toFixed(1)}" stroke-dashoffset="${(-(i * parte + hueco / 2)).toFixed(1)}"/>`).join('');
+  const estado = n >= H.max ? 'llena' : n > 0 ? 'aprendida' : abierta ? 'abierta' : 'cerrada';
+  const dice = n >= H.max ? 'al máximo' : puede ? 'se puede aprender' : abierta ? 'faltan puntos' : 'cerrada';
+  return `<button class="vp-hab ${estado}${puede ? ' puede' : ''}${corona ? ' corona' : ''}${elegida ? ' elegida' : ''}${recien ? ' recien' : ''}" style="left:${(p.x / LIENZO_ARBOL.w) * 100}%;top:${(p.y / LIENZO_ARBOL.h) * 100}%" data-hab="${clave}" aria-pressed="${!!elegida}" aria-label="${H.nombre}, nivel ${n} de ${H.max}, ${dice}">
+    <span class="vp-medalla"><svg class="vp-aro" viewBox="0 0 72 72"><circle cx="36" cy="36" r="35" fill="#1a1630"/><g fill="none" transform="rotate(-90 36 36)">${aro}</g><circle cx="36" cy="36" r="26" fill="${n ? R.color : abierta ? '#fdf6e6' : '#34325a'}"/><path d="M16 30a21 21 0 0 1 40 0" fill="none" stroke="#fff" stroke-opacity="${abierta ? 0.55 : 0.1}" stroke-width="4" stroke-linecap="round"/></svg>
+    ${icono(H.icono, R.color)}${puede ? '<i class="vp-mas">+</i>' : ''}${abierta ? '' : '<svg class="vp-cerrojo" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#1a1630" stroke-width="3"/><rect x="4.5" y="10.5" width="15" height="11" rx="3" fill="#c9c3e0" stroke="#1a1630" stroke-width="2"/></svg>'}</span>
+    <b>${H.nombre}</b></button>`;
+}
+
+const deRama = (R) => Object.entries(HABILIDADES).filter(([, H]) => H.rama === R.clave);
+
+/** Las cuatro ramas. En pantallas angostas solo se ve la elegida (`ver`). */
+function htmlRamas(a, { rama, elegida, recien, icono }) {
+  return RAMAS.map((R) => {
+    const nodos = deRama(R);
+    return `<section class="vp-arbolito${R.clave === rama ? ' ver' : ''}" style="--rama:${R.color}" aria-label="${R.nombre}"><header><b>${R.nombre}</b><span>${R.texto}</span></header>
+      <div class="vp-copa">${dibujoRama(R, nodos, a)}${nodos.map(([k, H]) => medallon(k, H, R, a, { elegida: k === elegida, recien: k === recien, icono })).join('')}</div></section>`;
+  }).join('');
+}
+
+/** Pestañas con la cara de cada rama y cuánto lleva aprendido. */
+function htmlPestanas(a, rama, caras) {
+  return RAMAS.map((R) => {
+    const nodos = deRama(R);
+    const van = nodos.reduce((s, [k]) => s + (a.aprendidas[k] || 0), 0), total = nodos.reduce((s, [, H]) => s + H.max, 0);
+    const hay = nodos.some(([k]) => puedeAprender(a, k));
+    return `<button role="tab" aria-selected="${R.clave === rama}" class="${R.clave === rama ? 'si' : ''}" style="--rama:${R.color}" data-rama="${R.clave}"><span class="vp-cara">${caras[R.quien]}</span><b>${R.nombre}</b><small>${van}/${total}</small>${hay ? '<i aria-label="Hay algo que aprender"></i>' : ''}</button>`;
+  }).join('');
+}
+
+/** Qué hace la habilidad elegida: lo que da hoy y lo que daría al aprenderla. */
+function htmlDetalle(a, clave, icono) {
+  const H = HABILIDADES[clave], R = RAMAS.find((r) => r.clave === H.rama), n = a.aprendidas[clave] || 0;
+  const puntos = (k) => `${k} punto${k === 1 ? '' : 's'}`;
+  let pie = '';
+  if (n >= H.max) pie = 'Ya está al máximo';
+  else if (!habilidadAbierta(a, clave)) pie = `Primero aprende ${H.requiere.map((k) => HABILIDADES[k].nombre).join(' o ')}`;
+  else if (a.puntos < H.costo) pie = H.costo - a.puntos === 1 ? 'Te falta 1 punto' : `Te faltan ${puntos(H.costo - a.puntos)}`;
+  return `<div class="vp-det-icono" style="background:${R.color}">${icono(H.icono, R.color)}</div>
+    <div class="vp-det-texto"><h3>${H.nombre}</h3><p>${H.texto}</p>
+      <div class="vp-cambio"><span><small>${n ? `Nivel ${n}` : 'Ahora'}</small>${H.mide(n)}</span>${n < H.max ? `<svg viewBox="0 0 24 24"><path d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nuevo"><small>Nivel ${n + 1}</small>${H.mide(n + 1)}</span>` : ''}</div></div>
+    ${pie ? `<p class="vp-det-pie">${pie}</p>` : `<button class="vp-btn verde" data-aprender>${n ? 'Mejorar' : 'Aprender'}<small>${puntos(H.costo)}</small></button>`}`;
+}
+
+/**
  * Interfaz de Villa Pug en DOM puro: HUD, historia, regalos y pantallas.
  *
  * Es la misma para la página de Next.js y para el artifact de claude.ai, así
@@ -10723,6 +11433,8 @@ const CARAS = {
     <path d="M44 6 l2 4 4 1 -4 2 -2 4 -2 -4 -4 -2 4 -1z" fill="#ffc94d"/><path d="M14 8 l1.3 2.6 2.6.7 -2.6 1.3 -1.3 2.6 -1.3 -2.6 -2.6 -1.3 2.6 -.7z" fill="#ff8fb1"/></svg>`,
 };
 
+for (const k of Object.keys(CARAS)) if (k !== 'narra') CARAS[k] = `<span class="vp-r3" data-r="${k}">${CARAS[k]}</span>`;
+
 const SVG_ESTRELLA = (llena) => `<svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.4 6.6L12 17.1l-6 3.3 1.4-6.6-5-4.6 6.7-.8z"
   fill="${llena ? '#ffc94d' : '#e6d2b6'}" stroke="${llena ? '#c9871b' : '#cdb594'}" stroke-width="1.6" stroke-linejoin="round"/>${llena ? '<path d="M8.5 8.8l2-.3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>' : ''}</svg>`;
 
@@ -10749,6 +11461,27 @@ const ICONOS = {
   escudo: '<path d="M12 2.4 20.2 5.6v6.2c0 5-3.6 8.6-8.2 10-4.6-1.4-8.2-5-8.2-10V5.6z"/>',
   corazon: '<path d="M12 21.2S3.2 15.8 3.2 9.6A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8.8 2.6c0 6.2-8.8 11.6-8.8 11.6z"/>',
   estrella: '<path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.4 6.6L12 17.1l-6 3.3 1.4-6.6-5-4.6 6.7-.8z"/>',
+  ojo: '<path d="M1.8 12C5 6.6 8.300 4.600 12 4.600S19 6.600 22.200 12C19 17.400 15.700 19.400 12 19.400S5 17.400 1.800 12z"/>',
+  ladrido: '<path d="M3 9.200h4.200L13 4.200v15.600l-5.800-5H3z"/><path d="M15 8.200q3.200 3.800 0 7.600l1.500 1.200q4.200-5 0-10zM18.200 5.200q5.400 6.800 0 13.600l1.500 1.200q6.400-8 0-16z"/>',
+  foco: '<path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zm0 3.200a6.300 6.300 0 1 1 0 12.600 6.300 6.300 0 0 1 0-12.600z"/><circle cx="12" cy="12" r="3.200"/>',
+  espejo: '<path d="M12 2a7 7 0 0 1 2 13.700V22h-4v-6.300A7 7 0 0 1 12 2z"/>',
+  placa: '<path d="M12 1.800l3 2.700 4-.3.3 4 2.700 3-2.700 3-.3 4-4-.3-3 2.700-3-2.700-4 .3-.3-4-2.700-3 2.700-3 .3-4 4 .3z"/>',
+  esquiva: '<path d="M10.500 3.500c5.800 0 9.500 3.700 9.500 8.700s-4 8.300-9 8.300c-3 0-5-1-6.500-2.700l2.700-2.200c1 1 2.200 1.500 3.800 1.500 3 0 5.200-2 5.200-4.900S14 7 10.500 7v3.300L4 5.300 10.500.500z"/>',
+  ovillo: '<circle cx="11" cy="11" r="8.600"/><path d="M12 18.200c4 2.800 7 2.600 10 1.200l.6 2.200c-4 1.800-8 1.600-12-1.200z"/>',
+  nudo: '<path fill-rule="evenodd" d="M7.500 6.500A5.500 5.500 0 0 1 12 9a5.500 5.500 0 1 1 0 6 5.500 5.500 0 1 1-4.500-8.500zm0 3.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600zm9 0a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z"/>',
+  vidas: '<path d="M3.500 2.800 8.800 6a11 11 0 0 1 6.400 0l5.300-3.200v9.700c0 5-3.700 8.300-8.500 8.300S3.500 17.500 3.500 12.500z"/>',
+  sueter: '<path d="M8 3.200q4 2.600 8 0l6 4.300-2.800 5-2.200-1.300v9.600H7v-9.600l-2.200 1.300-2.800-5z"/>',
+  olla: '<path d="M3 9.500h18V12h1.500v2.500H20.500a7 7 0 0 1-6.500 6h-4a7 7 0 0 1-6.500-6H1.500V12H3zM4.500 5.800h15v2.500h-15zM10.400 3h3.200v2.200h-3.200z"/>',
+  pollo: '<path d="M14.500 2.500c4.200 0 7 2.900 7 6.600 0 4.200-3.500 6.700-7.300 6.700-1.200 0-2.300 0-3.300.8l-2.700 2.200c.3 1.700-.6 3-2 3s-2-.8-2-1.900c-1.200 0-2-.8-2-2 0-1.500 1.500-2.300 3-1.900l2.200-2.700c.8-1 .8-2 .8-3.300 0-4.200 2.300-7.500 6.300-7.500z"/>',
+  te: '<path fill-rule="evenodd" d="M3 9h14v1.500h1.500a3.700 3.700 0 0 1 0 7.400h-2.200A6 6 0 0 1 11 21H9a6 6 0 0 1-6-6zm14 3.500v3.400h1.400a1.700 1.700 0 0 0 0-3.400z"/><path d="M6.800 2.500q2 2.200 0 5H8.800q2-2.800 0-5zM11.300 2.500q2 2.200 0 5h2q2-2.800 0-5z"/>',
+  aguja: '<path fill-rule="evenodd" d="M21.500 2.500c1.600 1.600 1 4-1 6L5.500 21.200 2 22l.8-3.500L15.500 3.500c2-2 4.400-2.600 6-1zm-2 2c-.6-.6-1.600-.2-2.300.6s-1.200 1.700-.600 2.300 1.500.100 2.300-.600 1.200-1.700.600-2.300z"/>',
+  luna: '<path d="M15.500 2.500a9.700 9.700 0 1 0 6.300 13.300A8 8 0 0 1 15.500 2.500z"/>',
+  runa: '<path fill-rule="evenodd" d="M12 1.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21zm0 2.600a7.900 7.900 0 1 1 0 15.800 7.900 7.900 0 0 1 0-15.800z"/><ellipse cx="12" cy="14.300" rx="3.300" ry="2.700"/><circle cx="8.200" cy="10.700" r="1.500"/><circle cx="10.700" cy="8.500" r="1.500"/><circle cx="13.300" cy="8.500" r="1.500"/><circle cx="15.800" cy="10.700" r="1.500"/>',
+  levantar: '<path d="M12 2 20 10h-4.500v6h-7v-6H4z"/><rect x="5" y="18" width="14" height="3.600" rx="1.800"/>',
+  regalo: '<path d="M3 7.500h18v4.200H3zM4.500 12.700h15V21h-15zM12 7c-5 0-7-1.500-6.500-3.700S9.500 1 12 7c2.500-6 6-5.900 6.500-3.700S17 7 12 7z"/>',
+  trebol: '<circle cx="8" cy="8" r="4.300"/><circle cx="16" cy="8" r="4.300"/><circle cx="8" cy="15" r="4.300"/><circle cx="16" cy="15" r="4.300"/><path d="M11 12h2.200q0 6 3 9.500l-2 .800q-3-3.800-3.200-10.300z"/>',
+  cachorro: '<path d="M5 3.500c2 0 3.300.8 4 1.800a10 10 0 0 1 6 0c.7-1 2-1.800 4-1.800 2.200 0 3 2.500 2.500 5-.4 2-1.300 3.300-2.300 3.700.2 5.300-3 8.600-7.200 8.600s-7.400-3.300-7.200-8.600c-1-.4-1.900-1.700-2.300-3.700-.5-2.500.3-5 2.500-5z"/>',
+  manada: '<path d="M9 18.500S1.500 14 1.500 8.700A4 4 0 0 1 9 6.500a4 4 0 0 1 5-2c-2.700 2.500-3.700 7-1.700 11.200z"/><path d="M16.300 21.500s-6.300-3.800-6.300-8.200a3.400 3.400 0 0 1 6.300-1.800 3.400 3.400 0 0 1 6.200 1.800c0 4.400-6.200 8.200-6.200 8.200z"/>',
 };
 /** Detalles de color encima del blanco. */
 const DETALLES = {
@@ -10756,7 +11489,22 @@ const DETALLES = {
   olfato: '<circle cx="10" cy="10" r="4.2"/>',
   escudo: '<path d="M12 6v12c-3-1.2-5-3.8-5-7V7.8z"/>',
   corazon: '<circle cx="8.6" cy="10" r="1.6" fill="#fff"/>',
+  ojo: '<circle cx="12" cy="12" r="4.600"/><circle cx="12" cy="12" r="2" fill="#2a1b2e"/>',
+  foco: '<circle cx="12" cy="12" r="2.600"/>',
+  espejo: '<circle cx="12" cy="9" r="4.700"/>',
+  placa: '<path d="M12 7l1.500 3.200 3.500.4-2.600 2.400.700 3.500-3.100-1.700-3.100 1.700.700-3.500L7 10.600l3.500-.4z"/>',
+  ovillo: '<path d="M5 8q6-3 12 2M4 12q7-3 13 3M7 4.500q7 1 10 9M5 15.500q5-1 9 3" fill="none" stroke="#2a1b2e" stroke-width="1.300"/>',
+  vidas: '<circle cx="8.700" cy="12" r="1.500" fill="#2a1b2e"/><circle cx="15.300" cy="12" r="1.500" fill="#2a1b2e"/><path d="M10.800 15h2.400L12 16.600z"/>',
+  sueter: '<path d="M7 12.500h10M7 16h10" stroke="#2a1b2e" stroke-width="1.600" stroke-dasharray="1.800 1.500"/>',
+  regalo: '<path d="M10.600 7.500h2.800V21h-2.800z"/>',
+  cachorro: '<circle cx="8.800" cy="11.500" r="1.400" fill="#2a1b2e"/><circle cx="15.200" cy="11.500" r="1.400" fill="#2a1b2e"/><ellipse cx="12" cy="15" rx="3.200" ry="2.300"/>',
 };
+/** Volumen de música y efectos por separado, y silencio total. */
+const AJUSTE_SONIDO = `<fieldset class="vp-sonido"><legend>Sonido</legend>
+  <button class="vp-boton-hud" data-mudo aria-label="Sonido"></button>
+  <label><span>Música</span><input type="range" min="0" max="100" step="5" data-vol="musica"></label>
+  <label><span>Efectos</span><input type="range" min="0" max="100" step="5" data-vol="efectos"></label></fieldset>`;
+
 const icono = (tipo, color = '#ff8fb1') =>
   `<svg viewBox="0 0 24 24"><g fill="#2a1b2e" stroke="#2a1b2e" stroke-width="3.4" stroke-linejoin="round">${ICONOS[tipo] || ''}</g>` +
   `<g fill="#fffaf0">${ICONOS[tipo] || ''}</g><g fill="${color}" opacity=".85">${DETALLES[tipo] || ''}</g>` +
@@ -10827,7 +11575,7 @@ function montarVillaPug(contenedor) {
         <div class="vp-chip vp-heroe" data-al-heroe><div class="vp-cara">${CARAS.matias}</div>
           <div class="vp-vida"><span>Matías<em data-al-vida></em></span><div class="vp-tubo"><s data-al-rastro></s><i data-al-barra></i></div></div></div></div>
         <div class="vp-chip vp-nivel-hud" title="Nivel"><div class="vp-insignia" data-niv-n>1</div><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
-      <button class="vp-mision" data-al-mision data-diario><small data-al-num>MISIÓN</small><b data-al-titulo></b><span data-al-texto></span><em data-al-progreso hidden></em></button>
+      <button class="vp-mision" data-al-mision data-diario><span class="vp-cara" data-al-quien></span><span class="vp-mision-texto"><small data-al-num>Misión</small><b data-al-titulo></b><span data-al-texto></span></span><em data-al-progreso hidden></em></button>
       <div class="vp-abajo"><button class="vp-accion" data-interactuar hidden><span data-al-icono></span><span data-al-accion></span></button></div>
     </div>
     <div class="vp-aviso" data-aviso></div>
@@ -10837,6 +11585,7 @@ function montarVillaPug(contenedor) {
     <div class="vp-pantalla" data-p="inicio">
       <video class="vp-fondo-video" data-fondo-video muted loop playsinline preload="none" aria-hidden="true"></video>
       <div class="vp-picado" aria-hidden="true"></div>
+      <button class="vp-chip vp-boton-hud vp-mudo-inicio" data-mudo aria-label="Sonido"></button>
       <div class="vp-portada">
         <h1 class="vp-logo"><span>Villa</span><span>Pug</span></h1>
         <p class="vp-capitulo">Capítulo 1: El hechizo del estambre púrpura</p>
@@ -10884,12 +11633,13 @@ function montarVillaPug(contenedor) {
     <div class="vp-pantalla" data-p="arbol" hidden>
       <div class="vp-panel vp-arbol">
         <h2>Árbol de habilidades</h2>
-        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
-        <div class="vp-ar-puntos">✦ <b data-ar-puntos>0</b> puntos para aprender</div>
+        <div class="vp-ar-cabeza"><div class="vp-ar-puntos"><b data-ar-puntos>0</b> <span data-ar-palabra>puntos</span></div>
+        <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div></div>
+        <div class="vp-pestanas" role="tablist" aria-label="Ramas" data-pestanas></div>
         <div class="vp-ramas" data-ramas></div>
-        <div class="vp-ar-detalle" data-ar-detalle></div>
+        <div class="vp-ar-detalle" data-ar-detalle aria-live="polite"></div>
         <div class="vp-acciones"><button class="vp-btn" data-cerrar-arbol>Listo</button><button class="vp-btn suave" data-reiniciar-arbol>Devolver todos los puntos</button></div>
-        <p class="vp-nota">Liberar gatos da experiencia. Cada nivel da 1 punto. Lo aprendido se queda para siempre (en este teléfono).</p>
+        <p class="vp-nota">Liberar gatos y cumplir misiones da experiencia. Cada nivel da 1 punto. Lo aprendido se guarda en este dispositivo.</p>
       </div>
     </div>
     <div class="vp-pantalla" data-p="pausa" hidden>
@@ -10897,7 +11647,8 @@ function montarVillaPug(contenedor) {
         <div class="vp-pausa-stats"><div><b data-pa-gatos>0</b><span>gatos libres</span></div><div><b data-pa-puntos>0</b><span>puntos</span></div><div><b data-pa-dif></b><span>dificultad</span></div></div>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div></div>
         <p class="vp-nota">Arrastra el dedo para moverte. Quieto, disparas solo.<br>Con teclado: <span class="vp-tecla">WASD</span> Matías, <span class="vp-tecla">flechas</span> Gio, <span class="vp-tecla">P</span> pausa.</p>
-        <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-mudo-texto></button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
+        ${AJUSTE_SONIDO}
+        <div class="vp-acciones"><button class="vp-btn" data-seguir>Seguir jugando</button><button class="vp-btn suave" data-calma></button><button class="vp-btn suave" data-salir>Volver al inicio</button></div></div>
     </div>
     <div class="vp-pantalla" data-p="diario" hidden>
       <div class="vp-panel">
@@ -10905,6 +11656,7 @@ function montarVillaPug(contenedor) {
         <p class="vp-sub" data-di-progreso></p>
         <div class="vp-nivelbar"><div class="vp-insignia" data-niv-n>1</div><div class="vp-col2"><small data-niv-texto>Nivel 1</small><div class="vp-tubo xp"><i data-niv-xp></i></div></div>
           <button class="vp-btn-arbol" data-abrir-arbol>${SVG_ARBOL}Árbol<em data-niv-puntos></em></button></div>
+        ${AJUSTE_SONIDO}
         <h3 class="vp-seccion">Mapa de Villa Pug</h3>
         <div class="vp-mapa"><canvas width="720" height="720" data-mapa role="img" aria-label="Mapa del pueblo"></canvas><div data-mapa-pines></div></div>
         <p class="vp-nota" data-mapa-nota></p>
@@ -10958,8 +11710,6 @@ function montarVillaPug(contenedor) {
   let firmaHistoria = '';
   let firmaHeroes = '';
   let avisoReloj = 0;
-  /** Mientras suena el video, el juego se calla; al seguir se restaura. */
-  let mudoAntesVideo = null;
 
   const fijar = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; };
 
@@ -10977,8 +11727,8 @@ function montarVillaPug(contenedor) {
   }
   /** El cuento a pantalla completa. Mientras se ve, el juego se calla. */
   const cineGrande = crearCine(raiz, {
-    alAbrir: () => { if (mudoAntesVideo === null) mudoAntesVideo = juego.silenciado(); juego.silenciar(true); },
-    alCerrar: () => { if (mudoAntesVideo !== null) { juego.silenciar(mudoAntesVideo); mudoAntesVideo = null; } },
+    alAbrir: () => juego.callar(true),
+    alCerrar: () => juego.callar(false),
   });
   function verParte(i) {
     const [nombre, titulo] = PARTES_CUENTO[i];
@@ -11011,13 +11761,19 @@ function montarVillaPug(contenedor) {
     textoCompleto = texto;
     let n = 0;
     el.textContent = '';
-    if (ultimoCalma()) { el.textContent = texto; escribiendo = 0; return; }
+    const quien = $('[data-quien]'), voz = lineas[lineaActual]?.[0];
+    quien.classList.remove('habla');
+    if (ultimoCalma()) { el.textContent = texto; escribiendo = 0; juego.voz(voz); return; }
+    quien.classList.add('habla');
     escribiendo = setInterval(() => {
       n += 2;
       el.textContent = texto.slice(0, n);
-      if (n >= texto.length) { clearInterval(escribiendo); escribiendo = 0; }
+      // Una sílaba cada pocas letras; en los espacios y puntos se respira.
+      if (n % 6 === 0 && /[a-záéíóúñü]/i.test(texto[n - 1] || '')) juego.voz(voz);
+      if (n >= texto.length) callarLinea();
     }, 22);
   }
+  function callarLinea() { clearInterval(escribiendo); escribiendo = 0; $('[data-quien]').classList.remove('habla'); }
   const ultimoCalma = () => { try { return juego.calmado(); } catch { return false; } };
 
   function mostrarLinea(i) {
@@ -11050,7 +11806,7 @@ function montarVillaPug(contenedor) {
 
   /** Avanza el cuento. Devuelve true si ya no quedan líneas. */
   function avanzarCuento() {
-    if (escribiendo) { clearInterval(escribiendo); escribiendo = 0; $('[data-linea]').textContent = textoCompleto; return false; }
+    if (escribiendo) { callarLinea(); $('[data-linea]').textContent = textoCompleto; return false; }
     if (lineaActual < lineas.length - 1) { mostrarLinea(lineaActual + 1); return false; }
     return true;
   }
@@ -11061,6 +11817,8 @@ function montarVillaPug(contenedor) {
     if (firma === firmaHistoria) return;
     firmaHistoria = firma;
     histActual = h;
+    // En el pueblo se platica viendo el pueblo; el cuento lleva su ilustración.
+    pantallas.historia.classList.toggle('en-pueblo', h.tipo === 'charla');
     $('[data-h-titulo]').textContent = h.tipo === 'intro' || h.tipo === 'charla' ? h.titulo : '¡Mundo superado!';
     lineas = h.dialogo?.length ? h.dialogo : h.parrafos.map((p) => ['narra', p]);
     const premio = $('[data-h-premio]');
@@ -11325,12 +12083,15 @@ function montarVillaPug(contenedor) {
     const tarjeta = $('[data-al-mision]');
     tarjeta.hidden = !m;
     if (m) {
-      fijar($('[data-al-num]'), m.paso === 'entregar' ? '¡Lista! Ve a contarlo' : m.paso === 'dar' ? 'Nueva misión' : 'Tu misión');
+      fijar($('[data-al-num]'), m.paso === 'entregar' ? '¡Misión cumplida!' : m.paso === 'dar' ? 'Nueva misión' : 'Tu misión');
       fijar($('[data-al-titulo]'), m.titulo);
       fijar($('[data-al-texto]'), m.texto);
       const pr = $('[data-al-progreso]');
       pr.hidden = !m.progreso;
       fijar(pr, m.progreso);
+      tarjeta.classList.toggle('lista', m.paso === 'entregar');
+      const cq = $('[data-al-quien]');
+      if (cq.dataset.de !== m.quien) { cq.dataset.de = m.quien; cq.innerHTML = CARAS[m.quien] || CARAS.narra; }
       const firma = `${m.titulo}|${m.paso}`;
       if (firma !== firmaMision) {
         firmaMision = firma;
@@ -11355,7 +12116,24 @@ function montarVillaPug(contenedor) {
       if (ic.dataset.tipo !== String(!!a.accion.portal)) { ic.innerHTML = icono; ic.dataset.tipo = String(!!a.accion.portal); }
       b.classList.toggle('cerrado', !!a.accion.portal && !a.accion.abierto);
     }
-    $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; });
+  }
+
+  /** Íconos y barras de sonido. Solo tocan la página si algo cambió. */
+  function pintarSonido() {
+    const mudo = juego.silenciado();
+    for (const x of $$('[data-mudo]')) {
+      if (x.dataset.va === String(mudo)) continue;
+      x.dataset.va = String(mudo);
+      x.innerHTML = mudo ? SVG_MUDO : SVG_SONIDO;
+      x.setAttribute('aria-label', mudo ? 'Activar el sonido' : 'Silenciar');
+      x.setAttribute('aria-pressed', String(mudo));
+    }
+    for (const x of $$('[data-vol]')) {
+      const v = Math.round(juego.volumen(x.dataset.vol) * 100);
+      if (Number(x.value) !== v) x.value = v;
+      x.style.setProperty('--va', `${v}%`);
+      x.closest('fieldset').classList.toggle('mudo', mudo);
+    }
   }
 
   function pintarDiario(a) {
@@ -11388,8 +12166,11 @@ function montarVillaPug(contenedor) {
     const lienzo = $('[data-mapa]');
     if (!lienzo.dataset.listo) { dibujarMapaPueblo(lienzo.getContext('2d'), lienzo.width); lienzo.dataset.listo = '1'; }
     const lugar = (q) => `left:${(((q.x + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%;top:${(((q.z + LADO_PISO / 2) / LADO_PISO) * 100).toFixed(1)}%`;
-    const M = a.mapa;
-    $('[data-mapa-pines]').innerHTML = M.zonas.map((z) => (z.visitada
+    const M = a.mapa, pines = $('[data-mapa-pines]');
+    const firma = JSON.stringify(M);
+    if (pines.dataset.firma === firma) return;
+    pines.dataset.firma = firma;
+    pines.innerHTML = M.zonas.map((z) => (z.visitada
       ? `<button class="vp-pin" style="${lugar(z)}" data-viajar="${z.clave}" aria-label="Ir a ${z.nombre}">${z.nombre}</button>`
       : `<span class="vp-pin cerrado" style="${lugar(z)}" aria-label="Lugar sin descubrir">?</span>`)).join('')
       + (M.objetivo ? `<i class="vp-pin-meta" style="${lugar(M.objetivo)}" title="Tu misión"></i>` : '')
@@ -11409,39 +12190,29 @@ function montarVillaPug(contenedor) {
     $$('[data-niv-puntos]').forEach((el) => fijar(el, a.puntos > 0 ? a.puntos : ''));
   }
 
+  let ramaVer = RAMAS[0].clave;
+  let firmaArbol = '';
+  /** Se repinta solo si algo cambió: rehacer los botones a cada rato se come los toques. */
   function pintarArbol(a) {
+    if (!habSel) habSel = Object.keys(HABILIDADES).find((k) => HABILIDADES[k].rama === ramaVer && puedeAprender(a, k)) || Object.keys(HABILIDADES).find((k) => HABILIDADES[k].rama === ramaVer);
+    const firma = JSON.stringify([a.aprendidas, a.puntos, habSel, ramaVer]);
+    if (firma === firmaArbol) return;
+    firmaArbol = firma;
     fijar($('[data-ar-puntos]'), a.puntos);
-    const caja = $('[data-ramas]');
-    caja.innerHTML = RAMAS.map((R) => {
-      const nodos = Object.entries(HABILIDADES).filter(([, H]) => H.rama === R.clave).sort((x, y) => x[1].fila - y[1].fila);
-      return `<div class="vp-rama" style="--rama:${R.color}"><div class="vp-rama-cab"><div class="vp-cara">${CARAS[R.quien]}</div><b>${R.nombre}</b><span>${R.texto}</span></div>` +
-        nodos.map(([clave, H]) => {
-          const n = a.aprendidas[clave] || 0;
-          const abierta = !H.requiere || (a.aprendidas[H.requiere] || 0) > 0;
-          const estado = n > 0 ? 'aprendida' : puedeAprender(a, clave) ? 'disponible' : abierta ? '' : 'bloqueada';
-          const pips = `<div class="vp-pips">${Array.from({ length: H.max }, (_, i) => `<i class="${i < n ? 'ya' : ''}"></i>`).join('')}</div>`;
-          return `<button class="vp-nodo ${estado} ${abierta && H.requiere ? 'conectado' : ''} ${habSel === clave ? 'elegido' : ''} ${recien === clave ? 'recien' : ''}" data-hab="${clave}" aria-label="${H.nombre}">
-            <div class="vp-circulo">${icono(H.icono, R.color)}</div>${abierta ? '' : '<span class="vp-candado">🔒</span>'}${pips}</button>`;
-        }).join('') + '</div>';
-    }).join('');
+    fijar($('[data-ar-palabra]'), a.puntos === 1 ? 'punto' : 'puntos');
+    $('[data-pestanas]').innerHTML = htmlPestanas(a, ramaVer, CARAS);
+    $('[data-ramas]').innerHTML = htmlRamas(a, { rama: ramaVer, elegida: habSel, recien, icono });
     recien = null;
     const det = $('[data-ar-detalle]');
-    if (!habSel) {
-      det.style.removeProperty('--rama');
-      det.innerHTML = '<p style="text-align:center;margin:18px 0!important">Toca una habilidad para ver qué hace.</p>';
-      return;
+    det.style.setProperty('--rama', RAMAS.find((r) => r.clave === HABILIDADES[habSel].rama).color);
+    det.innerHTML = htmlDetalle(a, habSel, icono);
+    // Si la tarjeta tapa la habilidad elegida, se desliza lo justo.
+    const nodo = $('.vp-arbolito .vp-hab.elegida');
+    if (nodo?.offsetParent) {
+      const N = nodo.getBoundingClientRect(), T = det.getBoundingClientRect();
+      const tapa = N.left < T.right && N.right > T.left ? N.bottom + 6 - T.top : 0;
+      if (tapa > 0) pantallas.arbol.scrollBy({ top: tapa, behavior: ultimoCalma() ? 'auto' : 'smooth' });
     }
-    const H = HABILIDADES[habSel];
-    const R = RAMAS.find((r) => r.clave === H.rama);
-    const n = a.aprendidas[habSel] || 0;
-    let motivo = '';
-    if (n >= H.max) motivo = '¡Al máximo!';
-    else if (H.requiere && !(a.aprendidas[H.requiere] > 0)) motivo = `Primero aprende «${HABILIDADES[H.requiere].nombre}»`;
-    else if (a.puntos < H.costo) motivo = `Te ${H.costo - a.puntos === 1 ? 'falta 1 punto' : `faltan ${H.costo - a.puntos} puntos`}`;
-    det.style.setProperty('--rama', R.color);
-    det.innerHTML = `<h3>${H.nombre}</h3><p>${H.texto}</p>
-      <div class="vp-fila"><small>Nivel ${n} de ${H.max} · cuesta ${H.costo} ✦${motivo ? `<br>${motivo}` : ''}</small>
-      <button class="vp-aprender" data-aprender ${puedeAprender(a, habSel) ? '' : 'disabled'}>${n ? 'Mejorar' : 'Aprender'}</button></div>`;
   }
 
   function pintarDificultad(clave) {
@@ -11466,10 +12237,18 @@ function montarVillaPug(contenedor) {
   const juego = crearJuego(lienzo, { onEstado: alEstado, contenedor: raiz });
   function textoCalma() {
     raiz.classList.toggle('vp-calma', juego.calmado());
-    fijar($('[data-mudo-texto]'), juego.silenciado() ? 'Sonido: no' : 'Sonido: sí');
+    pintarSonido();
     $$('[data-calma]').forEach((el) => { el.textContent = juego.calmado() ? 'Movimiento reducido: sí' : 'Movimiento reducido: no'; });
   }
   textoCalma();
+
+  // Las fotos de los personajes 3D reemplazan a los dibujos en cuanto están.
+  const hojaRetratos = document.createElement('style');
+  raiz.appendChild(hojaRetratos);
+  const soltarRetratos = crearRetratos((urls) => {
+    hojaRetratos.textContent = Object.entries(urls).map(([k, u]) => `.vp-r3[data-r="${k}"]{background-image:url("${u}")}.vp-r3[data-r="${k}"]>svg{display:none}`).join('');
+    raiz.classList.toggle('con-retratos', Object.keys(urls).length > 0);
+  });
 
   // Botones.
   function seguirCuento() {
@@ -11478,6 +12257,17 @@ function montarVillaPug(contenedor) {
     else telon(() => juego.continuar());
   }
 
+  // El navegador solo deja sonar después de un toque; el iPhone además exige
+  // que sea al soltar el dedo. Se intenta en todos: despertar de más no cuesta.
+  const despierta = () => juego.despertar();
+  for (const g of ['pointerdown', 'pointerup', 'touchend']) raiz.addEventListener(g, despierta, { passive: true });
+  raiz.addEventListener('input', (ev) => {
+    const v = ev.target.dataset?.vol;
+    if (!v) return;
+    juego.volumen(v, Number(ev.target.value) / 100);
+    pintarSonido();
+    if (v === 'efectos') juego.sonar('ladra');
+  });
   raiz.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) {
@@ -11485,19 +12275,20 @@ function montarVillaPug(contenedor) {
       return;
     }
     if (b.closest('.vp-sala-cine')) return; // el cine atiende sus propios botones
+    if (!b.hasAttribute('data-mudo') && !b.hasAttribute('data-aprender')) juego.sonar('boton');
     if (b.dataset.jugar) telon(() => juego.empezar(jugadores, undefined, Number(b.dataset.desde)));
     else if (b.hasAttribute('data-desde-cero')) telon(() => juego.empezar(jugadores, undefined, 0));
     else if (b.dataset.jugadores) { jugadores = Number(b.dataset.jugadores); juego.jugadores(jugadores); pintarPortada(ultimo); }
     else if (b.hasAttribute('data-explorar')) telon(() => juego.explorar());
-    else if (b.hasAttribute('data-mudo-texto')) { juego.silenciar(!juego.silenciado()); textoCalma(); }
     else if (b.hasAttribute('data-interactuar')) juego.interactuar();
     else if (b.dataset.viajar) juego.viajar(b.dataset.viajar);
     else if (b.hasAttribute('data-diario') || b.hasAttribute('data-cerrar-diario')) juego.alternarPausa();
     else if (b.hasAttribute('data-salir-aldea')) telon(() => juego.salirAldea());
     else if (b.hasAttribute('data-volver-aldea')) telon(() => juego.volverAldea());
-    else if (b.hasAttribute('data-abrir-arbol')) { habSel = null; juego.arbol(true); }
+    else if (b.hasAttribute('data-abrir-arbol')) { habSel = null; firmaArbol = ''; juego.arbol(true); }
     else if (b.hasAttribute('data-cerrar-arbol')) juego.arbol(false);
-    else if (b.dataset.hab) { habSel = b.dataset.hab; if (ultimo) pintarArbol(ultimo.arbol); }
+    else if (b.dataset.rama) { ramaVer = b.dataset.rama; habSel = null; pintarArbol(ultimo.arbol); }
+    else if (b.dataset.hab) { habSel = b.dataset.hab; ramaVer = HABILIDADES[habSel].rama; if (ultimo) pintarArbol(ultimo.arbol); }
     else if (b.hasAttribute('data-aprender')) {
       recien = habSel; // antes de aprender: el motor repinta al avisar
       if (juego.aprender(habSel)) confeti(18); else recien = null;
@@ -11513,10 +12304,11 @@ function montarVillaPug(contenedor) {
     else if (b.dataset.parte) verParte(Number(b.dataset.parte));
     else if (b.hasAttribute('data-salir')) location.reload();
     else if (b.hasAttribute('data-calma')) { juego.calma(!juego.calmado()); textoCalma(); }
-    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); $$('[data-mudo]').forEach((x) => { x.innerHTML = juego.silenciado() ? SVG_MUDO : SVG_SONIDO; }); }
+    else if (b.hasAttribute('data-mudo')) { juego.silenciar(!juego.silenciado()); pintarSonido(); }
   });
 
   function alTecla(ev) {
+    despierta();
     if (cineGrande.tecla(ev)) return;
     const f = juego.fase();
     const k = ev.key.toLowerCase();
@@ -11543,6 +12335,7 @@ function montarVillaPug(contenedor) {
       clearTimeout(relojDicho);
       clearInterval(escribiendo);
       cineGrande.cerrar();
+      soltarRetratos();
       juego.destruir();
       raiz.remove();
     },

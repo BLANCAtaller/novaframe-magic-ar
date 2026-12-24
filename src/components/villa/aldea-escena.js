@@ -7,12 +7,13 @@
  */
 
 import * as THREE from 'three';
-import { clamp, TAU, MUNDOS, AYUDANTES } from './datos.js';
-import { crearPug, crearGato, crearNutria, crearProyectil, toon, pieza, GEO, lienzoTextura, crearHalo, LUZ_BORDE } from './modelos.js';
+import { clamp, corto, muelle, resolverMuelle, TAU, MUNDOS } from './datos.js';
+import { crearGato, conSilueta, crearProyectil, toon, pieza, GEO, lienzoTextura, crearHalo, LUZ_BORDE } from './modelos.js';
 import { crearParticulas } from './escena.js';
 import { posar } from './animacion.js';
+import { crearDelElenco, RETRATOS } from './retratos.js';
 import { PORTALES_ALDEA, DECOR_ALDEA, SITIOS } from './aldea.js';
-import { VIENTO, MIRILLA, LADO_PISO, crearArbolado, crearPasto, crearCempasuchil, crearMilpa, crearPiso, crearCerros, dibujarMapaPueblo, recortarPlantas, soltarPlantas } from './pueblo-natura.js';
+import { VIENTO, LADO_PISO, crearArbolado, crearPasto, crearCempasuchil, crearMilpa, crearPiso, crearCerros, dibujarMapaPueblo, recortarPlantas, soltarPlantas } from './pueblo-natura.js';
 import { crearConstrucciones, crearPortalPueblo, crearBoton, crearAnimalito, hongoLindo } from './pueblo-arte.js';
 
 const ESCALA_PERSONAJE = 1.55;
@@ -49,6 +50,8 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   // ── Terreno, plantas y construcciones ──
   escena.add(crearPiso(), crearCerros(), crearArbolado(DECOR_ALDEA));
   const pasto = crearPasto(DECOR_ALDEA);
+  // El pasto va al final: sus hojas no deben encender la silueta de nadie.
+  pasto.traverse((n) => { n.renderOrder = 4; });
   escena.add(pasto);
   for (const o of DECOR_ALDEA) {
     if (o.tipo === 'cempasuchil') escena.add(crearCempasuchil(o));
@@ -76,15 +79,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   for (const [x, z] of [[-28, 4], [-18, 16], [6, 16], [-8, 14], [26, -24], [-1, -21]]) suelta('mariposa', x, z, 3, 3);
 
   // ── Vecinos ──
-  const vecinos = {
-    abuelita: crearPug({ abuelita: true, pelo: '#d9c3a0', mascara: '#5a4a44', gordura: 1.3 }),
-    chopper: crearPug({ pelo: AYUDANTES.chopper.color, panoleta: AYUDANTES.chopper.panoleta, cachorro: true }),
-    topper: crearPug({ pelo: AYUDANTES.topper.color, panoleta: AYUDANTES.topper.panoleta, cachorro: true }),
-    darwin: crearPug({ pelo: '#dcae76', oficio: 'chef' }),
-    chuy: crearPug({ pelo: '#d8a96f', oficio: 'minero' }),
-    jesus: crearNutria(),
-    maya: crearPug({ pelo: '#e9b877', mascara: '#6b4a34', corona: true, gordura: 0.92 }),
-  };
+  const vecinos = Object.fromEntries(['abuelita', 'chopper', 'topper', 'darwin', 'chuy', 'jesus', 'maya'].map((k) => [k, crearDelElenco(k)]));
   for (const [clave, m] of Object.entries(vecinos)) {
     m.scale.setScalar(ESCALA_PERSONAJE * (clave === 'abuelita' ? 1.06 : 1));
     m.userData.clave = clave;
@@ -92,8 +87,8 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
   }
 
   // ── Héroes ──
-  const matias = crearPug({ pelo: '#e0b077', detective: true });
-  const gio = crearGato({ pelo: '#f29a4a', raya: '#c0621f', ojos: '#7bd65b', bufanda: '#33c0b0' });
+  const matias = conSilueta(crearDelElenco('matias'), '#ffcf5c');
+  const gio = conSilueta(crearDelElenco('gio'), '#5fe0d2');
   for (const m of [matias, gio]) { m.scale.setScalar(ESCALA_PERSONAJE); escena.add(m); }
 
   // ── Actores que van y vienen ──
@@ -144,13 +139,13 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
 
   // Minimapa pre-pintado.
   const mini = document.createElement('canvas');
-  mini.width = mini.height = 220;
-  dibujarMapaPueblo(mini.getContext('2d'), 220);
+  mini.width = mini.height = 1100;
+  dibujarMapaPueblo(mini.getContext('2d'), 1100);
 
   const textos = [];
   const tmp = new THREE.Vector3();
   const tamRender = new THREE.Vector2();
-  let camX = 0, camZ = 0, primera = true, repique = 0, recorteX = 1e9, recorteZ = 0, recorteM = 0;
+  let camX = 0, camZ = 0, acerca = 0, primera = true, repique = 0, recorteX = 1e9, recorteZ = 0, recorteM = 0;
   const gasto = { mallas: 0, triangulos: 0 };
 
   function aPantalla(x, y, z) {
@@ -236,10 +231,29 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     }
   }
 
-  function poseDe(q, t, i) {
+  // Resortes de cada héroe: arrancar estira, frenar aplasta y levanta polvo,
+  // girar ladea el cuerpo, y las orejas y la cola llegan tarde.
+  const resortes = [0, 1].map(() => ({ estira: muelle(0), ladeo: muelle(0), oreja: muelle(0), cola: muelle(0), antes: false, giro: 0 }));
+  function poseDe(q, t, i, dt) {
+    const R = resortes[i], paso = Math.max(dt, 0.001);
+    const vuelta = clamp(corto(q.dir - R.giro) / paso, -9, 9);
+    R.giro = q.dir;
+    if (q.moviendo !== R.antes) {
+      R.antes = q.moviendo;
+      R.estira.vel += q.moviendo ? 9 : -12;
+      R.oreja.vel += q.moviendo ? -7 : 9;
+      polvo.emitir(q.x, 0.08, q.z, { n: q.moviendo ? 4 : 7, vel: 1.5, vy: 0.5, vida: 0.5, tam: 0.32, colores: ['#e3cfb0', '#cdb38f'], gravedad: 0.6, arrastre: 3, dir: q.moviendo ? q.dir + Math.PI : q.dir, abanico: 1.4 });
+    }
+    R.ladeo.obj = q.moviendo ? -vuelta * 0.035 : 0;
+    R.oreja.obj = q.moviendo ? -0.45 : 0.1;
+    R.cola.obj = Math.sin(t * (q.moviendo ? 11 : 4)) * (q.moviendo ? 1 : 0.6) - vuelta * 0.06;
+    resolverMuelle(R.estira, paso, 230, 13);
+    resolverMuelle(R.ladeo, paso, 120, 13);
+    resolverMuelle(R.oreja, paso, 130, 7);
+    resolverMuelle(R.cola, paso, 220, 12);
     return {
-      andar: q.andar, moviendo: q.moviendo, estira: 0, agacho: 0, orejaI: q.moviendo ? -0.4 : 0.3, orejaD: q.moviendo ? -0.4 : -0.3,
-      cola: Math.sin(t * (q.moviendo ? 9 : 3)) * 0.8, golpe: q.golpe || 0, t, desfase: i * 1.7,
+      andar: q.andar, moviendo: q.moviendo, estira: R.estira.v, agacho: 0, inclina: clamp(R.ladeo.v, -0.3, 0.3), orejaI: R.oreja.v + R.ladeo.v, orejaD: R.oreja.v - R.ladeo.v,
+      tranquilo: !q.moviendo && q.quieto > 6 && !q.ataque, cola: R.cola.v, golpe: q.golpe || 0, t, desfase: i * 1.7,
       ataque: q.ataque || 0, estilo: q.clave === 'gio' ? 'zarpazo' : 'ladrido',
     };
   }
@@ -256,6 +270,13 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     if (acto === 'riega') pose.inclina = 0.1 + Math.sin(t * 2) * 0.05;
     posar(m, pose);
     const P = m.userData.partes;
+    // Si Matías anda cerca, lo siguen con la mirada.
+    const he = aldea.A.heroe, dhe = Math.hypot(he.x - v.x, he.z - v.z), K = P.cabeza;
+    if (K) {
+      const hacia = dhe < 4.5 ? clamp(corto(v.dir - Math.atan2(he.z - v.z, he.x - v.x)), -0.95, 0.95) : 0;
+      const g = m.userData.mirada = (m.userData.mirada || 0) + (hacia - (m.userData.mirada || 0)) * Math.min(1, dt * 5);
+      K.rotation.y += g;
+    }
     if (acto === 'saluda') { P.patas[1].rotation.x = -1.9 + Math.sin(t * 11) * 0.35; P.patas[1].scale.y = 1.35; }
     if (E.tejido) { E.tejido.rotation.z = acto === 'teje' ? Math.sin(t * 9) * 0.22 : 0; E.tejido.rotation.x = acto === 'teje' ? Math.sin(t * 9 + 1.4) * 0.14 : 0; }
     if (E.herramienta) {
@@ -327,7 +348,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       let d = objetivo - m.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       m.rotation.y += d * Math.min(1, dt * 12);
-      posar(m, poseDe(q, t, i));
+      posar(m, poseDe(q, t, i, dt));
       m.visible = q.invul <= 0 || Math.floor(t * 20) % 2 === 0;
       if (q.moviendo && Math.random() < dt * 8) polvo.emitir(q.x, 0.08, q.z, { n: 1, vel: 0.6, vy: 0.4, vida: 0.45, tam: 0.3, colores: ['#e3cfb0', '#cdb38f'], gravedad: 0.6, arrastre: 3 });
     }
@@ -352,6 +373,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
         const o = crearGato({ hechizado: true, delgado: g.tipo === 'veloz', tam: g.tipo === 'veloz' ? 0.9 : 1 });
         o.scale.setScalar(ESCALA_PERSONAJE * 0.95);
         const aura = new THREE.Mesh(GEO.disco(), new THREE.MeshBasicMaterial({ color: '#b04cff', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+        conSilueta(o, '#b46cff');
         aura.rotation.x = -Math.PI / 2;
         aura.position.y = 0.03;
         aura.scale.setScalar(0.55);
@@ -552,6 +574,8 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       c2.fillRect(0, 0, ancho, alto);
     }
 
+    if (ui.fase === 'charla') return; // platicando, solo se ve la escena
+
     // Vecinos: nombre y marcador de misión.
     for (const [clave, m] of Object.entries(vecinos)) {
       if (!m.visible) continue;
@@ -568,6 +592,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     for (const P of PORTALES_ALDEA) {
       const p = aPantalla(P.x, 4.5, P.z);
       if (!p.delante || p.x < -60 || p.x > ancho + 60 || p.y < -40 || p.y > alto + 40) continue;
+      if (p.y < 118 * escalaUi) continue; // ahí van los datos de la partida
       const abierto = aldea.portalAbierto(P.mundo);
       etiqueta(p.x, p.y, `${abierto ? '' : '🔒 '}${MUNDOS[P.mundo].nombre}`, abierto ? 'rgba(122,63,184,0.85)' : 'rgba(32,18,40,0.6)');
     }
@@ -650,50 +675,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
       }
     }
 
-    // Minimapa.
-    const lado = Math.round(clamp(Math.min(ancho, alto) * 0.24, 88, 150));
-    const mx = ancho - lado - 12, my = 112 * escalaUi;
-    c2.save();
-    c2.beginPath();
-    c2.roundRect(mx - 4, my - 4, lado + 8, lado + 8, 14);
-    c2.fillStyle = 'rgba(32,18,40,0.72)';
-    c2.fill();
-    c2.beginPath();
-    c2.roundRect(mx, my, lado, lado, 10);
-    c2.clip();
-    c2.drawImage(mini, mx, my, lado, lado);
-    const aMini = (x, z) => [mx + ((x + LADO_PISO / 2) / LADO_PISO) * lado, my + ((z + LADO_PISO / 2) / LADO_PISO) * lado];
-    for (const P of PORTALES_ALDEA) {
-      const [x, y] = aMini(P.x, P.z);
-      c2.fillStyle = aldea.portalAbierto(P.mundo) ? '#c98cff' : 'rgba(80,60,100,0.8)';
-      c2.beginPath(); c2.arc(x, y, 3.2, 0, TAU); c2.fill();
-    }
-    for (const [clave] of Object.entries(vecinos)) {
-      if (!aldea.presente(clave)) continue;
-      const v = A.vecinos[clave];
-      const [x, y] = aMini(v.x, v.z);
-      c2.fillStyle = aldea.marcador(clave) ? '#ffc94d' : '#fff6e6';
-      c2.beginPath(); c2.arc(x, y, 2.6, 0, TAU); c2.fill();
-    }
-    c2.fillStyle = '#ff5a8a';
-    for (const g of A.enemigos) { const [x, y] = aMini(g.x, g.z); c2.fillRect(x - 1.2, y - 1.2, 2.4, 2.4); }
-    if (obj) {
-      const [x, y] = aMini(obj.x, obj.z);
-      c2.fillStyle = '#ffc94d';
-      c2.strokeStyle = '#2a1b2e';
-      c2.lineWidth = 1.5;
-      c2.beginPath();
-      for (let i = 0; i < 10; i++) { const r = i % 2 ? 2.6 : 6 + Math.sin(t * 5); const a = (i / 10) * TAU - Math.PI / 2; c2.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-      c2.closePath(); c2.fill(); c2.stroke();
-    }
-    const [hx, hy] = aMini(h.x, h.z);
-    c2.translate(hx, hy);
-    c2.rotate(h.dir);
-    c2.fillStyle = '#ffffff';
-    c2.strokeStyle = '#2a1b2e';
-    c2.lineWidth = 1.5;
-    c2.beginPath(); c2.moveTo(6, 0); c2.lineTo(-4, -4); c2.lineTo(-2, 0); c2.lineTo(-4, 4); c2.closePath(); c2.fill(); c2.stroke();
-    c2.restore();
+    pintarMinimapa(A, obj, t, escalaUi);
 
     // Joysticks.
     for (const s of ui.sticks) {
@@ -710,6 +692,62 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     if (A.desmayo > 0) {
       c2.fillStyle = `rgba(20,10,26,${clamp((2.2 - A.desmayo) / 1.2, 0, 0.85)})`;
       c2.fillRect(0, 0, ancho, alto);
+    }
+  }
+
+  /**
+   * Minimapa redondo: lo que hay alrededor de Matías, con caras en vez de
+   * puntos. La misión que queda fuera se asoma por la orilla.
+   */
+  function pintarMinimapa(A, obj, t, escalaUi) {
+    const h = A.heroe, r = clamp(Math.min(ancho, alto) * 0.135, 50, 84);
+    const cx = ancho - r - 16, cy = 118 * escalaUi + r, ALCANCE = 15, k = r / ALCANCE;
+    const aMini = (x, z) => [cx + (x - h.x) * k, cy + (z - h.z) * k];
+    c2.save();
+    c2.fillStyle = 'rgba(20,16,40,0.35)';
+    c2.beginPath(); c2.arc(cx, cy + 4, r + 5, 0, TAU); c2.fill();
+    c2.beginPath(); c2.arc(cx, cy, r, 0, TAU); c2.clip();
+    c2.fillStyle = '#86a85a'; c2.fillRect(cx - r, cy - r, r * 2, r * 2);
+    const [ox, oy] = aMini(-LADO_PISO / 2, -LADO_PISO / 2);
+    c2.drawImage(mini, ox, oy, LADO_PISO * k, LADO_PISO * k);
+    const cara = (clave, x, y, q, aro) => {
+      c2.fillStyle = '#fdf6e6'; c2.beginPath(); c2.arc(x, y, q, 0, TAU); c2.fill();
+      if (RETRATOS[clave]?.complete) { c2.save(); c2.clip(); c2.drawImage(RETRATOS[clave], x - q, y - q, q * 2, q * 2); c2.restore(); }
+      c2.strokeStyle = aro; c2.lineWidth = 2; c2.beginPath(); c2.arc(x, y, q, 0, TAU); c2.stroke();
+    };
+    for (const P of PORTALES_ALDEA) {
+      const [x, y] = aMini(P.x, P.z), abierto = aldea.portalAbierto(P.mundo);
+      c2.fillStyle = abierto ? '#9b4be0' : '#5a5270'; c2.strokeStyle = abierto ? '#f0dcff' : '#a9a2bd'; c2.lineWidth = 2.5;
+      c2.beginPath(); c2.arc(x, y, 6, 0, TAU); c2.fill(); c2.stroke();
+    }
+    c2.fillStyle = '#ff4f8a'; c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 1.5;
+    for (const g of A.enemigos) { const [x, y] = aMini(g.x, g.z); c2.beginPath(); c2.arc(x, y, 3.4, 0, TAU); c2.fill(); c2.stroke(); }
+    for (const clave of Object.keys(vecinos)) {
+      if (!aldea.presente(clave)) continue;
+      const v = A.vecinos[clave], [x, y] = aMini(v.x, v.z);
+      cara(clave, x, y, r * 0.17, aldea.marcador(clave) ? '#ffb020' : '#2a1b2e');
+    }
+    c2.restore();
+    // Orilla de talavera.
+    c2.strokeStyle = '#fdf6e6'; c2.lineWidth = 6; c2.beginPath(); c2.arc(cx, cy, r, 0, TAU); c2.stroke();
+    c2.strokeStyle = '#2f5fb3'; c2.lineWidth = 2.5; c2.setLineDash([3, 5]); c2.beginPath(); c2.arc(cx, cy, r, 0, TAU); c2.stroke(); c2.setLineDash([]);
+    c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 2; c2.beginPath(); c2.arc(cx, cy, r + 4, 0, TAU); c2.stroke();
+    // Hacia dónde mira Matías, y él al centro.
+    c2.save();
+    c2.translate(cx, cy); c2.rotate(h.dir);
+    c2.fillStyle = '#ffc94d'; c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 2; c2.lineJoin = 'round';
+    c2.beginPath(); c2.moveTo(r * 0.36, 0); c2.lineTo(r * 0.12, -r * 0.16); c2.lineTo(r * 0.12, r * 0.16); c2.closePath(); c2.fill(); c2.stroke();
+    c2.restore();
+    cara('matias', cx, cy, r * 0.2, '#2a1b2e');
+    if (obj) {
+      let [x, y] = aMini(obj.x, obj.z);
+      const d = Math.hypot(x - cx, y - cy), tope = r - 1;
+      if (d > tope) { x = cx + ((x - cx) / d) * tope; y = cy + ((y - cy) / d) * tope; }
+      const q = (d > tope ? 9 : 8) + Math.sin(t * 5);
+      c2.fillStyle = '#ffc94d'; c2.strokeStyle = '#2a1b2e'; c2.lineWidth = 2.5; c2.lineJoin = 'round';
+      c2.beginPath();
+      for (let i = 0; i < 10; i++) { const l = i % 2 ? q * 0.45 : q, a = (i / 10) * TAU - Math.PI / 2; c2.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); }
+      c2.closePath(); c2.stroke(); c2.fill();
     }
   }
 
@@ -755,19 +793,20 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea }) {
     const k = Math.min(1, dt * 5);
     camX += (h.x - camX) * k;
     camZ += (h.z - camZ) * k;
-    const d = distanciaAldea();
+    // Al platicar la cámara se acerca y encuadra a los dos.
+    const platica = ui.fase === 'charla';
+    acerca += ((platica ? 1 : 0) - acerca) * Math.min(1, dt * 4);
+    const d = distanciaAldea() * (1 - acerca * 0.42);
+    let ex = 0, ez = acerca * 1.1;
+    if (acerca > 0.01) {
+      const v = Object.entries(A.vecinos).filter(([c]) => aldea.presente(c)).map(([, q]) => q).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
+      if (v && Math.hypot(v.x - h.x, v.z - h.z) < 4) { ex = ((v.x - h.x) / 2) * acerca; ez += ((v.z - h.z) / 2) * acerca; }
+    }
     const s = A.sacudida * A.sacudida * 0.35;
     const sx = s * Math.sin(t * 41), sz = s * Math.sin(t * 33 + 1.3);
-    camara.position.set(camX + sx, Math.sin(INCLINA_ALDEA) * d, camZ + 1 + Math.cos(INCLINA_ALDEA) * d + sz);
-    camara.lookAt(camX + sx * 0.5, 0, camZ + 1);
+    camara.position.set(camX + ex + sx, Math.sin(INCLINA_ALDEA) * d, camZ + ez + 1 + Math.cos(INCLINA_ALDEA) * d + sz);
+    camara.lookAt(camX + ex + sx * 0.5, 0, camZ + ez + 1);
     sol.position.set(camX - 14, 19, camZ + 9);
-    // Mirilla sobre Matías: lo que lo tape se deshace.
-    camara.updateMatrixWorld();
-    render.getDrawingBufferSize(tamRender);
-    tmp.set(h.x, 0.75, h.z);
-    const lejos = -tmp.clone().applyMatrix4(camara.matrixWorldInverse).z;
-    tmp.project(camara);
-    MIRILLA.value.set((tmp.x * 0.5 + 0.5) * tamRender.x, (tmp.y * 0.5 + 0.5) * tamRender.y, (tamRender.y / (2 * Math.tan((FOV_ALDEA * Math.PI) / 360) * lejos)) * 2.3, lejos);
     sol.target.position.set(camX, 0, camZ);
     escena.fog.near = d + 6;
     escena.fog.far = d + 40;

@@ -217,4 +217,6 @@ después de hacer cinco mundos.
 | Pueblo | Lo sentía muy atrás: se adelantó de la etapa 4 el arte, los personajes y la exploración |
 | Videos del cuento | Se veían muy chicos: ahora llenan la pantalla y tienen lupa |
 
-**Estado:** etapas 0 y 1 hechas, más el rediseño del pueblo. Sigue la etapa 2 (Bosque y Cabaña).
+| Sonido, árbol, diálogos, minimapa y nutria | Le molestaban: botones que no servían, árbol simple, retratos planos, hoyo en la casa. Rehechos |
+
+**Estado:** etapas 0 y 1 hechas, más el rediseño del pueblo, el sonido y el árbol. Sigue la etapa 2 (Bosque y Cabaña).

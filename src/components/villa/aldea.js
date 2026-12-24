@@ -1005,7 +1005,7 @@ export function crearAldea({ alXp } = {}) {
     return {
       zona: A.zona.nombre,
       vida: Math.ceil(A.heroe?.vida || 0), vidaMax: A.heroe?.vidaMax || 100,
-      mision: M ? { titulo: M.titulo, texto: pasoTexto, progreso, paso: P.paso, numero: P.mision + 1 } : null,
+      mision: M ? { titulo: M.titulo, texto: pasoTexto, progreso, paso: P.paso, numero: P.mision + 1, quien: P.paso === 'entregar' || M.da === 'auto' ? M.entrega : M.da } : null,
       total: MISIONES.length,
       fin: P.fin,
       mundosHechos: P.fin ? MUNDOS.length : MUNDOS.filter((_, i) => rescatado(i)).length,

@@ -481,21 +481,60 @@ color) y la carta muestra en rayitas cuántos niveles llevan y cuál suma.
 
 ### Árbol de habilidades (RPG)
 
-Liberar gatos da **experiencia** (igual que los puntos, × Fortuna). Cada nivel da
-**1 punto** y, si pasa en partida, cura 25 % y sale "¡Nivel N!". Curva:
-`xpParaNivel(n) = 60(n−1) + 35(n−1)²` (nivel 2: 95, 3: 260, 4: 495…). Se guarda
-en `localStorage` (`villapug.arbol.v1`: `{xp, nivel, puntos, aprendidas}`) y
-"Devolver todos los puntos" los reembolsa. Cada rama se desbloquea en orden.
+28 habilidades, 7 por rama. Cada nivel de experiencia da 1 punto; llegar al nivel
+n pide `60(n-1) + 35(n-1)²` de experiencia. Basta **uno** de los caminos que se
+indican para abrir la siguiente. Los puntos se pueden devolver todos. Los datos
+viven en `datos.js`, el dibujo en `arbol-vista.js` y las pruebas en
+`scripts/pruebas/arbol.test.mjs`.
 
-| Rama (héroe) | Fila 0 | Fila 1 | Fila 2 | Fila 3 |
+**Detective** (Matías pega más fuerte)
+
+| Habilidad | Al máximo | Niveles | Costo | Se abre con |
 |---|---|---|---|---|
-| **Detective** (Matías) | Colmillos: +8 % daño ×3 (1✦) | Ojo: +4 % crítico ×3 (1✦) | Lupa: crítico ×2.6 (2✦) | Gran ladrido: súper 1 tiro antes ×2 (2✦) |
-| **Agilidad** (Gio) | Patitas: +5 % velocidad ×3 (1✦) | Reflejos: 6 % más cadencia ×3 (1✦) | Esquiva: 8 % ×2 (2✦) | Doble disparo desde el inicio (3✦) |
-| **Cuidado** (Abuelita) | Suéter: +10 vida ×3 (1✦) | Caldo: pollitos +10 % ×2 (1✦) | Canasta: +3 % pollito ×2 (2✦) | Abrazo: escudo extra por sala (3✦) |
-| **Equipo** (Mona) | Patas unidas: runa −1 gato ×3 (1✦) | ¡Levántate!: +25 % ×2 (1✦) | Abuelita generosa: 4 regalos (2✦) | Fortuna: +15 % puntos y XP ×2 (2✦) |
+| Colmillos afilados | +24 % de daño | 3 | 1 | — |
+| Ojo de detective | +12 % de críticos | 3 | 1 | Colmillos afilados |
+| Lupa mágica | Críticos ×2.6 | 1 | 2 | Ojo de detective |
+| Gran ladrido | 2 tiros antes | 2 | 2 | Lupa mágica |
+| Patas firmes | +50 % de rapidez | 2 | 1 | Ojo de detective |
+| Espejo de la verdad | +60 % de fuerza y recarga | 2 | 2 | Patas firmes |
+| Caso resuelto | Libera con 20 % de vida | 1 | 3 | Gran ladrido o Espejo de la verdad |
 
-Todo sale de `bonosArbol(arbol)` en `datos.js`; el motor lo lee al empezar cada
-partida (`B`) y nunca escribe el árbol durante el juego salvo al ganar XP.
+**Agilidad** (Gio corre, enreda y esquiva)
+
+| Habilidad | Al máximo | Niveles | Costo | Se abre con |
+|---|---|---|---|---|
+| Patitas ligeras | +15 % de velocidad | 3 | 1 | — |
+| Reflejos | +18 % de rapidez al disparar | 3 | 1 | Patitas ligeras |
+| Esquiva felina | 16 % de esquivar | 2 | 2 | Reflejos |
+| Doble desde el inicio | Doble disparo al empezar | 1 | 3 | Esquiva felina |
+| Hilo veloz | +40 % de recarga | 2 | 1 | Reflejos |
+| Nudo ciego | +70 % de tiempo enredados | 2 | 2 | Hilo veloz |
+| Siete vidas | Una salvada por sala | 1 | 3 | Doble desde el inicio o Nudo ciego |
+
+**Cuidado** (Más vida para los dos)
+
+| Habilidad | Al máximo | Niveles | Costo | Se abre con |
+|---|---|---|---|---|
+| Suéter tejido | +30 de vida | 3 | 1 | — |
+| Caldo de pollo | +20 % de curación | 2 | 1 | Suéter tejido |
+| Canasta llena | +6 % de que caiga una | 2 | 2 | Caldo de pollo |
+| Abrazo de abuela | 1 escudo por sala | 1 | 3 | Canasta llena |
+| Té de canela | +15 % de vida por sala | 3 | 1 | Caldo de pollo |
+| Remiendo | +10 de vida por escudo | 1 | 2 | Té de canela |
+| Canción de cuna | Una vez por sala | 1 | 3 | Abrazo de abuela o Remiendo |
+
+**Equipo** (La runa, los cachorros y los regalos)
+
+| Habilidad | Al máximo | Niveles | Costo | Se abre con |
+|---|---|---|---|---|
+| Patas unidas | 3 gatos menos | 3 | 1 | — |
+| ¡Levántate! | +50 % de rapidez | 2 | 1 | Patas unidas |
+| Abuelita generosa | 4 regalos | 1 | 2 | ¡Levántate! |
+| Fortuna | +30 % de experiencia | 2 | 2 | Abuelita generosa |
+| Cachorros valientes | +60 % de daño de los amigos | 2 | 1 | ¡Levántate! |
+| Runa que cura | +30 % de vida | 2 | 2 | Cachorros valientes |
+| Mejor juntos | +15 % de daño juntos | 1 | 3 | Fortuna o Runa que cura |
+
 
 ---
 
@@ -505,6 +544,7 @@ partida (`B`) y nunca escribe el árbol durante el juego salvo al ganar XP.
 node --test "scripts/pruebas/*.test.mjs"          # reglas y partidas guardadas (sin navegador)
 node scripts/armar-artifact.mjs --local           # antes de las que siguen
 node scripts/pruebas/jugar.mjs    /tmp/f 390x844 0 4 aventura 1   # bot: mundo, veces, dificultad, jugadores
+node scripts/pruebas/sonido.mjs   dedo            # botones y volumen con toques reales
 node scripts/pruebas/momentos.mjs /tmp/f 390x844  # jefe, ladrón, hilo, lupa y pista
 node scripts/pruebas/pueblo.mjs   /tmp/f 390x844  # misión → portal → combate → regreso
 node scripts/pruebas/explorar.mjs /tmp/f 390x844  # lugares, botones, mapa y viaje
@@ -520,6 +560,20 @@ que juega un mundo en segundos. Referencia del mundo 1: *Cuento* se pasa siempre
 de qué tan divertido es ni de la fluidez en un teléfono real.
 
 ---
+
+### Sonido, retratos y siluetas
+
+- **Sonido** (`sonido.js`): canales de música, efectos y ambiente. Un tema por
+  mundo y uno del pueblo; voces por personaje, pasos según el piso, agua y
+  pájaros. Se guarda en `villapug.volumen.v1`. La clave vieja `mudo.v1` ya no se lee.
+- **Prueba de sonido:** `node scripts/pruebas/sonido.mjs raton` (y `dedo`) toca los
+  botones de verdad y mide la señal. Un `.click()` por código no detecta el error
+  que hubo: el HUD rehacía el ícono 10 veces por segundo y se comía el toque. Por eso
+  `pintarSonido`, `pintarArbol` y los pines del mapa solo escriben si algo cambió.
+- **Retratos** (`retratos.js`): fotos de los modelos 3D tomadas al abrir el juego,
+  con un segundo render que se cierra al terminar. Si falla, quedan los dibujos SVG.
+- **Siluetas** (`conSilueta` en `modelos.js`): sustituyen a la mirilla que abría un
+  hoyo en las casas. Orden de dibujo: escenario 0, silueta 2, personaje 3, pasto 4.
 
 ## 7. Skills instaladas
 

@@ -451,36 +451,53 @@ export function repartirCartas(mejoras, cuantas = 3) {
 /**
  * Progresión de RPG que se guarda entre partidas. Liberar gatos da
  * experiencia (la misma cantidad que sus puntos); cada nivel da 1 punto de
- * habilidad. Cuatro ramas de cuatro filas: para aprender una habilidad hace
- * falta al menos un nivel en la de arriba (`requiere`).
+ * habilidad.
+ *
+ * Cuatro ramas con la misma forma: dos raíces, una bifurcación de dos caminos
+ * y una corona arriba. `fila` 0 es la raíz y 4 la corona; `lado` es −1, 0 o 1.
+ * `requiere` lista las habilidades que la abren: basta con tener UNA.
+ * `mide(n)` dice en números lo que da el nivel n.
  */
 export const RAMAS = [
-  { clave: 'detective', nombre: 'Detective', quien: 'matias', color: '#e0a030', texto: 'Daño y críticos' },
-  { clave: 'agilidad', nombre: 'Agilidad', quien: 'gio', color: '#ff8a3d', texto: 'Velocidad y esquiva' },
-  { clave: 'cuidado', nombre: 'Cuidado', quien: 'abuelita', color: '#e0507f', texto: 'Vida y pollitos' },
-  { clave: 'equipo', nombre: 'Equipo', quien: 'chopper', color: '#9a5ae8', texto: 'Runa y regalos' },
+  { clave: 'detective', nombre: 'Detective', quien: 'matias', color: '#f0ae35', texto: 'Matías pega más fuerte' },
+  { clave: 'agilidad', nombre: 'Agilidad', quien: 'gio', color: '#ff8246', texto: 'Gio corre, enreda y esquiva' },
+  { clave: 'cuidado', nombre: 'Cuidado', quien: 'abuelita', color: '#ee5c8c', texto: 'Más vida para los dos' },
+  { clave: 'equipo', nombre: 'Equipo', quien: 'chopper', color: '#35b8ab', texto: 'La runa, los cachorros y los regalos' },
 ];
 
+const pct = (n, uno) => `+${Math.round(n * uno)} %`;
 export const HABILIDADES = {
-  colmillos: { rama: 'detective', fila: 0, nombre: 'Colmillos afilados', texto: '+8 % de daño por nivel', icono: 'colmillo', costo: 1, max: 3 },
-  ojo: { rama: 'detective', fila: 1, nombre: 'Ojo de detective', texto: '+4 % de probabilidad de crítico por nivel', icono: 'olfato', costo: 1, max: 3, requiere: 'colmillos' },
-  lupa: { rama: 'detective', fila: 2, nombre: 'Lupa mágica', texto: 'Los críticos hacen ×2.6 en vez de ×2', icono: 'estrella', costo: 2, max: 1, requiere: 'ojo' },
-  ladrido: { rama: 'detective', fila: 3, nombre: 'Gran ladrido', texto: 'El disparo súper sale 1 tiro antes por nivel', icono: 'rayo', costo: 2, max: 2, requiere: 'lupa' },
+  colmillos: { rama: 'detective', fila: 0, lado: 0, nombre: 'Colmillos afilados', texto: 'Todos los disparos hacen más daño.', icono: 'colmillo', costo: 1, max: 3, mide: (n) => `${pct(n, 8)} de daño` },
+  ojo: { rama: 'detective', fila: 1, lado: 0, nombre: 'Ojo de detective', texto: 'Es más fácil dar golpes críticos.', icono: 'ojo', costo: 1, max: 3, requiere: ['colmillos'], mide: (n) => `${pct(n, 4)} de críticos` },
+  lupa: { rama: 'detective', fila: 2, lado: -1, nombre: 'Lupa mágica', texto: 'Los golpes críticos pegan mucho más fuerte.', icono: 'olfato', costo: 2, max: 1, requiere: ['ojo'], mide: (n) => `Críticos ×${n ? '2.6' : '2'}` },
+  ladrido: { rama: 'detective', fila: 3, lado: -1, nombre: 'Gran ladrido', texto: 'El disparo súper sale más seguido.', icono: 'ladrido', costo: 2, max: 2, requiere: ['lupa'], mide: (n) => `${n} tiro${n === 1 ? '' : 's'} antes` },
+  firme: { rama: 'detective', fila: 2, lado: 1, nombre: 'Patas firmes', texto: 'Al quedarse quieto, Matías se concentra más rápido.', icono: 'foco', costo: 1, max: 2, requiere: ['ojo'], mide: (n) => `${pct(n, 25)} de rapidez` },
+  reflejo: { rama: 'detective', fila: 3, lado: 1, nombre: 'Espejo de la verdad', texto: 'La lupa que regresa disparos se recarga antes y pega más.', icono: 'espejo', costo: 2, max: 2, requiere: ['firme'], mide: (n) => `${pct(n, 30)} de fuerza y recarga` },
+  caso: { rama: 'detective', fila: 4, lado: 0, nombre: 'Caso resuelto', texto: 'Un gato al que casi no le queda hechizo se libera al siguiente golpe. No funciona con jefes.', icono: 'placa', costo: 3, max: 1, requiere: ['ladrido', 'reflejo'], mide: (n) => (n ? 'Libera con 20 % de vida' : 'Sin efecto') },
 
-  patitas: { rama: 'agilidad', fila: 0, nombre: 'Patitas ligeras', texto: '+5 % de velocidad por nivel', icono: 'pata', costo: 1, max: 3 },
-  reflejos: { rama: 'agilidad', fila: 1, nombre: 'Reflejos', texto: 'Disparan 6 % más rápido por nivel', icono: 'rayo', costo: 1, max: 3, requiere: 'patitas' },
-  esquiva: { rama: 'agilidad', fila: 2, nombre: 'Esquiva felina', texto: '8 % de esquivar un golpe por nivel', icono: 'lados', costo: 2, max: 2, requiere: 'reflejos' },
-  arranque: { rama: 'agilidad', fila: 3, nombre: 'Doble desde el inicio', texto: 'Empiezan cada partida con Doble disparo', icono: 'hueso', costo: 3, max: 1, requiere: 'esquiva' },
+  patitas: { rama: 'agilidad', fila: 0, lado: 0, nombre: 'Patitas ligeras', texto: 'Matías y Gio corren más rápido.', icono: 'pata', costo: 1, max: 3, mide: (n) => `${pct(n, 5)} de velocidad` },
+  reflejos: { rama: 'agilidad', fila: 1, lado: 0, nombre: 'Reflejos', texto: 'Disparan más seguido.', icono: 'rayo', costo: 1, max: 3, requiere: ['patitas'], mide: (n) => `${pct(n, 6)} de rapidez al disparar` },
+  esquiva: { rama: 'agilidad', fila: 2, lado: -1, nombre: 'Esquiva felina', texto: 'A veces un golpe no les pega.', icono: 'esquiva', costo: 2, max: 2, requiere: ['reflejos'], mide: (n) => `${n * 8} % de esquivar` },
+  arranque: { rama: 'agilidad', fila: 3, lado: -1, nombre: 'Doble desde el inicio', texto: 'Empiezan cada partida con Doble disparo.', icono: 'hueso', costo: 3, max: 1, requiere: ['esquiva'], mide: (n) => (n ? 'Doble disparo al empezar' : 'Un disparo al empezar') },
+  hilo: { rama: 'agilidad', fila: 2, lado: 1, nombre: 'Hilo veloz', texto: 'Gio puede volver a enredar gatos más pronto.', icono: 'ovillo', costo: 1, max: 2, requiere: ['reflejos'], mide: (n) => `${pct(n, 20)} de recarga` },
+  nudo: { rama: 'agilidad', fila: 3, lado: 1, nombre: 'Nudo ciego', texto: 'Los gatos enredados tardan más en soltarse.', icono: 'nudo', costo: 2, max: 2, requiere: ['hilo'], mide: (n) => `${pct(n, 35)} de tiempo enredados` },
+  vidas: { rama: 'agilidad', fila: 4, lado: 0, nombre: 'Siete vidas', texto: 'Una vez por sala, quien fuera a caer se queda de pie.', icono: 'vidas', costo: 3, max: 1, requiere: ['arranque', 'nudo'], mide: (n) => (n ? 'Una salvada por sala' : 'Sin efecto') },
 
-  estambre: { rama: 'cuidado', fila: 0, nombre: 'Suéter tejido', texto: '+10 de vida máxima por nivel', icono: 'corazon', costo: 1, max: 3 },
-  caldo: { rama: 'cuidado', fila: 1, nombre: 'Caldo de pollo', texto: 'Los pollitos curan 10 % más por nivel', icono: 'croqueta', costo: 1, max: 2, requiere: 'estambre' },
-  canasta: { rama: 'cuidado', fila: 2, nombre: 'Canasta llena', texto: '+3 % de que caiga un pollito por nivel', icono: 'croqueta', costo: 2, max: 2, requiere: 'caldo' },
-  abrazo: { rama: 'cuidado', fila: 3, nombre: 'Abrazo de abuela', texto: 'Cada sala empieza con un escudo extra', icono: 'escudo', costo: 3, max: 1, requiere: 'canasta' },
+  estambre: { rama: 'cuidado', fila: 0, lado: 0, nombre: 'Suéter tejido', texto: 'Matías y Gio tienen más vida.', icono: 'sueter', costo: 1, max: 3, mide: (n) => `+${n * 10} de vida` },
+  caldo: { rama: 'cuidado', fila: 1, lado: 0, nombre: 'Caldo de pollo', texto: 'Las piernas de pollo curan más.', icono: 'olla', costo: 1, max: 2, requiere: ['estambre'], mide: (n) => `${pct(n, 10)} de curación` },
+  canasta: { rama: 'cuidado', fila: 2, lado: -1, nombre: 'Canasta llena', texto: 'Caen más piernas de pollo.', icono: 'pollo', costo: 2, max: 2, requiere: ['caldo'], mide: (n) => `${pct(n, 3)} de que caiga una` },
+  abrazo: { rama: 'cuidado', fila: 3, lado: -1, nombre: 'Abrazo de abuela', texto: 'Cada sala empieza con un escudo.', icono: 'escudo', costo: 3, max: 1, requiere: ['canasta'], mide: (n) => (n ? '1 escudo por sala' : 'Sin escudo') },
+  te: { rama: 'cuidado', fila: 2, lado: 1, nombre: 'Té de canela', texto: 'Al liberar una sala, los dos se curan un poco.', icono: 'te', costo: 1, max: 3, requiere: ['caldo'], mide: (n) => `${pct(n, 5)} de vida por sala` },
+  remiendo: { rama: 'cuidado', fila: 3, lado: 1, nombre: 'Remiendo', texto: 'Cuando un escudo aguanta un golpe, también cura.', icono: 'aguja', costo: 2, max: 1, requiere: ['te'], mide: (n) => `+${n * 10} de vida por escudo` },
+  cuna: { rama: 'cuidado', fila: 4, lado: 0, nombre: 'Canción de cuna', texto: 'Si alguien queda con poca vida, los gatos se adormecen 3 segundos. Una vez por sala.', icono: 'luna', costo: 3, max: 1, requiere: ['abrazo', 'remiendo'], mide: (n) => (n ? 'Una vez por sala' : 'Sin efecto') },
 
-  unidos: { rama: 'equipo', fila: 0, nombre: 'Patas unidas', texto: 'La runa necesita 1 gato menos por nivel', icono: 'pata', costo: 1, max: 3 },
-  levantar: { rama: 'equipo', fila: 1, nombre: '¡Levántate!', texto: 'Levantan al compañero 25 % más rápido por nivel', icono: 'corazon', costo: 1, max: 2, requiere: 'unidos' },
-  generosa: { rama: 'equipo', fila: 2, nombre: 'Abuelita generosa', texto: 'Eligen entre 4 regalos en vez de 3', icono: 'estrella', costo: 2, max: 1, requiere: 'levantar' },
-  fortuna: { rama: 'equipo', fila: 3, nombre: 'Fortuna', texto: '+15 % de puntos y experiencia por nivel', icono: 'estrella', costo: 2, max: 2, requiere: 'generosa' },
+  unidos: { rama: 'equipo', fila: 0, lado: 0, nombre: 'Patas unidas', texto: 'La runa se carga liberando menos gatos.', icono: 'runa', costo: 1, max: 3, mide: (n) => `${n} gato${n === 1 ? '' : 's'} menos` },
+  levantar: { rama: 'equipo', fila: 1, lado: 0, nombre: '¡Levántate!', texto: 'Levantan más rápido a quien se cayó.', icono: 'levantar', costo: 1, max: 2, requiere: ['unidos'], mide: (n) => `${pct(n, 25)} de rapidez` },
+  generosa: { rama: 'equipo', fila: 2, lado: -1, nombre: 'Abuelita generosa', texto: 'Hay más regalos para escoger.', icono: 'regalo', costo: 2, max: 1, requiere: ['levantar'], mide: (n) => `${n ? 4 : 3} regalos` },
+  fortuna: { rama: 'equipo', fila: 3, lado: -1, nombre: 'Fortuna', texto: 'Ganan más puntos y experiencia.', icono: 'trebol', costo: 2, max: 2, requiere: ['generosa'], mide: (n) => `${pct(n, 15)} de experiencia` },
+  cachorros: { rama: 'equipo', fila: 2, lado: 1, nombre: 'Cachorros valientes', texto: 'Los amigos que rescatas pegan más fuerte.', icono: 'cachorro', costo: 1, max: 2, requiere: ['levantar'], mide: (n) => `${pct(n, 30)} de daño de los amigos` },
+  bendita: { rama: 'equipo', fila: 3, lado: 1, nombre: 'Runa que cura', texto: 'Al usar la runa, los dos recuperan vida.', icono: 'corazon', costo: 2, max: 2, requiere: ['cachorros'], mide: (n) => `${pct(n, 15)} de vida` },
+  manada: { rama: 'equipo', fila: 4, lado: 0, nombre: 'Mejor juntos', texto: 'Matías y Gio pegan más fuerte cuando están cerca.', icono: 'manada', costo: 3, max: 1, requiere: ['fortuna', 'bendita'], mide: (n) => (n ? '+15 % de daño juntos' : 'Sin efecto') },
 };
 export const CLAVES_HABILIDADES = Object.keys(HABILIDADES);
 
@@ -504,12 +521,17 @@ export function guardarArbol(a) {
   try { window.localStorage.setItem(CLAVE_ARBOL, JSON.stringify(a)); } catch { /* sin almacenamiento */ }
 }
 
-/** Puede aprenderse (o subir) ahora: hay puntos, no está al máximo y la de arriba tiene nivel. */
+/** Está abierta: es raíz o ya se tiene una de las que la abren. */
+export function habilidadAbierta(a, clave) {
+  const R = HABILIDADES[clave].requiere;
+  return !R || (a.aprendidas[clave] || 0) > 0 || R.some((k) => (a.aprendidas[k] || 0) > 0);
+}
+/** Puede aprenderse (o subir) ahora: hay puntos, no está al máximo y su camino está abierto. */
 export function puedeAprender(a, clave) {
   const H = HABILIDADES[clave];
   const ya = a.aprendidas[clave] || 0;
   if (ya >= H.max || a.puntos < H.costo) return false;
-  return !H.requiere || (a.aprendidas[H.requiere] || 0) > 0;
+  return habilidadAbierta(a, clave);
 }
 
 /** Suma experiencia y sube los niveles que toquen. Devuelve cuántos niveles subió. */
@@ -540,6 +562,18 @@ export function bonosArbol(a) {
     revivir: 1 + n('levantar') * 0.25,
     cartas: n('generosa') ? 4 : 3,
     fortuna: 1 + n('fortuna') * 0.15,
+    foco: 1 + n('firme') * 0.25,
+    lupa: 1 + n('reflejo') * 0.3,
+    caso: n('caso') ? 0.2 : 0,
+    hiloPrisa: 1 + n('hilo') * 0.2,
+    hiloDura: 1 + n('nudo') * 0.35,
+    vidas: n('vidas') > 0,
+    te: n('te') * 0.05,
+    remiendo: n('remiendo') * 10,
+    cuna: n('cuna') > 0,
+    amigos: 1 + n('cachorros') * 0.3,
+    runaCura: n('bendita') * 0.15,
+    manada: n('manada') ? 0.15 : 0,
   };
 }
 

@@ -76,6 +76,10 @@ export function bonoDano(E, clave, g) {
   let k = 1;
   if (clave === 'matias' && h) k += h.foco * FOCO.dano;
   if (g.enredado > 0 && clave === 'matias') k *= HILO.bono;
+  if (E.bonos?.manada) {
+    const [a, b] = E.heroes;
+    if (a && b && !a.caido && !b.caido && Math.hypot(a.x - b.x, a.z - b.z) < 3.4) k *= 1 + E.bonos.manada;
+  }
   return k * (g.debil || 1);
 }
 
@@ -83,7 +87,7 @@ export function avanzarHabilidades(E, dt, R) {
   for (const h of E.heroes) {
     if (h.caido) { h.foco = 0; h.hilo.length = 0; h.corrido = 0; continue; }
     if (h.clave === 'matias') {
-      h.foco = h.moviendo ? Math.max(0, h.foco - dt * 5) : Math.min(1, h.foco + dt / FOCO.tarda);
+      h.foco = h.moviendo ? Math.max(0, h.foco - dt * 5) : Math.min(1, h.foco + (dt * (E.bonos?.foco || 1)) / FOCO.tarda);
       h.lupa = Math.max(0, h.lupa - dt);
       if (!h.moviendo && h.lupa <= 0 && h.foco > LUPA.espera / FOCO.tarda) usarLupa(E, h, R);
     } else {
@@ -124,9 +128,9 @@ function usarLupa(E, h, R) {
     const a = h.angulo, v = HEROES.matias.velProyectil * 1.1;
     E.disparos.push({
       id: R.nuevoId(), tipo: 'estambre', x: h.x + Math.cos(a) * 0.9, z: h.z + Math.sin(a) * 0.9,
-      vx: Math.cos(a) * v, vz: Math.sin(a) * v, dano: LUPA.dano, perfora: 1, rebotes: 0, tocados: [], vida: 2.2, giro: 0, super: true, heroe: 'matias',
+      vx: Math.cos(a) * v, vz: Math.sin(a) * v, dano: LUPA.dano * (E.bonos?.lupa || 1), perfora: 1, rebotes: 0, tocados: [], vida: 2.2, giro: 0, super: true, heroe: 'matias',
     });
-    h.lupa = LUPA.recarga;
+    h.lupa = LUPA.recarga / (E.bonos?.lupa || 1);
     E.eventos.push({ tipo: 'lupa', x: h.x + Math.cos(a) * 0.8, z: h.z + Math.sin(a) * 0.8, a });
     R.congelar(0.07);
     R.hablar('lupa', 1);
@@ -146,11 +150,11 @@ function jalarHilo(E, h, R) {
     g.jx = clamp(cx + Math.cos(a) * r, -ARENA.x + 1, ARENA.x - 1);
     g.jz = clamp(cz + Math.sin(a) * r, -ARENA.z + 1, ARENA.z - 1);
     g.tiron = 0.35;
-    g.enredado = HILO.dura;
+    g.enredado = HILO.dura * (E.bonos?.hiloDura || 1);
     if (g.embiste) Object.assign(g.embiste, { fase: 'anda', reloj: 1.2 });
     g.cargando = 0;
   });
-  h.jalon = HILO.recarga;
+  h.jalon = HILO.recarga / (E.bonos?.hiloPrisa || 1);
   h.rig.estira.vel += 14;
   h.ataque = 1;
   E.eventos.push({ tipo: 'hilo', x: cx, z: cz, puntos: h.hilo.map((p) => ({ ...p })), presos: presos.length });

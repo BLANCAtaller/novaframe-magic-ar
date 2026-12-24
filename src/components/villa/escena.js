@@ -883,6 +883,8 @@ export function crearEscena(lienzo, caja) {
           // Chispas que salen en la dirección del golpe.
           brillo.emitir(ev.x, 0.55, ev.z, { n: fuerte ? 16 : 8, vel: fuerte ? 6 : 4, vy: 2.2, vida: 0.35, tam: 0.3, dir: ev.a, abanico: 1.4, colores: ['#ffffff', '#ffe08a', '#e0b4ff'] });
           polvo.emitir(ev.x, 0.6, ev.z, { n: fuerte ? 6 : 3, vel: 2.5, vy: 2, vida: 0.5, tam: 0.18, colores: ['#b25cff', '#d9a8ff'], gravedad: 8 });
+          // Rayas de fuerza que atraviesan al gato en la dirección del golpe.
+          fx2d('tajo', ev.x, 0.65, ev.z, { a: ev.a || 0, dur: fuerte ? 0.26 : 0.17, color: col, tam: fuerte ? 1.7 : 1 });
           onda(ev.x, ev.z, { color: fuerte ? col : '#e0b4ff', r: fuerte ? 1.4 : 0.8, dur: 0.25, y: 0.5, alfa: 0.6 });
           // Golpe de cómic distinto para cada proyectil.
           if (ev.proyectil === 'hueso') {
@@ -912,6 +914,8 @@ export function crearEscena(lienzo, caja) {
           onda(ev.x, ev.z, { color: '#ffd36a', r: ev.jefe ? 5 : 1.7, dur: ev.jefe ? 0.8 : 0.45 });
           onda(ev.x, ev.z, { color: '#c27bff', r: ev.jefe ? 3.5 : 1.1, dur: ev.jefe ? 0.6 : 0.35, alfa: 0.7 });
           saltar(ev.x, 1.4, ev.z, `+${ev.puntos || 10}`, ev.jefe || ev.elite ? '#ffd36a' : '#fff4d0', ev.jefe || ev.elite);
+          // El estambre se desenreda: la hebra suelta el hechizo y se vuelve dorada.
+          for (let i = 0; i < (ev.jefe ? 5 : 2); i++) fx2d('hebra', ev.x, 0.6, ev.z, { dur: 0.75 + i * 0.12, tam: ev.jefe ? 2 : 1, giro: -Math.PI / 2 + (i - (ev.jefe ? 2 : 0.5)) * 0.75 });
           fx2d('pum', ev.x, 0.7, ev.z, { dur: ev.jefe ? 0.4 : 0.24, color: '#ffd36a', tam: ev.jefe ? 3.4 : 1.9, puntas: 12 });
           if (ev.jefe) saltar(ev.x, 2.4, ev.z, '¡Libre!', '#ff8fb1', true);
           if (ev.elite) { saltar(ev.x, 2.2, ev.z, '¡Campeón libre!', '#ff8fb1', true); onda(ev.x, ev.z, { color: '#ff3b6b', r: 2.6, dur: 0.6 }); }
@@ -1007,12 +1011,22 @@ export function crearEscena(lienzo, caja) {
         case 'escudo':
           brillo.emitir(ev.x, 0.7, ev.z, { n: 18, vel: 3.5, vy: 1, vida: 0.5, tam: 0.35, colores: ['#6fd0ff', '#ffffff'], gravedad: 0 });
           onda(ev.x, ev.z, { color: '#6fd0ff', r: 1.6, dur: 0.4, y: 0.6 });
-          saltar(ev.x, 2, ev.z, '¡Bloqueado!', '#9fe0ff');
+          saltar(ev.x, 2, ev.z, ev.texto || '¡Bloqueado!', '#9fe0ff', !!ev.texto);
+          break;
+        case 'cura':
+          brillo.emitir(ev.x, 0.2, ev.z, { n: 14, vel: 1, vy: 3.2, vida: 0.8, tam: 0.34, gravedad: -0.4, arrastre: 1.2, colores: ['#9dff8a', '#ffffff', '#ff8fb1'] });
+          saltar(ev.x, 1.9, ev.z, `+${ev.cura}`, '#9dff8a');
+          break;
+        case 'cuna':
+          // La canción sale en ondas suaves y las notas suben meciéndose.
+          for (let i = 0; i < 3; i++) onda(ev.x, ev.z, { color: ['#9fb8ff', '#ff9fc4', '#fff4c4'][i], r: 2.4 + i * 1.6, dur: 0.8 + i * 0.35, alfa: 0.35 });
+          for (let i = 0; i < 7; i++) fx2d('nota', ev.x + Math.cos(i * 0.9) * (1 + i * 0.35), 0.9, ev.z + Math.sin(i * 0.9) * (1 + i * 0.35), { dur: 1.3 + i * 0.12, color: i % 2 ? '#ff9fc4' : '#fff4c4', giro: i });
+          saltar(ev.x, 2.4, ev.z, 'Canción de cuna…', '#c9d6ff', true);
           break;
         case 'revive':
           brillo.emitir(ev.x, 0.2, ev.z, { n: 30, vel: 1.2, vy: 4, vida: 1, tam: 0.4, colores: ['#ffe08a', '#ffffff', '#a8ffb0'], gravedad: -0.5 });
           onda(ev.x, ev.z, { color: '#a8ffb0', r: 2.4, dur: 0.6 });
-          saltar(ev.x, 2.2, ev.z, '¡Arriba!', '#a8ffb0', true);
+          saltar(ev.x, 2.2, ev.z, ev.texto || '¡Arriba!', '#a8ffb0', true);
           break;
         case 'caido':
           polvo.emitir(ev.x, 0.3, ev.z, { n: 14, vel: 2, vy: 1.4, vida: 0.6, tam: 0.35, colores: ['#c9b8a0'] });
@@ -1810,6 +1824,36 @@ export function crearEscena(lienzo, caja) {
         c2.stroke();
         c2.fillStyle = '#ffffff';
         c2.beginPath(); c2.arc(0, 0, R * 0.25, 0, TAU); c2.fill();
+      } else if (f.tipo === 'hebra') {
+        // Hebra ondulada: crece hacia afuera y luego la cola alcanza a la punta.
+        c2.rotate(f.giro);
+        const largo = u * 2.6 * f.tam, ini = clamp(k * 1.7 - 0.7, 0, 1), fin = salida(Math.min(1, k * 1.5));
+        const trazo = () => {
+          c2.beginPath();
+          for (let j = 0; j <= 26; j++) {
+            const q = ini + (fin - ini) * (j / 26);
+            c2[j ? 'lineTo' : 'moveTo'](q * largo, Math.sin(q * 13 - k * 7) * u * 0.17 * f.tam * (0.3 + q));
+          }
+          c2.stroke();
+        };
+        c2.strokeStyle = '#2a1b2e'; c2.lineWidth = u * 0.13; trazo();
+        c2.strokeStyle = k < 0.35 ? '#b46cff' : '#ffd36a'; c2.lineWidth = u * 0.075; trazo();
+      } else if (f.tipo === 'tajo') {
+        c2.rotate(ang);
+        for (const [dy, l] of [[-0.2, 0.75], [0, 1.15], [0.2, 0.75]]) {
+          const x0 = (-0.5 + e * 1.1) * u * l * f.tam, x1 = (0.15 + e * 1.3) * u * l * f.tam, w = u * 0.07 * f.tam * (1 - k);
+          c2.fillStyle = dy ? f.color : '#ffffff';
+          c2.beginPath(); c2.moveTo(x0, dy * u * f.tam); c2.lineTo(x1 - w * 2, dy * u * f.tam - w); c2.lineTo(x1, dy * u * f.tam); c2.lineTo(x1 - w * 2, dy * u * f.tam + w); c2.closePath(); c2.fill();
+        }
+      } else if (f.tipo === 'nota') {
+        const s = u * 0.16;
+        c2.translate(Math.sin(k * 7 + f.giro) * u * 0.25, -e * u * 1.5);
+        c2.rotate(Math.sin(k * 6 + f.giro) * 0.3);
+        for (const [color, g] of [['#2a1b2e', 5], [f.color, 0]]) {
+          c2.fillStyle = c2.strokeStyle = color; c2.lineWidth = s * 0.45 + g;
+          c2.beginPath(); c2.moveTo(s, 0); c2.lineTo(s, -s * 3); c2.quadraticCurveTo(s * 2.4, -s * 2.4, s * 2.2, -s * 1.3); c2.stroke();
+          c2.beginPath(); c2.ellipse(0, 0, s * 1.15 + g / 2, s * 0.85 + g / 2, -0.35, 0, TAU); c2.fill();
+        }
       } else if (f.tipo === 'rizo') {
         // El ovillo se deshace en un rizo de hilo.
         c2.rotate(f.giro);

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { TAU, semilla } from './datos.js';
 import { GEO, toon, plano, pieza, eje, fusionar, lienzoTextura, caldero, jaula } from './modelos.js';
 import { NOCHE, tinta, brasa, vertiente, farolColonial, bugambilia, arcada, texturaTalavera, macetaTalavera, maguey, tira, charcoDeLuz } from './plaza.js';
-import { conMirilla, crearAgua, crearVelo } from './pueblo-natura.js';
+import { crearAgua, crearVelo } from './pueblo-natura.js';
 
 const PI = Math.PI;
 const CALIZA = '#f6e9d2', CANTERA = '#d9b48f', CANTERA2 = '#bd9272', MADERA = '#7a4a2e', MADERA2 = '#a56f42', HIERRO = '#2f2733';
@@ -620,22 +620,6 @@ export function crearConstrucciones(decor) {
   for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; tira(fiesta, V(Math.cos(a) * 2.6, 2.75, Math.sin(a) * 2.6), V(Math.cos(a) * 7.5, 2.95, Math.sin(a) * 7.5), { n: 11, cuelga: 0.35, focos: i % 2 === 1 }); }
   const calle = celda(24, 2, true);
   for (const [a, b, f] of [[19, 20.4, 0], [23.4, 24.4, 1], [27.4, 28.8, 0], [31, 30.6, 1]]) tira(calle, V(a, 3, -2.2), V(b, 3, 7), { n: 17, cuelga: 0.3, focos: !!f });
-  const bordeMirilla = conMirilla(new THREE.MeshBasicMaterial({ color: '#3a2420', side: THREE.BackSide }));
-  const vistos = new Set();
-  for (const { g, alto } of celdas.values()) {
-    const f = fusionar(g);
-    for (const m of [...f.children]) {
-      if (m.userData.esBorde) m.material = alto ? bordeMirilla : m.material;
-      else if (alto) { if (m.material.isMeshToonMaterial && !m.material.vertexColors) { m.material = clonarToon(m.material); } if (!vistos.has(m.material)) { conMirilla(m.material); vistos.add(m.material); } }
-      raiz.add(m);
-    }
-  }
+  for (const { g } of celdas.values()) raiz.add(...fusionar(g).children);
   return { raiz, vivo };
-}
-/** Copia de un material de `toon` con su luz de borde (clone() no la conserva). */
-function clonarToon(m) {
-  const c = m.clone();
-  c.onBeforeCompile = m.onBeforeCompile;
-  c.customProgramCacheKey = m.customProgramCacheKey;
-  return c;
 }

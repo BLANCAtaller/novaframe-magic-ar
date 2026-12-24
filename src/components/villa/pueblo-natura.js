@@ -14,31 +14,6 @@ import { ALDEA, CAMINOS_ALDEA, DECOR_ALDEA } from './aldea.js';
 
 /** Reloj del viento y el agua, común a todo el pueblo. */
 export const VIENTO = { value: 0 };
-/** Mirilla: lo alto que tapa a Matías se deshace en un círculo. xy = centro en pixeles, z = radio, w = distancia. */
-export const MIRILLA = { value: new THREE.Vector4(0, 0, 0, 0) };
-
-const MIRILLA_GLSL = `
-  float lejosM = distance(gl_FragCoord.xy, mirilla.xy) / max(mirilla.z, 1.0);
-  if (lejosM < 1.0 && 1.0 / gl_FragCoord.w < mirilla.w - 1.1) {
-    ivec2 pm = ivec2(gl_FragCoord.xy) % 4;
-    float bayer = float((pm.x ^ pm.y) * 2 + (pm.y & 1) * 5 + pm.x) / 14.0;
-    if (smoothstep(0.62, 1.0, lejosM) <= clamp(bayer, 0.04, 0.96)) discard;
-  }`;
-
-/** Agrega la mirilla a un material (conserva lo que ya tuviera). */
-export function conMirilla(m) {
-  const antes = m.onBeforeCompile, clave = m.customProgramCacheKey?.bind(m);
-  m.onBeforeCompile = (sh, r) => {
-    antes?.call(m, sh, r);
-    sh.uniforms.mirilla = MIRILLA;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 mirilla;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MIRILLA_GLSL}`);
-  };
-  m.customProgramCacheKey = () => `${clave ? clave() : ''}-mirilla`;
-  return m;
-}
-
 // ───────────────────────────── Dibujos de hojas ─────────────────────────────
 
 /** Un racimo de hojas en blanco y grises (el color lo pone cada especie). La esquina es opaca: sirve para troncos. */
@@ -386,11 +361,10 @@ export function crearArbolado(decor, sombras = true) {
   }
   return g;
 }
-/** Al clonar un material se pierde su receta de sombreado: aquí se le devuelve, con mirilla. */
+/** Al clonar un material se pierde su receta de sombreado: aquí se le devuelve. */
 function copiarCompilado(m, origen) {
   m.onBeforeCompile = origen.onBeforeCompile;
   m.customProgramCacheKey = origen.customProgramCacheKey;
-  conMirilla(m);
 }
 
 // ───────────────────────────── Pasto y flores ───────────────────────────────

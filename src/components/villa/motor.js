@@ -32,7 +32,7 @@ import {
 import { avanzarGranOvillo } from './jefes.js';
 import { crearEscena } from './escena.js';
 import { crearSonido } from './sonido.js';
-import { crearAldea } from './aldea.js';
+import { crearAldea, DECOR_ALDEA } from './aldea.js';
 import { crearVistaAldea } from './aldea-escena.js';
 
 /** Pausa tras despejar una sala antes de que la Abuelita traiga regalos. */
@@ -255,6 +255,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
   function nuevaPartida() {
     E = {
+      bonos: B,
       heroes: [crearHeroe('matias', -0.9, ARENA.z - 2.2, false), crearHeroe('gio', 0.9, ARENA.z - 2.2, modo === 1)],
       ayudantes: [],
       enemigos: [], disparos: [], balas: [], libres: [], obstaculos: [], premios: [],
@@ -358,7 +359,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     escena.limpiarCapa();
     vistaAldea.mostrar(true);
     alSoltar(null);
-    sonido.musica(0);
+    sonido.musica('aldea');
     notificar();
   }
 
@@ -504,12 +505,14 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.libres.length = 0;
     E.premios.length = 0;
     E.salvaciones = dif.salvaciones;
+    E.arrullo = false;
     E.liberadosSala = 0;
     E.runa.carga = 0;
     E.semilla = E.mundo * 97 + E.salaEnMundo * 13 + 7;
 
     for (const h of E.heroes) {
       h.escudo = E.mejoras.bufanda + B.escudoSala;
+      h.salvada = false;
       h.z = ARENA.z - 2;
       h.x = h.clave === 'matias' ? -0.9 : 0.9;
       h.angulo = -Math.PI / 2;
@@ -894,7 +897,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
           E.disparos.push({
             id: nuevoId(), tipo: 'corazon', x: a.x, z: a.z,
             vx: Math.cos(ang) * 9, vz: Math.sin(ang) * 9,
-            dano: A.dano * (1 + E.mejoras.mordida * 0.22), perfora: 0, rebotes: 0, tocados: [], vida: 1.8, giro: 0,
+            dano: A.dano * (1 + E.mejoras.mordida * 0.22) * B.amigos, perfora: 0, rebotes: 0, tocados: [], vida: 1.8, giro: 0,
           });
           a.salto.vel += 6;
         }
@@ -937,6 +940,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         }
       }
       E.balas.length = 0;
+      if (B.runaCura) for (const h of E.heroes) curar(h, h.vidaMax * B.runaCura);
       ensuciar();
     }
   }
@@ -944,7 +948,13 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   // ── Simulación ────────────────────────────────────────────────────────────
 
   function congelar(s) { E.congelado = Math.max(E.congelado, s); }
-  function curar(h, n) { if (!h.caido) h.vida = Math.min(h.vidaMax, h.vida + n); }
+  function curar(h, n) {
+    if (h.caido) return;
+    const antes = h.vida;
+    h.vida = Math.min(h.vidaMax, h.vida + n);
+    const sano = Math.round(h.vida - antes);
+    if (sano >= 5) E.eventos.push({ tipo: 'cura', x: h.x, z: h.z, cura: sano });
+  }
 
   /** @returns {boolean} si el golpe llegó a contar. */
   function herir(h, dano) {
@@ -957,6 +967,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     h.invul = INVUL;
     if (h.escudo > 0) {
       h.escudo--;
+      curar(h, B.remiendo);
       E.eventos.push({ tipo: 'escudo', x: h.x, z: h.z });
       congelar(0.06);
       ensuciar();
@@ -971,6 +982,17 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     h.rig.orejaD.vel += 12;
     congelar(0.09);
     E.eventos.push({ tipo: 'herido', x: h.x, z: h.z, heroe: h.clave });
+    if (h.vida <= 0 && B.vidas && !h.salvada) {
+      h.salvada = true;
+      h.vida = 1;
+      h.invul = INVUL * 2;
+      E.eventos.push({ tipo: 'revive', x: h.x, z: h.z, heroe: h.clave, texto: '¡Siete vidas!' });
+    }
+    if (B.cuna && !E.arrullo && h.vida > 0 && h.vida < h.vidaMax * 0.3) {
+      E.arrullo = true;
+      for (const g of E.enemigos) if (!TIPOS[g.tipo].jefe) g.enredado = Math.max(g.enredado || 0, 3);
+      E.eventos.push({ tipo: 'cuna', x: h.x, z: h.z });
+    }
     if (h.vida <= 0) {
       h.vida = 0;
       h.caido = true;
@@ -1280,6 +1302,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         const critico = !d.super && Math.random() < CRITICO.prob + B.critico;
         const golpeDano = d.dano * (critico ? (B.critDano || CRITICO.dano) : 1) * bonoDano(E, d.heroe, g);
         g.hp -= golpeDano;
+        if (B.caso && g.hp > 0 && g.hp < g.hpMax * B.caso && !TIPOS[g.tipo].jefe) g.hp = 0;
         g.golpe = 1;
         if (g.tipo === 'ladron') ladronTocado(E, g);
         g.aplaste.vel -= critico || d.super ? 20 : 12;
@@ -1367,6 +1390,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       E.estadoSala = 'despejada';
       E.relojSala = 0;
       E.eventos.push({ tipo: 'despejada' });
+      if (B.te) for (const h of E.heroes) curar(h, h.vidaMax * B.te);
       if (E.esJefe) lanzarBanner('jefe-vencido', '¡Jefe liberado!', MUNDOS[E.mundo].cautiva ? '¡Rescataron a alguien!' : 'El estambre se deshace');
       else lanzarBanner('sala', '¡Sala liberada!', `${E.liberadosSala} gatos libres · sala ${E.salaEnMundo} de ${MUNDOS[E.mundo].salas}`);
       if (E.cautiva) {
@@ -1407,6 +1431,44 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
   medir();
   notificar();
 
+  // Lo que se oye de fondo según dónde anda el jugador: pasos, agua, pájaros
+  // y qué tan tensa va la música.
+  let relojFondo = 0;
+  const zancada = {};
+  function pasos(h, dt, suelo, largo) {
+    if (!h || h.caido || !h.moviendo) { if (h) zancada[h.clave] = largo * 0.6; return; }
+    zancada[h.clave] = (zancada[h.clave] || 0) + dt;
+    if (zancada[h.clave] < largo) return;
+    zancada[h.clave] = 0;
+    sonido.evento({ tipo: 'paso', suelo });
+  }
+  const LAGUNA = DECOR_ALDEA.find((d) => d.tipo === 'laguna'), FUENTE = DECOR_ALDEA.find((d) => d.tipo === 'fuente');
+  function ambientar(dt) {
+    const pueblo = enAldea();
+    if (fase === 'aldea') {
+      const piso = ['plaza', 'callejon'].includes(aldea.A.zona.clave) ? 'piedra' : 'tierra';
+      pasos(aldea.A.heroe, dt, piso, 0.24);
+    } else if (fase === 'jugando' && E) {
+      for (const h of E.heroes) if (!h.ia) pasos(h, dt, MUNDOS[E.mundo].clave === 'plaza' ? 'piedra' : 'tierra', 0.22);
+    }
+    relojFondo += dt;
+    if (relojFondo < 0.15) return;
+    relojFondo = 0;
+    if (pueblo && aldea.A.heroe) {
+      const h = aldea.A.heroe, z = aldea.A.zona.clave;
+      const orilla = (d, r) => clamp(1 - (Math.hypot(d.x - h.x, d.z - h.z) - d.r) / r, 0, 1);
+      sonido.ambiente({
+        agua: Math.max(orilla(LAGUNA, 9), orilla(FUENTE, 6)),
+        arboles: ['bosque', 'raices'].includes(z) ? 1 : 0.5,
+        oscuro: ['guarida', 'raices'].includes(z) ? 1 : 0,
+      });
+      sonido.tension(aldea.A.enemigos.some((g) => g.estado === 'persigue') ? 0.7 : 0);
+    } else if (E && !['inicio', 'fin', 'victoria'].includes(fase)) {
+      sonido.ambiente({ agua: 0, arboles: E.mundo === 1 ? 0.8 : 0.3, oscuro: 1 });
+      sonido.tension(fase === 'jugando' && E.estadoSala === 'luchando' ? (E.esJefe ? 1 : 0.65) : 0);
+    } else { sonido.ambiente(null); sonido.tension(0); }
+  }
+
   let anterior = performance.now();
   function cuadro(ahora) {
     if (!vivo) return;
@@ -1418,6 +1480,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
         if (aldea.A.charla) { idCharla++; fase = 'charla'; alSoltar(null); notificar(); }
       }
       for (const ev of aldea.A.eventos) sonido.evento(ev);
+      ambientar(dt);
       vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
       aldea.A.eventos.length = 0;
       relojHud += dt;
@@ -1429,6 +1492,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     if (E && E.eventos.length) {
       for (const ev of E.eventos) sonido.evento(ev);
     }
+    ambientar(dt);
     escena.pintar(E, dt, ahora / 1000, { sticks, modo, fase, radioStick });
     if (E) E.eventos.length = 0;
     rafId = requestAnimationFrame(cuadro);
@@ -1496,6 +1560,11 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     },
     silenciar: (s) => sonido.silenciar(s),
     silenciado: () => sonido.silenciado(),
+    callar: (s) => sonido.callar(s),
+    volumen: (cual, v) => sonido.volumen(cual, v),
+    voz: (quien) => sonido.voz(quien),
+    sonar: (tipo) => sonido.evento({ tipo }),
+    despertar: () => sonido.despertar(),
     /** Movimiento reducido: sin sacudida de cámara y destellos suaves. */
     calma: (s) => escena.calma(s),
     calmado: () => escena.calmado(),
