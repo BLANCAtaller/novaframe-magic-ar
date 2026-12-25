@@ -206,6 +206,30 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     return { x: 0, z: 0, mag: 0 };
   }
 
+  /** En combate: solo, los controles son de quien esté en pie; de a dos, quien cayó también puede ayudar. */
+  function mando(i) {
+    if (piloto) return piloto(i);
+    if (modo === 1) return direccion(0);
+    const d = direccion(i);
+    return !d.mag && E.heroes[1 - i].caido ? direccion(1 - i) : d;
+  }
+
+  /** Jugando solo: si Matías cae, los controles pasan a Gio; al levantarlo regresan a él. */
+  function repartirMandos() {
+    if (modo !== 1) return;
+    const [m, g] = E.heroes, conGio = m.caido && !g.caido;
+    if (g.ia === !conGio) return;
+    g.ia = !conGio; m.ia = conGio;
+    if (conGio) {
+      g.invul = Math.max(g.invul, 1.8);
+      g.relevo = 1.8;
+      g.vida = Math.max(g.vida, g.vidaMax * 0.35);
+      lanzarBanner('objetivo', '¡Ahora eres Gio!', 'Párate junto a Matías para levantarlo');
+      E.eventos.push({ tipo: 'texto', x: g.x, z: g.z, texto: '¡Muéveme a mí!' });
+    }
+    ensuciar();
+  }
+
   // ── Notificación al HUD ───────────────────────────────────────────────────
 
   function estadoHud() {
@@ -346,6 +370,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     nuevoId: () => nuevoId(), hablar, decir, dif: () => dif, herir: (h, d) => herir(h, d * escalaSala(E.fuerza).dano * dif.dano),
     cartel: (tipo, titulo, sub) => lanzarBanner(tipo, titulo, sub),
     choca: (x, z, r) => chocaObstaculo(x, z, r),
+    tapado: (x0, z0, x1, z1) => !!tapadoPor(x0, z0, x1, z1),
     escupir: (g, giro) => { const h = heroeMasCercano(g.x, g.z); if (h) escupir(g, TIPOS[g.tipo], Math.atan2(h.z - g.z, h.x - g.x) + giro); },
     liberarTodos: (x, z) => { for (const g of E.enemigos.splice(0)) liberar(g, Math.atan2(g.z - z, g.x - x), true); },
     premioActo: (i) => {
@@ -948,8 +973,6 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
 
     if (E.estadoSala === 'puerta') {
       tx = 0; tz = -ARENA.z - 1;
-    } else if (otro.caido) {
-      tx = otro.x + 0.6; tz = otro.z;               // ir a levantarlo
     } else if (E.runa.liberados >= runaMeta() && E.enemigos.length) {
       tx = otro.x + 0.9; tz = otro.z + 0.2;         // ir a juntar patas
     } else {
@@ -996,11 +1019,12 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     h.retroceso = Math.max(0, h.retroceso - dt * 7);
     h.ataque = Math.max(0, h.ataque - dt * 3.6);
     h.invul = Math.max(0, h.invul - dt);
+    h.relevo = Math.max(0, (h.relevo || 0) - dt);
     h.golpe = Math.max(0, h.golpe - dt * 4);
 
     if (h.caido) {
       // Un compañero cerca lo levanta poco a poco.
-      const ayuda = E.heroes.find((o) => o !== h && !o.caido && Math.hypot(o.x - h.x, o.z - h.z) < 1.3);
+      const ayuda = E.heroes.find((o) => o !== h && !o.caido && Math.hypot(o.x - h.x, o.z - h.z) < 1.6);
       if (ayuda) {
         h.revivir += dt;
         if (h.revivir >= REVIVIR / B.revivir) {
@@ -1016,7 +1040,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       return;
     }
 
-    const dir = h.ia ? direccionIA(h) : direccion(i);
+    const dir = h.ia ? direccionIA(h) : mando(i);
     h.moviendo = dir.mag > ZONA_MUERTA;
     if (h.moviendo) {
       const vel = H.vel * (1 + m.patas * 0.11) * B.vel * Math.min(1, dir.mag / 0.9) * (h.pegado ? 0.5 : 1);
@@ -1465,6 +1489,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     E.sacudida = Math.max(0, E.sacudida - dt * 2.6);
     E.transicion = Math.max(0, E.transicion - dtReal * 1.6);
 
+    repartirMandos();
     E.heroes.forEach((h, i) => avanzarHeroe(h, i, dt, t));
     if (fase !== 'jugando') return; // cruzar la puerta puede abrir la historia
     avanzarAyudantes(dt, t);

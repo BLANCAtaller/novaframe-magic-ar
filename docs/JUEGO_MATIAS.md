@@ -254,6 +254,15 @@ Leyenda se repite el mundo). Cada caída seguida en la misma sala da «ánimo»:
 
 Las pistas se guardan en `villapug.pistas.v1` y se leen en el Diario.
 
+### Cuando alguien cae, y cómo se evita que una sala se trabe
+
+- **Solo:** si cae Matías, los controles pasan a Gio (`repartirMandos` en `motor.js`), con 1.8 s de protección y al menos 35 % de vida.
+  Al levantarlo, el mando regresa a él. **De a dos:** los controles de quien cayó también mueven al compañero si este no se mueve.
+- **Flecha guía** (`guiaSala` en `reglas-mundo.js`): señala al caído, la salida, lo que falta encender, las migas o el último gato.
+- Si ya no hay gatos y falta un encargo, sale el cartel "¡Ya casi! Falta algo".
+- Un gato (o el último nudo) que nadie toca en 20 s reaparece cerca. El círculo avanza solo, más lento, tras el doble de su tiempo.
+- Pruebas: `node --test scripts/pruebas/bloqueos.test.mjs` (las 21 salas) y `node scripts/pruebas/relevo.mjs <carpeta> <ancho>x<alto> [mundo]`.
+
 ### Controles
 
 | | Solo (1 jugador) | Pareja (2 jugadores) |

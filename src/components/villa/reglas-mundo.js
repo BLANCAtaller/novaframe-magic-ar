@@ -123,7 +123,9 @@ export function avanzarActo(E, dt, R) {
     const C = E.circulo;
     C.dentro = E.heroes.some((h) => !h.caido && !h.ia && Math.hypot(h.x - C.x, h.z - C.z) < C.r);
     const antes = Math.floor(C.t);
-    if (C.dentro) C.t = Math.min(C.dura, C.t + dt);
+    // Pasado un buen rato el amigo termina solo, más despacio: la parte nunca es eterna.
+    const paso = C.dentro ? dt : O.reloj > C.dura * 2 ? dt * 0.4 : 0;
+    C.t = Math.min(C.dura, C.t + paso);
     if (Math.floor(C.t) !== antes) R.ensuciar();
     if (C.t < C.dura && E.cola.length < 2 && lucha(E) < dif.simultaneos * 0.5) E.cola.push(elegir(O.tipos || MUNDOS[E.mundo].tipos));
     if (C.t >= C.dura && !O.suelta) {
@@ -136,7 +138,14 @@ export function avanzarActo(E, dt, R) {
     }
   }
   if (O.clave === 'encender') avanzarLuces(E, dt, R);
-  if (E.cola.length || E.enemigos.length || !cumplido(E)) return;
+  buscarPerdidos(E, dt, R);
+  if (E.cola.length || E.enemigos.length) { O.falta = 0; return; }
+  if (!cumplido(E)) {
+    // Ya no hay gatos pero falta el encargo: se recuerda, para que nadie crea que se trabó.
+    O.falta = (O.falta || 0) + dt;
+    if (O.falta > 1.2 && !O.recordado) { O.recordado = true; R.cartel('objetivo', '¡Ya casi! Falta algo', O.texto); }
+    return;
+  }
 
   // Parte cumplida.
   R.decir(O.fin);
@@ -149,6 +158,48 @@ export function avanzarActo(E, dt, R) {
   E.tope = E.zonas[E.acto + 1].z0;
   E.eventos.push({ tipo: 'barrera', z });
   R.ensuciar();
+}
+
+/** Un gato que nadie ha podido tocar en un buen rato (tapado o muy lejos) reaparece cerca. */
+const PERDIDO = 20;
+function buscarPerdidos(E, dt, R) {
+  for (const g of E.enemigos) {
+    const T = TIPOS[g.tipo];
+    // Los nudos no caminan: solo cuentan cuando ya casi no queda nadie.
+    if (T.jefe || T.huye || g.aparece > 0 || g.oculto || (T.cosa && E.enemigos.length > 2)) continue;
+    if (g.hpVisto !== g.hp) { g.hpVisto = g.hp; g.solo = 0; }
+    g.solo += dt;
+    if (g.solo < PERDIDO) continue;
+    const h = E.heroes.find((o) => !o.caido && !o.ia) || E.heroes.find((o) => !o.caido);
+    if (!h) return;
+    for (let k = 0; k < 24; k++) {
+      const a = rnd(0, TAU), x = h.x + Math.cos(a) * 4, z = h.z + Math.sin(a) * 4;
+      if (Math.abs(x) > ARENA.x - 0.9 || z < E.tope + 0.9 || z > ARENA.z - 0.9 || R.choca(x, z, g.r + 0.2) || R.tapado(x, z, h.x, h.z)) continue;
+      E.eventos.push({ tipo: 'niebla', x: g.x, z: g.z }, { tipo: 'niebla', x, z });
+      g.x = x; g.z = z; g.solo = 0;
+      break;
+    }
+  }
+}
+
+/** Hacia dónde ir ahora, para la flecha junto al héroe: { x, z, texto } o null. */
+export function guiaSala(E, tapado = () => false) {
+  const h = E.heroes.find((o) => !o.caido && !o.ia);
+  if (!h) return null;
+  const caido = E.heroes.find((o) => o.caido);
+  if (caido) return { x: caido.x, z: caido.z, texto: `Levanta a ${HEROES[caido.clave].nombre}`, urge: true };
+  if (E.estadoSala === 'puerta') return { x: 0, z: -ARENA.z - 1, texto: 'Por aquí' };
+  if (E.estadoSala !== 'luchando' || !E.objetivo) return null;
+  const O = E.objetivo;
+  if (O.estado === 'pasar') return { x: 0, z: E.zonas[E.acto + 1].z1 - 1.5, texto: 'Por aquí' };
+  const cerca = (L) => L.reduce((m, o) => (!m || Math.hypot(o.x - h.x, o.z - h.z) < Math.hypot(m.x - h.x, m.z - h.z) ? o : m), null);
+  if (O.clave === 'circulo' && E.circulo.t < E.circulo.dura) return E.circulo.dentro ? null : { x: E.circulo.x, z: E.circulo.z, texto: 'Al círculo' };
+  const gatos = E.enemigos.filter((g) => !(g.aparece > 0));
+  if (gatos.length > 2 || E.cola.length) return null;
+  if (O.clave === 'encender' && !cumplido(E)) { const l = cerca(E.luces.filter((q) => !q.hecha)); return { x: l.x, z: l.z, texto: 'Enciende esto' }; }
+  if (O.clave === 'migas' && !cumplido(E)) { const m = E.migas.find((q) => !q.comida) || E.pista; return { x: m.x, z: m.z, texto: m === E.pista ? 'La pista' : 'Sigue las migas' }; }
+  const g = cerca(gatos);
+  return g && (Math.hypot(g.x - h.x, g.z - h.z) > 7 || tapado(h, g)) ? { x: g.x, z: g.z, texto: g.tipo === 'nudo' ? 'Falta un nudo' : 'Falta un gato' } : null;
 }
 
 /** Puntos que se encienden al quedarse cerca. También los usan dos jefes. */

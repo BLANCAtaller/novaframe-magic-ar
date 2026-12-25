@@ -55,8 +55,10 @@ export function crearPiloto(J, ARENA) {
       }
       return { x: mejor[0], z: mejor[1], mag: 1 };
     }
+    const otro = E.heroes[1 - i];
+    if (otro.caido && !E.enemigos.some((g) => g.tipo !== 'nudo' && Math.hypot(g.x - otro.x, g.z - otro.z) < 2)) return Math.hypot(otro.x - h.x, otro.z - h.z) < 1.2 ? { x: 0, z: 0, mag: 0 } : ir(otro.x - h.x, otro.z - h.z);
     const red = E.trampas.find((q) => !q.bueno && q.cae <= 0 && Math.hypot(q.x - h.x, q.z - h.z) < q.r);
-    if (red) return ir(h.x - red.x, h.z - red.z);
+    if (red) return Math.abs(h.x) > ARENA.x - 0.9 ? ir(-h.x, (h.z - red.z) * 2) : ir(h.x - red.x, h.z - red.z);
     const pr = E.premios.filter((p) => p.z > E.tope).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
     if (pr && h.vida < h.vidaMax * 0.7) return ir(pr.x - h.x, pr.z - h.z);
     if (E.enemigos.some((g) => g.refleja)) return ir(Math.cos(E.reloj * 1.5) * 3 - h.x, Math.sin(E.reloj * 1.5) * 3 + 3 - h.z);
@@ -72,7 +74,7 @@ export function crearPiloto(J, ARENA) {
     if (v) {
       // Un obstáculo tapa el tiro: moverse de lado.
       const dx = v.x - h.x, dz = v.z - h.z, d = Math.hypot(dx, dz) || 1;
-      if (E.obstaculos.some((o) => { const ox = o.x - h.x, oz = o.z - h.z, l = (ox * dx + oz * dz) / d; return l > 0 && l < d && Math.abs((ox * -dz + oz * dx) / d) < o.r; })) return ir(-dz + dx * 0.4, dx + dz * 0.4);
+      if (E.obstaculos.some((o) => { const ox = o.x - h.x, oz = o.z - h.z, l = (ox * dx + oz * dz) / d; return l > 0 && l < d && Math.abs((ox * -dz + oz * dx) / d) < o.r + 0.25; })) return ir(-dz + dx * 0.4, dx + dz * 0.4);
     }
     return { x: 0, z: 0, mag: 0 };
   };

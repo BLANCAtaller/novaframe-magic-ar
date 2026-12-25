@@ -14,6 +14,7 @@ import { crearEscenario, crearEstorbo, pintarPisoMundo, texturaAfuera } from './
 import { crearBestia, crearArbusto, crearBarrera, crearRed, crearLuz } from './bestiario.js';
 import { crearDelElenco } from './retratos.js';
 import { VIENTO } from './pueblo-natura.js';
+import { guiaSala } from './reglas-mundo.js';
 import { posar, desenredar, gesticular } from './animacion.js';
 import { crearPlaza, pintarPisoPlaza, texturaCalle, macetaTalavera, charcoDeLuz } from './plaza.js';
 import * as THREE from 'three';
@@ -1056,7 +1057,7 @@ export function crearEscena(lienzo, caja) {
         B.visible = h.escudo > 0;
         if (B.visible) { B.material.opacity = 0.13 + Math.sin(t * 5) * 0.04; B.rotation.y = t; }
         // Parpadeo de invulnerabilidad.
-        m.visible = h.invul <= 0 || Math.floor(t * 20) % 2 === 0;
+        m.visible = h.invul <= 0 || h.relevo > 0 || Math.floor(t * 20) % 2 === 0;
       }
       destellar(m, h.golpe, '#ff6b6b');
     });
@@ -1555,12 +1556,13 @@ export function crearEscena(lienzo, caja) {
           for (let k = 0; k < h.escudo; k++) { c2.beginPath(); c2.arc(p.x + 22 + k * 7, p.y + 7, 3, 0, TAU); c2.fill(); }
         }
       }
-      if (ui.modo === 2 || h.caido) {
+      const suplente = ui.modo === 1 && i === 1 && !h.ia;
+      if (ui.modo === 2 || h.caido || suplente) {
         const q = aPantalla(h.x, 2.3, h.z);
         c2.font = '800 11px Fredoka, system-ui, sans-serif';
         c2.textAlign = 'center';
         c2.fillStyle = 'rgba(30,18,40,0.7)';
-        const txt = h.caido ? '¡AYUDA!' : i === 0 ? 'P1' : (h.ia ? 'IA' : 'P2');
+        const txt = h.caido ? '¡AYUDA!' : suplente ? 'TÚ' : i === 0 ? 'P1' : (h.ia ? 'IA' : 'P2');
         const w = c2.measureText(txt).width + 10;
         c2.beginPath(); c2.roundRect(q.x - w / 2, q.y - 9, w, 16, 8); c2.fill();
         c2.fillStyle = h.caido ? '#ff8f8f' : col;
@@ -1575,6 +1577,32 @@ export function crearEscena(lienzo, caja) {
         c2.beginPath(); c2.arc(q.x, q.y, 26, -Math.PI / 2, -Math.PI / 2 + (h.revivir / REVIVIR) * TAU); c2.stroke();
       }
     });
+
+    // Quien acaba de tomar el mando: un aro que late, para encontrarla de inmediato.
+    for (const h of E.heroes) if (h.relevo > 0 && !h.caido) {
+      const q = aPantalla(h.x, 0.5, h.z);
+      c2.strokeStyle = `rgba(255,211,106,${Math.min(1, h.relevo)})`; c2.lineWidth = 5;
+      c2.beginPath(); c2.arc(q.x, q.y, 34 + Math.sin(t * 9) * 5, 0, TAU); c2.stroke();
+    }
+    // Flecha guía: gira alrededor del héroe y señala lo que falta.
+    const guia = guiaSala(E, (a, b) => { const x = b.x - a.x, z = b.z - a.z, l = x * x + z * z || 1; return E.obstaculos.some((o) => { const k = clamp(((o.x - a.x) * x + (o.z - a.z) * z) / l, 0, 1); return Math.hypot(a.x + x * k - o.x, a.z + z * k - o.z) < o.r + 0.2; }); }), yo = guia && E.heroes.find((h) => !h.caido && !h.ia);
+    if (yo) {
+      const p0 = aPantalla(yo.x, 0.6, yo.z), p1 = aPantalla(guia.x, 0.6, guia.z);
+      const lejos = Math.hypot(guia.x - yo.x, guia.z - yo.z);
+      if (lejos > 2.2) {
+        const a = Math.atan2(p1.y - p0.y, p1.x - p0.x), r = 58 + Math.sin(t * 7) * 4, col = guia.urge ? '#ff8f8f' : '#ffd36a';
+        const x = p0.x + Math.cos(a) * r, y = p0.y + Math.sin(a) * r;
+        c2.save(); c2.translate(x, y); c2.rotate(a);
+        c2.beginPath(); c2.moveTo(15, 0); c2.lineTo(-9, -12); c2.lineTo(-4, 0); c2.lineTo(-9, 12); c2.closePath();
+        c2.lineJoin = 'round'; c2.lineWidth = 6; c2.strokeStyle = '#2a1b2e'; c2.stroke(); c2.fillStyle = col; c2.fill();
+        c2.restore();
+        c2.font = '700 13px Fredoka, system-ui, sans-serif'; c2.textAlign = 'center';
+        const w = c2.measureText(guia.texto).width + 16;
+        const tx = clamp(p0.x + Math.cos(a) * (r + 30 + Math.abs(Math.cos(a)) * w * 0.4), w / 2 + 6, ancho - w / 2 - 6), ty = p0.y + Math.sin(a) * (r + 32);
+        c2.fillStyle = 'rgba(42,27,46,0.88)'; c2.beginPath(); c2.roundRect(tx - w / 2, ty - 11, w, 22, 11); c2.fill();
+        c2.fillStyle = col; c2.fillText(guia.texto, tx, ty + 4.5);
+      }
+    }
 
     // Indicador de la runa lista.
     const [a, b] = E.heroes;

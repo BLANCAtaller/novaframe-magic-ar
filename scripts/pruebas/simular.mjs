@@ -51,7 +51,7 @@ for (let v = 0; v < Number(veces); v++) for (const m of mundos) {
     quieto = marca === ultima ? quieto + 1 : 0; ultima = marca;
     for (const o of [...E.heroes, ...E.enemigos, ...E.balas]) if (!Number.isFinite(o.x + o.z)) { trabado.push('NaN ' + (o.tipo || o.clave)); break; }
     if (trabado.length) break;
-    if (quieto > 150) { trabado.push(marca, J.estado().enemigos.map((g) => `${g.tipo}@${g.x.toFixed(1)},${g.z.toFixed(1)} hp${g.hp | 0}`).join(' '), `heroe ${E.heroes[0].x.toFixed(1)},${E.heroes[0].z.toFixed(1)}`, JSON.stringify({ c: E.circulo, l: E.luces.filter((l) => !l.hecha), p: E.pista, tope: E.tope, cola: E.cola.length })); break; }
+    if (quieto > 150) { trabado.push(marca, J.estado().enemigos.map((g) => `${g.tipo}@${g.x.toFixed(1)},${g.z.toFixed(1)} hp${g.hp | 0}`).join(' '), E.heroes.map((h) => `${h.clave}@${h.x.toFixed(1)},${h.z.toFixed(1)}${h.caido ? ' caído' : ''}${h.ia ? ' ia' : ''}`).join(' '), JSON.stringify({ c: E.circulo, l: E.luces.filter((l) => !l.hecha), p: E.pista, tope: E.tope, cola: E.cola.length })); break; }
   }
   const nivel = `${leerArbol().nivel} (${Math.round(leerArbol().xp)} xp)`;
   if (trabado.length) mal++;
