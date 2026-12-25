@@ -519,6 +519,19 @@ Quien ya terminó el Capítulo 1 las encuentra todas abiertas.
 
 Pruebas: `tierras.test.mjs`, `canasta.test.mjs`, `ropa.test.mjs` y, en navegador, `viajar.mjs <carpeta> <tamaño> <hondo|costa|medianoche|locales|coco|arcos|aldea>` (`locales` compra una boina con toques; `arcos` cruza y regresa; `coco` se deja alcanzar), `boutique.mjs` y `canasta.mjs`.
 
+### Mapas ilustrados y caminos
+
+- **Retratos (`public/villa/mapas/*.webp`):** son fotos del propio mundo 3D vistas en ángulo. Se hornean con
+  `node scripts/armar-artifact.mjs --local && node scripts/hornear-mapas.mjs` (menos de un minuto) y **hay que repetirlo
+  cada vez que cambie el arte de una tierra**. Después se arma el artifact normal, que los lleva incrustados.
+- **`mapa-vista.js`** pone encima el pergamino, el listón con el nombre, la rosa de los vientos y nubes sobre lo no visitado.
+  Lo usan el diario, el mapa en grande, el minimapa (solo el retrato) y el letrero de viaje. Mientras carga el retrato se ve el mapa viejo.
+- **Mapa en grande:** el mismo marco se muda a `data-mapa-sala` y regresa al cerrar. Los nombres se apartan de las caras (`separarPines`).
+- **`arte-caminos.js`:** orillas de camino por tierra, letreros en los cruces y sombras de nubes o rayos de luz.
+- **Criaturas (`criaturas.js`):** las aves tienen gestos propios (`acicala`, `sacude`, `ladea`, `aletea`) y abren el pico al hablar.
+- Detrás del diario y del árbol el pueblo se dibuja solo de vez en cuando, para no gastar batería.
+- Prueba: `node scripts/pruebas/mapa.mjs <carpeta> <ancho>x<alto> <aldea|hondo|costa|medianoche>`.
+
 ## 5. Equilibrio
 
 ### Héroes

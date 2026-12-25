@@ -19,6 +19,7 @@ const HTML = `<!doctype html><body style="margin:0"><canvas id=c></canvas><canva
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script><script type="module">
 import * as THREE from 'three';
 import { montar${Mayus}, pintarMapa${Mayus} } from '/villa/arte-${clave}.js';
+import { crearOrillas } from '/villa/arte-caminos.js';
 import { TIERRAS } from '/villa/tierras.js';
 import { crearDelElenco } from '/villa/retratos.js';
 import { crearParticulas } from '/villa/escena.js';
@@ -30,7 +31,7 @@ const T = TIERRAS.${clave}, r = new THREE.WebGLRenderer({ canvas: c, antialias: 
 r.setSize(${W}, ${H}); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false;
 let post = null; try { post = crearPosproceso(r); } catch (e) { console.log('sin posproceso', e.message); }
 const t0 = performance.now(), A = montar${Mayus}(T); window.armado = Math.round(performance.now() - t0);
-const e = new THREE.Scene(), L = A.luz; e.background = new THREE.Color(L.aire); e.fog = new THREE.Fog(L.aire, 30, 70); e.add(A.raiz);
+const e = new THREE.Scene(), L = A.luz; e.background = new THREE.Color(L.aire); e.fog = new THREE.Fog(L.aire, 30, 70); e.add(A.raiz); const O = crearOrillas(T); e.add(O.raiz);
 e.add(new THREE.HemisphereLight(L.cielo, L.suelo, L.ambiente));
 const sol = new THREE.DirectionalLight(L.sol, L.solFuerza); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 1, far: 80 }); sol.shadow.bias = -0.0008; sol.shadow.normalBias = 0.03; e.add(sol, sol.target);
 const brillo = crearParticulas(500, true), polvo = crearParticulas(300, false); e.add(brillo.objeto, polvo.objeto);
@@ -46,6 +47,7 @@ window.foto = (q) => {
   e.fog.near = d + (L.neblina?.[0] ?? 6); e.fog.far = d + (L.neblina?.[1] ?? 40);
   LUZ_BORDE.color.value.set(L.borde || '#ffe0b0'); LUZ_BORDE.fuerza.value = L.bordeFuerza ?? 0.42;
   A.recortar(x, z, Math.min(60, d * 0.62 * cam.aspect + 9));
+  O.recortar(x, z, Math.min(60, d * 0.62 * cam.aspect + 9)); O.avanzar(3, x, z, false);
   const zona = T.zonas.find((k) => Math.hypot(k.x - x, k.z - z) < k.r)?.clave || 'campo';
   for (let k = 1; k <= 90; k++) { const t = 3 + k / 30; VIENTO.value = t; A.avanzar(1 / 30, t, { x, z, heroe: { x, z }, zona, brillo, polvo, calma: false, fin: true, mision: 3, encendida: (i) => i % 2 === 0 }); brillo.avanzar(1 / 30); polvo.avanzar(1 / 30); }
   r.info.reset(); post ? post.dibujar(e, cam) : r.render(e, cam);

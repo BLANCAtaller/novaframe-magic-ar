@@ -1734,7 +1734,7 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     } else { sonido.ambiente(null); sonido.tension(0); }
   }
 
-  let anterior = performance.now();
+  let anterior = performance.now(), turnoPapel = 0;
   function cuadro(ahora) {
     if (!vivo) return;
     // Nunca hacia atrás: tras armar una tierra, el cuadro puede traer una hora anterior.
@@ -1748,7 +1748,10 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
       for (const ev of aldea.A.eventos) sonido.evento(ev);
       ambientar(dt);
       // En la tienda y en la canasta el mundo descansa: así el teléfono no dibuja dos escenas.
-      if (!['boutique', 'canasta', 'viaje'].includes(fase)) vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
+      // Detrás del diario y del árbol basta con un cuadro de vez en cuando.
+      const tapado = fase === 'diario' || fase === 'arbol';
+      turnoPapel = tapado ? turnoPapel + 1 : 0;
+      if (!['boutique', 'canasta', 'viaje'].includes(fase) && (!tapado || turnoPapel === 1 || turnoPapel % 40 === 0)) vistaAldea.pintar(dt, ahora / 1000, { sticks, modo, fase, radioStick });
       aldea.A.eventos.length = 0;
       relojHud += dt;
       if (relojHud > 0.1) notificar();
@@ -1866,6 +1869,8 @@ export function crearJuego(lienzo, { onEstado, contenedor } = {}) {
     },
     /** Solo para pruebas: estado crudo. */
     estado: () => E,
+    /** Solo para scripts/hornear-mapas.mjs. */
+    retratarMundo: (clave, lado) => { cambiarTierra(clave); return vistaAldea.retratarMundo(lado); },
     medidas: () => (enAldea() ? vistaAldea.peso() : escena.peso()),
     /** Solo pruebas: simula `s` segundos de golpe, sin dibujar, con ese piloto. Devuelve los eventos. */
     adelantar: (s2, fn) => {

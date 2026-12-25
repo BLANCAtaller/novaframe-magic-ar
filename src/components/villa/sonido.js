@@ -855,6 +855,8 @@ export function crearSonido() {
   /** Lo que se oye en cada gesto de ocio. */
   const RUIDITOS = {
     olfatea: (D) => { [0, 0.12, 0.24, 0.5, 0.62].forEach((t) => soplo(D, { t, dur: 0.08, f: [[0, 900], [1, 2300]], q: 1.4, amp: GOLPE, vol: 0.34 })); },
+    acicala: (D) => { for (let i = 0; i < 7; i++) { soplo(D, { t: i * 0.11, dur: 0.045, f: [[0, 3200], [1, 1900]], q: 1.1, amp: GOLPE, vol: 0.2 }); madera(D, 1150 + (i % 3) * 140, i * 0.11 + 0.02, 0.07); } },
+    aletea: (D) => { [0, 0.17, 0.34, 0.51].forEach((t) => soplo(D, { t, dur: 0.15, f: [[0, 260], [0.4, 820], [1, 300]], q: 0.7, amp: GOLPE, vol: 0.5 })); },
     rasca: (D) => { for (let i = 0; i < 9; i++) { soplo(D, { t: i * 0.105, dur: 0.05, f: [[0, 1800], [1, 1100]], q: 0.8, vol: 0.24 }); madera(D, 170, i * 0.105, 0.12); } },
     sacude: (D) => { for (let i = 0; i < 9; i++) soplo(D, { t: i * 0.082, dur: 0.06, f: [[0, 650 + (i % 2) * 400], [1, 420]], q: 0.7, amp: GOLPE, vol: 0.42 }); },
     estira: (D, k, gato) => garganta(D, { dur: 0.6, f: [[0, 420 * k], [0.5, 640 * k], [1, 470 * k]], boca: [[0, 350, 1400, 2700], [1, 420, 1700, 2800]], amp: [[0, 0], [0.4, 1], [1, 0]], vol: gato ? 0.2 : 0.16, ronco: [31, 0.6], q: 3 }),

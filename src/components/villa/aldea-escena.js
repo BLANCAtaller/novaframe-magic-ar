@@ -8,6 +8,8 @@
  * (contrato en docs/PLAN_TIERRAS.md). `montarPueblo` es el arte de Villa Pug.
  */
 
+import { crearOrillas } from './arte-caminos.js';
+import { fotoMapa } from './mapa-vista.js';
 import * as THREE from 'three';
 import { clamp, corto, muelle, resolverMuelle, TAU, MUNDOS } from './datos.js';
 import { conSilueta, crearProyectil, GEO, crearGalleta, LUZ_BORDE, soltarModelo } from './modelos.js';
@@ -103,6 +105,8 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
   escena.add(sol, sol.target);
 
   escena.add(suelo.raiz);
+  const orillas = crearOrillas(T);
+  escena.add(orillas.raiz);
 
   // ── Portales ──
   const seAbre = (p) => (p.a ? aldea.pasajeAbierto(p.a) : aldea.portalAbierto(p.mundo));
@@ -204,6 +208,8 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
   const mini = document.createElement('canvas');
   mini.width = mini.height = 1100;
   pintarMapa(mini.getContext('2d'), 1100, T);
+  // En cuanto carga, el retrato de verdad toma el lugar del dibujo.
+  fotoMapa(T.clave, (f) => mini.getContext('2d').drawImage(f, 0, 0, 1100, 1100));
 
   const textos = [];
   const tmp = new THREE.Vector3();
@@ -595,6 +601,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
   function animarDecor(t, dt) {
     Object.assign(ctxArte, { x: camX, z: camZ, heroe: aldea.A.heroe, zona: aldea.A.zona?.clave, calma: calmado?.() || false, mision: aldea.progreso().mision, fin: aldea.progreso().fin });
     suelo.avanzar(dt, t, ctxArte);
+    orillas.avanzar(t, camX, camZ, ctxArte.calma);
     for (const m of ondas) {
       if (!m.visible) continue;
       const U = m.userData;
@@ -949,7 +956,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
 
     // Plantas cercanas: se vuelve a elegir cada tres pasos, no en cada cuadro.
     const medio = Math.min(60, d * 0.62 * camara.aspect + 9);
-    if (Math.hypot(camX - recorteX, camZ - recorteZ) > 3 || Math.abs(medio - recorteM) > 1) { recorteX = camX; recorteZ = camZ; recorteM = medio; suelo.recortar(camX, camZ, medio); }
+    if (Math.hypot(camX - recorteX, camZ - recorteZ) > 3 || Math.abs(medio - recorteM) > 1) { recorteX = camX; recorteZ = camZ; recorteM = medio; suelo.recortar(camX, camZ, medio); orillas.recortar(camX, camZ, medio); }
     render.info.autoReset = false;
     render.info.reset();
     (post ? post.dibujar(escena, camara) : render.render(escena, camara));
@@ -958,8 +965,38 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
     pintarCapaAldea(A, ui, t, dt);
   }
 
+  /**
+   * Retrato del mundo entero visto desde arriba, inclinado como maqueta, para
+   * el mapa del diario (lo usa scripts/hornear-mapas.mjs; el juego no lo llama).
+   * El piso queda a escala exacta: un punto (x, z) cae en el mismo lugar del mapa.
+   */
+  function retratarMundo(lado = 1024, n = 4) {
+    const G = 0.98, cam = new THREE.OrthographicCamera(-LADO_MAPA / 2, LADO_MAPA / 2, (LADO_MAPA / 2) * Math.sin(G), (-LADO_MAPA / 2) * Math.sin(G), 1, 300), fuera = [];
+    cam.position.set(0, Math.sin(G) * 120, Math.cos(G) * 120); cam.lookAt(0, 0, 0);
+    for (const m of [matias, gio, amigo, coco, actores, marca, brillo.objeto, polvo.objeto, ...ondas, ...galletas, ...Object.values(vecinos), ...fauna.map((f) => f.m)]) if (m?.visible) { m.visible = false; fuera.push(m); }
+    const niebla = escena.fog, dprAntes = render.getPixelRatio(), antes = render.getSize(new THREE.Vector2()), hoja = document.createElement('canvas'), c = hoja.getContext('2d');
+    LUZ_BORDE.color.value.set(L.borde || '#ffe0b0'); LUZ_BORDE.fuerza.value = L.bordeFuerza ?? 0.42;
+    // En el mapa los arcos se ven abiertos.
+    for (const p of portales) { p.enredo.visible = false; p.velo.material.uniforms.abierto.value = 1; }
+    escena.fog = null; hoja.width = hoja.height = lado;
+    render.setPixelRatio(1); render.setSize(lado, lado, false); render.setScissorTest(true);
+    const q = lado / n, m = LADO_MAPA / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * m - LADO_MAPA / 2, z = (j + 0.5) * m - LADO_MAPA / 2;
+      sol.position.set(x + L.solDir[0], L.solDir[1], z + L.solDir[2]); sol.target.position.set(x, 0, z);
+      suelo.recortar(x, z + 4, 999); orillas.recortar(x, z + 4, 999);
+      render.setScissor(i * q, lado - (j + 1) * q, q, q);
+      render.render(escena, cam);
+      c.drawImage(render.domElement, i * q, j * q, q, q, i * q, j * q, q, q);
+    }
+    render.setScissorTest(false); render.setPixelRatio(dprAntes); render.setSize(antes.x, antes.y, false);
+    escena.fog = niebla; recorteX = 1e9;
+    for (const x of fuera) x.visible = true;
+    return hoja.toDataURL('image/png');
+  }
+
   return {
-    pintar,
+    pintar, retratarMundo,
     /** Lo que costó el último cuadro, con sombras y acabado. */
     peso: () => ({ ...gasto, nivel }),
     mostrar(si) {
@@ -973,6 +1010,7 @@ export function crearVistaAldea({ render, post, lienzo, caja, aldea, arte = mont
       capa.remove();
       dejarDeOir();
       suelo.soltar();
+      orillas.soltar();
       for (const m of [matias, gio, amigo, coco, ...galletas, ...Object.values(vecinos), ...fauna.map((f) => f.m)]) if (m) soltarModelo(m);
       sol.shadow.map?.dispose();
     },

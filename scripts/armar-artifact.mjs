@@ -9,7 +9,7 @@
  * <script type="module"> y se monta con la misma interfaz que usa Next.js.
  * Tras ejecutarlo hay que republicar el artifact; el script solo escribe.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +19,7 @@ const local = process.argv.includes('--local');
 const THREE_URL = local ? '/three.module.js' : 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
 /** En orden de dependencias. */
-const ORDEN = ['datos', 'salas', 'modelos', 'escultura', 'bolsa', 'ropa', 'personajes', 'posproceso', 'animacion', 'criaturas', 'retratos', 'plaza', 'aldea', 'tierras', 'pueblo-natura', 'pueblo-arte', 'objetos-arte', 'arte-hondo', 'arte-costa', 'arte-medianoche', 'bestiario', 'escenarios', 'escena', 'sonido', 'aldea-escena', 'guion', 'bestias', 'reglas-mundo', 'jefes', 'motor', 'fuentes', 'estilo', 'cine', 'arbol-vista', 'canasta', 'canasta-vista', 'boutique', 'interfaz'];
+const ORDEN = ['datos', 'salas', 'modelos', 'escultura', 'bolsa', 'ropa', 'personajes', 'posproceso', 'animacion', 'criaturas', 'retratos', 'plaza', 'aldea', 'tierras', 'pueblo-natura', 'pueblo-arte', 'objetos-arte', 'arte-hondo', 'arte-costa', 'arte-medianoche', 'arte-caminos', 'mapa-vista', 'bestiario', 'escenarios', 'escena', 'sonido', 'aldea-escena', 'guion', 'bestias', 'reglas-mundo', 'jefes', 'motor', 'fuentes', 'estilo', 'cine', 'arbol-vista', 'canasta', 'canasta-vista', 'boutique', 'interfaz'];
 
 const aplanar = (n) =>
   leer(`src/components/villa/${n}.js`)
@@ -40,6 +40,12 @@ if (repetidos.length) throw new Error(`Nombres repetidos entre módulos: ${[...n
 const ARTE = Object.fromEntries(['portada', 'plaza', 'canon'].map((k) => [
   k, 'data:image/webp;base64,' + readFileSync(join(RAIZ, `public/villa/${k}.webp`)).toString('base64'),
 ]));
+// Retratos de los mundos (scripts/hornear-mapas.mjs); en la primera horneada todavía no existen.
+for (const k of ['aldea', 'hondo', 'costa', 'medianoche']) {
+  const ruta = join(RAIZ, `public/villa/mapas/${k}.webp`);
+  if (existsSync(ruta)) ARTE[`mapa-${k}`] = 'data:image/webp;base64,' + readFileSync(ruta).toString('base64');
+  else if (!local) throw new Error(`Falta ${ruta}: corre scripts/hornear-mapas.mjs`);
+}
 
 const salida = `<!doctype html>
 <html lang="es">

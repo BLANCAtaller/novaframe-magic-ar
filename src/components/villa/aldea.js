@@ -1386,7 +1386,8 @@ export function crearAldea({ alXp, mapa = PUEBLO } = {}) {
       accion,
       botones: P.botones.length, botonesTotal: BOTONES.length,
       mapa: {
-        zonas: ZONAS_ALDEA.map((q) => ({ clave: q.clave, nombre: q.nombre, x: q.x, z: q.z, visitada: P.visitadas.includes(q.clave) })),
+        zonas: ZONAS_ALDEA.map((q) => ({ clave: q.clave, nombre: q.nombre, x: q.x, z: q.z, r: q.r, visitada: P.visitadas.includes(q.clave) })),
+        vecinos: A.heroe ? Object.values(A.vecinos).filter((v) => presente(v.clave) && P.visitadas.includes(zonaEn(ZONAS_ALDEA, CAMPO, T.vecinos[v.clave].x, T.vecinos[v.clave].z).clave)).map((v) => ({ clave: v.clave, x: T.vecinos[v.clave].x, z: T.vecinos[v.clave].z })) : [],
         heroe: A.heroe ? { x: A.heroe.x, z: A.heroe.z } : null, objetivo: A.heroe ? objetivo() : null,
       },
       banner: A.banner,

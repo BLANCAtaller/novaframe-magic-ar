@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { GEO, toon, plano, pieza, eje, compactar, lienzoTextura } from './modelos.js';
 import { esculpir, cortarTela } from './escultura.js';
-import { posar, gesticular } from './animacion.js';
+import { posar, gesticular, GESTOS_HECHOS } from './animacion.js';
 import { clamp, TAU } from './datos.js';
 
 // ───────────────────────────── Taller ───────────────────────────────────────
@@ -111,6 +111,25 @@ function varaCri(padre, a, b, r, mat, borde = 0.009, geo = GC.palo()) {
   const m = ponCri(padre, geo, mat, A.addScaledVector(d, 0.5).toArray(), [r, l, r], undefined, borde);
   m.quaternion.setFromUnitVectors(ARRIBA_CRI, d.normalize());
   return m;
+}
+
+/** Mechoncitos que rompen la orilla lisa del cuerpo: [x, y, z, largo, hacia]. */
+function mechonesCri(padre, color, lista, gordo = 0.045) {
+  for (const [x, y, z, l, hacia] of lista) for (const q of x ? [-1, 1] : [1]) {
+    const m = ponCri(padre, GC.mechon(), mateCri(color), [q * x, y, z], [gordo, l, gordo * 0.7], undefined, 0.01);
+    m.quaternion.setFromUnitVectors(ARRIBA_CRI, new THREE.Vector3(q * hacia[0], hacia[1], hacia[2]).normalize());
+  }
+}
+/** Sonrisa pintada: se ve siempre, aunque la boca esté cerrada. */
+const sonrisaCri = (cabeza, p, s, color = '#2a1216', gira = 0.1) => ponCri(cabeza, GC.arco(), luzCri(color), p, s, [Math.PI + gira, 0, 0], 0);
+/** Bufanda tejida a rayas, con una punta suelta que vuela al correr. */
+function bufandaCri(cuerpo, P, p, radio, colores, { gordo = 0.2, gira = 0.2, vueltas = 3, cae = [0.6, 0.9], largo = 0.34 } = {}) {
+  for (let i = 0; i < vueltas; i++) ponCri(cuerpo, GC.dona(), mateCri(colores[i % colores.length]), [p[0], p[1] - i * radio[0] * gordo * 0.72, p[2] + i * 0.012], [radio[0] * (1 + i * 0.05), radio[1] * (1 + i * 0.05), radio[0] * gordo * 3.4], [Math.PI / 2 + gira, 0, 0], 0.011);
+  const e = eje(cuerpo, [radio[0] * cae[0], p[1] - radio[0] * gordo * 0.8, p[2] + radio[1] * cae[1]]);
+  P.extra.bufanda = e;
+  const n = 5, paso = largo / n;
+  for (let i = 0; i < n; i++) ponCri(e, GC.redonda(), mateCri(colores[i % colores.length]), [0, -paso * (i + 0.5), 0.02], [radio[0] * 0.24, paso * 0.62, radio[0] * 0.1], [-0.12, 0, 0], 0.01);
+  for (const x of [-0.6, 0, 0.6]) ponCri(e, GC.punta(), mateCri(colores[1 % colores.length]), [x * radio[0] * 0.24, -largo - 0.025, 0.04], [0.016, 0.07, 0.016], [Math.PI, 0, 0], 0.005);
 }
 
 /** Un nudo que se puede apagar con `.visible` aunque sus piezas ya estén en la piel. */
@@ -400,6 +419,8 @@ export function crearLobo({ hechizado = false, enredado = false, tam = 1 } = {})
     { p: [0.23, -0.12, 0.05], s: [0.17, 0.11, 0.17], c: claro, b: 0.35, par: true },
     { p: [0.12, 0.15, 0.17], s: [0.065, 0.032, 0.08], c: claro, b: 0.5, par: true, a: 0.9 },
     { p: [0.13, 0.03, 0.2], s: [0.12, 0.075, 0.08], c: hechizado ? '#2a1a44' : lomo, b: 0.4, par: true, a: 0.85 },
+    // La luna del Bosque Hondo en la frente.
+    ...(hechizado ? [] : [{ p: [0, 0.185, 0.17], s: [0.052, 0.058, 0.09], c: '#fff2c4', b: 0.12 }, { p: [0.024, 0.2, 0.17], s: [0.04, 0.046, 0.1], c: lomo, b: 0.12 }]),
   ], { paso: 0.0305 });
   narizCri(cabeza, [0, -0.035, 0.51], [0.052, 0.038, 0.032]);
   for (const l of [-1, 1]) ponCri(cabeza, GC.punta(), luzCri('#fffdf5'), [l * 0.045, -0.128, 0.44], [0.013, hechizado ? 0.075 : 0.04, 0.012], [Math.PI, 0, 0], 0.004);
@@ -407,6 +428,10 @@ export function crearLobo({ hechizado = false, enredado = false, tam = 1 } = {})
   ponCri(cabeza, GC.bolita(), mateCri('#f2c3bb'), [0.14, 0.165, 0.185], [0.013, 0.052, 0.02], [-0.55, 0.3, 0.3], 0.004);
   ponCri(cabeza, GC.bolita(), mateCri('#f2c3bb'), [0.175, -0.055, 0.21], [0.012, 0.045, 0.016], [0.15, 0.3, 0.3], 0.004);
   bocaCri(cabeza, P, [0, -0.125, 0.33], 0.06, { hondo: 0.09, lengua: [0, -0.145, 0.38] });
+  if (!hechizado) for (const l of [-1, 1]) {
+    ponCri(cabeza, GC.arco(), luzCri('#2a1a2c'), [l * 0.078, -0.082, 0.33], [0.085, 0.045, 0.06], [Math.PI, l * 1.25, 0], 0);
+    for (const k of [0, 1]) ponCri(cabeza, GC.bolita(), luzCri('#4a5570'), [l * 0.07, -0.062 - k * 0.022, 0.42 - k * 0.03], 0.0065, undefined, 0);
+  }
   for (const x of [-0.128, 0.128]) ojoCri(cabeza, P, x, 0.045, 0.17, { tam: 0.074, iris: hechizado ? '#c94dff' : '#ffb01f', brasa: hechizado ? 1.6 : 0, piel: tonoCri(pelo, 0.8), giro: 0.18, mira: 0.25, pupila: hechizado ? 'rendija' : 'redonda' });
   cejasCri(cabeza, P, 0.13, 0.135, 0.215, tonoCri(lomo, 0.55), 0.85, 1.2);
   orejasCri(cabeza, P, [0.165, 0.18, -0.05], [0.05, 0, -0.2], (e, l) => tallaCri(e, 'lobo-o', [
@@ -423,6 +448,10 @@ export function crearLobo({ hechizado = false, enredado = false, tam = 1 } = {})
     }
     ponCri(cuerpo, GC.bolita(), mateCri('#e2483d'), [0.06, 0.8, 0.53], 0.034, undefined, 0.008);
     ponCri(cuerpo, GC.bolita(), mateCri('#e2483d'), [-0.01, 0.78, 0.545], 0.03, undefined, 0.008);
+    // Dos plumas de Vela detrás de la oreja, y cinta de cuero en la pata.
+    for (const [c, g, l] of [['#f2b63d', -0.5, 0.17], ['#2fa99b', -0.85, 0.2]]) { ponCri(cabeza, GC.bola(), mateCri(c), [0.225, 0.2, -0.1], [0.034, l, 0.012], [-0.5, 0, g], 0.009); }
+    ponCri(cabeza, GC.bolita(), mateCri('#e2483d'), [0.2, 0.13, -0.04], 0.028, undefined, 0.008);
+    for (const [y, c] of [[-0.2, '#b5532f'], [-0.235, '#f2b63d']]) ponCri(P.patas[1], GC.dona(), mateCri(c), [0, y, -0.005], [0.066, 0.07, 0.07], [Math.PI / 2, 0, 0], 0.007);
   }
   bastoCri = 1;
   raiz.userData.partes = P;
@@ -442,6 +471,7 @@ export function crearOso({ hechizado = false, enredado = false, tam = 1 } = {}) 
   ], pelo, [
     { p: [0, 0.3, 0.15], s: [0.28, 0.24, 0.42], c: claro, b: 0.4, a: 0.7 },
     { p: [0, 0.6, 0.46], s: [0.2, 0.075, 0.14], c: claro, b: 0.3, r: [0.3, 0, 0] },
+    { p: [0, 0.34, 0.3], s: [0.25, 0.2, 0.26], c: claro, b: 0.35 },
     { p: [0, 0.5, -0.5], s: [0.4, 0.3, 0.16], c: hondo, b: 0.7, a: 0.5 },
     // Musgo: años y años de siestas bajo el mismo árbol.
     { p: [-0.13, 0.93, 0.0], s: [0.2, 0.12, 0.19], c: '#6fa04a', b: 0.16, arriba: true },
@@ -479,8 +509,23 @@ export function crearOso({ hechizado = false, enredado = false, tam = 1 } = {}) 
     ponCri(e, GC.redonda(), mateCri(pelo), [0, 0.03, 0], [0.105, 0.1, 0.06], undefined, 0.012);
     ponCri(e, GC.bola(), mateCri(hechizado ? '#b57fd0' : '#e0a377'), [0, 0.028, 0.036], [0.064, 0.06, 0.035], undefined, 0);
   });
+  // Pelo que se sale: cachetes, copete, pecho y cola.
+  mechonesCri(cabeza, pelo, [[0.33, -0.12, 0.0, 0.13, [1, -0.35, 0.1]], [0.3, -0.2, 0.03, 0.12, [0.8, -0.8, 0.15]], [0, 0.29, 0.06, 0.13, [0.1, 1, 0.5]], [0.06, 0.28, 0.02, 0.1, [0.5, 1, 0.25]]], 0.05);
   // Bolitas de musgo y el retoño que le salió en el lomo.
   if (!hechizado) {
+    bufandaCri(cuerpo, P, [0, 0.78, 0.17], [0.27, 0.255], ['#2a9d8f', '#fff1d0', '#e9573f'], { gordo: 0.21, gira: 0.32, cae: [-0.62, 0.86], largo: 0.36 });
+    // Parche de colcha que le cosió alguien con mucho cariño.
+    for (const [x, y, z, c] of [[0.375, 0.5, -0.2, '#f2b63d'], [0.385, 0.42, -0.13, '#e9573f'], [0.38, 0.41, -0.25, '#2a9d8f']]) ponCri(cuerpo, GC.bola(), mateCri(c), [-x, y, z], [0.02, 0.062, 0.062], [0, 0.35, 0], 0.008);
+    // Margarita en la oreja.
+    const m0 = eje(cabeza, [-0.25, 0.3, 0.06], [0.9, 0, 0.45]);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; ponCri(m0, GC.bola(), mateCri('#fffaf0'), [Math.cos(a) * 0.062, 0, Math.sin(a) * 0.062], [0.046, 0.016, 0.03], [0, -a, 0], 0.007); }
+    ponCri(m0, GC.bolita(), mateCri('#ffc22e'), [0, 0.014, 0], [0.034, 0.024, 0.034], undefined, 0.006);
+    // Una abeja que lo sigue a todos lados por la miel.
+    const ab = eje(cuerpo, [0.5, 1.2, 0.2]);
+    P.extra.abeja = ab;
+    for (const [z, c] of [[-0.035, '#ffc22e'], [-0.005, '#3a2418'], [0.025, '#ffc22e']]) ponCri(ab, GC.bola(), mateCri(c), [0, 0, z], [0.036, 0.036, 0.026], undefined, 0.007);
+    ponCri(ab, GC.bolita(), mateCri('#3a2418'), [0, 0.004, 0.058], 0.026, undefined, 0.006);
+    P.extra.alitas = [-1, 1].map((l) => { const w = eje(ab, [0, 0.03, 0]); ponCri(w, GC.bola(), luzCri('#e9fbff'), [l * 0.045, 0.02, -0.01], [0.045, 0.008, 0.026], [0, 0, l * 0.4], 0.004); return w; });
     for (const [x, y, z, t] of [[-0.2, 0.86, 0.1, 0.055], [-0.06, 0.945, -0.05, 0.06], [-0.2, 0.86, -0.08, 0.045], [0.2, 0.78, -0.24, 0.055], [0.06, 0.85, -0.3, 0.05], [0.12, 0.8, -0.38, 0.045]]) ponCri(cuerpo, GC.bolita(), mateCri('#7cab4c'), [x, y, z], [t, t * 0.6, t], undefined, 0.007);
     const brote = eje(cuerpo, [-0.05, 0.95, -0.1], [-0.2, 0, 0.1]);
     P.extra.brote = brote;
@@ -525,11 +570,20 @@ export function crearBuho() {
     return a;
   });
   // Chal vino con orilla mostaza y flecos.
-  const tela = unaVezCri('t-buho', () => cortarTela([[0.2, 0.1], [0.36, 0.0], [0.425, -0.13], [0.45, -0.25]], { ondas: 9, vuelo: 0.05, abre: 0.04, fondo: 0.95, lados: 36 }));
+  const tela = unaVezCri('t-buho', () => cortarTela([[0.2, 0.12], [0.41, 0.03], [0.475, -0.11], [0.5, -0.25]], { ondas: 9, vuelo: 0.05, abre: 0.04, fondo: 1.0, lados: 36 }));
   pieza(cuerpo, tela, mateCri('#a32f45', true), { p: [0, 0.76, -0.01], borde: 0.012 });
-  ponCri(cuerpo, GC.aro(), mateCri('#f2b63d'), [0, 0.57, -0.01], [0.44, 0.42, 0.35], [Math.PI / 2, 0, 0], 0);
-  for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + 0.3 + (i / 15) * (TAU - 0.6); ponCri(cuerpo, GC.punta(), mateCri(i % 2 ? '#f2b63d' : '#a32f45'), [Math.cos(a) * 0.45, 0.475, Math.sin(a) * 0.43 - 0.01], [0.026, 0.1, 0.026], [Math.PI, 0, 0], 0.006); }
-  ponCri(cuerpo, GC.bola(), mateCri('#ffcf4a'), [0, 0.7, 0.37], [0.05, 0.05, 0.03], undefined, 0.009);
+  ponCri(cuerpo, GC.aro(), mateCri('#f2b63d'), [0, 0.575, -0.01], [0.488, 0.488, 0.35], [Math.PI / 2, 0, 0], 0);
+  for (let i = 0; i < 16; i++) { const a = Math.PI / 2 + 0.3 + (i / 15) * (TAU - 0.6); ponCri(cuerpo, GC.punta(), mateCri(i % 2 ? '#f2b63d' : '#a32f45'), [Math.cos(a) * 0.495, 0.475, Math.sin(a) * 0.495 - 0.01], [0.026, 0.1, 0.026], [Math.PI, 0, 0], 0.006); }
+  ponCri(cuerpo, GC.bola(), mateCri('#ffcf4a'), [0, 0.7, 0.44], [0.055, 0.055, 0.03], undefined, 0.009);
+  ponCri(cuerpo, GC.bolita(), luzCri('#39c4b4'), [0, 0.7, 0.468], [0.028, 0.028, 0.016], undefined, 0);
+  // Estrellas bordadas en el chal.
+  for (let i = 0; i < 12; i++) { const a = Math.PI / 2 + 0.36 + (i / 11) * (TAU - 0.72), alta = i % 2; ponCri(cuerpo, GC.gema(), luzCri(alta ? '#ffe39a' : '#ffb9a0'), [Math.cos(a) * (alta ? 0.445 : 0.485), alta ? 0.74 : 0.655, Math.sin(a) * (alta ? 0.445 : 0.485) - 0.01], [0.026, 0.032, 0.026], undefined, 0); }
+  // Su libro favorito, siempre bajo el ala.
+  const libro = eje(cuerpo, [-0.4, 0.34, 0.24], [0.1, -0.5, 0.22]);
+  ponCri(libro, GEO.caja(), mateCri('#2f7f86'), [0, 0, 0], [0.09, 0.27, 0.21], undefined, 0.011);
+  ponCri(libro, GEO.caja(), mateCri('#fff4dc'), [0.004, 0, 0.012], [0.066, 0.25, 0.205], undefined, 0);
+  ponCri(libro, GC.gema(), luzCri('#ffd45e'), [-0.05, 0.02, 0], [0.012, 0.055, 0.045], undefined, 0);
+  ponCri(libro, GEO.caja(), mateCri('#e2483d'), [0.0, -0.15, 0.05], [0.012, 0.08, 0.035], undefined, 0.005);
 
   const cabeza = cabezaCri(P, [0, 1.0, 0.05], -0.22, 1.08);
   tallaCri(cabeza, 'buho-c', [
@@ -549,10 +603,13 @@ export function crearBuho() {
   for (const x of [-0.152, 0.152]) {
     ojoCri(cabeza, P, x, 0.03, 0.262, { tam: 0.108, iris: '#f59a1c', piel: '#a87749', mira: 0.08 });
     ponCri(cabeza, GC.aro(), mateCri('#e8b74a'), [x, 0.03, 0.35], [0.142, 0.142, 0.13], [-0.08, Math.sign(x) * 0.08, 0], 0.005);
-    varaCri(cabeza, [Math.sign(x) * 0.285, 0.05, 0.33], [Math.sign(x) * 0.38, 0.07, 0.06], 0.011, mateCri('#e8b74a'), 0.004);
   }
   ponCri(cabeza, GC.palo(), mateCri('#e8b74a'), [0, 0.045, 0.375], [0.012, 0.05, 0.012], [0, 0, Math.PI / 2], 0.004);
   cejasCri(cabeza, P, 0.17, 0.2, 0.28, '#fff3da', 1.5, 1.5);
+  // Penachos con plumas de tres tonos y una horquilla de estrella.
+  mechonesCri(cabeza, hondo, [[0.3, 0.33, 0.02, 0.17, [0.75, 1, -0.1]], [0.34, 0.27, 0.0, 0.14, [1, 0.6, -0.1]]], 0.05);
+  mechonesCri(cabeza, '#d9a869', [[0.27, 0.32, 0.05, 0.13, [0.55, 1, 0.1]]], 0.045);
+  for (let k = 0; k < 5; k++) { const a = Math.PI / 2 + (k / 5) * TAU; ponCri(cabeza, GC.bola(), mateCri('#ffd45e'), [0.27 + Math.cos(a) * 0.045, 0.24 + Math.sin(a) * 0.045, 0.2], [0.04, 0.02, 0.016], [-0.4, 0.5, a], 0.007); }
   // La vela con la que alumbra sus libros.
   const vela = eje(cuerpo, [0.3, 0.52, 0.42]);
   P.extra.vela = vela;
@@ -609,10 +666,18 @@ export function crearTortuga() {
     { p: [0.19, -0.065, 0.19], s: [0.055, 0.04, 0.07], c: '#ff9b86', b: 0.6, par: true, a: 0.8 },
   ], { paso: 0.032 });
   for (const l of [-1, 1]) ponCri(cabeza, GC.bolita(), luzCri('#234a3c'), [l * 0.028, -0.015, 0.303], [0.011, 0.014, 0.01], undefined, 0);
-  ponCri(cabeza, GC.arco(), luzCri('#234a3c'), [0, -0.075, 0.245], [0.1, 0.05, 0.07], [Math.PI + 0.1, 0, 0], 0);
+  ponCri(cabeza, GC.arco(), luzCri('#234a3c'), [0, -0.075, 0.275], [0.09, 0.045, 0.07], [Math.PI + 0.1, 0, 0], 0);
   bocaCri(cabeza, P, [0, -0.13, 0.25], 0.07);
   for (const x of [-0.128, 0.128]) ojoCri(cabeza, P, x, 0.055, 0.17, { tam: 0.09, iris: '#2f7fb8', piel: hondo, mira: 0.25 });
   cejasCri(cabeza, P, 0.13, 0.155, 0.215, '#2f6350', 0.85);
+  bufandaCri(cuerpo, P, [0, 0.5, 0.55], [0.2, 0.19], ['#e2483d', '#fff4dc'], { gordo: 0.2, gira: 0.75, vueltas: 2, cae: [0.75, 0.5], largo: 0.26 });
+  // Recuerdos del mar pegados al caparazón, y su catalejo de latón.
+  const estrella = (x, y, z, g, c, t) => { const e = eje(cuerpo, [x, y, z], g); for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; ponCri(e, GC.bola(), mateCri(c), [Math.cos(a) * t, 0, Math.sin(a) * t], [t * 1.05, t * 0.38, t * 0.5], [0, -a, 0], 0.007); } };
+  estrella(0.45, 0.5, 0.2, [0.25, 0, -1.05], '#ff8a5c', 0.05);
+  estrella(-0.36, 0.6, -0.34, [-0.5, 0, 0.75], '#ffd257', 0.045);
+  for (const [x, y, z, t] of [[-0.47, 0.47, 0.13, 0.045], [-0.43, 0.5, 0.21, 0.036], [0.3, 0.55, -0.45, 0.042]]) ponCri(cuerpo, GC.punta(), mateCri('#f3ead6'), [x, y, z], [t, t * 1.7, t], [z * 1.2, 0, -x * 2], 0.007);
+  const cata = eje(cuerpo, [-0.56, 0.42, 0.02], [Math.PI / 2 - 0.12, 0, 0.12]);
+  for (const [y, t, l, c] of [[-0.12, 0.05, 0.16, '#d9a441'], [0.02, 0.042, 0.14, '#8a4a2c'], [0.14, 0.034, 0.12, '#d9a441']]) ponCri(cata, GC.tubo(), mateCri(c), [0, y, 0], [t, l, t], undefined, 0.009);
   // Gorra de capitana.
   const gorra = eje(cabeza, [0, 0.205, -0.03], [-0.16, 0, 0.06]);
   P.extra.gorra = gorra;
@@ -644,7 +709,9 @@ export function crearPelicano() {
   tallaCri(cuerpo, 'pelicano-t', [
     { p: [0, 0.52, -0.06], s: [0.3, 0.28, 0.4] }, { p: [0, 0.58, 0.16], s: [0.24, 0.25, 0.22], k: 0.1 }, { p: [0, 0.55, -0.44], s: [0.14, 0.06, 0.18], r: [0.25, 0, 0], k: 0.09 },
     { p: [0, 0.82, 0.2], s: [0.13, 0.2, 0.13], k: 0.1 }, { p: [0, 1.0, 0.16], s: [0.11, 0.14, 0.11], k: 0.08 },
-  ], blanco, [{ p: [0, 0.54, -0.56], s: [0.2, 0.12, 0.17], c: gris, b: 0.4 }, { p: [0, 0.58, 0.36], s: [0.15, 0.2, 0.1], c: '#ffe3a6', b: 0.6 }], { paso: 0.048 });
+  ], blanco, [{ p: [0, 0.54, -0.56], s: [0.2, 0.12, 0.17], c: gris, b: 0.4 }, { p: [0, 0.58, 0.36], s: [0.15, 0.2, 0.1], c: '#ffe3a6', b: 0.6 },
+    // Camiseta de marinero.
+    ...[0.68, 0.58, 0.48, 0.38].map((y) => ({ p: [0, y, 0.2], s: [0.5, 0.032, 0.36], c: '#2f6fb3', b: 0.05 }))], { paso: 0.04 });
   for (const l of [-1, 1]) {
     const c = eje(cuerpo, [l * 0.13, 0.3, 0.02]);
     ponCri(c, GC.palo(), mateCri(naranja), [0, -0.14, 0], [0.034, 0.22, 0.034], undefined, 0.01);
@@ -675,11 +742,24 @@ export function crearPelicano() {
   bocaCri(cabeza, P, [0, -0.095, 0.4], 0.03, { hondo: 0.17 });
   for (const x of [-0.118, 0.118]) ojoCri(cabeza, P, x, 0.045, 0.142, { tam: 0.078, iris: '#3b7fc4', piel: '#e9d9bd', mira: 0.32 });
   cejasCri(cabeza, P, 0.12, 0.135, 0.185, '#8a96a5', 0.95, 1.4);
+  mechonesCri(cabeza, '#ffe3a6', [[0, 0.1, -0.2, 0.16, [0, -0.2, -1]], [0.05, 0.05, -0.2, 0.14, [0.2, -0.5, -1]]], 0.04);
   const sombrero = eje(cabeza, [0, 0.15, -0.06], [-0.34, 0, 0.08]);
   P.extra.sombrero = sombrero;
   pieza(sombrero, unaVezCri('t-palma', () => cortarTela([[0.16, 0.05], [0.28, 0.025], [0.4, 0.05]], { ondas: 5, vuelo: 0.05, lados: 30 })), mateCri('#ecd08a', true), { borde: 0.016 });
   for (const [r, y, c] of [[0.23, 0.045, '#c99f52'], [0.31, 0.045, '#c99f52'], [0.395, 0.055, '#b98a3e']]) ponCri(sombrero, GC.aro(), mateCri(c), [0, y, 0], [r, r, 0.1], [Math.PI / 2, 0, 0], 0);
-  ponCri(sombrero, GEO.cono(), mateCri('#ecd08a'), [0, 0.15, 0], [0.185, 0.24, 0.185], undefined, 0.013);
+  ponCri(sombrero, GC.redonda(), mateCri('#ecd08a'), [0, 0.09, 0], [0.17, 0.17, 0.17], undefined, 0.013);
+  for (const [r, y] of [[0.15, 0.165], [0.1, 0.225]]) ponCri(sombrero, GC.aro(), mateCri('#c99f52'), [0, y, 0], [r, r, 0.1], [Math.PI / 2, 0, 0], 0);
+  // Anzuelo con mosca y un cangrejito que viaja de polizón.
+  ponCri(sombrero, GC.bola(), mateCri('#2fa99b'), [0.13, 0.13, 0.1], [0.02, 0.07, 0.03], [0.4, 0, -0.5], 0.007);
+  ponCri(sombrero, GC.bola(), mateCri('#ffd257'), [0.15, 0.12, 0.08], [0.018, 0.055, 0.025], [0.4, 0, -0.95], 0.007);
+  const poli = eje(sombrero, [-0.27, 0.075, 0.16], [0, -0.6, 0]);
+  P.extra.polizon = poli;
+  ponCri(poli, GC.bola(), mateCri('#f0643a'), [0, 0.03, 0], [0.065, 0.04, 0.048], undefined, 0.009);
+  for (const l of [-1, 1]) {
+    ponCri(poli, GC.bolita(), luzCri('#fffaf0'), [l * 0.024, 0.085, 0.028], 0.02, undefined, 0.006);
+    ponCri(poli, GC.bolita(), luzCri('#1d1016'), [l * 0.024, 0.087, 0.043], 0.011, undefined, 0);
+    ponCri(poli, GC.bola(), mateCri('#f0643a'), [l * 0.085, 0.055, 0.03], [0.028, 0.035, 0.022], undefined, 0.007);
+  }
   ponCri(sombrero, GC.dona(), mateCri('#d8392f'), [0, 0.075, 0], [0.155, 0.155, 0.14], [Math.PI / 2, 0, 0], 0.006);
   // Red de aro terciada en el lomo, con la pesca del día.
   const red = eje(cuerpo, [-0.12, 0.72, -0.24], [-0.5, 0, 0.55]);
@@ -725,7 +805,7 @@ export function crearAjolote() {
   ], { paso: 0.035 });
   for (const l of [-1, 1]) ponCri(cabeza, GC.bolita(), luzCri('#b23a63'), [l * 0.035, 0.0, 0.31], [0.009, 0.012, 0.008], undefined, 0);
   // La sonrisa de oreja a oreja.
-  ponCri(cabeza, GC.arco(), luzCri('#8c2348'), [0, -0.045, 0.262], [0.19, 0.075, 0.1], [Math.PI + 0.12, 0, 0], 0);
+  ponCri(cabeza, GC.arco(), luzCri('#8c2348'), [0, -0.05, 0.285], [0.16, 0.07, 0.1], [Math.PI + 0.12, 0, 0], 0);
   bocaCri(cabeza, P, [0, -0.115, 0.285], 0.11, { color: '#8c2348', lengua: [0, -0.13, 0.3] });
   for (const x of [-0.215, 0.215]) ojoCri(cabeza, P, x, 0.065, 0.19, { tam: 0.108, iris: '#4a2a63', blanco: '#3a2048', piel: '#ff8fae', mira: 0.32 });
   cejasCri(cabeza, P, 0.2, 0.225, 0.165, '#d1487a', 0.55);
@@ -739,6 +819,11 @@ export function crearAjolote() {
     b.userData = { lado: l, z: l * g, i };
     P.branquias.push(b);
   });
+  // Collar de chaquira y flores, y una faldita de hojas de nenúfar.
+  for (let i = 0; i < 15; i++) { const a = Math.PI / 2 + (i / 15) * TAU, x = Math.cos(a), z = Math.sin(a); if (i % 5 === 0) florCri(cuerpo, [x * 0.265, 0.5 - z * 0.12, 0.22 + z * 0.2], [1.1 * z + 0.2, 0, -1.1 * x], 0.075, ['#ffd257', '#7fe0ff', '#fff7ea'][i / 5]); else ponCri(cuerpo, GC.bolita(), mateCri(['#2cc4bb', '#ffd257', '#fff7ea', '#7a5cff'][i % 4]), [x * 0.255, 0.5 - z * 0.12, 0.22 + z * 0.19], 0.032, undefined, 0.007); }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, x = Math.cos(a), y = Math.sin(a); ponCri(cuerpo, GC.bola(), mateCri(i % 2 ? '#57b56a' : '#2f8f5a'), [x * 0.235, 0.36 + y * 0.205, -0.2], [0.075, 0.018, 0.13], [0, 0, a - Math.PI / 2], 0.009).rotateX(0.35); }
+  // Pinceladas de color en los cachetes y la frente.
+  for (const l of [-1, 1]) for (const k of [0, 1, 2]) ponCri(cabeza, GC.bolita(), luzCri('#ffffff'), [l * (0.3 + k * 0.022), 0.0 - k * 0.035, 0.175 - k * 0.012], 0.011, undefined, 0);
   // Su flor: Xochi quiere decir «flor».
   const flor = eje(cabeza, [0.13, 0.27, 0.07], [0.35, 0, -0.35]);
   for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; ponCri(flor, GC.bola(), mateCri('#fff7ea'), [Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07], [0.055, 0.018, 0.04], [0, -a, 0.2], 0.008); }
@@ -807,10 +892,19 @@ export function crearXolo() {
   ], piel, [
     { p: [0, 0.8, -0.15], s: [0.09, 0.14, 0.42], c: hondo, b: 0.6, arriba: true }, { p: [0, 0.5, 0.36], s: [0.13, 0.22, 0.12], c: claro, b: 0.5 },
     { p: [0.16, 0.62, -0.05], s: [0.05, 0.12, 0.2], c: claro, b: 0.8, par: true, a: 0.35 },
-  ], { paso: 0.044 });
+    // Pintada como alebrije: soles, puntos y grecas de colores.
+    { p: [0.21, 0.62, 0.2], s: [0.06, 0.066, 0.066], c: '#ff8a1c', b: 0.08, par: true }, { p: [0.21, 0.62, 0.2], s: [0.06, 0.036, 0.036], c: '#ffe07a', b: 0.1, par: true },
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ p: [0.21, 0.62 + Math.sin(i * 0.785) * 0.1, 0.2 + Math.cos(i * 0.785) * 0.1], s: [0.06, 0.017, 0.017], c: i % 2 ? '#ff5fa2' : '#3fd8cc', b: 0.12, par: true })),
+    { p: [0.2, 0.58, -0.36], s: [0.07, 0.055, 0.055], c: '#ff5fa2', b: 0.08, par: true }, { p: [0.2, 0.58, -0.36], s: [0.07, 0.028, 0.028], c: '#fff3c4', b: 0.1, par: true },
+    ...[0, 1, 2, 3, 4, 5].map((i) => ({ p: [0.2, 0.58 + Math.sin(i * 1.047) * 0.085, -0.36 + Math.cos(i * 1.047) * 0.085], s: [0.07, 0.015, 0.015], c: '#ffc02e', b: 0.12, par: true })),
+  ], { paso: 0.032 });
+  // Sarape de rayas con flecos.
+  const capaS = unaVezCri('g-sarape', () => new THREE.CylinderGeometry(1, 1.06, 1, 16, 1, true, -1.75, 3.5).rotateX(Math.PI / 2).rotateZ(Math.PI));
+  ['#d8345f', '#ffc02e', '#1fa79a', '#fff3dc', '#1fa79a', '#ffc02e', '#d8345f'].forEach((c, i) => ponCri(cuerpo, capaS, mateCri(c, true), [0, 0.625, 0.02 - i * 0.05], [0.185, 0.19, 0.0505], undefined, i % 6 ? 0 : 0.011));
+  for (let i = 0; i < 7; i++) for (const l of [-1, 1]) ponCri(cuerpo, GC.punta(), mateCri(i % 2 ? '#ffc02e' : '#fff3dc'), [l * 0.196, 0.565, 0.02 - i * 0.05], [0.014, 0.07, 0.014], [Math.PI, 0, l * -0.12], 0.005);
   patasCri(P, [[-0.125, 0.48, 0.21], [0.125, 0.48, 0.21], [-0.13, 0.48, -0.33], [0.13, 0.48, -0.33]], (c) => tallaCri(c, 'xolo-p', [
     { p: [0, -0.07, 0], s: [0.07, 0.17, 0.085] }, { p: [0, -0.28, -0.005], s: [0.045, 0.16, 0.05], k: 0.06 }, { p: [0, -0.435, 0.035], s: [0.07, 0.046, 0.11], k: 0.04 },
-  ], piel, [{ p: [0, -0.46, 0.05], s: [0.2, 0.1, 0.2], c: hondo, b: 0.4 }], { paso: 0.041, grosor: 0.012, ralo: 1.2 }));
+  ], piel, [{ p: [0, -0.46, 0.05], s: [0.2, 0.1, 0.2], c: hondo, b: 0.4 }, { p: [0, -0.2, 0], s: [0.2, 0.02, 0.2], c: '#3fd8cc', b: 0.12 }, { p: [0, -0.26, 0], s: [0.2, 0.017, 0.2], c: '#ff8a1c', b: 0.12 }, { p: [0, -0.31, 0], s: [0.2, 0.014, 0.2], c: '#ff5fa2', b: 0.12 }], { paso: 0.036, grosor: 0.012, ralo: 1.2 }));
   colaCri(P, [0, 0.7, -0.42], [-1.5, 0, 0], [[0.045, 0.13, piel], [0.038, 0.13, piel], [0.032, 0.13, hondo], [0.026, 0.12, hondo], [0.028, 0.1, '#c98a5a']], 0.24);
   const cabeza = cabezaCri(P, [0, 1.12, 0.34], -0.2, 1.24);
   tallaCri(cabeza, 'xolo-c', [
@@ -820,11 +914,14 @@ export function crearXolo() {
   ], piel, [
     { p: [0, -0.09, 0.32], s: [0.12, 0.075, 0.16], c: claro, b: 0.5 }, { p: [0, 0.18, 0.05], s: [0.05, 0.14, 0.24], c: hondo, b: 0.6 },
     { p: [0.12, 0.13, 0.17], s: [0.05, 0.028, 0.07], c: '#e8a45c', b: 0.5, par: true }, { p: [0.125, 0.03, 0.17], s: [0.11, 0.08, 0.09], c: hondo, b: 0.4, par: true, a: 0.7 },
+    { p: [0, 0.225, 0.12], s: [0.026, 0.05, 0.09], c: '#ff8a1c', b: 0.12 },
+    ...[[0.055, 0.21, 0.12, '#3fd8cc'], [0.1, 0.185, 0.11, '#ff5fa2'], [0.2, -0.055, 0.14, '#ffc02e'], [0.215, -0.02, 0.11, '#3fd8cc'], [0.19, -0.09, 0.15, '#ff5fa2']].map(([x, y, z, c]) => ({ p: [x, y, z], s: 0.017, c, b: 0.12, par: true })),
     // Arruguitas de la frente.
     ...[0.13, 0.165].map((y) => ({ p: [0, y, 0.18], s: [0.06, 0.009, 0.1], c: hondo, b: 0.6 })),
   ], { paso: 0.029 });
   narizCri(cabeza, [0, -0.03, 0.425], [0.046, 0.034, 0.028]);
   bocaCri(cabeza, P, [0, -0.11, 0.3], 0.05, { hondo: 0.08, lengua: [0, -0.13, 0.35] });
+  for (const l of [-1, 1]) ponCri(cabeza, GC.arco(), luzCri('#241a22'), [l * 0.066, -0.075, 0.3], [0.07, 0.036, 0.05], [Math.PI, l * 1.2, 0], 0);
   for (const x of [-0.12, 0.12]) ojoCri(cabeza, P, x, 0.042, 0.158, { tam: 0.08, iris: '#ffc02e', piel: '#565d6b', mira: 0.25, giro: 0.08 });
   cejasCri(cabeza, P, 0.12, 0.13, 0.205, '#2a2f39', 0.8);
   // Copete ralo color cobre, seña de los xolos.
@@ -1324,20 +1421,35 @@ function moverAveCri(m, a) {
   C.scale.set(U.base * ancho, U.base * alto, U.base * ancho);
   P.patas.forEach((p, i) => { const w = Math.sin((a.andar || 0) + i * Math.PI); p.rotation.x = mov * w * 0.75; p.position.y = (p.userData.y ??= p.position.y) + mov * Math.max(0, Math.cos((a.andar || 0) + i * Math.PI)) * 0.06; });
   P.alas.forEach((al, i) => {
-    const l = i ? 1 : -1, r0 = al.userData.r0 ??= [al.rotation.x, al.rotation.z], libre = P.extra.vela && l > 0 ? 0.12 : 1;
-    al.rotation.x = r0[0] + mov * s * l * 0.12 * libre;
-    al.rotation.z = r0[1] + l * libre * (U.vuela * (0.95 + Math.sin(t * 14) * 0.55) + mov * 0.12 + dolor * 0.6 + respira * 0.03);
+    const l = i ? 1 : -1, r0 = al.userData.r0 ??= [al.rotation.x, al.rotation.z], suelta = P.extra.vela && l > 0 ? 0.12 : 1;
+    al.rotation.x = r0[0] + mov * s * l * 0.12 * suelta;
+    al.rotation.z = r0[1] + l * suelta * (U.vuela * (0.95 + Math.sin(t * 14) * 0.55) + mov * 0.12 + dolor * 0.6 + respira * 0.03);
   });
   const K = P.cabeza, buho = U.especie === 'buho';
+  // Gestos de ave: acicalarse las plumas, sacudirse, ladear la cabeza y estirar las alas.
+  const libre = !a.moviendo && !a.contento && !a.serio && !dolor && !a.ataque, reloj = t / 5.2, turno = Math.floor(reloj), kg = (reloj - turno - 0.62) / 0.38;
+  U.ocio = clamp((U.ocio || 0) + (libre ? dt * 2.5 : -dt * 9), 0, 1);
+  const cual = ['acicala', 'sacude', 'ladea', 'aletea'][Math.abs(Math.floor(Math.sin(turno * 12.9 + (a.desfase || 0) * 7) * 437.5)) % 4];
+  const wg = kg > 0 ? suaveCri(kg / 0.16) * suaveCri((1 - kg) / 0.2) * U.ocio : 0, es = (n) => (cual === n ? wg : 0);
+  if (wg < 0.05) U.gestoYa = false;
+  else if (!U.gestoYa && wg > 0.3) { U.gestoYa = true; if (GESTOS_HECHOS.length < 12) GESTOS_HECHOS.push({ cual, especie: U.especie, cachorro: false, x: m.position.x, z: m.position.z }); }
+  C.rotation.z += es('sacude') * Math.sin(t * 38) * 0.1;
+  C.position.y += es('aletea') * Math.abs(Math.sin(t * 9)) * 0.06;
+  P.alas.forEach((al, i) => { al.rotation.z += (i ? 1 : -1) * (es('aletea') * (0.9 + Math.sin(t * 18) * 0.45) + es('sacude') * (0.35 + Math.sin(t * 38) * 0.12)) * (P.extra.vela && i ? 0.15 : 1); });
   // El búho voltea la cabeza entera, de golpe y con calma; el pelícano cabecea.
   const vira = buho && !a.moviendo ? suaveCri(Math.sin(t * 0.7) * 3 - 1.6) * 1.15 - suaveCri(-Math.sin(t * 0.7) * 3 - 1.9) * 0.9 : Math.sin(t * 0.9) * 0.14 * (1 - mov);
   K.rotation.set(-C.rotation.x * 0.5 + respira * 0.025 + (buho ? 0 : mov * Math.abs(s) * 0.12) + pica * 0.3 - dolor * 0.3, vira, -C.rotation.z * 0.7 + (buho ? vira * 0.12 : 0) + Math.sin(t * 1.1) * 0.04);
+  K.rotation.z += es('ladea') * (turno % 2 ? 0.5 : -0.5) + es('sacude') * Math.sin(t * 38) * -0.25;
+  if (es('acicala')) { const e = es('acicala'), l = turno % 2 ? 1 : -1; K.rotation.y = K.rotation.y * (1 - e) + l * e * (buho ? 1.5 : 1.2); K.rotation.x += e * (0.5 + Math.sin(t * 16) * 0.09); }
+  const habla = a.habla ? a.habla * clamp(0.5 + Math.sin(t * 17) * 0.42 + Math.sin(t * 27) * 0.24, 0, 1) : 0;
+  K.rotation.x -= habla * 0.08;
+  if (P.extra.polizon) P.extra.polizon.position.y = 0.075 + Math.abs(Math.sin(t * 5)) * 0.012 + mov * Math.abs(s) * 0.03;
   const X = P.extra;
   if (X.llama) { X.llama.scale.set(1 + Math.sin(t * 13) * 0.1, 1 + Math.sin(t * 17) * 0.16, 1); X.llama.rotation.x = -mov * 0.4 + Math.sin(t * 9) * 0.08; }
-  if (X.bolsa) X.bolsa.scale.set(1 + (a.feliz ? 0.25 : 0.05) * Math.abs(Math.sin(t * 5)), 1 + (a.feliz ? 0.35 : 0.06) * Math.abs(Math.sin(t * 5)) + mov * Math.abs(s) * 0.15, 1);
+  if (X.bolsa) X.bolsa.scale.set(1 + habla * 0.35 + (a.feliz ? 0.25 : 0.05) * Math.abs(Math.sin(t * 5)), 1 + habla * 0.5 + (a.feliz ? 0.35 : 0.06) * Math.abs(Math.sin(t * 5)) + mov * Math.abs(s) * 0.15, 1);
   if (X.red) X.red.rotation.z = 0.55 + mov * s * 0.05;
   const guino = t % 4.1 < 0.14 ? 0.1 : 1;
-  gesticular(P, a.mareado || dolor > 0.35 ? { ojos: 'apretado', ceja: -0.8 } : a.contento ? { ojos: 'feliz', alza: 1, boca: 0.5 } : { parpado: guino, alza: a.feliz ? 0.7 : 0, ceja: pica, boca: Math.max(pica, a.feliz ? 0.3 : 0) });
+  gesticular(P, a.mareado || dolor > 0.35 ? { ojos: 'apretado', ceja: -0.8 } : a.contento ? { ojos: 'feliz', alza: 1, boca: 0.5 } : es('acicala') > 0.4 || es('sacude') > 0.4 ? { ojos: 'feliz' } : { parpado: guino, alza: (a.feliz ? 0.7 : 0) + es('ladea') * 0.8 + habla * 0.4, ceja: pica, boca: Math.max(pica, habla, a.feliz && !a.habla ? 0.3 : 0) });
 }
 
 function moverCangrejo(m, a) {
@@ -1391,6 +1503,12 @@ function moverAnima(m, a) {
 /** Lo que cada cuadrúpedo agrega después de `posar`. */
 const EXTRAS_CRI = {
   oso(P, a, t, mov) {
+    if (P.extra.abeja) {
+      const w = t * 1.3;
+      P.extra.abeja.position.set(Math.cos(w) * 0.5, 1.22 + Math.sin(t * 2.7) * 0.09, 0.25 + Math.sin(w) * 0.4);
+      P.extra.abeja.rotation.set(0, -w, Math.sin(t * 5) * 0.15);
+      P.extra.alitas.forEach((e, i) => { e.rotation.z = (i ? 1 : -1) * Math.sin(t * 60) * 0.7; });
+    }
     if (P.extra.brote) P.extra.brote.rotation.set(-0.2 - mov * 0.35 + Math.sin(t * 2.2) * 0.1, 0, 0.1 + Math.sin(t * 1.7) * 0.12);
     if (P.extra.morral) P.extra.morral.rotation.set(mov * Math.sin(a.andar || 0) * 0.22, 0, 0.12 + mov * Math.abs(Math.sin(a.andar || 0)) * 0.12);
   },

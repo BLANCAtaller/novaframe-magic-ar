@@ -312,6 +312,8 @@ export const CSS = /* css */ `
 .vp-cuento .vp-premio{margin-bottom:84px}
 .vp-btn.suave svg{color:var(--turquesa)}
 /* ── Telón: un ovillo que rueda y se lleva la pantalla ── */
+.vp-viaje{overflow:hidden}.vp-viaje>div{position:relative;z-index:1;padding:34px 44px;text-shadow:0 2px 0 rgba(12,8,24,.75),0 0 18px rgba(12,8,24,.8);background:radial-gradient(closest-side,rgba(12,8,24,.62),rgba(12,8,24,0))}.vp-viaje-mapa{position:absolute;inset:-6%;background:center/cover;opacity:.55;animation:vp-vuelo 7s ease-out forwards}
+@keyframes vp-vuelo{from{transform:scale(1.35) rotate(-2deg)}to{transform:scale(1.02)}}
 .vp-telon{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:9}
 .vp-telon i{position:absolute;top:50%;left:0;border-radius:50%;border:4px solid var(--tinta);box-sizing:border-box;background:
   repeating-radial-gradient(ellipse 60% 100% at 20% 50%,transparent 0 3.2%,rgba(29,21,38,.28) 3.2% 3.8%),
@@ -347,11 +349,21 @@ export const CSS = /* css */ `
 .vp-cine-aviso{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:10px 18px;border-radius:12px;background:rgba(10,6,16,.85);font-size:18px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
 .vp-cine-aviso.ver{opacity:1}
 /* El cuento por partes, en el diario */
-.vp-mapa{position:relative;width:min(100%,520px);aspect-ratio:1;margin:4px auto 0;border:var(--linea);border-radius:14px;overflow:hidden;background:#93b957}
+.vp-mapa{position:relative;width:min(100%,560px);aspect-ratio:1;margin:4px auto 0;border:var(--linea);border-radius:14px;overflow:hidden;background:#e9d3b4;box-shadow:0 4px 0 var(--tinta)}
 .vp-mapa canvas{position:absolute;inset:0;width:100%;height:100%}
-.vp-pin{position:absolute;transform:translate(-50%,-50%);min-height:44px;min-width:44px;max-width:104px;padding:4px 9px;border-radius:12px;border:2px solid var(--tinta);background:var(--cal);color:var(--tinta);font:600 13px/1.1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--tinta);cursor:pointer}
+.vp-ver-mapa{margin:12px auto 0;width:min(100%,560px)}.vp-ver-mapa svg{width:24px;height:24px}
+.vp-mapa-sala{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3a2a4e,#140d22);animation:vp-entra .2s ease-out}.vp-mapa-sala[hidden]{display:none}
+.vp-mapa-sala .vp-mapa-marco{position:absolute;inset:0;overflow:auto;display:grid;padding:12px;touch-action:pan-x pan-y;overscroll-behavior:contain;scrollbar-width:none}
+.vp-mapa-sala .vp-mapa-marco::-webkit-scrollbar{display:none}
+.vp-mapa-sala .vp-mapa{width:max(700px,min(calc(100cqh - 24px),calc(100cqw - 24px)));margin:auto;flex:none}
+.vp-mapa-sala{container-type:size}
+.vp-mapa-sala .vp-pin{font-size:15px;max-width:150px;padding:6px 12px}.vp-mapa-sala .vp-pin-vecino{width:40px;height:40px;border-width:2.5px}.vp-mapa-sala .vp-pin-yo{width:50px;height:50px}
+.vp-cerrar-mapa{position:absolute!important;right:14px;top:max(14px,env(safe-area-inset-top));z-index:3;width:52px;height:52px;border:var(--linea);border-radius:14px;background:var(--cal);color:var(--tinta);display:grid;place-items:center;box-shadow:0 4px 0 var(--tinta)}.vp-cerrar-mapa svg{width:26px;height:26px}
+.vp-pin{z-index:2}.vp-mapa .vp-pin-vecino{display:none}.vp-mapa-sala .vp-mapa .vp-pin-vecino{display:block}
+.vp-pin-vecino{position:absolute;width:25px;height:25px;transform:translate(-50%,-50%);pointer-events:none;border-width:1.5px;box-shadow:0 2px 4px rgba(20,10,30,.45)}
+.vp-pin{position:absolute;transform:translate(-50%,-50%);min-height:44px;min-width:44px;max-width:104px;padding:4px 9px;border-radius:12px;border:2px solid var(--tinta);background:rgba(255,250,238,.93);color:var(--tinta);font:600 13px/1.1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--tinta);cursor:pointer}
 .vp-pin:active{transform:translate(-50%,calc(-50% + 3px));box-shadow:none}
-.vp-pin.cerrado{width:32px;height:32px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;background:#4a5570;color:#fff;box-shadow:none;cursor:default;font-size:18px}
+.vp-pin.cerrado{width:34px;height:34px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;border:0;background:none;color:#5a3d52;box-shadow:none;cursor:default;font:28px/1 Caprasimo,Georgia,serif;text-shadow:0 2px 0 rgba(255,255,255,.7)}
 .vp-pin-meta{position:absolute;width:18px;height:18px;transform:translate(-50%,-34px) rotate(45deg);background:var(--cempa);border:2.5px solid var(--tinta);pointer-events:none;z-index:2}
 .vp-mapa .vp-pin-yo{position:absolute;width:34px;height:34px;transform:translate(-50%,-52px);border:2.5px solid var(--tinta);border-radius:50%;overflow:hidden;pointer-events:none;z-index:3}
 .vp-partes{display:grid;gap:8px}
