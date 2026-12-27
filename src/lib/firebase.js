@@ -15,9 +15,15 @@ export const app = initializeApp(firebaseConfig);
 
 // Next.js ejecuta este módulo durante el build para prerenderizar las páginas. Sin claves,
 // Firestore lanza una excepción y tumbaría TODO el sitio, incluida la experiencia AR, que
-// ni siquiera lo usa. Preferimos publicar y avisar: pedidos, soporte y admin fallarán en
+// ni siquiera lo usa. Fuera de producción preferimos avisar: pedidos, soporte y admin fallarán en
 // su propio try/catch hasta que se configuren las variables NEXT_PUBLIC_FIREBASE_*.
 const hasFirebaseConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+
+// En producción sí detenemos el build: una tienda publicada que no puede guardar pedidos
+// los perdería en silencio. Las vistas previas y las pruebas locales pueden seguir.
+if (!hasFirebaseConfig && process.env.VERCEL_ENV === "production") {
+  throw new Error("Faltan las variables NEXT_PUBLIC_FIREBASE_* en el proyecto de Vercel.");
+}
 
 if (!hasFirebaseConfig) {
   console.error(

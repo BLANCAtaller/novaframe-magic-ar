@@ -116,7 +116,7 @@ function createBricks({ texture, aspect, visibleRange }) {
   return { mesh, uniforms: material.uniforms, dispose: () => { geometry.dispose(); material.dispose(); } };
 }
 
-export function createMagicEngine({ container, video, config, onFound, onLost, onCameraEnded }) {
+export function createMagicEngine({ container, video, config, onFound, onLost, onFailure }) {
   let ar;
   let bricks;
   let targetUrl;
@@ -124,12 +124,16 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
   let isTracked = false;
 
   const texture = new THREE.VideoTexture(video);
-  const playArtwork = () => video.play().catch(() => {
+  const playArtwork = () => video.play().catch((error) => {
+    // pause() cancela un play() pendiente con AbortError: no es un bloqueo, no hay que insistir.
+    if (error.name !== "NotAllowedError" || !isTracked || disposed) return;
     // iOS puede negar la reproducción con sonido si pasó mucho desde el último toque.
     // Sin sonido siempre la permite, y es mejor verla muda que congelada.
     video.muted = true;
-    return video.play().catch((error) => console.warn("No se pudo reproducir la obra:", error));
+    return video.play().catch((cause) => console.warn("No se pudo reproducir la obra:", cause));
   });
+
+  const handleVideoError = () => onFailure(video.error);
 
   const handleVisibility = () => {
     if (document.hidden) {
@@ -142,6 +146,10 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
   };
 
   async function start() {
+    // Pudo fallar en la precarga, antes de que existiera este motor.
+    if (video.error) video.load();
+    video.addEventListener("error", handleVideoError);
+
     // MindAR nunca avisa si el archivo de reconocimiento no carga; lo bajamos nosotros.
     const response = await fetch(config.target);
     if (!response.ok) throw new Error(`No se pudo cargar ${config.target}: ${response.status}`);
@@ -181,14 +189,15 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
       onLost();
     };
 
+    await ar._startVideo();
+    if (disposed) return;
+    ar.video.srcObject.getVideoTracks()[0].addEventListener("ended", () => onFailure({ name: "CameraEnded" }));
+
+    // El tiempo límite empieza después del permiso: responderlo puede tardar lo que sea.
     let timeoutId;
     const timeout = new Promise((_, reject) => {
       timeoutId = setTimeout(() => reject(new Error("El seguimiento no terminó de iniciar")), START_TIMEOUT_MS);
     });
-    // El tiempo límite cubre solo la preparación: responder al permiso puede tardar lo que sea.
-    await ar._startVideo();
-    if (disposed) return;
-    ar.video.srcObject.getVideoTracks()[0].addEventListener("ended", onCameraEnded);
     await Promise.race([ar._startAR(), timeout]).finally(() => clearTimeout(timeoutId));
     if (disposed) return;
 
@@ -200,7 +209,9 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
       const step = (now - lastTime) / 1000 / REVEAL_SECONDS;
       lastTime = now;
 
-      if (isTracked) {
+      // `version` sube cuando Three.js recibe el primer cuadro del video. Antes de eso
+      // los ladrillos saldrían negros y taparían la obra.
+      if (isTracked && texture.version > 0) {
         const { reveal } = bricks.uniforms;
         const showing = isRevealing({ time: video.currentTime, duration: video.duration });
         reveal.value = THREE.MathUtils.clamp(reveal.value + (showing ? step : -step), 0, 1);
@@ -218,6 +229,7 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
   function dispose() {
     disposed = true;
     document.removeEventListener("visibilitychange", handleVisibility);
+    video.removeEventListener("error", handleVideoError);
     video.pause();
     ar?.dispose();
     bricks?.dispose();
@@ -225,5 +237,5 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
     if (targetUrl) URL.revokeObjectURL(targetUrl);
   }
 
-  return { start, dispose, isTracking: () => isTracked };
+  return { start, dispose };
 }

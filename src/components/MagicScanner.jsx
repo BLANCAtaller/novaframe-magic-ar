@@ -65,28 +65,32 @@ export default function MagicScanner({ id = "default" }) {
 
     // iOS solo deja reproducir más tarde un video que ya se reprodujo dentro de un toque.
     // Tiene que ir antes de cualquier `await`; después ya no cuenta como toque.
-    video.play().then(() => {
-      if (!engineRef.current?.isTracking()) video.pause();
-    }).catch(() => {});
+    video.play().catch(() => {});
+    video.pause();
+
+    let engine;
+    // Tras un reintento, el motor anterior todavía puede terminar o fallar: ya no cuenta.
+    const isStale = () => engine && engineRef.current !== engine;
 
     try {
       const { createMagicEngine } = await loadEngine();
       // Cerraron la pantalla mientras se descargaba el motor.
       if (!container.isConnected) return;
-      const engine = createMagicEngine({
+      engine = createMagicEngine({
         container,
         video,
         config,
         onFound: () => setPhase("found"),
         onLost: () => setPhase("scanning"),
-        onCameraEnded: () => fail({ name: "CameraEnded" }),
+        onFailure: fail,
       });
       engineRef.current = engine;
       await engine.start();
+      if (isStale()) return;
       // Pudo encontrar el cuadro (o fallar) antes de llegar aquí; no hay que pisar ese estado.
       setPhase((current) => (current === "starting" ? "scanning" : current));
     } catch (cause) {
-      fail(cause);
+      if (!isStale()) fail(cause);
     }
   };
 
