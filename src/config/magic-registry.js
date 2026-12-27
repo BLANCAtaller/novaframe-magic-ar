@@ -8,7 +8,7 @@ const ALICE_LEGO = {
   video: "/ar/alice-lego/animacion.mp4",
   // Alto entre ancho de la obra impresa (1536 x 2730).
   aspect: 2730 / 1536,
-  // Medida del cuadro en cm: la animación se recorta igual que la impresión para no salirse.
+  // Medida en cm cuando el enlace no la trae. La animación se recorta igual que la impresión.
   print: { width: 38, height: 78 },
   // Franja vertical útil del video, de abajo (0) a arriba (1): fuera de ella hay barras negras.
   videoVisibleRange: [0.01, 0.99],

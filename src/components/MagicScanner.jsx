@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Volume2, VolumeX, X } from "lucide-react";
 import { MAGIC_REGISTRY } from "@/config/magic-registry";
-import { describeCameraError } from "@/lib/magic/magic-rules";
+import { describeCameraError, parsePrintSize } from "@/lib/magic/magic-rules";
 
 const HINT_DELAY_MS = 10000;
 
@@ -18,6 +18,8 @@ const iconButtonClass =
 
 export default function MagicScanner({ id = "default" }) {
   const config = MAGIC_REGISTRY[id] ?? MAGIC_REGISTRY.default;
+  // El QR de cada cuadro trae su medida: la misma obra se vende en varios tamaños.
+  const print = parsePrintSize(new URLSearchParams(window.location.search).get("cuadro")) ?? config.print;
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const engineRef = useRef(null);
@@ -79,7 +81,7 @@ export default function MagicScanner({ id = "default" }) {
       engine = createMagicEngine({
         container,
         video,
-        config,
+        config: { ...config, print },
         onFound: () => setPhase("found"),
         onLost: () => setPhase("scanning"),
         onFailure: fail,
@@ -161,7 +163,7 @@ export default function MagicScanner({ id = "default" }) {
           {/* La silueta enseña qué buscar y a qué distancia ponerse. */}
           <div
             className="h-[62%] rounded-md bg-cover bg-center opacity-20 outline-2 outline-offset-4 outline-white"
-            style={{ aspectRatio: 1 / config.aspect, backgroundImage: `url(${config.artwork})` }}
+            style={{ aspectRatio: print.width / print.height, backgroundImage: `url(${config.artwork})` }}
           />
           <p role="status" className="max-w-xs rounded-lg bg-black/70 px-4 py-3 text-center text-base">
             {showHint

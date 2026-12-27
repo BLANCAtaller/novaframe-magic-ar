@@ -51,3 +51,14 @@ export function printedArea({ aspect, print }) {
   const height = Math.min(1, printAspect / aspect);
   return { x: (1 - width) / 2, y: (1 - height) / 2, width, height };
 }
+
+// Lee la medida que trae el QR: "38x78" son 38 cm de ancho por 78 de alto.
+// Devuelve null si falta o no tiene sentido, para usar la medida habitual del cuadro.
+export function parsePrintSize(text) {
+  const match = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:cm)?$/i.exec(text ?? "");
+  if (!match) return null;
+  const [width, height] = [Number(match[1]), Number(match[2])];
+  // Hasta 5 m: más que eso es un error al escribir.
+  const isPossible = (cm) => cm > 0 && cm <= 500;
+  return isPossible(width) && isPossible(height) ? { width, height } : null;
+}

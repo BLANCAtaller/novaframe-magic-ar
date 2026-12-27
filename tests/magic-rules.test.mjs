@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeCameraError, isRevealing, printedArea } from "../src/lib/magic/magic-rules.js";
+import { describeCameraError, isRevealing, parsePrintSize, printedArea } from "../src/lib/magic/magic-rules.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
   const causes = ["NotAllowedError", "NotFoundError", "NotReadableError", "UnsupportedBrowser", "CameraEnded"];
@@ -41,4 +41,16 @@ test("un cuadro más ancho que la obra pierde arriba y abajo", () => {
   assert.deepEqual([area.x, area.width], [0, 1]);
   assert.ok(Math.abs(area.height - 0.75) < 0.001);
   assert.ok(Math.abs(area.y * 2 + area.height - 1) < 1e-9);
+});
+
+test("la medida del QR se lee en centímetros", () => {
+  assert.deepEqual(parsePrintSize("38x78"), { width: 38, height: 78 });
+  assert.deepEqual(parsePrintSize("100X150cm"), { width: 100, height: 150 });
+  assert.deepEqual(parsePrintSize("45.5x80"), { width: 45.5, height: 80 });
+});
+
+test("una medida ausente o imposible se ignora", () => {
+  for (const text of [null, undefined, "", "38", "x78", "0x78", "38x0", "38x9000", "axb", "38x78x2"]) {
+    assert.equal(parsePrintSize(text), null, String(text));
+  }
 });
