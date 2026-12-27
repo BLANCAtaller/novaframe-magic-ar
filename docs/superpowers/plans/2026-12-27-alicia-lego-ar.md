@@ -22,4 +22,5 @@
 - [x] 4. `src/lib/magic/magic-engine.js`: `createMagicEngine({container, video, config, onFound, onLost, onCameraEnded}) -> {start(), dispose()}`.
 - [x] 5. `src/components/MagicScanner.jsx`: entrada, búsqueda, controles y errores.
 - [x] 6. Portal `/ar-viewer` y generador de QR apuntan a la experiencia que funciona.
-- [ ] 7. Prueba en Chromium con cámara simulada, revisión y despliegue de vista previa.
+- [x] 7. Prueba en Chromium con cámara simulada, revisión y despliegue de vista previa.
+- [ ] 8. Prueba con el cuadro impreso en un teléfono real (iPhone y Android): la cámara simulada no cubre reflejos, enfoque ni rendimiento.
