@@ -21,10 +21,17 @@ const nextConfig = {
     unoptimized: true,
   },
   webpack: (config, { isServer }) => {
-    config.resolve.alias = {
-      ...config.resolve.alias,
-      'three': path.resolve(__dirname, 'src/three-compat.js'),
-    };
+    // MindAR 1.2.5 (última versión publicada) importa `sRGBEncoding`, una constante
+    // que Three.js eliminó. Le damos una versión compatible SOLO a los archivos de MindAR.
+    //
+    // Por qué no un alias global: `three` sin `$` también captura las subrutas
+    // (`three/src/...`, `three/addons/...`) y rompía @react-three/xr, que las necesita.
+    config.module.rules.push({
+      test: /[\\/]node_modules[\\/]mind-ar[\\/]dist[\\/]/,
+      resolve: {
+        alias: { three$: path.resolve(__dirname, 'src/three-compat.js') },
+      },
+    });
 
     if (!isServer) {
       config.resolve.fallback = {

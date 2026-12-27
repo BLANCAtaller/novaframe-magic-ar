@@ -1,5 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Space+Grotesk:wght@300;500;700;900&display=swap');
-@import "tailwindcss";
+/* Tailwind solo debe leer `src/`. Si revisa todo el repo encuentra copias viejas
+   del sitio (test_unzip/index.html), genera clases con URLs inválidas y el build falla. */
+@import "tailwindcss" source("../");
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;

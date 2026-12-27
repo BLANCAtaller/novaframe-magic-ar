@@ -9,10 +9,11 @@
     "lint": "eslint"
   },
   "engines": {
-    "node": "20.x"
+    "node": "26.x"
   },
   "overrides": {
-    "camera-controls": "3.1.0"
+    "camera-controls": "3.1.0",
+    "canvas": "npm:empty-npm-package@1.0.0"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
@@ -37,7 +38,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
-    "eslint-config-next": "15.0.0",
+    "eslint-config-next": "16.2.1",
     "tailwindcss": "^4"
   }
 }

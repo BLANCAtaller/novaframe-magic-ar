@@ -10,12 +10,22 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };
 
-// Initialize Firebase
+// Inicializar la app no contacta a Firebase, así que es seguro hacerlo sin claves.
 export const app = initializeApp(firebaseConfig);
 
-// Initialize Cloud Firestore and get a reference to the service
-export const db = getFirestore(app);
+// Next.js ejecuta este módulo durante el build para prerenderizar las páginas. Sin claves,
+// Firestore lanza una excepción y tumbaría TODO el sitio, incluida la experiencia AR, que
+// ni siquiera lo usa. Preferimos publicar y avisar: pedidos, soporte y admin fallarán en
+// su propio try/catch hasta que se configuren las variables NEXT_PUBLIC_FIREBASE_*.
+const hasFirebaseConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
-// Initialize Firebase Auth
-import { getAuth } from "firebase/auth";
-export const auth = getAuth(app);
+if (!hasFirebaseConfig) {
+  console.error(
+    "[NovaFrame] Faltan las variables NEXT_PUBLIC_FIREBASE_*: pedidos, soporte y admin no funcionarán."
+  );
+}
+
+export const db = hasFirebaseConfig ? getFirestore(app) : null;
+
+// No exportamos `auth`: quien lo necesita llama a getAuth(app) en el navegador.
+// Crearlo aquí validaba la clave durante el build y lo rompía.
