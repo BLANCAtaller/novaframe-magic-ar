@@ -46,8 +46,8 @@ export default function ArViewerPortal() {
   }, []);
 
   const launchAR = () => {
-    // Navigate to the standalone AR viewer
-    window.location.href = '/ar/index.html';
+    // El visor antiguo (/ar/index.html) pide un archivo que nunca existió: targets/demo.mind
+    window.location.href = '/magic/alice-lego/';
   };
 
   return (

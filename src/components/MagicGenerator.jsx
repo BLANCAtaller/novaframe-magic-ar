@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useSyncExternalStore } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { MAGIC_REGISTRY } from "@/config/magic-registry";
 import { Download, Printer, Copy, Check, Sparkles, Layout } from "lucide-react";
 import { motion } from "framer-motion";
+
+const subscribeToNothing = () => () => {};
 
 export default function MagicGenerator() {
   const [selectedId, setSelectedId] = useState(Object.keys(MAGIC_REGISTRY)[0]);
@@ -12,8 +14,9 @@ export default function MagicGenerator() {
   const cardRef = useRef(null);
 
   const product = MAGIC_REGISTRY[selectedId];
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const magicUrl = `${baseUrl}/magic/${selectedId}`;
+  // El dominio solo se conoce en el navegador; así el HTML del build y el del navegador coinciden.
+  const baseUrl = useSyncExternalStore(subscribeToNothing, () => window.location.origin, () => "");
+  const magicUrl = `${baseUrl}/magic/${selectedId}/`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(magicUrl);
@@ -22,7 +25,8 @@ export default function MagicGenerator() {
   };
 
   const downloadCard = () => {
-    const canvas = document.querySelector("canvas");
+    // Dentro de la tarjeta: el fondo del sitio también es un canvas y va primero en la página.
+    const canvas = cardRef.current?.querySelector("canvas");
     if (!canvas) return;
     
     // Simple download of the QR for now, 
@@ -116,14 +120,6 @@ export default function MagicGenerator() {
                 size={160}
                 level="H"
                 includeMargin={false}
-                imageSettings={{
-                  src: "/logo.png", // Fallback if logo exists
-                  x: undefined,
-                  y: undefined,
-                  height: 30,
-                  width: 30,
-                  excavate: true,
-                }}
               />
             </div>
 

@@ -1,19 +1,19 @@
+// Cuadros con experiencia AR. La clave es la que va en el enlace y en el QR: /magic/<clave>/
+const ALICE_LEGO = {
+  name: "Alicia Lego",
+  // `alice.mind` se compiló a partir de esta imagen exacta (v1, la azul).
+  // Otra versión del cuadro necesita su propio archivo .mind.
+  artwork: "/images/products/lego-alice/color/lego-alice-v1.webp",
+  target: "/alice.mind",
+  video: "/ar/alice-lego/animacion.mp4",
+  // Alto entre ancho de la obra impresa (1536 x 2730).
+  aspect: 2730 / 1536,
+  // Franja vertical útil del video, de abajo (0) a arriba (1): fuera de ella hay barras negras.
+  videoVisibleRange: [0.01, 0.99],
+};
+
 export const MAGIC_REGISTRY = {
-  "alice-lego": {
-    "name": "Alicia en el País de las Maravillas",
-    "description": "Edición Coleccionista - Estilo Voxel Art",
-    "target": "/alice.mind",
-    "video": "/images/products/lego-alice/color/alice_anim.mp4",
-    "poster": "/images/products/lego-alice/color/frame-1.jpg",
-    "scale": 1.0,
-    "position": [0, 0, 0],
-    "rotation": [0, 0, 0]
-  },
-  "default": {
-    "name": "NovaFrame AR Experience",
-    "description": "Apunta a tu cuadro NovaFrame para iniciar",
-    "target": "/alice.mind",
-    "video": "/images/products/lego-alice/color/alice_anim.mp4",
-    "scale": 1.0
-  }
+  "alice-lego": ALICE_LEGO,
+  // /magic/ sin clave abre el único cuadro disponible.
+  default: ALICE_LEGO,
 };

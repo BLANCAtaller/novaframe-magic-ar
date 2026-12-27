@@ -1,0 +1,22 @@
+# Alicia Lego en realidad aumentada: diseño
+
+**Para qué:** que Jesús (y después un cliente) abra un enlace o QR en su teléfono, apunte al cuadro impreso y lo vea cobrar vida, sin instalar nada.
+
+## Qué se ve
+1. **Entrada:** la obra a pantalla completa, una frase y un botón, "Abrir cámara". El toque es necesario: iOS solo permite cámara, video y sonido después de una acción de la persona.
+2. **Búsqueda:** silueta tenue del cuadro para encuadrar. A los 10 s sin reconocerlo, consejos concretos.
+3. **El momento:** la animación se arma ladrillo por ladrillo, en 3D, sobre el cuadro real. Al terminar, los ladrillos se retiran, se ve la impresión y vuelve a empezar. Esto también oculta el salto del bucle.
+4. **Controles:** sonido y cerrar.
+5. **Errores:** cada causa (permiso negado, sin cámara, cámara ocupada, navegador sin soporte) dice qué hacer.
+
+## Enfoques considerados
+| Enfoque | Ventaja | Por qué sí o no |
+|---|---|---|
+| **MindAR + Three.js, corregido** | Ya reconoce el cuadro; funciona en iPhone y Android | **Elegido** |
+| WebXR | Coloca objetos en el espacio | Safari de iPhone no lo soporta |
+| Servicio de pago (8th Wall o similar) | Seguimiento más estable | Costo mensual; no hace falta para validar un cuadro |
+
+## Límites
+- Solo Alicia Lego v1 (la azul, la que coincide con `alice.mind` y con la animación).
+- No se tocan proyectos de Vercel, Villa Pug ni el catálogo.
+- La cámara se procesa en el teléfono; no se envía ni se guarda.
