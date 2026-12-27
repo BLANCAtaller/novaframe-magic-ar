@@ -2,15 +2,13 @@
 // No sabe nada de React; MagicScanner lo maneja con start() y dispose().
 import * as THREE from "three";
 import { MindARThree } from "mind-ar/dist/mindar-image-three.prod.js";
-import { isRevealing, REVEAL_SECONDS } from "./magic-rules";
+import { isRevealing, printedArea, REVEAL_SECONDS } from "./magic-rules";
 import { brickVertexShader, brickFragmentShader } from "./brick-shader";
 
 // Si MindAR falla al preparar el seguimiento, su promesa nunca termina y la persona
 // se quedaría mirando "Preparando" para siempre.
 const START_TIMEOUT_MS = 45000;
 
-// Rejilla 9:16, igual que el cuadro, para que los ladrillos salgan cuadrados.
-const COLUMNS = 18;
 const ROWS = 32;
 
 class PhoneMindAR extends MindARThree {
@@ -81,31 +79,39 @@ class PhoneMindAR extends MindARThree {
   }
 }
 
-// Un solo objeto instanciado: 576 ladrillos en una sola llamada de dibujo.
-function createBricks({ texture, aspect, visibleRange }) {
+// Un solo objeto instanciado: cientos de ladrillos en una sola llamada de dibujo.
+function createBricks({ texture, config }) {
+  const { aspect, print, videoVisibleRange, videoShiftX } = config;
+  const area = printedArea({ aspect, print });
+  // Las columnas siguen la proporción del cuadro para que los ladrillos salgan cuadrados.
+  const columns = Math.round((ROWS * print.width) / print.height);
+  const count = columns * ROWS;
+
   const geometry = new THREE.InstancedBufferGeometry();
   const box = new THREE.BoxGeometry(1, 1, 1);
   geometry.index = box.index;
   geometry.setAttribute("position", box.attributes.position);
   geometry.setAttribute("normal", box.attributes.normal);
 
-  const cells = new Float32Array(COLUMNS * ROWS * 3);
-  for (let i = 0; i < COLUMNS * ROWS; i++) {
-    cells[i * 3] = i % COLUMNS;
-    cells[i * 3 + 1] = Math.floor(i / COLUMNS);
+  const cells = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    cells[i * 3] = i % columns;
+    cells[i * 3 + 1] = Math.floor(i / columns);
     cells[i * 3 + 2] = Math.random();
   }
   geometry.setAttribute("cell", new THREE.InstancedBufferAttribute(cells, 3));
-  geometry.instanceCount = COLUMNS * ROWS;
+  geometry.instanceCount = count;
 
   const material = new THREE.ShaderMaterial({
     vertexShader: brickVertexShader,
     fragmentShader: brickFragmentShader,
     uniforms: {
       map: { value: texture },
-      grid: { value: new THREE.Vector2(COLUMNS, ROWS) },
+      grid: { value: new THREE.Vector2(columns, ROWS) },
       aspect: { value: aspect },
-      visibleRange: { value: new THREE.Vector2(...visibleRange) },
+      area: { value: new THREE.Vector4(area.x, area.y, area.width, area.height) },
+      videoShiftX: { value: videoShiftX },
+      visibleRange: { value: new THREE.Vector2(...videoVisibleRange) },
       reveal: { value: 0 },
     },
   });
@@ -172,7 +178,7 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
     // Un iPhone reporta 3; dibujar a 2 se ve igual y calienta mucho menos el teléfono.
     ar.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-    bricks = createBricks({ texture, aspect: config.aspect, visibleRange: config.videoVisibleRange });
+    bricks = createBricks({ texture, config });
     const anchor = ar.addAnchor(0);
     anchor.group.add(bricks.mesh);
 

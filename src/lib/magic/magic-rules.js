@@ -42,3 +42,12 @@ export function isRevealing({ time, duration }) {
   if (!Number.isFinite(duration)) return true;
   return time < duration - REVEAL_SECONDS;
 }
+
+// Qué parte de la obra se ve en el cuadro impreso, en fracciones de 0 a 1. Los tamaños de venta
+// no son 9:16 como la obra: al imprimir se llena el cuadro y se recorta por igual lo que sobra.
+export function printedArea({ aspect, print }) {
+  const printAspect = print.height / print.width;
+  const width = Math.min(1, aspect / printAspect);
+  const height = Math.min(1, printAspect / aspect);
+  return { x: (1 - width) / 2, y: (1 - height) / 2, width, height };
+}

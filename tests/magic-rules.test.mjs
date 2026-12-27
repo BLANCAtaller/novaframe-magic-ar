@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeCameraError, isRevealing } from "../src/lib/magic/magic-rules.js";
+import { describeCameraError, isRevealing, printedArea } from "../src/lib/magic/magic-rules.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
   const causes = ["NotAllowedError", "NotFoundError", "NotReadableError", "UnsupportedBrowser", "CameraEnded"];
@@ -26,4 +26,19 @@ test("los ladrillos entran al empezar y se retiran antes de que acabe el video",
 test("sin duración conocida el video se queda visible", () => {
   // En iOS `duration` es NaN hasta que cargan los metadatos.
   assert.equal(isRevealing({ time: 0, duration: NaN }), true);
+});
+
+test("un cuadro más angosto que la obra solo muestra su parte central", () => {
+  // La obra 9:16 impresa en 38x78 cm pierde una franja igual a cada lado.
+  const area = printedArea({ aspect: 2730 / 1536, print: { width: 38, height: 78 } });
+  assert.ok(Math.abs(area.width - 0.8659) < 0.001);
+  assert.ok(Math.abs(area.x * 2 + area.width - 1) < 1e-9);
+  assert.deepEqual([area.y, area.height], [0, 1]);
+});
+
+test("un cuadro más ancho que la obra pierde arriba y abajo", () => {
+  const area = printedArea({ aspect: 2730 / 1536, print: { width: 60, height: 80 } });
+  assert.deepEqual([area.x, area.width], [0, 1]);
+  assert.ok(Math.abs(area.height - 0.75) < 0.001);
+  assert.ok(Math.abs(area.y * 2 + area.height - 1) < 1e-9);
 });

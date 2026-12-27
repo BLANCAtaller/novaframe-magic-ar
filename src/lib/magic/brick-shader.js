@@ -4,6 +4,8 @@ export const brickVertexShader = /* glsl */ `
   attribute vec3 cell; // columna, fila y un número al azar
   uniform vec2 grid;
   uniform float aspect;
+  uniform vec4 area; // parte impresa de la obra: x, y, ancho, alto
+  uniform float videoShiftX;
   uniform float reveal;
   varying vec2 vUv;
   varying vec3 vNormal;
@@ -15,7 +17,7 @@ export const brickVertexShader = /* glsl */ `
     float progress = smoothstep(0.0, 1.0, clamp((reveal - order * 0.65) / 0.35, 0.0, 1.0));
     float away = 1.0 - progress;
 
-    vec2 size = vec2(1.0, aspect) / grid;
+    vec2 size = area.zw * vec2(1.0, aspect) / grid;
     // El sobrante de 1% tapa las rendijas entre ladrillos ya colocados.
     vec3 local = position * vec3(size * 1.01, 0.012) * min(progress * 3.0, 1.0);
 
@@ -25,12 +27,13 @@ export const brickVertexShader = /* glsl */ `
     vNormal = normal;
     vNormal.yz = turn * vNormal.yz;
 
-    vec2 center = (cell.xy + 0.5) / grid;
+    vec2 center = area.xy + area.zw * (cell.xy + 0.5) / grid;
     vec3 placed = vec3((center.x - 0.5), (center.y - 0.5) * aspect, 0.0);
     placed.z += away * (0.25 + 0.35 * cell.z);
     placed.xy += (center - 0.5) * away * 0.5;
 
-    vUv = center + position.xy * 1.01 / grid;
+    vUv = center + area.zw * position.xy * 1.01 / grid;
+    vUv.x += videoShiftX;
     vSettled = progress;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(placed + local, 1.0);
   }
