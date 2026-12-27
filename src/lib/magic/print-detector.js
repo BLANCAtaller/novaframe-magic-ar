@@ -11,11 +11,16 @@ const CHANNELS = 3;
 const MAX_INSIDE = 0.2;
 const WALL = 0.35;
 const SAME_POINT = 0.25;
+// Una pared lisa "coincide" con cualquier obra si se le quita todo el contraste. Aquí se nota:
+// sus colores no suben y bajan con los de la obra. Un cuadro real pasa de 0.9.
+const MIN_CORRELATION = 0.5;
 
 // Coloca una rejilla GRID x GRID sobre la obra y lee el color de la cámara en cada punto.
 // `project(u, v)` recibe fracciones de la obra (0 a 1, desde arriba a la izquierda) y devuelve
 // el pixel de la imagen de cámara.
-export function sampleGrid({ data, width, height }, project) {
+// Con `skipGlare` descarta el blanco puro: en la cámara es un reflejo que tapó el color. En el
+// archivo de la obra es color de verdad y hay que conservarlo.
+export function sampleGrid({ data, width, height }, project, { skipGlare = false } = {}) {
   const samples = new Float32Array(GRID * GRID * CHANNELS).fill(NaN);
   for (let row = 0; row < GRID; row++) {
     for (let column = 0; column < GRID; column++) {
@@ -25,8 +30,7 @@ export function sampleGrid({ data, width, height }, project) {
       if (!(px >= 0 && py >= 0 && px < width && py < height)) continue;
       const from = (py * width + px) * 4;
       const to = (row * GRID + column) * CHANNELS;
-      // Blanco puro es un reflejo que tapó el color: tampoco dice nada de la obra.
-      if (Math.min(data[from], data[from + 1], data[from + 2]) > 250) continue;
+      if (skipGlare && Math.min(data[from], data[from + 1], data[from + 2]) > 250) continue;
       for (let c = 0; c < CHANNELS; c++) samples[to + c] = data[from + c];
     }
   }
@@ -82,7 +86,8 @@ function matchLight(camera, artwork) {
   // Segunda pasada sin la mitad que peor coincide: un reflejo falsearía la luz de todo el cuadro.
   const first = compare(central);
   const limit = median(central.map(first.errorAt));
-  const { errorAt } = compare(central.filter((point) => first.errorAt(point) <= limit));
+  const { fits, errorAt } = compare(central.filter((point) => first.errorAt(point) <= limit));
+  if (fits.reduce((total, fit) => total + fit.correlation, 0) / CHANNELS < MIN_CORRELATION) return null;
 
   return {
     errors: Float32Array.from({ length: GRID * GRID }, (_, point) => errorAt(point)),
@@ -155,6 +160,12 @@ export function detectPrint(camera, artwork) {
 function isPlausible(horizontal, vertical, area) {
   const isCentered = [horizontal, vertical].every(({ start, end }) => Math.abs(start - end) < 0.04);
   return isCentered && Math.max(area.width, area.height) > 0.96;
+}
+
+// ¿Es esta obra, y no otra versión con el mismo dibujo y otros colores? Se decide por comparación
+// y no con un mínimo fijo, porque un reflejo le baja el parecido a la correcta tanto como a las otras.
+export function isBestMatch(camera, similarity, lookalikes) {
+  return lookalikes.every((artwork) => (matchLight(camera, artwork)?.similarity ?? 0) <= similarity);
 }
 
 // Junta varias lecturas con la mediana, para que un reflejo o un movimiento no decidan solos.

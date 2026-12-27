@@ -1,6 +1,6 @@
 // MindAR adaptado a teléfonos: cámara, óptica y varios cuadros a la vez.
 import { MindARThree } from "mind-ar/dist/mindar-image-three.prod.js";
-import { focalLength, mergeTargets } from "./magic-rules";
+import { focalLength } from "./magic-rules";
 
 // Mientras anima un cuadro, buscar otros cuesta tanto como seguirlo. Hacerlo en 1 de cada 10
 // vueltas deja fluido lo que ya se ve, y el cuadro nuevo aparece en menos de un segundo.
@@ -8,10 +8,15 @@ const SEARCH_EVERY = 10;
 const IGNORE_MS = 2000;
 
 export class PhoneMindAR extends MindARThree {
-  constructor({ targets, ...options }) {
+  constructor({ targetsData, targetCount, ...options }) {
     super({ ...options, imageTargetSrc: null });
-    this.targets = targets;
-    this.ignoredUntil = targets.map(() => 0);
+    this.targetsData = targetsData;
+    this.ignoredUntil = Array(targetCount).fill(0);
+  }
+
+  // Tras perder el cuadro, MindAR repite unas vueltas su última posición: ya no es de fiar.
+  isTracking(targetIndex) {
+    return this.controller.trackingStates[targetIndex].isTracking;
   }
 
   // Suelta un cuadro que resultó ser otro. Si lo siguiera, ocuparía el lugar de uno verdadero;
@@ -40,15 +45,18 @@ export class PhoneMindAR extends MindARThree {
       far: 100000,
     });
 
-    // Un archivo por cuadro, unidos aquí: agregar una pieza no obliga a recompilar las demás.
-    controller.addImageTargets = async () => controller.addImageTargetsFromBuffer(mergeTargets(this.targets));
+    // Ya los descargamos y revisamos nosotros; MindAR solo sabe pedirlos por dirección.
+    controller.addImageTargets = async () => controller.addImageTargetsFromBuffer(this.targetsData);
 
     const search = controller._detectAndMatch.bind(controller);
     let turn = 0;
     controller._detectAndMatch = async (image, targetIndexes) => {
       const candidates = targetIndexes.filter((index) => performance.now() > this.ignoredUntil[index]);
       const isTracking = controller.trackingStates.some((state) => state.isTracking);
-      const isWaiting = isTracking && ++turn % SEARCH_EVERY !== 0;
+      // Un cuadro que se acaba de perder por un temblor se busca en cada vuelta. Si esperara su
+      // turno, MindAR lo daría por perdido y su animación empezaría otra vez desde cero.
+      const isRecovering = candidates.some((index) => controller.trackingStates[index].showing);
+      const isWaiting = isTracking && !isRecovering && ++turn % SEARCH_EVERY !== 0;
       if (isWaiting || candidates.length === 0) return { targetIndex: -1, modelViewTransform: null };
       return search(image, candidates);
     };

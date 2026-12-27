@@ -3,46 +3,55 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Volume2, VolumeX, X } from "lucide-react";
-import { ALL_PIECES_ID, findPieces } from "@/config/magic-registry";
-import { describeCameraError, parsePrintSize } from "@/lib/magic/magic-rules";
+import { ALL_PIECES_ID, findPieces, LEGACY_QR_PIECE_ID } from "@/config/magic-registry";
+import { describeCameraError, listNames, parsePrintSize, scanningMessage } from "@/lib/magic/magic-rules";
+import { ErrorPanel, GalleryWall, HelpPanel, IntroPanel, StartingPanel } from "./MagicPanels";
 
-const HINT_DELAY_MS = 10000;
+// Tiempo tras el que conviene decir algo más: que la carga va lenta o cómo encuadrar mejor.
+const PATIENCE_MS = 9000;
 
 // El motor pesa más de 1 MB: se descarga aparte para que la entrada aparezca de inmediato.
 const loadEngine = () => import("@/lib/magic/magic-engine");
 
-const buttonClass =
-  "min-h-14 w-full rounded-lg bg-neon-cyan px-6 text-lg font-bold text-black transition-transform active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
-const iconButtonClass =
-  "pointer-events-auto grid size-12 place-items-center rounded-full bg-black/60 text-white focus-visible:outline-2 focus-visible:outline-white";
+const roundButtonClass =
+  "pointer-events-auto flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-black/70 text-white focus-visible:outline-2 focus-visible:outline-white";
 
 // Los QR anteriores traen la medida de su cuadro. Ya no hace falta, porque la cámara la mide,
 // pero sirve de punto de partida mientras no se vean las orillas.
 function loadPieces(id) {
   const pieces = findPieces(id);
   const print = parsePrintSize(new URLSearchParams(window.location.search).get("cuadro"));
-  return print && pieces.length === 1 ? [{ ...pieces[0], print }] : pieces;
+  if (!print) return pieces;
+  const measuredId = pieces.length === 1 ? pieces[0].id : LEGACY_QR_PIECE_ID;
+  return pieces.map((piece) => (piece.id === measuredId ? { ...piece, print } : piece));
 }
 
-const ALL_PIECES_TEXT = {
-  title: "Despierta tus cuadros",
-  intro: "Apunta la cámara a uno o a varios a la vez y míralos cobrar vida.",
-};
+const NOTHING_SEEN = { playing: [], loading: [], failed: [], isDark: false, isUnknown: false };
 
 export default function MagicScanner({ id = ALL_PIECES_ID }) {
   const [pieces] = useState(() => loadPieces(id));
   const [firstPiece] = pieces;
   const isSingle = pieces.length === 1;
-  const { title, intro } = isSingle ? firstPiece : ALL_PIECES_TEXT;
   const containerRef = useRef(null);
   const videosRef = useRef(new Map());
   const engineRef = useRef(null);
-  // intro -> starting -> scanning <-> found; cualquiera puede pasar a error
-  const [phase, setPhase] = useState("intro");
-  const [error, setError] = useState(null);
+  // Si el navegador no puede abrir la cámara (el de Instagram, por ejemplo), lo decimos al entrar
+  // y no después de que la persona ya tocó el botón.
+  const [error, setError] = useState(() =>
+    navigator.mediaDevices?.getUserMedia ? null : describeCameraError({ name: "UnsupportedBrowser" })
+  );
+  // intro -> starting -> camera; cualquiera puede pasar a error
+  const [phase, setPhase] = useState(error ? "error" : "intro");
+  const [step, setStep] = useState("downloading");
+  const [status, setStatus] = useState(NOTHING_SEEN);
+  const [hasFound, setHasFound] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
-  const [playingIds, setPlayingIds] = useState([]);
-  const [showHint, setShowHint] = useState(false);
+  const [isTakingLong, setIsTakingLong] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+
+  const isPlaying = phase === "camera" && status.playing.length > 0;
+  const isScanning = phase === "camera" && !isPlaying;
 
   useEffect(() => {
     // Adelanta la descarga mientras la persona lee la entrada. Si falla no importa:
@@ -59,25 +68,34 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
   }, []);
 
   useEffect(() => {
-    if (phase !== "scanning") return;
-    const timer = setTimeout(() => setShowHint(true), HINT_DELAY_MS);
+    if (phase !== "starting" && !isScanning) return;
+    const timer = setTimeout(() => setIsTakingLong(true), PATIENCE_MS);
     return () => {
       clearTimeout(timer);
-      setShowHint(false);
+      setIsTakingLong(false);
     };
-  }, [phase]);
+  }, [phase, isScanning]);
 
   const fail = (cause) => {
     console.error("Experiencia AR:", cause);
     engineRef.current?.dispose();
     engineRef.current = null;
-    setError(describeCameraError(cause));
+    setError(describeCameraError(cause, navigator.userAgent));
     setPhase("error");
+  };
+
+  const handleStatus = (next) => {
+    setStatus(next);
+    if (next.playing.length === 0) return;
+    setHasFound(true);
+    setIsHelpOpen(false);
   };
 
   const openCamera = async () => {
     const container = containerRef.current;
     const videos = videosRef.current;
+    setStatus(NOTHING_SEEN);
+    setStep("downloading");
     setPhase("starting");
 
     // iOS solo deja reproducir más tarde un video que ya se reprodujo dentro de un toque.
@@ -99,18 +117,14 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
         container,
         pieces,
         videos,
-        onChange: (ids) => {
-          setPlayingIds(ids);
-          setPhase(ids.length > 0 ? "found" : "scanning");
-        },
+        onStep: setStep,
+        onStatus: handleStatus,
         onVideoBlocked: () => setMuted(true),
         onFailure: fail,
       });
       engineRef.current = engine;
       await engine.start();
-      if (isStale()) return;
-      // Pudo encontrar el cuadro (o fallar) antes de llegar aquí; no hay que pisar ese estado.
-      setPhase((current) => (current === "starting" ? "scanning" : current));
+      if (!isStale()) setPhase("camera");
     } catch (cause) {
       if (!isStale()) fail(cause);
     }
@@ -121,14 +135,27 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     setIsMuted(muted);
   };
 
-  const isCameraOn = phase === "scanning" || phase === "found";
+  const handleErrorAction = async () => {
+    if (error.action === "retry") openCamera();
+    if (error.action === "reload") window.location.reload();
+    if (error.action === "copy") {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        setIsCopied(true);
+      } catch {
+        // Algunos navegadores internos no dejan copiar: al menos se puede seleccionar a mano.
+        window.prompt("Copia este enlace:", window.location.href);
+      }
+    }
+  };
+
   // Solo hay sonido en las piezas con video; en las demás el botón no haría nada.
-  const hasSound = isCameraOn && pieces.some((piece) => piece.video && (phase !== "found" || playingIds.includes(piece.id)));
+  const hasSound = isPlaying && pieces.some((piece) => piece.video && status.playing.includes(piece.id));
 
   // Va directo en <body> porque el <main> del sitio tiene su propio z-index y dejaría
   // el menú y el botón de WhatsApp por encima de la cámara.
   return createPortal(
-    <div className="fixed inset-0 z-[10000] overflow-hidden bg-black font-sans text-white">
+    <div data-magic-phase={isPlaying ? "playing" : phase} className="fixed inset-0 z-[10000] overflow-hidden bg-black font-sans text-white">
       <div ref={containerRef} className="absolute inset-0 isolate overflow-hidden" />
       {pieces.filter((piece) => piece.video).map((piece) => (
         <video
@@ -146,85 +173,84 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
         />
       ))}
 
-      {!isCameraOn && (
-        <div className="absolute inset-0 flex flex-col justify-end bg-black">
-          <div className="absolute inset-0 flex">
-            {pieces.slice(0, 3).map((piece) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={piece.id} src={piece.artwork} alt={`Cuadro ${piece.name}`} className="h-full min-w-0 flex-1 object-cover object-top" />
-            ))}
-          </div>
-          <div className="absolute inset-0 bg-linear-to-t from-black from-30% via-black/70 via-45% to-transparent to-75%" />
-          <div className="relative mx-auto w-full max-w-md px-6 pb-[max(2rem,env(safe-area-inset-bottom))]" aria-live="polite">
+      {phase !== "camera" && (
+        // Con el teléfono acostado no cabe una cosa sobre otra: se ponen lado a lado.
+        <div className="absolute inset-0 flex flex-col bg-black [@media(max-height:500px)]:flex-row">
+          <GalleryWall pieces={pieces} />
+          <div
+            className="mx-auto w-full max-w-md shrink-0 overflow-y-auto px-6 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:max-w-[50%] [@media(max-height:500px)]:pt-16"
+            aria-live="polite"
+          >
             {phase === "intro" && (
-              <>
-                <h1 className="font-display text-4xl font-bold leading-tight">{title}</h1>
-                <p className="mt-3 mb-6 text-lg text-white/80">{intro}</p>
-                <button type="button" onClick={openCamera} className={buttonClass}>Abrir cámara</button>
-                <p className="mt-4 text-sm text-white/70">
-                  La imagen de tu cámara no sale de este teléfono.{" "}
-                  {isSingle && (
-                    <a href={firstPiece.artwork} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                      Ver el cuadro para probar en otra pantalla
-                    </a>
-                  )}
-                </p>
-              </>
+              <IntroPanel
+                title={isSingle ? firstPiece.title : "Despierta tus cuadros"}
+                intro={isSingle ? firstPiece.intro : `Apunta la cámara a ${listNames(pieces)}. Si están juntos, se mueven a la vez.`}
+                onOpen={openCamera}
+              />
             )}
-            {phase === "starting" && (
-              <>
-                <h1 className="font-display text-4xl font-bold leading-tight">Preparando la cámara</h1>
-                <p className="mt-3 mb-6 text-lg text-white/80">Si tu teléfono pide permiso, toca Permitir.</p>
-              </>
-            )}
-            {phase === "error" && (
-              <>
-                <h1 className="font-display text-3xl font-bold leading-tight">{error.title}</h1>
-                <p className="mt-3 mb-6 text-lg text-white/80">{error.help}</p>
-                <button type="button" onClick={openCamera} className={buttonClass}>Intentar de nuevo</button>
-              </>
-            )}
+            {phase === "starting" && <StartingPanel step={step} isSlow={isTakingLong} />}
+            {phase === "error" && <ErrorPanel error={error} isCopied={isCopied} onAction={handleErrorAction} />}
           </div>
         </div>
       )}
 
-      {phase === "scanning" && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 px-6">
-          {/* La silueta enseña qué buscar y a qué distancia ponerse. */}
-          {isSingle && (
-            <div
-              className="max-h-[62%] rounded-md bg-cover bg-center opacity-20 outline-2 outline-offset-4 outline-white"
-              style={{
-                aspectRatio: firstPiece.print.width / firstPiece.print.height,
-                // Lo más grande que quepa, sea el cuadro vertical u horizontal.
-                width: `min(100%, 62dvh * ${firstPiece.print.width / firstPiece.print.height})`,
-                backgroundImage: `url(${firstPiece.artwork})`,
-              }}
-            />
-          )}
-          <p role="status" className="max-w-xs rounded-lg bg-black/70 px-4 py-3 text-center text-base">
-            {showHint
-              ? "Acércate un poco más. Evita reflejos y busca más luz."
-              : isSingle ? "Encuadra el cuadro completo" : "Apunta a tus cuadros"}
+      {isScanning && !isHelpOpen && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center px-6 pt-24 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="grid min-h-0 w-full flex-1 place-items-center">
+            {/* La silueta enseña qué buscar y a qué distancia ponerse. */}
+            {isSingle ? (
+              <div
+                className="rounded-[2px] bg-cover bg-center opacity-25 outline-2 outline-offset-4 outline-white"
+                style={{
+                  aspectRatio: firstPiece.print.width / firstPiece.print.height,
+                  // Lo más grande que quepa, sea el cuadro vertical u horizontal.
+                  width: `min(100%, 55dvh * ${firstPiece.print.width / firstPiece.print.height})`,
+                  backgroundImage: `url(${firstPiece.reference})`,
+                }}
+              />
+            ) : (
+              <ViewfinderCorners />
+            )}
+          </div>
+          <p role="status" className="mt-6 max-w-sm rounded-lg bg-black/75 px-4 py-3 text-center text-lg text-balance">
+            {scanningMessage({ status, pieces, hasFound, isTakingLong })}
           </p>
+          <button type="button" onClick={() => setIsHelpOpen(true)} className={`mt-3 px-5 ${roundButtonClass}`}>
+            Ayuda
+          </button>
+        </div>
+      )}
+      {isScanning && isHelpOpen && <HelpPanel pieces={pieces} onClose={() => setIsHelpOpen(false)} />}
+
+      {hasSound && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <button type="button" onClick={() => setMuted(!isMuted)} className={`px-5 ${roundButtonClass}`}>
+            {isMuted ? <Volume2 aria-hidden className="size-5" /> : <VolumeX aria-hidden className="size-5" />}
+            {isMuted ? "Activar sonido" : "Quitar sonido"}
+          </button>
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <button
-          type="button"
-          onClick={() => setMuted(!isMuted)}
-          aria-label={isMuted ? "Activar sonido" : "Quitar sonido"}
-          className={`${iconButtonClass} ${hasSound ? "" : "invisible"}`}
-        >
-          {isMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-        </button>
-        {/* Recarga completa a propósito: libera la memoria de video que MindAR deja reservada. */}
-        <button type="button" onClick={() => window.location.assign("/")} aria-label="Cerrar" className={iconButtonClass}>
-          <X aria-hidden />
-        </button>
-      </div>
+      {/* Recarga completa a propósito: libera la memoria de video que MindAR deja reservada. */}
+      <button
+        type="button"
+        onClick={() => window.location.assign("/")}
+        aria-label="Cerrar"
+        className={`absolute top-[max(1rem,env(safe-area-inset-top))] right-4 ${roundButtonClass}`}
+      >
+        <X aria-hidden />
+      </button>
     </div>,
     document.body
+  );
+}
+
+// Las cuatro esquinas de un visor: marcan dónde poner los cuadros sin taparlos.
+function ViewfinderCorners() {
+  const corners = ["top-0 left-0 border-t-4 border-l-4", "top-0 right-0 border-t-4 border-r-4", "bottom-0 left-0 border-b-4 border-l-4", "right-0 bottom-0 border-r-4 border-b-4"];
+  return (
+    <div aria-hidden className="relative size-full max-h-[70dvh] max-w-lg">
+      {corners.map((corner) => <span key={corner} className={`absolute size-10 border-white/80 ${corner}`} />)}
+    </div>
   );
 }

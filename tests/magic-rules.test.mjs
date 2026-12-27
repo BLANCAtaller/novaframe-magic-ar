@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { describeCameraError, focalLength, isRevealing, mergeTargets, parsePrintSize, printedArea } from "../src/lib/magic/magic-rules.js";
+import { centeredFrame, describeCameraError, focalLength, isRevealing, mergeTargets, parsePrintSize, printedArea, readTarget, scanningMessage } from "../src/lib/magic/magic-rules.js";
 import { MAGIC_PIECES } from "../src/config/magic-registry.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
@@ -64,7 +64,7 @@ test("la lente se calcula con el lado largo, con el teléfono vertical u horizon
 
 test("los archivos de reconocimiento de todas las piezas se pueden unir", () => {
   const files = MAGIC_PIECES.map(({ target }) => readFileSync(new URL(`../public${target}`, import.meta.url)));
-  const merged = new Uint8Array(mergeTargets(files));
+  const merged = new Uint8Array(mergeTargets(files.map(readTarget)));
   // Cada archivo aporta todo menos su cabecera de 14 bytes y su "lista de 1".
   const bodies = files.reduce((total, file) => total + file.length - 14, 0);
   assert.equal(merged.length, 13 + 3 + bodies);
@@ -72,13 +72,44 @@ test("los archivos de reconocimiento de todas las piezas se pueden unir", () => 
 });
 
 test("un archivo que no es de reconocimiento se rechaza", () => {
-  assert.throws(() => mergeTargets([new TextEncoder().encode("<!DOCTYPE html>").buffer]), /dañado/);
+  assert.throws(() => readTarget(new TextEncoder().encode("<!DOCTYPE html>").buffer), /dañado/);
 });
 
 test("cada pieza trae sus archivos", () => {
   for (const piece of MAGIC_PIECES) {
-    for (const file of [piece.artwork, piece.reference, piece.target, piece.video].filter(Boolean)) {
+    for (const file of [piece.artwork, piece.reference, piece.target, piece.video, ...piece.lookalikes].filter(Boolean)) {
       assert.ok(readFileSync(new URL(`../public${file}`, import.meta.url)).length > 0, file);
     }
   }
+});
+
+test("un video más ancho que la obra se usa solo en su parte central", () => {
+  // Matías (1.21 a 1) dentro de un video 16:9: sobran franjas a los lados.
+  const frame = centeredFrame({ aspect: 1874 / 2272, videoAspect: 9 / 16 });
+  assert.ok(Math.abs(frame.width - 0.682) < 0.001);
+  assert.ok(Math.abs(frame.x * 2 + frame.width - 1) < 1e-9);
+  assert.deepEqual([frame.y, frame.height], [0, 1]);
+});
+
+test("un video con la misma proporción se usa completo", () => {
+  assert.deepEqual(centeredFrame({ aspect: 0.8, videoAspect: 0.8 }), { x: 0, y: 0, width: 1, height: 1 });
+});
+
+test("mientras busca, lo que vio la cámara pesa más que el consejo general", () => {
+  const nothing = { playing: [], loading: [], failed: [], isDark: false, isUnknown: false };
+  const say = (status, rest) => scanningMessage({ status: { ...nothing, ...status }, pieces: MAGIC_PIECES, ...rest });
+  assert.match(say({}), /^Apunta/);
+  assert.match(say({}, { hasFound: true }), /^Vuelve/);
+  assert.match(say({}, { isTakingLong: true, hasFound: true }), /^Acércate/);
+  assert.match(say({ isDark: true }, { isTakingLong: true }), /poca luz/);
+  assert.match(say({ isUnknown: true, isDark: true }), /Alicia Lego o Matías en la bañera/);
+  // No tiene caso mandarlo a una pieza que no cargó.
+  assert.doesNotMatch(say({ isUnknown: true, failed: ["alice-lego"] }), /Alicia/);
+  assert.match(say({ loading: ["alice-lego"], isUnknown: true }), /Encontramos Alicia Lego/);
+});
+
+test("el permiso negado se explica según el teléfono", () => {
+  const steps = (agent) => describeCameraError({ name: "NotAllowedError" }, agent).steps.join(" ");
+  assert.match(steps("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0)"), /Ajustes/);
+  assert.match(steps("Mozilla/5.0 (Linux; Android 16)"), /Permisos/);
 });

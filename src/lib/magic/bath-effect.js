@@ -69,6 +69,7 @@ export function createBathEffect({ piece, image }) {
 
   return {
     object,
+    isReady: () => true,
     setArea: (area) => uniforms.area.value.set(area.x, area.y, area.width, area.height),
     play: () => { isPlaying = true; },
     pause: () => { isPlaying = false; },

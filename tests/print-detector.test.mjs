@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { combineReadings, detectPrint, GRID, sampleGrid } from "../src/lib/magic/print-detector.js";
+import { combineReadings, detectPrint, GRID, isBestMatch, sampleGrid } from "../src/lib/magic/print-detector.js";
 
 // Obra inventada con detalle en toda su superficie; `u` y `v` van de 0 a 1.
 const paint = (u, v) => [
@@ -77,4 +77,25 @@ test("un reflejo dentro del cuadro no se confunde con el borde", () => {
 test("un reflejo que tapa una orilla obliga a medir otra vez", () => {
   const camera = makeGrid((u, v) => (u > 0.7 ? [240, 240, 240] : lit(paint(u, v))));
   assert.equal(detectPrint(camera, artwork).area, null);
+});
+
+test("una pared lisa no se parece a ninguna obra", () => {
+  assert.deepEqual(detectPrint(makeGrid(() => WALL), artwork), { similarity: 0, area: null });
+});
+
+test("el blanco de la obra es color; el de la cámara, un reflejo", () => {
+  const image = { width: 1, height: 1, data: new Uint8ClampedArray(4).fill(255) };
+  const project = () => ({ x: 0, y: 0 });
+  assert.equal(sampleGrid(image, project)[0], 255);
+  assert.ok(Number.isNaN(sampleGrid(image, project, { skipGlare: true })[0]));
+});
+
+test("distingue otra versión de la obra con los colores cambiados", () => {
+  const recolored = makeGrid((u, v) => {
+    const [r, g, b] = paint(u, v);
+    return [r * 0.5 + b * 0.5, g, b * 0.6 + g * 0.4];
+  });
+  const isArtwork = (camera) => isBestMatch(camera, detectPrint(camera, artwork).similarity, [recolored]);
+  assert.equal(isArtwork(makeGrid((u, v) => lit(paint(u, v)))), true);
+  assert.equal(isArtwork(recolored), false);
 });
