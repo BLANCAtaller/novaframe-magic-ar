@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeCameraError, isRevealing, parsePrintSize, printedArea } from "../src/lib/magic/magic-rules.js";
+import { readFileSync } from "node:fs";
+import { describeCameraError, focalLength, isRevealing, mergeTargets, parsePrintSize, printedArea } from "../src/lib/magic/magic-rules.js";
+import { MAGIC_PIECES } from "../src/config/magic-registry.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
   const causes = ["NotAllowedError", "NotFoundError", "NotReadableError", "UnsupportedBrowser", "CameraEnded"];
@@ -52,5 +54,31 @@ test("la medida del QR se lee en centímetros", () => {
 test("una medida ausente o imposible se ignora", () => {
   for (const text of [null, undefined, "", "38", "x78", "0x78", "38x0", "38x9000", "axb", "38x78x2"]) {
     assert.equal(parsePrintSize(text), null, String(text));
+  }
+});
+
+test("la lente se calcula con el lado largo, con el teléfono vertical u horizontal", () => {
+  assert.equal(focalLength(720, 960), focalLength(960, 720));
+  assert.ok(Math.abs(focalLength(720, 960) - 799) < 1);
+});
+
+test("los archivos de reconocimiento de todas las piezas se pueden unir", () => {
+  const files = MAGIC_PIECES.map(({ target }) => readFileSync(new URL(`../public${target}`, import.meta.url)));
+  const merged = new Uint8Array(mergeTargets(files));
+  // Cada archivo aporta todo menos su cabecera de 14 bytes y su "lista de 1".
+  const bodies = files.reduce((total, file) => total + file.length - 14, 0);
+  assert.equal(merged.length, 13 + 3 + bodies);
+  assert.deepEqual([...merged.subarray(13, 16)], [0xdc, 0, MAGIC_PIECES.length]);
+});
+
+test("un archivo que no es de reconocimiento se rechaza", () => {
+  assert.throws(() => mergeTargets([new TextEncoder().encode("<!DOCTYPE html>").buffer]), /dañado/);
+});
+
+test("cada pieza trae sus archivos", () => {
+  for (const piece of MAGIC_PIECES) {
+    for (const file of [piece.artwork, piece.reference, piece.target, piece.video].filter(Boolean)) {
+      assert.ok(readFileSync(new URL(`../public${file}`, import.meta.url)).length > 0, file);
+    }
   }
 });

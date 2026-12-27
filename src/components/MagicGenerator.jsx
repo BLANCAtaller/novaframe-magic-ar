@@ -2,28 +2,28 @@
 
 import React, { useState, useRef, useSyncExternalStore } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { MAGIC_REGISTRY } from "@/config/magic-registry";
-import { SIZE_PRICES } from "@/types";
-import { parsePrintSize } from "@/lib/magic/magic-rules";
+import { ALL_PIECES_ID, MAGIC_PIECES } from "@/config/magic-registry";
 import { Download, Printer, Copy, Check, Sparkles, Layout } from "lucide-react";
 import { motion } from "framer-motion";
 
-const CATALOG_SIZES = Object.keys(SIZE_PRICES).map((size) => size.replace("cm", ""));
+// El primero es el que va con todos los pedidos: un solo QR que reconoce cualquier cuadro.
+// La medida ya no viaja en el enlace, porque la cámara mide sola el borde de cada pieza.
+const OPTIONS = [
+  { id: ALL_PIECES_ID, name: "Todos los cuadros (QR único)", path: "/magic/" },
+  ...MAGIC_PIECES.map(({ id, name }) => ({ id, name, path: `/magic/${id}/` })),
+];
 
 const subscribeToNothing = () => () => {};
 
 export default function MagicGenerator() {
-  const [selectedId, setSelectedId] = useState(Object.keys(MAGIC_REGISTRY)[0]);
-  const [size, setSize] = useState("38x78");
+  const [selectedId, setSelectedId] = useState(ALL_PIECES_ID);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef(null);
 
-  const product = MAGIC_REGISTRY[selectedId];
+  const product = OPTIONS.find((option) => option.id === selectedId);
   // El dominio solo se conoce en el navegador; así el HTML del build y el del navegador coinciden.
   const baseUrl = useSyncExternalStore(subscribeToNothing, () => window.location.origin, () => "");
-  const print = parsePrintSize(size);
-  // La medida viaja en el QR para que la animación encaje en ese cuadro.
-  const magicUrl = print ? `${baseUrl}/magic/${selectedId}/?cuadro=${print.width}x${print.height}` : "";
+  const magicUrl = `${baseUrl}${product.path}`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(magicUrl);
@@ -39,7 +39,7 @@ export default function MagicGenerator() {
     // Simple download of the QR for now, 
     // in a real scenario we'd use html2canvas for the whole card
     const link = document.createElement("a");
-    link.download = `novaframe-magic-${selectedId}-${print.width}x${print.height}cm.png`;
+    link.download = `novaframe-magic-${selectedId === ALL_PIECES_ID ? "todos" : selectedId}.png`;
     link.href = canvas.toDataURL();
     link.click();
   };
@@ -60,7 +60,7 @@ export default function MagicGenerator() {
           <section>
             <label className="block text-xs uppercase tracking-widest text-cyan-500 mb-4">Seleccionar Producto</label>
             <div className="grid gap-2">
-              {Object.keys(MAGIC_REGISTRY).map((id) => (
+              {OPTIONS.map(({ id, name }) => (
                 <button
                   key={id}
                   onClick={() => setSelectedId(id)}
@@ -70,44 +70,10 @@ export default function MagicGenerator() {
                       : "bg-transparent border-white/10 text-white/50 hover:border-white/30"
                   }`}
                 >
-                  <div className="font-bold">{MAGIC_REGISTRY[id].name}</div>
-                  <div className="text-[10px] opacity-60 uppercase">{id}</div>
+                  <div className="font-bold">{name}</div>
                 </button>
               ))}
             </div>
-          </section>
-
-          <section>
-            <label htmlFor="print-size" className="block text-xs uppercase tracking-widest text-cyan-500 mb-4">
-              Medida del cuadro (ancho x alto, en cm)
-            </label>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {CATALOG_SIZES.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={size === option}
-                  onClick={() => setSize(option)}
-                  className={`px-3 py-2 border text-sm transition-all ${
-                    size === option
-                      ? "bg-cyan-950/30 border-cyan-400 text-cyan-400"
-                      : "bg-transparent border-white/10 text-white/60 hover:border-white/30"
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-            <input
-              id="print-size"
-              value={size}
-              onChange={(event) => setSize(event.target.value.replace(/\s/g, ""))}
-              aria-invalid={!print}
-              className="w-full bg-black border border-white/20 p-3 text-sm text-white focus-visible:border-cyan-400 outline-none"
-            />
-            <p role="status" className={`mt-2 text-xs ${print ? "text-white/60" : "text-amber-300"}`}>
-              {print ? "Elige una medida o escribe otra." : "Escribe la medida así: 38x78"}
-            </p>
           </section>
 
           <section className="p-6 bg-white/5 border border-white/10 rounded-sm">
@@ -155,19 +121,15 @@ export default function MagicGenerator() {
             </div>
 
             <div className="bg-white p-3 rounded-lg shadow-[0_0_20px_rgba(255,255,255,0.1)]">
-              {print ? (
-                <QRCodeCanvas
-                  value={magicUrl}
-                  // 1024 px para que se imprima nítido; en pantalla se ve a 160.
-                  size={1024}
-                  style={{ width: 160, height: 160 }}
-                  level="H"
-                  // Sin este borde blanco muchos lectores no detectan el código.
-                  marginSize={4}
-                />
-              ) : (
-                <div className="size-40" />
-              )}
+              <QRCodeCanvas
+                value={magicUrl}
+                // 1024 px para que se imprima nítido; en pantalla se ve a 160.
+                size={1024}
+                style={{ width: 160, height: 160 }}
+                level="H"
+                // Sin este borde blanco muchos lectores no detectan el código.
+                marginSize={4}
+              />
             </div>
 
             <div className="w-full text-center">
@@ -176,7 +138,6 @@ export default function MagicGenerator() {
               </div>
               <div className="py-2 border-t border-white/10">
                 <div className="text-[10px] font-bold uppercase truncate">{product.name}</div>
-                <div className="text-[10px] text-white/60">{print && `${print.width} x ${print.height} cm`}</div>
               </div>
             </div>
           </motion.div>
@@ -184,8 +145,7 @@ export default function MagicGenerator() {
           <div className="mt-8 flex gap-4 w-full max-w-[300px]">
             <button 
               onClick={downloadCard}
-              disabled={!print}
-              className="disabled:opacity-40 flex-1 flex items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 text-xs uppercase tracking-widest transition-all"
+              className="flex-1 flex items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 text-xs uppercase tracking-widest transition-all"
             >
               <Download className="w-4 h-4" /> Bajar QR
             </button>

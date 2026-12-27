@@ -1,9 +1,9 @@
 import React from "react";
-import { MAGIC_REGISTRY } from "@/config/magic-registry";
+import { MAGIC_IDS } from "@/config/magic-registry";
 import MagicClient from "./MagicClient";
 
 export function generateStaticParams() {
-  return Object.keys(MAGIC_REGISTRY).map((id) => ({
+  return MAGIC_IDS.map((id) => ({
     id: id,
   }));
 }

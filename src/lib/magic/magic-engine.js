@@ -1,171 +1,140 @@
-// Motor AR: une el seguimiento de MindAR con la obra animada en Three.js.
+// Motor AR: une el seguimiento de MindAR con las obras animadas en Three.js.
 // No sabe nada de React; MagicScanner lo maneja con start() y dispose().
 import * as THREE from "three";
-import { MindARThree } from "mind-ar/dist/mindar-image-three.prod.js";
-import { isRevealing, printedArea, REVEAL_SECONDS } from "./magic-rules";
-import { brickVertexShader, brickFragmentShader } from "./brick-shader";
+import { PhoneMindAR } from "./phone-mindar";
+import { createBathEffect } from "./bath-effect";
+import { createBrickEffect } from "./brick-effect";
+import { MAX_PIECES_AT_ONCE, printedArea } from "./magic-rules";
+import { combineReadings, detectPrint, GRID, sampleGrid } from "./print-detector";
 
 // Si MindAR falla al preparar el seguimiento, su promesa nunca termina y la persona
 // se quedaría mirando "Preparando" para siempre.
 const START_TIMEOUT_MS = 45000;
 
-const ROWS = 32;
+// Lecturas que se comparan antes de animar un cuadro, y parecido mínimo para aceptarlo. En las
+// pruebas, un cuadro correcto dio 0.54 o más (0.15 con un reflejo enorme) y uno ajeno, 0.05 o menos.
+const READINGS = 5;
+const MIN_SIMILARITY = 0.12;
+// Si no se vieron bien las orillas, se vuelve a medir cada tantas actualizaciones.
+const REMEASURE_EVERY = 6;
+// La cámara se reduce a este ancho para medir: así cada punto promedia varios pixeles.
+const SNAPSHOT_WIDTH = 240;
 
-class PhoneMindAR extends MindARThree {
-  // MindAR se traga el motivo del fallo (rechaza con `undefined`). Pedimos la cámara nosotros
-  // para poder decir si faltó permiso, si está ocupada o si el navegador no la soporta.
-  async _startVideo() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw Object.assign(new Error("getUserMedia no disponible"), { name: "UnsupportedBrowser" });
-    }
+const EFFECTS = { bricks: createBrickEffect, bath: createBathEffect };
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: "environment",
-        // Por defecto llega 640x480, que se ve borroso a pantalla completa. Más de esto
-        // hace lento el seguimiento, que analiza cada cuadro a esta misma resolución.
-        width: { ideal: 960 },
-        height: { ideal: 720 },
-      },
-    });
-
-    // Si cerraron la pantalla mientras se pedía el permiso, hay que apagar la cámara aquí:
-    // dispose() ya corrió y no alcanzó a ver este stream.
-    if (this.disposed) {
-      stream.getTracks().forEach((track) => track.stop());
-      return;
-    }
-
-    const video = document.createElement("video");
-    video.muted = true;
-    video.playsInline = true;
-    Object.assign(video.style, {
-      position: "absolute",
-      top: "0",
-      left: "0",
-      zIndex: "-2",
-      // MindAR ensancha la cámara más allá de la pantalla para llenarla. Tailwind pone
-      // max-width: 100% a todo <video>; eso la encogía y la obra quedaba descuadrada.
-      maxWidth: "none",
-    });
-    video.srcObject = stream;
-    this.video = video;
-    this.container.appendChild(video);
-    // play() también espera a los metadatos, así que al terminar ya hay ancho y alto.
-    await video.play();
-  }
-
-  async _startAR() {
-    if (this.disposed) return;
-    await super._startAR();
-  }
-
-  // MindAR llama a resize() con cada giro del teléfono, pero falla si el controlador
-  // todavía no existe (por ejemplo, al girar con el aviso de permiso abierto).
-  resize() {
-    if (this.controller && !this.disposed) super.resize();
-  }
-
-  dispose() {
-    this.disposed = true;
-    this.controller?.dispose();
-    this.video?.srcObject?.getTracks().forEach((track) => track.stop());
-    this.video?.remove();
-    this.renderer.setAnimationLoop(null);
-    this.renderer.dispose();
-    this.renderer.domElement.remove();
-    this.cssRenderer.domElement.remove();
-  }
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`No se pudo cargar ${url}: ${response.status}`);
+  return response;
 }
 
-// Un solo objeto instanciado: cientos de ladrillos en una sola llamada de dibujo.
-function createBricks({ texture, config }) {
-  const { aspect, print, videoVisibleRange, videoShiftX } = config;
-  const area = printedArea({ aspect, print });
-  // Las columnas siguen la proporción del cuadro para que los ladrillos salgan cuadrados.
-  const columns = Math.round((ROWS * print.width) / print.height);
-  const count = columns * ROWS;
-
-  const geometry = new THREE.InstancedBufferGeometry();
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  geometry.index = box.index;
-  geometry.setAttribute("position", box.attributes.position);
-  geometry.setAttribute("normal", box.attributes.normal);
-
-  const cells = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    cells[i * 3] = i % columns;
-    cells[i * 3 + 1] = Math.floor(i / columns);
-    cells[i * 3 + 2] = Math.random();
-  }
-  geometry.setAttribute("cell", new THREE.InstancedBufferAttribute(cells, 3));
-  geometry.instanceCount = count;
-
-  const material = new THREE.ShaderMaterial({
-    vertexShader: brickVertexShader,
-    fragmentShader: brickFragmentShader,
-    uniforms: {
-      map: { value: texture },
-      grid: { value: new THREE.Vector2(columns, ROWS) },
-      aspect: { value: aspect },
-      area: { value: new THREE.Vector4(area.x, area.y, area.width, area.height) },
-      videoShiftX: { value: videoShiftX },
-      visibleRange: { value: new THREE.Vector2(...videoVisibleRange) },
-      reveal: { value: 0 },
-    },
-  });
-
-  const mesh = new THREE.Mesh(geometry, material);
-  // El shader mueve los vértices, así que Three.js no puede calcular bien si está en pantalla.
-  mesh.frustumCulled = false;
-  return { mesh, uniforms: material.uniforms, dispose: () => { geometry.dispose(); material.dispose(); } };
+async function loadImage(url) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
 }
 
-export function createMagicEngine({ container, video, config, onFound, onLost, onFailure }) {
+function readArtworkGrid(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = GRID;
+  canvas.height = GRID;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, 0, 0, GRID, GRID);
+  return sampleGrid(context.getImageData(0, 0, GRID, GRID), (u, v) => ({ x: u * GRID, y: v * GRID }));
+}
+
+// `videos` es un Map de id de pieza a su <video>, ya desbloqueado por el toque de la persona.
+// `onChange(ids)` avisa qué cuadros están animados en este momento.
+export function createMagicEngine({ container, pieces, videos, onChange, onVideoBlocked, onFailure }) {
   let ar;
-  let bricks;
-  let targetUrl;
   let disposed = false;
-  let isTracked = false;
+  let tracks = [];
+  const snapshot = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 
-  const texture = new THREE.VideoTexture(video);
-  const playArtwork = () => video.play().catch((error) => {
-    // pause() cancela un play() pendiente con AbortError: no es un bloqueo, no hay que insistir.
-    if (error.name !== "NotAllowedError" || !isTracked || disposed) return;
-    // iOS puede negar la reproducción con sonido si pasó mucho desde el último toque.
-    // Sin sonido siempre la permite, y es mejor verla muda que congelada.
-    video.muted = true;
-    return video.play().catch((cause) => console.warn("No se pudo reproducir la obra:", cause));
-  });
-
-  const handleVideoError = () => onFailure(video.error);
+  const handleVideoError = (event) => onFailure(event.target.error);
+  const notify = () => onChange(tracks.filter((track) => track.isPlaying).map((track) => track.piece.id));
 
   const handleVisibility = () => {
-    if (document.hidden) {
-      video.pause();
-      return;
-    }
     // Al volver de otra app, iOS deja en pausa la imagen de la cámara.
-    ar?.video?.play().catch(() => {});
-    if (isTracked) playArtwork();
+    if (!document.hidden) ar?.video?.play().catch(() => {});
+    for (const { isPlaying, effect } of tracks) {
+      if (isPlaying) effect[document.hidden ? "pause" : "play"]();
+    }
   };
 
-  async function start() {
-    // Pudo fallar en la precarga, antes de que existiera este motor.
-    if (video.error) video.load();
-    video.addEventListener("error", handleVideoError);
+  // Lee la cámara justo donde MindAR dice que está la obra completa.
+  function readCamera({ anchor, piece }) {
+    const { video, controller } = ar;
+    const scale = SNAPSHOT_WIDTH / video.videoWidth;
+    const { canvas } = snapshot;
+    canvas.width = SNAPSHOT_WIDTH;
+    canvas.height = Math.round(video.videoHeight * scale);
+    snapshot.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    // MindAR nunca avisa si el archivo de reconocimiento no carga; lo bajamos nosotros.
-    const response = await fetch(config.target);
-    if (!response.ok) throw new Error(`No se pudo cargar ${config.target}: ${response.status}`);
-    const target = await response.blob();
+    const f = controller.projectionTransform[0][0] * scale;
+    const point = new THREE.Vector3();
+    return sampleGrid(snapshot.getImageData(0, 0, canvas.width, canvas.height), (u, v) => {
+      point.set(u - 0.5, (0.5 - v) * piece.aspect, 0).applyMatrix4(anchor.group.matrix);
+      return { x: canvas.width / 2 - (f * point.x) / point.z, y: canvas.height / 2 + (f * point.y) / point.z };
+    });
+  }
+
+  // Antes de animar comprobamos que sea ese cuadro y medimos su recorte. MindAR puede confundir
+  // obras parecidas, y animar a Alicia sobre otro cuadro se ve como una falla.
+  function measure(track) {
+    if (track.isMeasured && track.isPlaying) return;
+    // Ya animado solo falta afinar el borde: medir de vez en cuando basta y no frena la imagen.
+    if (track.isPlaying && ++track.waiting % REMEASURE_EVERY !== 0) return;
+
+    track.readings.push(detectPrint(readCamera(track), track.artworkGrid));
+    if (track.readings.length < READINGS) return;
+    const { similarity, area } = combineReadings(track.readings);
+    track.readings = [];
+    if (similarity < MIN_SIMILARITY) {
+      if (!track.isPlaying) ar.ignoreForAWhile(track.anchor.targetIndex);
+      return;
+    }
+
+    if (area && !track.isMeasured) {
+      track.isMeasured = true;
+      track.effect.setArea(area);
+    }
+    if (track.isPlaying) return;
+    track.isPlaying = true;
+    track.effect.object.visible = true;
+    track.effect.play();
+    notify();
+  }
+
+  function lose(track) {
+    const wasPlaying = track.isPlaying;
+    Object.assign(track, { isPlaying: false, readings: [], waiting: 0 });
+    track.effect.object.visible = false;
+    track.effect.pause();
+    track.effect.reset();
+    if (wasPlaying) notify();
+  }
+
+  async function start() {
+    for (const video of videos.values()) {
+      // Pudo fallar en la precarga, antes de que existiera este motor.
+      if (video.error) video.load();
+      video.addEventListener("error", handleVideoError);
+    }
+
+    // MindAR nunca avisa si un archivo de reconocimiento no carga; los bajamos nosotros.
+    const [targets, images] = await Promise.all([
+      Promise.all(pieces.map(async (piece) => (await download(piece.target)).arrayBuffer())),
+      Promise.all(pieces.map((piece) => loadImage(piece.reference))),
+    ]);
     if (disposed) return;
-    targetUrl = URL.createObjectURL(target);
 
     ar = new PhoneMindAR({
       container,
-      imageTargetSrc: targetUrl,
+      targets,
+      maxTrack: Math.min(pieces.length, MAX_PIECES_AT_ONCE),
       uiScanning: "no",
       uiLoading: "no",
       uiError: "no",
@@ -178,22 +147,22 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
     // Un iPhone reporta 3; dibujar a 2 se ve igual y calienta mucho menos el teléfono.
     ar.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-    bricks = createBricks({ texture, config });
-    const anchor = ar.addAnchor(0);
-    anchor.group.add(bricks.mesh);
+    tracks = pieces.map((piece, index) => {
+      const effect = EFFECTS[piece.effect]({ piece, image: images[index], video: videos.get(piece.id), onVideoBlocked });
+      effect.setArea(printedArea(piece));
+      effect.object.visible = false;
 
-    anchor.onTargetFound = () => {
-      isTracked = true;
-      playArtwork();
-      onFound();
-    };
-    anchor.onTargetLost = () => {
-      isTracked = false;
-      // Al reencontrar el cuadro los ladrillos se arman otra vez desde cero.
-      bricks.uniforms.reveal.value = 0;
-      video.pause();
-      onLost();
-    };
+      const anchor = ar.addAnchor(index);
+      anchor.group.add(effect.object);
+      const track = {
+        piece, effect, anchor,
+        artworkGrid: readArtworkGrid(images[index]),
+        readings: [], waiting: 0, isMeasured: false, isPlaying: false,
+      };
+      anchor.onTargetUpdate = () => anchor.visible && measure(track);
+      anchor.onTargetLost = () => lose(track);
+      return track;
+    });
 
     await ar._startVideo();
     if (disposed) return;
@@ -212,22 +181,9 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
     let lastTime = performance.now();
     ar.renderer.setAnimationLoop(() => {
       const now = performance.now();
-      const step = (now - lastTime) / 1000 / REVEAL_SECONDS;
+      const seconds = (now - lastTime) / 1000;
       lastTime = now;
-
-      // `version` sube cuando Three.js recibe el primer cuadro del video. Antes de eso
-      // los ladrillos saldrían negros y taparían la obra.
-      if (isTracked && texture.version > 0) {
-        const { reveal } = bricks.uniforms;
-        const showing = isRevealing({ time: video.currentTime, duration: video.duration });
-        reveal.value = THREE.MathUtils.clamp(reveal.value + (showing ? step : -step), 0, 1);
-
-        // Repetimos a mano, no con `loop`, para esperar a que se retire el último ladrillo.
-        if (video.ended && reveal.value === 0) {
-          video.currentTime = 0;
-          playArtwork();
-        }
-      }
+      for (const { effect } of tracks) effect.update(seconds);
       ar.renderer.render(ar.scene, ar.camera);
     });
   }
@@ -235,12 +191,12 @@ export function createMagicEngine({ container, video, config, onFound, onLost, o
   function dispose() {
     disposed = true;
     document.removeEventListener("visibilitychange", handleVisibility);
-    video.removeEventListener("error", handleVideoError);
-    video.pause();
+    for (const video of videos.values()) {
+      video.removeEventListener("error", handleVideoError);
+      video.pause();
+    }
     ar?.dispose();
-    bricks?.dispose();
-    texture.dispose();
-    if (targetUrl) URL.revokeObjectURL(targetUrl);
+    for (const { effect } of tracks) effect.dispose();
   }
 
   return { start, dispose };

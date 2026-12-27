@@ -20,3 +20,10 @@
 - Solo Alicia Lego v1 (la azul, la que coincide con `alice.mind` y con la animación).
 - No se tocan proyectos de Vercel, Villa Pug ni el catálogo.
 - La cámara se procesa en el teléfono; no se envía ni se guarda.
+
+## Ampliación: un QR para todos los cuadros
+- **Un solo enlace, `/magic/`**, reconoce todas las piezas de `src/config/magic-registry.js` y anima hasta 3 a la vez.
+- **La medida no va en el QR.** `print-detector.js` compara la cámara con la obra completa y encuentra dónde acaba la impresión. Si un reflejo o el encuadre no dejan ver las orillas, no adivina: usa la medida habitual y vuelve a medir.
+- **La misma comparación confirma la pieza**, porque MindAR confunde a Alicia con el Conejo Blanco Lego.
+- **Matías no tiene video:** su animación se dibuja desde la imagen (`bath-effect.js`). Si llega un video, basta cambiar su `effect`.
+- **Límites conocidos:** se supone un recorte centrado de menos de 45 %; el botón de sonido vale para todas las piezas a la vez.
