@@ -50,6 +50,11 @@ export const MAGIC_PIECES = [
   },
 ];
 
+// Dirección fija de los QR impresos. No se toma de la página abierta: desde una vista previa, el
+// generador haría códigos que dejan de servir al caducar ese enlace.
+// En vercel.json esta dirección solo abre el AR; lo demás manda a la tienda.
+export const QR_ORIGIN = "https://novaframe-magic-ar.vercel.app";
+
 // La experiencia general, la del QR único.
 export const ALL_PIECES_ID = "default";
 

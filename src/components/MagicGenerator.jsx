@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useRef, useSyncExternalStore } from "react";
+import React, { useState, useRef } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { ALL_PIECES_ID, MAGIC_PIECES } from "@/config/magic-registry";
+import { ALL_PIECES_ID, MAGIC_PIECES, QR_ORIGIN } from "@/config/magic-registry";
 import { Download, Printer, Copy, Check, Sparkles, Layout } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -13,17 +13,13 @@ const OPTIONS = [
   ...MAGIC_PIECES.map(({ id, name }) => ({ id, name, path: `/magic/${id}/` })),
 ];
 
-const subscribeToNothing = () => () => {};
-
 export default function MagicGenerator() {
   const [selectedId, setSelectedId] = useState(ALL_PIECES_ID);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef(null);
 
   const product = OPTIONS.find((option) => option.id === selectedId);
-  // El dominio solo se conoce en el navegador; así el HTML del build y el del navegador coinciden.
-  const baseUrl = useSyncExternalStore(subscribeToNothing, () => window.location.origin, () => "");
-  const magicUrl = `${baseUrl}${product.path}`;
+  const magicUrl = `${QR_ORIGIN}${product.path}`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(magicUrl);

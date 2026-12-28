@@ -1,5 +1,18 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/((?!magic(?:/|$)|ar/|_next/|_vercel/|images/|favicon|manifest\\.json).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "novaframe-magic-ar(-git-.*)?\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://novaframe-one.vercel.app/",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*).mind",
