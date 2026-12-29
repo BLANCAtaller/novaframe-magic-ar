@@ -56,6 +56,12 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Encabezados de seguridad en `vercel.json`. La cámara queda bloqueada en la tienda (`Permissions-Policy`): cambiarla al traer el AR.
 - Dependencias: de 26 avisos a 7; los que quedan son de herramientas de compilación, no llegan al navegador.
 
+## Salas modeladas en 3D (29-dic-2026)
+
+- Causa de que se viera plano: el "3D" era la foto pegada en un muro. Ahora sala, recámara y oficina están modeladas en código (`src/components/sala/habitaciones.js` y `formas.js`), sin descargar modelos ni texturas. La foto de la pared del cliente sigue usando el muro plano.
+- Peso extra: unos 10 kB comprimidos, solo al tocar "Ver en 3D". Hasta 74 mallas y 71 mil triángulos. Las sombras se calculan una sola vez.
+- Abrir la sala en Chromium sin tarjeta gráfica: de 1.0-2.9 s a 2.7-5.1 s. Falta medir en un iPhone real; si gira lento, baja la nitidez sola.
+
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 

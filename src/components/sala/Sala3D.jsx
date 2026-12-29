@@ -6,6 +6,8 @@ import { OrbitControls, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { Loader2, Minus, Plus, X } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { buildRoom, FLOOR, isModeled } from './habitaciones';
 import { DEPTH_CM, FOCAL, layoutRow, wallToPhoto } from './rooms';
 
 const M = 0.01; // la escena está en metros y el catálogo en centímetros
@@ -17,6 +19,46 @@ class Boundary extends Component {
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch() { this.props.onError(); }
   render() { return this.state.failed ? null : this.props.children; }
+}
+
+/** Sala modelada. Las sombras se calculan una vez y no en cada cuadro de animación: nada se
+ *  mueve, solo la cámara, y así gira fluido en el celular. */
+function ModeledRoom({ room, row }) {
+  const { gl, scene, invalidate } = useThree();
+  const built = useMemo(() => buildRoom(room.id), [room.id]);
+  useEffect(() => () => built.dispose(), [built]);
+
+  useEffect(() => {
+    // Reflejos suaves para el metal, la cerámica y el piso pulido.
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const studio = new RoomEnvironment();
+    const env = pmrem.fromScene(studio, 0.04);
+    scene.environment = env.texture;
+    scene.environmentIntensity = 0.3;
+    scene.background = new THREE.Color(built.back);
+    invalidate();
+    return () => { scene.environment = null; scene.background = null; env.dispose(); studio.dispose(); pmrem.dispose(); };
+  }, [gl, scene, built, invalidate]);
+
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+    return () => { gl.shadowMap.autoUpdate = true; };
+  }, [gl, built, row, invalidate]);
+
+  const { sun } = built;
+  return (
+    <>
+      <primitive object={built.group} />
+      <directionalLight
+        color={sun.color} intensity={sun.power} position={sun.at} castShadow
+        shadow-mapSize={[2048, 2048]} shadow-radius={5} shadow-bias={-0.0003} shadow-normalBias={0.012}
+      >
+        <orthographicCamera attach="shadow-camera" args={[-2.7, 2.7, 2.3, -2.3, 0.1, 9]} />
+      </directionalLight>
+    </>
+  );
 }
 
 /** El muro es la misma foto, "planchada" punto por punto: en la oficina la perspectiva se
@@ -75,7 +117,7 @@ function useGlow() {
 }
 
 /** Bastidor con los cantos en espejo (idea y recorte vienen de WallProjector). */
-function CanvasFrame({ item, glow }) {
+function CanvasFrame({ item, glow, modeled }) {
   const art = useTexture(item.piece.image);
   const w = item.width * M;
   const h = item.height * M;
@@ -93,7 +135,9 @@ function CanvasFrame({ item, glow }) {
     };
     const mat = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.75, metalness: 0 });
     // Medio punto porcentual de recorte tapa la línea clara que dejan algunas orillas.
-    const front = mat(crop(0.99, 0.99, 0.005, 0.005), '#ffffff');
+    const face = crop(0.99, 0.99, 0.005, 0.005);
+    // En la sala modelada la luz es cálida y cambiaría los colores de la obra: el frente va tal cual.
+    const front = modeled ? new THREE.MeshBasicMaterial({ map: face, color: '#f4f4f4', toneMapped: false }) : mat(face, '#ffffff');
     return [
       mat(crop(d / w, 1, 1, 0), '#bbbbbb'), // derecha
       mat(crop(d / w, 1, -d / w, 0), '#bbbbbb'), // izquierda
@@ -102,7 +146,7 @@ function CanvasFrame({ item, glow }) {
       front,
       new THREE.MeshStandardMaterial({ color: '#2a221a' }),
     ];
-  }, [art, w, h, d]);
+  }, [art, w, h, d, modeled]);
   useEffect(() => () => materials.forEach((m) => { m.map?.dispose(); m.dispose(); }), [materials]);
 
   // La foto del cliente crea una dirección nueva en cada recorte: sin esto se acumulan en memoria.
@@ -115,10 +159,12 @@ function CanvasFrame({ item, glow }) {
 
   return (
     <group position-x={item.x * M}>
-      <mesh position-z={0.002} scale={[w + 0.6, h + 0.6, 1]}>
-        <planeGeometry />
-        <meshBasicMaterial map={glow} color={item.piece.accent} transparent opacity={0.6} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </mesh>
+      {glow && (
+        <mesh position-z={0.002} scale={[w + 0.6, h + 0.6, 1]}>
+          <planeGeometry />
+          <meshBasicMaterial map={glow} color={item.piece.accent} transparent opacity={0.6} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </mesh>
+      )}
       <mesh position-z={d / 2 + 0.003} material={materials} castShadow>
         <boxGeometry args={[w, h, d]} />
       </mesh>
@@ -127,35 +173,78 @@ function CanvasFrame({ item, glow }) {
 }
 
 /** Entra desde el punto donde se tomó la foto hasta quedar cerca de los cuadros. */
-function Approach({ room, row }) {
+function Approach({ room, row, modeled }) {
   const { camera, size, invalidate } = useThree();
   const controls = useThree((s) => s.controls);
-  const from = (FOCAL / room.pxPerCm) * M;
   const progress = useRef(0);
   const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
 
-  const near = useMemo(() => {
+  const { near, from, y } = useMemo(() => {
+    if (modeled) {
+      const view = modeledView(row, size.width / size.height);
+      return { near: view.distance, from: view.distance * 1.35, y: view.y };
+    }
+    const from = (FOCAL / room.pxPerCm) * M;
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const byHeight = (row.height * M * 1.35) / 2 / half;
     const byWidth = (row.width * M * 1.3) / 2 / half / (size.width / size.height);
-    return Math.min(from, Math.max(byHeight, byWidth) + DEPTH_CM * M);
-  }, [row, size, from]);
+    return { near: Math.min(from, Math.max(byHeight, byWidth) + DEPTH_CM * M), from, y: 0 };
+  }, [row, size, room, modeled]);
 
   useEffect(() => { progress.current = 0; invalidate(); }, [near, invalidate]);
   useFrame((_, delta) => {
-    if (progress.current >= 1 || !controls) return;
+    if (!controls) return;
+    if (progress.current >= 1) {
+      if (!modeled) return;
+      // Al acercarse, la mira sube del centro del cuarto a los cuadros: si no, se acercaría al hueco del muro.
+      const shift = y * THREE.MathUtils.smoothstep(controls.getDistance(), 1.1, near * 0.95) - controls.target.y;
+      if (Math.abs(shift) < 0.0005) return;
+      controls.target.y += shift;
+      camera.position.y += shift;
+      controls.update();
+      return;
+    }
     progress.current = calm ? 1 : Math.min(1, progress.current + Math.min(delta, 0.05) / 1.1);
     // Alejarse más enseñaría dónde termina la foto.
-    controls.maxDistance = progress.current === 1 ? Math.min(from, near * 1.3) : from;
+    controls.maxDistance = progress.current === 1 ? Math.min(from, near * (modeled ? 1.12 : 1.3)) : from;
+    controls.target.set(0, y, 0);
     const e = 1 - (1 - progress.current) ** 3;
     // Llega un poco de lado: de frente el volumen del bastidor no se nota.
-    const angle = -0.42 * e;
+    const angle = (modeled ? -0.3 : -0.42) * e;
     const distance = THREE.MathUtils.lerp(from, near, e);
-    camera.position.set(Math.sin(angle) * distance, 0.04 * e, Math.cos(angle) * distance);
+    camera.position.set(Math.sin(angle) * distance, y + (modeled ? 0.2 : 0.04) * e, Math.cos(angle) * distance);
     controls.update();
     invalidate();
   });
   return null;
+}
+
+/** Si el celular no alcanza a dibujar fluido mientras se gira, baja la nitidez una sola vez.
+ *  Solo mide cuadros seguidos: entre un toque y otro la escena está quieta a propósito. */
+function KeepSmooth() {
+  const setDpr = useThree((s) => s.setDpr);
+  const slow = useRef({ frames: 0, time: 0, done: false });
+  useFrame((_, delta) => {
+    const m = slow.current;
+    if (m.done || delta > 0.25) return;
+    m.frames += 1; m.time += delta;
+    if (m.frames < 24) return;
+    if (m.time / m.frames > 0.03) { m.done = true; setDpr(1); }
+    m.frames = 0; m.time = 0;
+  });
+  return null;
+}
+
+/** En la sala modelada llega a donde se ven los cuadros junto con el mueble: eso es lo que
+ *  dice si la medida le queda. Con el botón de acercar se ve la obra de cerca. */
+const FURNITURE = 2.2;
+function modeledView(row, aspect) {
+  const top = (row.height * M) / 2 + 0.16;
+  const bottom = FLOOR - 0.02;
+  const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  const wide = Math.max(row.width * M + 0.3, aspect < 1 ? FURNITURE * 0.82 : FURNITURE);
+  const distance = Math.max((top - bottom) / 2 / half, wide / 2 / half / aspect);
+  return { distance: Math.min(distance, 6.2), y: (top + bottom) / 2 };
 }
 
 export default function Sala3D({ items, room, onClose, onError }) {
@@ -164,6 +253,7 @@ export default function Sala3D({ items, room, onClose, onError }) {
   const controls = useRef(null);
   const [ready, setReady] = useState(false);
   const row = useMemo(() => layoutRow(items), [items]);
+  const modeled = isModeled(room);
 
   useEffect(() => {
     const el = box.current;
@@ -222,28 +312,33 @@ export default function Sala3D({ items, room, onClose, onError }) {
     >
       <Boundary onError={fail}>
         <Canvas
-          flat
-          shadows
+          key={modeled ? 'modelada' : 'foto'}
+          flat={!modeled}
+          shadows={modeled ? 'percentage' : true}
           frameloop="demand"
           dpr={[1, 1.75]}
           camera={{ position: [0, 0, back], fov: FOV, near: 0.05, far: 20 }}
         >
-          <ambientLight intensity={1.9} />
-          <directionalLight
-            position={[-room.shadow.x * 0.22, room.shadow.y * 0.2, 2]}
-            intensity={1.7} castShadow
-            shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-bias={-0.0004}
-          >
-            <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.2, -1.2, 0.1, 6]} />
-          </directionalLight>
+          {!modeled && (
+            <>
+              <ambientLight intensity={1.9} />
+              <directionalLight
+                position={[-room.shadow.x * 0.22, room.shadow.y * 0.2, 2]}
+                intensity={1.7} castShadow
+                shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-bias={-0.0004}
+              >
+                <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.2, -1.2, 0.1, 6]} />
+              </directionalLight>
+            </>
+          )}
           <Suspense fallback={null}>
-            <Scene room={room} row={row} onReady={() => setReady(true)} />
+            <Scene room={room} row={row} modeled={modeled} onReady={() => setReady(true)} />
           </Suspense>
           <OrbitControls
             ref={controls} makeDefault enablePan={false} dampingFactor={0.08}
             minDistance={0.35} maxDistance={back}
             minAzimuthAngle={-TURN} maxAzimuthAngle={TURN}
-            minPolarAngle={1.15} maxPolarAngle={1.8} rotateSpeed={0.6}
+            minPolarAngle={modeled ? 1.36 : 1.15} maxPolarAngle={modeled ? 1.68 : 1.8} rotateSpeed={0.6}
           />
         </Canvas>
       </Boundary>
@@ -266,15 +361,16 @@ export default function Sala3D({ items, room, onClose, onError }) {
   );
 }
 
-function Scene({ room, row, onReady }) {
+function Scene({ room, row, modeled, onReady }) {
   const glow = useGlow();
   // Se monta hasta que cargaron las texturas (Suspense), por eso aquí ya está lista.
   useEffect(() => { onReady(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <Wall room={room} />
-      {row.placed.map((item, i) => <CanvasFrame key={`${item.piece.slug}-${i}`} item={item} glow={glow} />)}
-      <Approach room={room} row={row} />
+      {modeled ? <ModeledRoom room={room} row={row} /> : <Wall room={room} />}
+      {row.placed.map((item, i) => <CanvasFrame key={`${item.piece.slug}-${i}`} item={item} modeled={modeled} glow={modeled ? null : glow} />)}
+      <Approach room={room} row={row} modeled={modeled} />
+      {modeled && <KeepSmooth />}
     </>
   );
 }
