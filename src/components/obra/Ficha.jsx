@@ -7,7 +7,7 @@ import AddToCartButton from '@/components/carrito/AddToCartButton';
 import ObraCard from '@/components/obras/ObraCard';
 import { DELIVERY, DEPOSIT_SIZES } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
-import { PIECES, findPiece, priceOf, sizeLabel } from '@/data/catalog';
+import { PIECES, defaultSize, findPiece, priceOf, sizeLabel } from '@/data/catalog';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
 import SizePicker from './SizePicker';
@@ -28,8 +28,7 @@ export default function Ficha({ slug }) {
   const l = lang === 'EN' ? 'en' : 'es';
   const piece = findPiece(slug);
   const isOrder = piece.type === 'order';
-  // En las de varias medidas se arranca en la segunda: la más chica engaña en la sala.
-  const [size, setSize] = useState(piece.sizes[Math.min(1, piece.sizes.length - 1)]);
+  const [size, setSize] = useState(defaultSize(piece));
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState('obra');
 
@@ -146,7 +145,7 @@ export default function Ficha({ slug }) {
         <section aria-labelledby="mas-obras" className="px-4 pb-16 pt-20 sm:px-0 lg:pt-28">
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-1">
             <h2 id="mas-obras" className="text-balance text-4xl font-black leading-[0.92] tracking-tighter sm:text-6xl">{t('Más para tu pared', 'More for your wall')}</h2>
-            <Link href={`/arma-tu-pared/?obras=${slug}`} className={cn('inline-flex min-h-[52px] items-center rounded-2xl border-2 border-neon-blue px-6 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black', FOCUS)}>
+            <Link href={`/arma-tu-pared/?obras=${slug}:${size}`} className={cn('inline-flex min-h-[52px] items-center rounded-2xl border-2 border-neon-blue px-6 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black', FOCUS)}>
               {t('Combinarla en una pared', 'Combine it on a wall')}
             </Link>
           </div>

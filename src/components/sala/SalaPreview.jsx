@@ -173,7 +173,7 @@ export default function SalaPreview({
   }, [items]);
   // Orden fijo en el DOM: si React moviera los nodos, el cambio de lugar no se animaría.
   const drawn = useMemo(() => [...row.placed].sort((a, b) => a.key.localeCompare(b.key)), [row]);
-  const [mode, setMode] = useState('photo'); // photo | 3d | failed
+  const [mode, setMode] = useState('photo'); // photo | 3d | failed (sin WebGL) | retry (no cargó)
   const frame = useRef(null);
   const world = useRef(null);
   const overlay = useRef(null);
@@ -333,11 +333,11 @@ export default function SalaPreview({
         <Sala3D
           items={items} room={room}
           onClose={() => setMode('photo')}
-          onError={() => setMode('failed')}
+          onError={() => setMode('retry')}
         />
       )}
 
-      {allow3d && items.length > 0 && mode === 'photo' && (
+      {allow3d && items.length > 0 && (mode === 'photo' || mode === 'retry') && (
         <button
           type="button"
           onClick={() => setMode(hasWebGL() ? '3d' : 'failed')}
@@ -346,6 +346,11 @@ export default function SalaPreview({
           <Box size={18} aria-hidden="true" />
           {t('Ver en 3D', 'View in 3D')}
         </button>
+      )}
+      {mode === 'retry' && (
+        <p role="status" className="absolute bottom-16 right-3 z-10 max-w-[80%] rounded-lg bg-black/80 px-3 py-2 text-sm text-white">
+          {t('El 3D no cargó. Inténtalo otra vez.', '3D did not load. Try again.')}
+        </p>
       )}
       {mode === 'failed' && (
         <p role="status" className="absolute bottom-3 left-3 right-3 z-10 rounded-lg bg-black/80 px-3 py-2 text-sm text-white">

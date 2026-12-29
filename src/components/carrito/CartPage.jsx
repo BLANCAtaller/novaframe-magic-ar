@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
-import { STOCK } from '@/data/catalog';
+import { STOCK, findPiece } from '@/data/catalog';
 import { lineKey } from '@/lib/cart';
 import { ORDER_KEY, parseOrder, sameLines } from '@/lib/pedido';
 import { saveOrder } from '@/lib/orders';
@@ -26,7 +26,7 @@ function writeOrder(order) {
  *  que sobrevive cuando el teléfono cierra la pestaña al pasar a WhatsApp. */
 export default function CartPage() {
   const t = useT();
-  const { ready, lines, clear, remove } = useCart();
+  const { ready, lines, clear, setQuantity } = useCart();
   const [order, setOrder] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -82,8 +82,11 @@ export default function CartPage() {
         previous={order}
         onOpen={openOrder}
         onPreviousSent={() => {
-          // Ese pedido ya salió: sus piezas se quitan para no pedirlas dos veces.
-          order.lines.forEach((line) => remove(lineKey(line)));
+          // Ese pedido ya salió: se descuenta lo que llevaba y se queda lo que se agregó después.
+          order.lines.forEach((sent) => {
+            const current = lines.find((l) => lineKey(l) === lineKey(sent));
+            if (current) setQuantity(lineKey(sent), current.quantity - sent.quantity);
+          });
           updateOrder(null);
         }}
         onForget={() => updateOrder(null)}
@@ -96,6 +99,7 @@ export default function CartPage() {
 
 function EmptyCart() {
   const t = useT();
+  const { add, lastRemoved } = useCart();
   return (
     <div>
       <h1 className="max-w-4xl text-[clamp(2.75rem,11vw,7rem)] font-black uppercase leading-[0.9] tracking-tighter">
@@ -104,6 +108,14 @@ function EmptyCart() {
       <p className="mt-6 max-w-xl text-lg text-white/80">
         {t('Todavía no hay obras en tu carrito. Elige una de estas o mándanos tu foto.', 'There’s nothing in your cart yet. Pick one of these or send us your photo.')}
       </p>
+      {lastRemoved && (
+        <p role="status" className="mt-6 text-lg">
+          {t('Quitaste', 'You removed')} {findPiece(lastRemoved.slug).name}.{' '}
+          <button type="button" autoFocus onClick={() => add(lastRemoved)} className={cn('min-h-11 px-1 font-bold text-neon-blue underline underline-offset-4', FOCUS)}>
+            {t('Deshacer', 'Undo')}
+          </button>
+        </p>
+      )}
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <Link href="/obras/" className={cn('flex min-h-14 items-center justify-center rounded-2xl bg-white px-8 text-lg font-bold text-black transition-colors hover:bg-neon-blue', FOCUS)}>
           {t('Ver las obras', 'See the pieces')}

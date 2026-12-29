@@ -58,7 +58,6 @@ export default function CuadroVivo({ piece, className = '' }) {
   return (
     <div className={className} data-cuadro-vivo={state}>
       <button type="button" onClick={toggle} aria-pressed={state === 'alive'} className="group block w-full text-left">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           ref={imageRef}
           src={piece.image}

@@ -115,6 +115,12 @@ export function priceOf(piece, size = piece?.sizes[0]) {
   return PRICE_LIST[size] ?? null;
 }
 
+export const lowestPrice = (piece) => Math.min(...piece.sizes.map((size) => priceOf(piece, size)));
+
+/** Medida con la que se muestra una pieza: la única que tiene, o la segunda si se elige,
+ *  porque la más chica engaña al verla en una sala. */
+export const defaultSize = (piece) => piece.sizes[Math.min(1, piece.sizes.length - 1)];
+
 /** Medida real para dibujar la pieza a escala, en cm y ya girada si es horizontal. */
 export function dimensionsOf(piece, size = piece?.sizes[0]) {
   const [a, b] = size.match(/\d+/g).map(Number);

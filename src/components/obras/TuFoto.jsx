@@ -43,6 +43,12 @@ export default function TuFoto() {
   const price = priceOf(piece, size);
   const isSquare = dimensions.width === dimensions.height;
 
+  // La medida elegida en el inicio llega en la dirección; se lee al montar porque el HTML es fijo.
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('medida');
+    if (CUSTOM_PIECE.sizes.includes(asked)) setSize(asked);
+  }, []);
+
   // Libera la memoria de la foto anterior al cambiarla o salir.
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
   useEffect(() => () => { if (cropUrl) URL.revokeObjectURL(cropUrl); }, [cropUrl]);

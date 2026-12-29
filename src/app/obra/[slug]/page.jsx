@@ -1,19 +1,17 @@
 import { notFound } from 'next/navigation';
 import Ficha from '@/components/obra/Ficha';
 import { SITE_URL } from '@/config/store';
-import { PIECES, findPiece, priceOf, sizeLabel } from '@/data/catalog';
+import { PIECES, findPiece, lowestPrice, priceOf, sizeLabel } from '@/data/catalog';
 import { formatNumber } from '@/lib/utils';
 
 export const dynamicParams = false;
 export const generateStaticParams = () => PIECES.map(({ slug }) => ({ slug }));
 
-const cheapest = (piece) => Math.min(...piece.sizes.map((size) => priceOf(piece, size)));
-
 export async function generateMetadata({ params }) {
   const piece = findPiece((await params).slug);
   if (!piece) return {};
   const many = piece.sizes.length > 1;
-  const price = `${many ? 'desde ' : ''}$${formatNumber(cheapest(piece))} MXN`;
+  const price = `${many ? 'desde ' : ''}$${formatNumber(lowestPrice(piece))} MXN`;
   const title = `${piece.name}, ${price}`;
   const description = `${piece.description.es} ${many ? `${piece.sizes.length} medidas, se imprime sobre pedido.` : `${sizeLabel(piece)}, pieza única lista para entregar.`}`;
   const url = `/obra/${piece.slug}/`;

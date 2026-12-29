@@ -20,6 +20,7 @@ export function CartProvider({ children }) {
   // carrito, y leerlo antes hacía que React descartara la página (error 418).
   const [lines, setLines] = useState([]);
   const [ready, setReady] = useState(false);
+  const [lastRemoved, setLastRemoved] = useState(null); // para deshacer aunque el carrito quede vacío
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -40,12 +41,15 @@ export function CartProvider({ children }) {
     }
   }, [lines, ready]);
 
-  const add = useCallback((line) => setLines((prev) => addLine(prev, line)), []);
-  const remove = useCallback((key) => setLines((prev) => prev.filter((l) => lineKey(l) !== key)), []);
+  const add = useCallback((line) => { setLines((prev) => addLine(prev, line)); setLastRemoved(null); }, []);
+  const remove = useCallback((key) => {
+    setLastRemoved(lines.find((l) => lineKey(l) === key) ?? null);
+    setLines((prev) => prev.filter((l) => lineKey(l) !== key));
+  }, [lines]);
   const setQuantity = useCallback((key, quantity) => setLines((prev) => sanitizeLines(
     prev.map((l) => (lineKey(l) === key ? { ...l, quantity } : l)),
   )), []);
-  const clear = useCallback(() => setLines([]), []);
+  const clear = useCallback(() => { setLines([]); setLastRemoved(null); }, []);
 
   const value = useMemo(() => ({
     ready,
@@ -54,9 +58,9 @@ export function CartProvider({ children }) {
     count: cartCount(lines),
     total: cartTotal(lines),
     has: (slug) => lines.some((l) => l.slug === slug),
-    add, remove, setQuantity, clear,
+    add, remove, setQuantity, clear, lastRemoved,
     isOpen, open: () => setIsOpen(true), close: () => setIsOpen(false),
-  }), [ready, lines, isOpen, add, remove, setQuantity, clear]);
+  }), [ready, lines, lastRemoved, isOpen, add, remove, setQuantity, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

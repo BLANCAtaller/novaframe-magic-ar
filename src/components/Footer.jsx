@@ -36,7 +36,6 @@ export default function Footer() {
     <footer className="relative z-10 border-t border-white/10 bg-black pb-28 pt-12 lg:pb-12">
       <div className="mx-auto grid max-w-[90rem] gap-10 px-4 sm:px-6 md:grid-cols-[1fr_auto] md:gap-24">
         <div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/images/branding/logo_v3.webp" alt="NovaFrame" width="985" height="394" loading="lazy" className="-ml-2 h-20 w-auto" />
           <p className="mt-4 max-w-sm text-base text-white/80">
             {t('Cuadros impresos en lona. Entregamos en Chihuahua.', 'Art printed on canvas. We deliver in Chihuahua, Mexico.')}

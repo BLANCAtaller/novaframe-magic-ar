@@ -70,7 +70,6 @@ export default function YourSpace() {
                 onClick={() => toggle(piece.slug)}
                 className={cn('h-[76px] w-[68px] overflow-hidden rounded-sm border-2 p-1 transition-opacity', on ? 'border-[#00ffff]' : 'border-white/20 opacity-60 hover:opacity-100', focusRing)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={piece.thumb} alt="" width="60" height="68" loading="lazy" className="h-full w-full object-cover" />
               </button>
             );

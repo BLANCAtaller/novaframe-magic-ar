@@ -42,7 +42,6 @@ const srcSetOf = (piece) => {
 
 function Art({ piece, className, ...props }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
     <img src={piece.thumb} srcSet={srcSetOf(piece)} sizes={SIZES} draggable={false} className={className} {...props} />
   );
 }
@@ -190,7 +189,6 @@ export default function HomeHero() {
           {behind.map((work, i) => (
             <div key={i} aria-hidden="true" className={cn(s.slot, s[`slot${i}`])}>
               <div key={work.slug} className={cn(s.back, run > 0 && s.backSwap)} style={{ '--aspect': aspectOf(work) }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={work.thumb} alt="" draggable={false} loading="lazy" fetchPriority="low" />
               </div>
             </div>
@@ -266,7 +264,6 @@ export default function HomeHero() {
                 className={cn(s.pick, focusRing)}
                 style={{ '--accent': work.accent }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={work.thumb} alt="" width="26" height="40" loading="lazy" fetchPriority="low" draggable={false} />
               </button>
             ))}

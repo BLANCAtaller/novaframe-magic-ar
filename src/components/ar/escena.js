@@ -69,6 +69,7 @@ export function createScene({ canvas, image }) {
       document.removeEventListener('visibilitychange', run);
       effect.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // iOS permite pocos contextos a la vez y no los suelta enseguida
     },
   };
 }

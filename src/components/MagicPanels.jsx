@@ -34,7 +34,6 @@ export function GalleryWall({ pieces }) {
               className="relative overflow-hidden rounded-[2px] shadow-[0_1.25rem_2rem_-0.5rem_rgb(0_0_0/0.75)]"
               style={{ width: `calc(var(--cm) * ${piece.print.width})`, aspectRatio: piece.print.width / piece.print.height }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={piece.reference} alt={`Cuadro ${piece.name}`} className="size-full object-cover" />
               {piece.video && (
                 <video
@@ -127,7 +126,6 @@ export function HelpPanel({ pieces, onClose }) {
         <ul className="mt-4 flex gap-4">
           {pieces.map((piece) => (
             <li key={piece.id} className="flex-1 text-sm text-white/90">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={piece.reference} alt="" className="mb-2 h-28 w-full rounded-[2px] object-contain object-left" />
               {piece.name}
             </li>

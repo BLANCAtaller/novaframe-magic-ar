@@ -2,14 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { PIECES, dimensionsOf, priceOf } from '@/data/catalog';
+import { PIECES, dimensionsOf, lowestPrice } from '@/data/catalog';
 import { useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import InvitacionCard from './InvitacionCard';
 import ObraCard from './ObraCard';
 import TituloNeon from './TituloNeon';
 
-const lowest = (piece) => Math.min(...piece.sizes.map((size) => priceOf(piece, size)));
 const area = (piece) => {
   const { width, height } = dimensionsOf(piece);
   return width * height;
@@ -17,8 +16,8 @@ const area = (piece) => {
 
 const SORTS = {
   tienda: null,
-  menor: (a, b) => lowest(a) - lowest(b),
-  mayor: (a, b) => lowest(b) - lowest(a),
+  menor: (a, b) => lowestPrice(a) - lowestPrice(b),
+  mayor: (a, b) => lowestPrice(b) - lowestPrice(a),
   grandes: (a, b) => area(b) - area(a),
 };
 

@@ -94,7 +94,6 @@ export default function Navbar() {
     <nav ref={navRef} aria-label={t('Principal', 'Main')} className="fixed inset-x-0 top-0 z-50 h-16 border-b border-white/10 bg-black xl:h-20">
       <div className="mx-auto flex h-full max-w-[90rem] items-center justify-between gap-2 px-4 sm:px-6">
         <Link href="/" aria-label={t('NovaFrame, ir al inicio', 'NovaFrame, go to home')} className="relative flex h-11 min-w-0 shrink items-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO} alt="" width="985" height="394" fetchPriority="high" className="h-11 w-auto max-w-full object-contain xl:h-14" />
           {/* El logo trae fondo negro: en modo "screen" solo se suma su color. */}
           {[split, splitBack].map((x, i) => (

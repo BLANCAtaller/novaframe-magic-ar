@@ -66,7 +66,6 @@ export default function RealidadAumentada() {
 
           {/* Computadora: la pantalla hace de cuadro. */}
           <div className="mt-10 hidden gap-14 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={piece.image} alt={t('Matías en la Bañera, para apuntarle con el teléfono', 'Matías in the Bathtub, to point your phone at')} width="1400" height="1155" loading="lazy" className="mx-auto max-h-[80vh] w-auto max-w-full" />
             <div>
               <QrPrueba />

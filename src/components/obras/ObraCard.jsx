@@ -1,20 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import { defaultSize, dimensionsOf, lowestPrice, sizeLabel } from '@/data/catalog';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { cn, formatNumber } from '@/lib/utils';
 import Cuadro from './Cuadro';
-
-/** Medida con la que se dibuja la pieza: la única que tiene, o una mediana si se elige. */
-const shownSize = (piece) => piece.sizes[Math.min(1, piece.sizes.length - 1)];
 
 export default function ObraCard({ piece, priority = false, className = '' }) {
   const t = useT();
   const { lang } = useLang();
   const isStock = piece.type === 'stock';
   const many = piece.sizes.length > 1;
-  const cheapest = Math.min(...piece.sizes.map((size) => priceOf(piece, size)));
+  const cheapest = lowestPrice(piece);
 
   return (
     <Link
@@ -28,7 +25,7 @@ export default function ObraCard({ piece, priority = false, className = '' }) {
         src={piece.thumb}
         alt={piece.description[lang === 'EN' ? 'en' : 'es']}
         accent={piece.accent}
-        dimensions={dimensionsOf(piece, shownSize(piece))}
+        dimensions={dimensionsOf(piece, defaultSize(piece))}
         priority={priority}
       />
       <div className="px-2 pb-2 sm:px-4">

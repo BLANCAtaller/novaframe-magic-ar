@@ -26,7 +26,7 @@ export default function YourPhoto() {
             ${formatNumber(priceOf(CUSTOM_PIECE, size))} <span className="text-lg font-bold">MXN</span>
             <span className="mt-1 block text-base font-normal tracking-normal text-white/80">{sizeLabel(CUSTOM_PIECE, size)}</span>
           </p>
-          <Link href="/tu-foto/" className={cn(primaryButton, 'mt-8 w-full sm:w-auto')}>{t('Hacer un cuadro con mi foto', 'Turn my photo into a print')}</Link>
+          <Link href={`/tu-foto/?medida=${size}`} className={cn(primaryButton, 'mt-8 w-full sm:w-auto')}>{t('Hacer un cuadro con mi foto', 'Turn my photo into a print')}</Link>
         </div>
 
         <div role="group" aria-label={t('Compara medidas', 'Compare sizes')} className="relative mx-auto w-full max-w-[25rem]" style={{ aspectRatio: `${largest.width} / ${largest.height}` }}>

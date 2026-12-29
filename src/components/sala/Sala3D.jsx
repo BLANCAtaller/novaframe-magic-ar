@@ -104,6 +104,14 @@ function CanvasFrame({ item, glow }) {
   }, [art, w, h, d]);
   useEffect(() => () => materials.forEach((m) => { m.map?.dispose(); m.dispose(); }), [materials]);
 
+  // La foto del cliente crea una dirección nueva en cada recorte: sin esto se acumulan en memoria.
+  const url = item.piece.image;
+  useEffect(() => () => {
+    if (!url.startsWith('blob:')) return;
+    useTexture.clear(url);
+    art.dispose();
+  }, [url, art]);
+
   return (
     <group position-x={item.x * M}>
       <mesh position-z={0.002} scale={[w + 0.6, h + 0.6, 1]}>
@@ -182,6 +190,12 @@ export default function Sala3D({ items, room, onClose, onError }) {
     c.object.position.setFromSpherical(spherical).add(c.target);
     c.update();
   };
+  // Sin limpiar, la imagen que falló por mala señal queda en memoria como error y reintentar no sirve.
+  const fail = () => {
+    useTexture.clear([room.photo, ...items.map((i) => i.piece.image)]);
+    onError();
+  };
+
   const onKeyDown = (e) => {
     const action = {
       ArrowLeft: () => turn(-0.12), ArrowRight: () => turn(0.12),
@@ -195,6 +209,7 @@ export default function Sala3D({ items, room, onClose, onError }) {
   const round = 'grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-black/75 text-white transition-colors hover:border-neon-blue hover:text-neon-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue';
   const back = (room.pxPerCm ? FOCAL / room.pxPerCm : 400) * M;
 
+  // `!pan-y`: OrbitControls pone touch-action: none en línea y el dedo dejaría de mover la página.
   return (
     <div
       ref={box}
@@ -202,19 +217,15 @@ export default function Sala3D({ items, room, onClose, onError }) {
       onKeyDown={onKeyDown}
       role="application"
       aria-label={t('Sala en 3D. Flechas para girar, más y menos para acercar, Escape para salir.', '3D room. Arrows to turn, plus and minus to zoom, Escape to exit.')}
-      className="absolute inset-0 z-20 cursor-grab bg-black outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neon-blue active:cursor-grabbing"
+      className="absolute inset-0 z-20 [&_*]:![touch-action:pan-y] cursor-grab bg-black outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neon-blue active:cursor-grabbing"
     >
-      <Boundary onError={onError}>
+      <Boundary onError={fail}>
         <Canvas
           flat
           shadows
           frameloop="demand"
           dpr={[1, 1.75]}
           camera={{ position: [0, 0, back], fov: FOV, near: 0.05, far: 20 }}
-          onCreated={({ gl }) => {
-            // OrbitControls pone touch-action: none y el dedo deja de mover la página.
-            requestAnimationFrame(() => { gl.domElement.style.touchAction = 'pan-y'; });
-          }}
         >
           <ambientLight intensity={1.9} />
           <directionalLight

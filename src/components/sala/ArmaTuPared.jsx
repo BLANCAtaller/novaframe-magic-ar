@@ -7,7 +7,7 @@ import SizePicker from '@/components/obra/SizePicker';
 import TituloNeon from '@/components/obras/TituloNeon';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
-import { PIECES, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import { PIECES, defaultSize, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
 import { lineKey } from '@/lib/cart';
 import { cn, formatNumber } from '@/lib/utils';
 import RoomPicker from './RoomPicker';
@@ -18,7 +18,6 @@ const MAX = 3;
 const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white';
 const ICON = `grid h-11 w-11 shrink-0 place-items-center rounded-sm text-white/85 transition-colors hover:text-neon-blue disabled:text-white/30 ${FOCUS}`;
 
-const defaultSize = (piece) => piece.sizes[Math.min(1, piece.sizes.length - 1)];
 const START = ['astronauta-nubes-rosas', 'city-reflection']
   .map((slug) => PIECES.find((p) => p.slug === slug)).filter(Boolean)
   .map((piece) => ({ slug: piece.slug, size: piece.sizes[0] }));
