@@ -1,7 +1,7 @@
 import CartPage from '@/components/carrito/CartPage';
 
 export const metadata = {
-  title: 'Tu carrito | NovaFrame',
+  title: 'Tu carrito',
   description: 'Revisa tus cuadros y manda tu pedido por WhatsApp.',
   robots: { index: false, follow: true },
 };

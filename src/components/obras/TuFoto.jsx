@@ -6,6 +6,8 @@ import { Download, Lock, RectangleHorizontal, RectangleVertical, RefreshCw, Tras
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import { DEPOSIT_SIZES } from '@/config/store';
 import { CUSTOM_PIECE, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import AjustePared from '@/components/sala/AjustePared';
+import { SalaControles, useSala } from '@/components/sala/MiPared';
 import { useT } from '@/contexts/LanguageContext';
 import { cn, formatNumber } from '@/lib/utils';
 import EditorFoto from './EditorFoto';
@@ -30,6 +32,7 @@ export default function TuFoto() {
   const [size, setSize] = useState('50x70cm');
   const [view, setView] = useState('editor');
   const [cropUrl, setCropUrl] = useState(null);
+  const sala = useSala();
 
   const piece = { ...CUSTOM_PIECE, landscape };
   const dimensions = dimensionsOf(piece, size);
@@ -170,8 +173,11 @@ export default function TuFoto() {
           )}
 
           {view === 'sala' && photo ? (
-            <div className="grid items-center lg:min-h-[calc(min(58svh,620px)+2rem)]">
-              {roomItems && <SalaPreview items={roomItems} measures className="w-full" />}
+            <div ref={sala.stage} tabIndex={-1} className="scroll-mt-20 space-y-4 outline-none">
+              {sala.pared.adjusting
+                ? <AjustePared stacked photo={sala.pared.photo} onDone={sala.hang} onCancel={() => sala.pared.setAdjusting(false)} />
+                : roomItems && <SalaPreview items={roomItems} room={sala.place} measures className="w-full" />}
+              {roomItems && <SalaControles sala={sala} items={roomItems} />}
             </div>
           ) : (
             <EditorFoto photo={photo} dimensions={dimensions} position={position} onPosition={setPosition} onFile={load} onPick={pick} busy={busy} />

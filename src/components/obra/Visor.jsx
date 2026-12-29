@@ -4,10 +4,8 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Maximize2, ScanLine } from 'lucide-react';
 import AjustePared from '@/components/sala/AjustePared';
-import { MiParedBotones, showResult, useMiPared } from '@/components/sala/MiPared';
-import RoomPicker from '@/components/sala/RoomPicker';
+import { SalaControles, useSala } from '@/components/sala/MiPared';
 import SalaPreview from '@/components/sala/SalaPreview';
-import { fitsInRoom, getRoom } from '@/components/sala/rooms';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { dimensionsOf } from '@/data/catalog';
 import { cn } from '@/lib/utils';
@@ -20,15 +18,10 @@ const STAGE = 'h-[min(118vw,64svh)] min-h-[340px] w-full lg:h-[calc(100svh-17.5r
 export default function Visor({ piece, size, view, onView, onSize }) {
   const t = useT();
   const { lang } = useLang();
-  const pared = useMiPared();
-  // Quien ya midió su pared en otra obra ve esta ahí mismo.
-  const [room, setRoom] = useState(pared.wall ? 'mia' : 'sala');
-  const [failed, setFailed] = useState(false);
-  const mine = room === 'mia' && pared.wall;
+  const sala = useSala();
   const items = [{ piece, size }];
   const [zoom, setZoom] = useState(null);
   const tabs = useRef({});
-  const panel = useRef(null);
   const { width, height } = dimensionsOf(piece, size);
   const scale = 1400 / Math.max(width, height);
   const alt = piece.description[lang === 'EN' ? 'en' : 'es'];
@@ -48,26 +41,18 @@ export default function Visor({ piece, size, view, onView, onSize }) {
     tabs.current[next].focus();
   };
 
-  const openMine = async (file) => {
-    const opened = await pared.open(file);
-    setFailed(!opened);
-    if (opened) setRoom('sala');
-  };
-  const hangMine = (wall) => { pared.save(wall); setRoom('mia'); showResult(panel); };
-  const pickRoom = (id) => { pared.setAdjusting(false); setRoom(id); };
-
   const picture = view === 'foto'
     ? { src: piece.photo, alt: t(`Foto sin retocar de ${piece.name}`, `Unedited photo of ${piece.name}`) }
     : { src: piece.image, alt };
 
   return (
     <div className="lg:sticky lg:top-24">
-      <div ref={panel} tabIndex={-1} className="scroll-mt-20 outline-none" role="tabpanel" id="visor-panel" aria-labelledby={`visor-${view}`}>
-        {view === 'espacio' && pared.adjusting ? (
-          <AjustePared stacked photo={pared.photo} onDone={hangMine} onCancel={() => pared.setAdjusting(false)} />
+      <div ref={sala.stage} tabIndex={-1} className="scroll-mt-20 outline-none" role="tabpanel" id="visor-panel" aria-labelledby={`visor-${view}`}>
+        {view === 'espacio' && sala.pared.adjusting ? (
+          <AjustePared stacked photo={sala.pared.photo} onDone={sala.hang} onCancel={() => sala.pared.setAdjusting(false)} />
         ) : view === 'espacio' ? (
           <SalaPreview
-            items={items} room={mine || getRoom(room === 'mia' ? 'sala' : room)} measures priority
+            items={items} room={sala.place} measures priority
             className={cn(STAGE, 'aspect-auto sm:aspect-auto')}
           />
         ) : (
@@ -123,15 +108,7 @@ export default function Visor({ piece, size, view, onView, onSize }) {
 
       {view === 'espacio' && (
         <div className="mt-4 space-y-4 px-4 sm:px-0">
-          <MiParedBotones
-            pared={pared} active={room === 'mia'} onFile={openMine} onBack={() => setRoom('mia')}
-            label={t('Verla en una foto de mi pared', 'See it on a photo of my wall')}
-          />
-          <p role="status" className="text-base text-white/85 empty:hidden">
-            {failed && t('No pudimos abrir esa foto. Prueba con otra en JPG o PNG.', 'We could not open that photo. Try another one in JPG or PNG.')}
-            {!failed && mine && !fitsInRoom(items, mine) && t('Esta medida es más ancha que el espacio que marcaste.', 'This size is wider than the space you marked.')}
-          </p>
-          <RoomPicker value={room} onChange={pickRoom} />
+          <SalaControles sala={sala} items={items} />
           {/* En teléfono el selector principal queda lejos de la sala: aquí se ve el cambio */}
           {piece.type === 'order' && <div className="lg:hidden"><SizePicker compact piece={piece} value={size} onChange={onSize} /></div>}
         </div>

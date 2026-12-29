@@ -5,6 +5,8 @@ import { Camera } from 'lucide-react';
 import { cropOf, cropToUrl, openPhoto } from '@/components/obras/foto';
 import { useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
+import RoomPicker from './RoomPicker';
+import { fitsInRoom, getRoom } from './rooms';
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white';
 
@@ -68,7 +70,7 @@ export function MiParedBotones({ pared, active, label, onFile, onBack }) {
       />
       <button type="button" onClick={() => input.current.click()} disabled={opening} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-sm border-2 border-neon-blue px-4 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black sm:flex-none', FOCUS)}>
         <Camera size={20} aria-hidden="true" />
-        {opening ? t('Abriendo tu foto…', 'Opening your photo…') : photo ? t('Cambiar la foto', 'Change the photo') : label}
+        {opening ? t('Abriendo tu foto…', 'Opening your photo…') : photo ? t('Cambiar mi pared', 'Change my wall') : label}
       </button>
       {photo && !adjusting && (
         <button type="button" onClick={() => (rescale ? setAdjusting(true) : onBack())} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center rounded-sm border-2 border-white/30 px-4 text-base font-bold transition-colors hover:border-white sm:flex-none', FOCUS)}>
@@ -76,5 +78,45 @@ export function MiParedBotones({ pared, active, label, onFile, onBack }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** Elegir sala o la pared propia para una sola obra: lo usan la ficha y Tu foto. */
+export function useSala() {
+  const pared = useMiPared();
+  // Quien ya midió su pared en otra obra ve esta ahí mismo.
+  const [room, setRoom] = useState(pared.wall ? 'mia' : 'sala');
+  const [failed, setFailed] = useState(false);
+  const stage = useRef(null);
+  const mine = room === 'mia' ? pared.wall : null;
+
+  return {
+    pared, room, failed, stage, mine,
+    place: mine ?? getRoom(room),
+    openFile: async (file) => {
+      const opened = await pared.open(file);
+      setFailed(!opened);
+      if (opened) setRoom('sala');
+    },
+    hang: (wall) => { pared.save(wall); setRoom('mia'); showResult(stage); },
+    pick: (id) => { pared.setAdjusting(false); setRoom(id); },
+  };
+}
+
+export function SalaControles({ sala, items }) {
+  const t = useT();
+  const { pared, room, failed, mine } = sala;
+  return (
+    <>
+      <MiParedBotones
+        pared={pared} active={room === 'mia'} onFile={sala.openFile} onBack={() => sala.pick('mia')}
+        label={t('Verla en una foto de mi pared', 'See it on a photo of my wall')}
+      />
+      <p role="status" className="text-base text-white/85 empty:hidden">
+        {failed && t('No pudimos abrir esa foto. Prueba con otra en JPG o PNG.', 'We could not open that photo. Try another one in JPG or PNG.')}
+        {!failed && mine && !fitsInRoom(items, mine) && t('Esta medida es más ancha que el espacio que marcaste.', 'This size is wider than the space you marked.')}
+      </p>
+      <RoomPicker value={room} onChange={sala.pick} />
+    </>
   );
 }

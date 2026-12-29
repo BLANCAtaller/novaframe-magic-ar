@@ -32,6 +32,10 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Botón para compartir cada obra e imágenes nuevas para el enlace (`scripts/imagenes-compartir.py`).
 - `scripts/limpiar-salida.mjs` corre tras compilar y deja fuera de lo publicado las imágenes de piezas de solo bazar (antes se abrían con su dirección). La salida bajó de 76 a 33 MB. No borra nada del repositorio. El panel viejo de AR en /admin pierde sus miniaturas.
 
+## Ciclo 7 (29-dic-2026)
+- «Tu foto» se ve en las tres salas y en la pared del cliente (`useSala` y `SalaControles`, compartidos con la ficha).
+- Compra completa solo con teclado, del catálogo a WhatsApp, en 360 y 1440. Un título de primer nivel por página y sin saltos. No se probó con un lector de pantalla real.
+
 ## Antes de publicar
 - Matías: la imagen trae una firma en los azulejos (arriba a la derecha) y la estrella de IA (abajo a la derecha). Falta que Jesus confirme de quién es la firma.
 
@@ -39,7 +43,6 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 
 ## Siguientes mejoras
-- Usar la foto de la propia pared también en Tu foto.
-- Recorrido completo con lector de pantalla.
+- Recorrido con un lector de pantalla real (VoiceOver o TalkBack).
 - 41 componentes viejos sin uso en `src/components`: borrarlos solo con el sí de Jesus.
 - Fotos sin plástico de Astronauta Espacial y Nubes Rosas (las debe tomar Jesus).
