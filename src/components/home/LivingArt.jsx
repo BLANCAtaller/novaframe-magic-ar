@@ -17,12 +17,27 @@ const BUBBLES = [
   [82, 32, 4.6, 66, 7, 1.7], [88, 34, 7.4, 74, 8.6, 3.2], [93, 30, 3.6, 70, 6, 5.2], [22, 15, 4.6, 86, 7.2, 6.3],
 ];
 
+/** Mientras ninguna obra a la venta tiene realidad aumentada, la frase va como lo que viene, no como algo que ya se compra. */
+function OneCode({ t }) {
+  return (
+    <section aria-labelledby="titulo-ar" className="py-16 sm:py-24">
+      <div className={container}>
+        <h2 id="titulo-ar" className={sectionTitle}>{t('Un QR para todos tus cuadros', 'One QR for all your pictures')}</h2>
+        <p className={cn(bodyText, 'mt-6 max-w-[38rem]')}>
+          {t('Escaneas un solo código y la obra se mueve en tu teléfono, tengas un cuadro o varios. Lo estamos preparando y todavía no viene con las obras de la tienda.', 'Scan a single code and the artwork moves on your phone, whether you own one picture or several. We are working on it and it does not come with the pieces in the store yet.')}
+        </p>
+        <Link href="/realidad-aumentada/" className={cn(secondaryButton, 'mt-8')}>{t('Ver cómo será', 'See how it will work')}</Link>
+      </div>
+    </section>
+  );
+}
+
 export default function LivingArt() {
   const t = useT();
   const artRef = useRef(null);
   const inView = useInView(artRef);
   const piece = findPiece('matias-bubble-bath');
-  if (!piece) return null;
+  if (!piece) return <OneCode t={t} />;
 
   return (
     <section aria-labelledby="titulo-ar" className={cn(s.section, 'relative overflow-x-clip py-16 sm:py-24')} style={{ '--accent': piece.accent }}>

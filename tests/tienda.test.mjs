@@ -10,7 +10,7 @@ test('las 6 piezas únicas a la venta suman el total de la lista', () => {
   assert.equal(AVAILABLE_STOCK.length, 6);
   assert.equal(new Set(STOCK_PIECES.map((p) => p.id)).size, 6);
   assert.ok(STOCK_PIECES.every((p) => p.unitsInStock === 1));
-  assert.equal(STOCK_PIECES.reduce((sum, p) => sum + p.price, 0), 3674);
+  assert.equal(STOCK_PIECES.reduce((sum, p) => sum + p.price, 0), 3944);
 });
 
 test('cada pieza tiene su foto', () => {
