@@ -3,8 +3,10 @@ import { MindARThree } from "mind-ar/dist/mindar-image-three.prod.js";
 import { focalLength } from "./magic-rules";
 
 // Mientras anima un cuadro, buscar otros cuesta tanto como seguirlo. Hacerlo en 1 de cada 10
-// vueltas deja fluido lo que ya se ve, y el cuadro nuevo aparece en menos de un segundo.
+// vueltas deja fluido lo que ya se ve, y el cuadro nuevo aparece en menos de un segundo. En un
+// teléfono lento esas 10 vueltas pueden ser 10 segundos: por eso también cuenta el tiempo.
 const SEARCH_EVERY = 10;
+const SEARCH_MS = 1500;
 const IGNORE_MS = 2000;
 
 export class PhoneMindAR extends MindARThree {
@@ -50,15 +52,20 @@ export class PhoneMindAR extends MindARThree {
 
     const search = controller._detectAndMatch.bind(controller);
     let turn = 0;
+    let lastSearch = 0;
     controller._detectAndMatch = async (image, targetIndexes) => {
       const candidates = targetIndexes.filter((index) => performance.now() > this.ignoredUntil[index]);
       const isTracking = controller.trackingStates.some((state) => state.isTracking);
       // Un cuadro que se acaba de perder por un temblor se busca en cada vuelta. Si esperara su
       // turno, MindAR lo daría por perdido y su animación empezaría otra vez desde cero.
       const isRecovering = candidates.some((index) => controller.trackingStates[index].showing);
-      const isWaiting = isTracking && !isRecovering && ++turn % SEARCH_EVERY !== 0;
+      const isDue = ++turn % SEARCH_EVERY === 0 || performance.now() - lastSearch > SEARCH_MS;
+      const isWaiting = isTracking && !isRecovering && !isDue;
       if (isWaiting || candidates.length === 0) return { targetIndex: -1, modelViewTransform: null };
-      return search(image, candidates);
+      const found = await search(image, candidates);
+      // Se cuenta desde que terminó: si buscar es lo lento, no debe acaparar el teléfono.
+      lastSearch = performance.now();
+      return found;
     };
   }
 

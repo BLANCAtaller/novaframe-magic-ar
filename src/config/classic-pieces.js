@@ -3,13 +3,12 @@
 //
 // `animation` usa el formato del taller de efectos (src/lib/magic/taller/tipos.js): las zonas van en
 // fracciones de la obra, de 0 a 1 desde abajo a la izquierda.
-import { NOCHE_ESTRELLADA, RODANO, TERRAZA } from "../lib/magic/taller/aprobadas.js";
+import { GRAN_OLA, NOCHE_ESTRELLADA, RODANO, TERRAZA } from "../lib/magic/taller/aprobadas.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { groupLayers } from "./collections.js";
 
 export const CLASSICS_ID = "clasicos";
 
-const oval = (x, y, rx, ry) => ({ x, y, rx, ry });
 const outline = (...puntos) => ({ puntos });
 
 // `obra` es el id con que el taller conoce la pieza; las colecciones usan ese.
@@ -57,33 +56,21 @@ export const CLASSIC_PIECES = [
     print: { width: 60, height: 80 },
     animation: TERRAZA,
   }),
-];
-
-// Dibujos de ensayo, en espera de la pintura real y su animación del taller. No se cargan: cada obra de
-// más hace más lento el arranque en el teléfono.
-export const DRAFT_PIECES = [
   classic({
     id: "gran-ola",
     obra: "la-gran-ola-de-kanagawa-katsushika-hokusai",
-    name: "La gran ola",
-    intro: "Katsushika Hokusai, 1831. Interpretación animada de NovaFrame.",
-    aspect: 5640 / 8242,
+    name: "La gran ola de Kanagawa",
+    intro: "Katsushika Hokusai, c. 1831. Interpretación animada de NovaFrame.",
+    hint: "Toca la ola.",
+    aspect: 1088 / 1600,
     print: { width: 60, height: 40 },
-    animation: {
-      superficie: "lisa", levanta: "oscuro", relieve: 0, sonido: "mar", volumen: 70,
-      capas: [
-        { id: "ola", tipo: "mecer", nombre: "La gran ola", params: { intensidad: 24, velocidad: 30, apoyo: "abajo", suave: 70 },
-          formas: [outline([0, 0.1], [0, 0.78], [0.2, 0.94], [0.4, 0.92], [0.58, 0.68], [0.5, 0.5], [0.36, 0.4], [0.3, 0.2])] },
-        { id: "volumen", tipo: "levantar", nombre: "Volumen de la ola", params: { intensidad: 45, velocidad: 30, suave: 90 },
-          formas: [outline([0.03, 0.4], [0.05, 0.75], [0.22, 0.9], [0.4, 0.88], [0.54, 0.68], [0.4, 0.55], [0.25, 0.4])] },
-        { id: "agua", tipo: "pincelada", nombre: "Agua", params: { intensidad: 45, velocidad: 34, suave: 50 }, formas: [outline([0, 0], [1, 0], [1, 0.26], [0.62, 0.22], [0.3, 0.4], [0, 0.5])] },
-        { id: "barca-izquierda", tipo: "desplazar", nombre: "Barca izquierda", params: { intensidad: 22, velocidad: 36, direccion: 80, suave: 60 }, formas: [oval(0.3, 0.2, 0.2, 0.09)] },
-        { id: "barca-derecha", tipo: "desplazar", nombre: "Barca derecha", params: { intensidad: 26, velocidad: 40, direccion: 100, suave: 60 }, formas: [oval(0.83, 0.33, 0.17, 0.09)] },
-        { id: "espuma", tipo: "salpicar", nombre: "Espuma", params: { cantidad: 200, tamano: 22, velocidad: 48, alcance: 42, direccion: 35, color: "#f4f1e4" },
-          formas: [outline([0.2, 0.86], [0.42, 0.88], [0.6, 0.66], [0.54, 0.56], [0.4, 0.74], [0.2, 0.8])] },
-      ],
-    },
+    animation: GRAN_OLA,
   }),
+];
+
+// Dibujo de ensayo, en espera de la pintura real y su animación del taller. No se carga: cada obra de
+// más hace más lento el arranque en el teléfono.
+export const DRAFT_PIECES = [
   classic({
     id: "nocturno-whistler",
     obra: "nocturno-en-negro-y-oro-el-cohete-que-cae-james-mcneill-whistler",

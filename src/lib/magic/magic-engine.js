@@ -56,10 +56,9 @@ function createLayersEffect({ piece, image, video, onVideoBlocked }) {
       else if (mesh.geometry?.hasAttribute("lugarHalo")) mesh.renderOrder = 0.3;
     });
   };
-  // Al ajustarse a la medida del cuadro o cambiar de calidad, el motor vuelve a crear esas mallas.
-  const { setArea, setCalidad } = effect;
+  // Al ajustarse a la medida del cuadro, el motor vuelve a crear esas mallas.
+  const { setArea } = effect;
   effect.setArea = (area) => { setArea(area); sendBehindPeople(); };
-  effect.setCalidad = (level) => { setCalidad(level); sendBehindPeople(); };
   sendBehindPeople();
   if (!video) return effect;
 
@@ -125,7 +124,8 @@ async function loadPiece(piece) {
 // `onStatus(estado)` avisa cada cambio de lo que pasa frente a la cámara:
 //   playing: ids de los cuadros animados; loading: reconocidos cuyo video todavía no llega;
 //   together: ids de las colecciones que se ven juntas; failed: los que no cargaron; isDark: falta luz; isUnknown: se ve un cuadro parecido, sin animación.
-export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onTouched, onFailure }) {
+// `onMoment(id, nombre, faltan, dura, cuantas)`: algo de esa obra está por sonar.
+export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onTouched, onMoment, onFailure }) {
   let ar;
   let disposed = false;
   let tracks = [];
@@ -335,10 +335,9 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
   // Solo con obras del taller a la vista, que son las pesadas: Matías conserva su nitidez.
   function adjustSharpness(frameMs) {
-    if (!tracks.some(({ isPlaying, effect }) => isPlaying && effect.setCalidad)) return;
+    if (!tracks.some(({ isPlaying, piece }) => isPlaying && piece.animation)) return;
     const next = nextSharpness(sharpness, frameMs);
     if (next.ratio !== sharpness.ratio) ar.renderer.setPixelRatio(next.ratio);
-    if (next.isLight && !sharpness.isLight) for (const { effect } of tracks) effect.setCalidad?.("ligera");
     sharpness = next;
   }
 
@@ -386,13 +385,15 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       missTolerance: 10,
     });
     // Un iPhone reporta 3; dibujar a 2 se ve igual y calienta mucho menos el teléfono.
-    sharpness = { ratio: Math.min(window.devicePixelRatio, 2), frames: 0, slow: 0, isLight: false };
+    sharpness = { ratio: Math.min(window.devicePixelRatio, 2), frames: 0, slow: 0 };
     ar.renderer.setPixelRatio(sharpness.ratio);
 
     tracks = loaded.map(({ piece, image, artworkGrid, lookalikeGrids }, index) => {
       const effect = EFFECTS[piece.effect]({ piece, image, video: videos.get(piece.id), onVideoBlocked });
       effect.setArea(printedArea(piece));
       effect.object.visible = false;
+      // El motor del taller avisa sus momentos fuertes para que suenen a tiempo.
+      effect.alSuceso = (...moment) => onMoment(piece.id, ...moment);
 
       const anchor = ar.addAnchor(index);
       anchor.group.add(effect.object);

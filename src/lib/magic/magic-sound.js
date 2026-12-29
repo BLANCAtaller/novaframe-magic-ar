@@ -62,6 +62,13 @@ export function createMagicSound() {
     strike(id) {
       active.get(id)?.sound.golpe(context.currentTime + 0.01);
     },
+    // Un momento fuerte de la obra (rompe la ola, se encienden las estrellas): suena dentro de `delay`
+    // segundos y dura `duration`; `count` es cuántas figuras lo hacen.
+    moment(id, name, delay, duration, count) {
+      // Con el sonido apagado o en pausa se pierde a propósito: guardado, sonaría tarde y todo junto.
+      if (context?.state !== "running") return;
+      active.get(id)?.sound.momento(name, context.currentTime + 0.02 + delay, duration, count);
+    },
     // Lo que suena, para meterlo al video. `videos` son los <video> de las obras; `voice`, el
     // micrófono si la persona lo aceptó. Devuelve null si no hay nada que grabar.
     startRecording(videos, voice) {

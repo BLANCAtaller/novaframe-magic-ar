@@ -18,7 +18,7 @@ import {
 import { MAGIC_PIECES } from "../src/config/magic-registry.js";
 import { groupLayers } from "../src/config/collections.js";
 import { CLASSIC_PIECES } from "../src/config/classic-pieces.js";
-import { NOCHE_ESTRELLADA, RODANO, TERRAZA } from "../src/lib/magic/taller/aprobadas.js";
+import { GRAN_OLA, NOCHE_ESTRELLADA, RODANO, TERRAZA } from "../src/lib/magic/taller/aprobadas.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
   const causes = ["NotAllowedError", "NotFoundError", "NotReadableError", "UnsupportedBrowser", "CameraEnded"];
@@ -150,7 +150,7 @@ test("las capas de una colección llegan a sus obras, y las que nombran una obra
 
 test("las animaciones aprobadas llegan completas al motor", () => {
   // El motor descarta lo que no conoce sin avisar; así se nota si su copia se queda atrás del taller.
-  const approved = { "noche-estrellada": NOCHE_ESTRELLADA, "noche-rodano": RODANO, "terraza-cafe": TERRAZA };
+  const approved = { "noche-estrellada": NOCHE_ESTRELLADA, "noche-rodano": RODANO, "terraza-cafe": TERRAZA, "gran-ola": GRAN_OLA };
   assert.deepEqual(CLASSIC_PIECES.map(({ id }) => id), Object.keys(approved));
   for (const { id, animation } of CLASSIC_PIECES) {
     const { capas, ...settings } = approved[id];
@@ -163,12 +163,10 @@ test("las animaciones aprobadas llegan completas al motor", () => {
 
 test("la nitidez baja por pasos solo si el teléfono va lento de forma sostenida", () => {
   const run = (state, ...frames) => frames.flatMap(([ms, times]) => Array(times).fill(ms)).reduce(nextSharpness, state);
-  const start = { ratio: 2, frames: 0, slow: 0, isLight: false };
+  const start = { ratio: 2, frames: 0, slow: 0 };
   assert.equal(run(start, [30, 400]).ratio, 2);
   assert.equal(run(start, [30, 25], [300, 15]).ratio, 2, "un tropiezo no cuenta");
   assert.equal(run(start, [80, 40]).ratio, 1.65);
-  const last = run(start, [80, 120]);
-  assert.deepEqual([last.ratio, last.isLight], [1, false]);
-  assert.equal(run(last, [80, 40]).isLight, true);
+  assert.equal(run(start, [80, 400]).ratio, 1, "no baja de 1");
   assert.equal(run({ ...start, ratio: 0.8 }, [80, 40]).ratio, 0.8, "nunca la sube");
 });

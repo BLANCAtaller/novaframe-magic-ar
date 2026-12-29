@@ -139,18 +139,18 @@ export function nextSegmentation({ slow }, cost) {
 
 // Las obras del taller cuestan por punto dibujado: si el teléfono no alcanza, se dibujan menos puntos.
 // Se decide por mayoría de un tramo para que un tropiezo suelto no quite nitidez, y nunca se vuelve a
-// subir, porque estaría cambiando a cada rato. `isLight` es el último recurso, ya sin nitidez que quitar.
+// subir, porque estaría cambiando a cada rato. No se usa la calidad "ligera" del taller: quita pinceladas
+// y halos, se nota mucho y en las pruebas casi no ahorró.
 const SLOW_FRAME_MS = 45;
 const FRAMES_TO_DECIDE = 40;
 const SHARPNESS_STEP = 0.35;
 
-export function nextSharpness({ ratio, frames, slow, isLight }, frameMs) {
+export function nextSharpness({ ratio, frames, slow }, frameMs) {
   const count = { frames: frames + 1, slow: slow + (frameMs > SLOW_FRAME_MS ? 1 : 0) };
-  if (count.frames < FRAMES_TO_DECIDE) return { ratio, isLight, ...count };
+  if (count.frames < FRAMES_TO_DECIDE) return { ratio, ...count };
   const isSlow = count.slow > FRAMES_TO_DECIDE * 0.65;
   return {
     ratio: isSlow ? Math.max(Math.min(ratio, 1), ratio - SHARPNESS_STEP) : ratio,
-    isLight: isLight || (isSlow && ratio <= 1),
     frames: 0,
     slow: 0,
   };

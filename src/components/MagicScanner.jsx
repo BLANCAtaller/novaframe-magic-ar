@@ -155,6 +155,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
         onStatus: handleStatus,
         onVideoBlocked: () => setMuted(true),
         onTouched: (pieceId) => soundRef.current?.strike(pieceId),
+        onMoment: (...moment) => soundRef.current?.moment(...moment),
         onFailure: fail,
       });
       engineRef.current = engine;
