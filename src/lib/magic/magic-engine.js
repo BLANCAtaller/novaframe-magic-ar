@@ -47,13 +47,14 @@ const TOUCH_RADIUS = 32;
 
 function createLayersEffect({ piece, image }) {
   const effect = crearEfecto({ piece, image, animacion: piece.animation });
-  // Quien se pone delante (capa 0.5) debe tapar las figuras que salen del cuadro y los halos: si no, los
-  // halos le manchan la cara. Las partículas sí le pasan por delante.
+  // Quien se pone delante (capa 0.5) debe tapar las figuras que salen del cuadro, las sombras y los
+  // halos: si no, le manchan la cara. Las partículas sí le pasan por delante.
   const sendBehindPeople = () => {
-    for (const mesh of effect.object.children) {
+    // Con traverse y no solo los hijos: la sombra de cada pincelada cuelga de su pincelada.
+    effect.object.traverse((mesh) => {
       if (mesh.renderOrder === 1) mesh.renderOrder = 0.25;
-      else if (mesh.geometry.hasAttribute("lugarHalo")) mesh.renderOrder = 0.3;
-    }
+      else if (mesh.geometry?.hasAttribute("lugarHalo")) mesh.renderOrder = 0.3;
+    });
   };
   // Al ajustarse a la medida del cuadro, el motor vuelve a crear los halos.
   const { setArea } = effect;
