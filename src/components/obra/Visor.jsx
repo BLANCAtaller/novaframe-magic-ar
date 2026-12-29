@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { preload } from 'react-dom';
 import Link from 'next/link';
 import { Maximize2, ScanLine } from 'lucide-react';
 import AjustePared from '@/components/sala/AjustePared';
@@ -41,6 +42,8 @@ export default function Visor({ piece, size, view, onView, onSize }) {
     tabs.current[next].focus();
   };
 
+  // Va en el HTML: el navegador pide la miniatura antes de leer los estilos.
+  if (piece.thumb) preload(piece.thumb, { as: 'image', fetchPriority: 'high' });
   const picture = view === 'foto'
     ? { src: piece.photo, alt: t(`Foto sin retocar de ${piece.name}`, `Unedited photo of ${piece.name}`) }
     : { src: piece.image, alt };
@@ -71,7 +74,9 @@ export default function Visor({ piece, size, view, onView, onSize }) {
               key={picture.src} data-obra-principal=""
               src={picture.src} alt={picture.alt}
               width={Math.round(width * scale)} height={Math.round(height * scale)}
-              fetchPriority="high" draggable={false}
+              draggable={false}
+              // La miniatura (casi siempre ya descargada en el catálogo) se ve mientras llega la imagen completa.
+              style={view !== 'foto' && piece.thumb ? { background: `url("${piece.thumb}") center / cover` } : undefined}
               className="relative h-auto max-h-full w-auto max-w-full object-contain shadow-[0_1.5rem_3.5rem_rgb(0_0_0/0.75)] transition-transform duration-300 group-hover:scale-[1.015] motion-reduce:transition-none"
             />
             <span className="absolute bottom-3 right-3 flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-black/75 px-4 text-base font-bold text-white transition-colors group-hover:border-neon-blue group-hover:text-neon-blue">

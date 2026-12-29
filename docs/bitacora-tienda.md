@@ -36,6 +36,10 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - «Tu foto» se ve en las tres salas y en la pared del cliente (`useSala` y `SalaControles`, compartidos con la ficha).
 - Compra completa solo con teclado, del catálogo a WhatsApp, en 360 y 1440. Un título de primer nivel por página y sin saltos. No se probó con un lector de pantalla real.
 
+## Ciclo 8 (29-dic-2026)
+- Velocidad en teléfono simulado (Chromium, 390 px, procesador 4 veces más lento, 1.6 Mb/s, archivos con brotli): la obra principal aparece en 1.2 s en la portada (antes 3.2) y 1.1 s en la ficha (antes 3.2). La miniatura se precarga y cubre el hueco mientras llega la imagen completa.
+- Quedan más lentas: realidad aumentada 2.3 s, carrito 2.1 s, arma tu pared 1.9 s.
+
 ## Antes de publicar
 - Matías: la imagen trae una firma en los azulejos (arriba a la derecha) y la estrella de IA (abajo a la derecha). Falta que Jesus confirme de quién es la firma.
 

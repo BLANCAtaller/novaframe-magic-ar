@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { preload } from 'react-dom';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { PIECES, STOCK, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
@@ -157,6 +158,8 @@ export default function HomeHero() {
     choose(index + (e.clientX < start.x ? 1 : -1));
   };
 
+  // Va en el HTML: el navegador pide la miniatura antes de leer los estilos.
+  preload(WORKS[0].thumb, { as: 'image', fetchPriority: 'high' });
   const mutating = previous !== null;
 
   return (
@@ -207,7 +210,8 @@ export default function HomeHero() {
                   key={piece.slug}
                   piece={piece}
                   alt=""
-                  fetchPriority={index === 0 ? 'high' : 'auto'}
+                  // La miniatura cubre el hueco mientras llega la imagen completa en redes lentas.
+                  style={{ background: `url("${piece.thumb}") center / cover` }}
                   className={cn(s.face, mutating && s.faceMutating)}
                 />
                 <span aria-hidden="true" className={s.edge} style={{ backgroundImage: `url(${piece.thumb})` }} />
