@@ -13,10 +13,16 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Revisión automática de accesibilidad (axe) en 8 páginas, ES a 390 px y EN a 1440 px: solo salía el botón de WhatsApp fuera de una región; corregido.
 - Los nombres de las obras no se traducen: son títulos y deben coincidir con el pedido que recibe Jesus.
 
+## Ciclo 3 (28-dic-2026)
+- «Arma tu pared» acepta una foto de la pared del cliente (`sala/escala.js`, `sala/AjustePared.jsx`): dos líneas sobre algo medido dan la escala. La foto no sale del dispositivo. Sirve también en 3D.
+- La obra viaja de su tarjeta a la ficha (`obras/vuelo.js`, View Transitions); si el navegador no puede, el enlace abre normal.
+- 53 pruebas pasan; compra completa y auditoría de 10 páginas repetidas en tres tamaños, sin errores.
+
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 
 ## Siguientes mejoras
+- Usar la foto de la propia pared también en la ficha de cada obra y en Tu foto.
 - Recorrido completo con lector de pantalla.
 - 41 componentes viejos sin uso en `src/components`: borrarlos solo con el sí de Jesus.
 - Fotos sin plástico de Astronauta Espacial y Nubes Rosas (las debe tomar Jesus).

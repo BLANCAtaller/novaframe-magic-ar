@@ -64,7 +64,7 @@ export default function Visor({ piece, size, view, onView, onSize }) {
               style={{ background: `radial-gradient(ellipse 50% 56% at 50% 48%, ${piece.accent}70, ${piece.accent}1c 58%, transparent)` }}
             />
             <img
-              key={picture.src}
+              key={picture.src} data-obra-principal=""
               src={picture.src} alt={picture.alt}
               width={Math.round(width * scale)} height={Math.round(height * scale)}
               fetchPriority="high" draggable={false}

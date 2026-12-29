@@ -1,21 +1,30 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { defaultSize, dimensionsOf, lowestPrice, sizeLabel } from '@/data/catalog';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { cn, formatNumber } from '@/lib/utils';
 import Cuadro from './Cuadro';
+import { flyToWork } from './vuelo';
 
 export default function ObraCard({ piece, priority = false, className = '' }) {
   const t = useT();
   const { lang } = useLang();
+  const router = useRouter();
+  const href = `/obra/${piece.slug}/`;
   const isStock = piece.type === 'stock';
   const many = piece.sizes.length > 1;
   const cheapest = lowestPrice(piece);
 
   return (
     <Link
-      href={`/obra/${piece.slug}/`}
+      href={href}
+      onClick={(e) => {
+        // Abrir en otra pestaña se queda como en cualquier enlace.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (flyToWork(router, href, e.currentTarget.querySelector('img'))) e.preventDefault();
+      }}
       className={cn(
         'group block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-neon-blue focus-visible:ring-offset-4 focus-visible:ring-offset-black',
         className,

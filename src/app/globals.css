@@ -30,3 +30,13 @@
     }
   }
 }
+
+/* La obra viaja de su tarjeta a la ficha (ver components/obras/vuelo.js). */
+::view-transition-group(obra-en-vuelo) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
