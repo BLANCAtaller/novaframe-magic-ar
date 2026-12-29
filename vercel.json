@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "claude/nice-ride-ixmqz7": false
+    }
+  },
   "cleanUrls": true,
   "redirects": [
     {

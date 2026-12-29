@@ -107,7 +107,7 @@ test("mientras busca, lo que vio la cámara pesa más que el consejo general", (
   assert.match(say({}, { hasFound: true }), /^Vuelve/);
   assert.match(say({}, { isTakingLong: true, hasFound: true }), /^Acércate/);
   assert.match(say({ isDark: true }, { isTakingLong: true }), /poca luz/);
-  assert.match(say({ isUnknown: true, isDark: true }), /Alicia Lego o Matías en la bañera/);
+  assert.match(say({ isUnknown: true, isDark: true }), /Alicia Lego, Matías en la bañera o Astronauta Wormhole/);
   // No tiene caso mandarlo a una pieza que no cargó.
   assert.doesNotMatch(say({ isUnknown: true, failed: ["alice-lego"] }), /Alicia/);
   assert.match(say({ loading: ["alice-lego"], isUnknown: true }), /Encontramos Alicia Lego/);
