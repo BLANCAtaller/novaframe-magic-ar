@@ -8,12 +8,13 @@ import SalaPreview from '@/components/sala/SalaPreview';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { dimensionsOf } from '@/data/catalog';
 import { cn } from '@/lib/utils';
+import SizePicker from './SizePicker';
 import ZoomDialog from './ZoomDialog';
 
-const STAGE = 'h-[min(118vw,64svh)] min-h-[340px] w-full lg:h-[calc(100svh-15rem)] lg:min-h-[460px] lg:max-h-[860px]';
+const STAGE = 'h-[min(118vw,64svh)] min-h-[340px] w-full lg:h-[calc(100svh-17.5rem)] lg:min-h-[460px] lg:max-h-[860px]';
 
 /** Las vistas de una obra. `view` vive en la ficha: elegir medida lleva a la sala. */
-export default function Visor({ piece, size, view, onView }) {
+export default function Visor({ piece, size, view, onView, onSize }) {
   const t = useT();
   const { lang } = useLang();
   const [room, setRoom] = useState('sala');
@@ -43,7 +44,7 @@ export default function Visor({ piece, size, view, onView }) {
     : { src: piece.image, alt };
 
   return (
-    <div>
+    <div className="lg:sticky lg:top-24">
       <div role="tabpanel" id="visor-panel" aria-labelledby={`visor-${view}`}>
         {view === 'espacio' ? (
           <SalaPreview
@@ -60,7 +61,7 @@ export default function Visor({ piece, size, view, onView }) {
             <span
               aria-hidden="true"
               className="absolute inset-0"
-              style={{ background: `radial-gradient(ellipse 60% 62% at 50% 46%, ${piece.accent}70, ${piece.accent}1c 58%, transparent)` }}
+              style={{ background: `radial-gradient(ellipse 50% 56% at 50% 48%, ${piece.accent}70, ${piece.accent}1c 58%, transparent)` }}
             />
             <img
               key={picture.src}
@@ -101,7 +102,13 @@ export default function Visor({ piece, size, view, onView }) {
         )}
       </div>
 
-      {view === 'espacio' && <RoomPicker value={room} onChange={setRoom} className="mt-4 px-4 sm:px-0" />}
+      {view === 'espacio' && (
+        <div className="mt-4 space-y-4 px-4 sm:px-0">
+          <RoomPicker value={room} onChange={setRoom} />
+          {/* En teléfono el selector principal queda lejos de la sala: aquí se ve el cambio */}
+          {piece.type === 'order' && <div className="lg:hidden"><SizePicker compact piece={piece} value={size} onChange={onSize} /></div>}
+        </div>
+      )}
       {view === 'foto' && (
         <p className="mt-4 px-5 text-base text-white/75 sm:px-0">
           {t('Así se ve la pieza que recibes, fotografiada y sin retoques.', 'This is the piece you get, photographed with no editing.')}

@@ -58,7 +58,7 @@ export default function Ficha({ slug }) {
         </Link>
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-12 xl:gap-16">
-          <Visor piece={piece} size={size} view={view} onView={setView} />
+          <Visor piece={piece} size={size} view={view} onView={setView} onSize={setSize} />
 
           <div className="px-5 pt-8 sm:px-0 lg:pt-4">
             <h1
@@ -137,9 +137,9 @@ export default function Ficha({ slug }) {
 
         <section aria-labelledby="mas-obras" className="px-4 pb-16 pt-20 sm:px-0 lg:pt-28">
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-1">
-            <h2 id="mas-obras" className="text-balance text-4xl font-black leading-[0.92] tracking-tighter sm:text-6xl">{t('Se lleva bien con estas', 'Goes well with these')}</h2>
+            <h2 id="mas-obras" className="text-balance text-4xl font-black leading-[0.92] tracking-tighter sm:text-6xl">{t('Más para tu pared', 'More for your wall')}</h2>
             <Link href={`/arma-tu-pared/?obras=${slug}`} className={cn('inline-flex min-h-[52px] items-center rounded-2xl border-2 border-neon-blue px-6 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black', FOCUS)}>
-              {t('Verlas juntas en una pared', 'See them together on a wall')}
+              {t('Combinarla en una pared', 'Combine it on a wall')}
             </Link>
           </div>
           <div className="mt-8 grid grid-cols-2 gap-y-10 lg:grid-cols-4">

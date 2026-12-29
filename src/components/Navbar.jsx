@@ -43,10 +43,10 @@ export default function Navbar() {
   const reduceMotion = useReducedMotion();
   const { scrollY, scrollYProgress } = useScroll();
   const velocity = useSpring(useVelocity(scrollY), { damping: 50, stiffness: 400 });
-  const range = reduceMotion ? [0, 0, 0] : [5, 0, -5];
+  const range = reduceMotion ? [0, 0, 0] : [3, 0, -3];
   const split = useTransform(velocity, [-2000, 0, 2000], range, { clamp: true });
   const splitBack = useTransform(split, (x) => -x);
-  const ghost = useTransform(split, [-5, 0, 5], [0.7, 0, 0.7]);
+  const ghost = useTransform(split, [-3, 0, 3], [0.7, 0, 0.7]);
   const textShadow = useMotionTemplate`${split}px 0 0 rgba(0,255,255,${ghost}), ${splitBack}px 0 0 rgba(255,0,255,${ghost})`;
 
   // Los lectores de pantalla pronuncian según el idioma declarado en la página.
