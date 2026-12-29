@@ -2,9 +2,7 @@ import { Geist, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import { SITE_URL } from '@/config/store';
 import { CartProvider } from '@/contexts/CartContext';
-import { DeploymentProvider } from '@/contexts/DeploymentContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
-import { TerminalProvider } from '@/contexts/TerminalContext';
 import CartDrawer from '@/components/carrito/CartDrawer';
 import CustomCursor from '@/components/CustomCursor';
 import Footer from '@/components/Footer';
@@ -48,25 +46,20 @@ export default function RootLayout({ children }) {
       <body suppressHydrationWarning className="flex min-h-full flex-col overflow-x-clip bg-black text-white selection:bg-neon-pink selection:text-black">
         <LanguageProvider>
           <CartProvider>
-            {/* Los usan las páginas anteriores mientras se terminan de reemplazar. */}
-            <DeploymentProvider>
-              <TerminalProvider>
-                <Navbar />
-                <ParticleBackground />
-                {/* Cuadrícula de la marca, casi invisible. */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none fixed inset-0 z-[1] bg-[linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] bg-[size:100px_100px] opacity-[0.03]"
-                />
-                <main id="contenido" tabIndex={-1} className="relative z-10 grow pt-16 outline-none xl:pt-20">
-                  {children}
-                </main>
-                <Footer />
-                <WhatsAppFAB />
-                <CartDrawer />
-                <CustomCursor />
-              </TerminalProvider>
-            </DeploymentProvider>
+            <Navbar />
+            <ParticleBackground />
+            {/* Cuadrícula de la marca, casi invisible. */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-[1] bg-[linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] bg-[size:100px_100px] opacity-[0.03]"
+            />
+            <main id="contenido" tabIndex={-1} className="relative z-10 grow pt-16 outline-none xl:pt-20">
+              {children}
+            </main>
+            <Footer />
+            <WhatsAppFAB />
+            <CartDrawer />
+            <CustomCursor />
           </CartProvider>
         </LanguageProvider>
       </body>
