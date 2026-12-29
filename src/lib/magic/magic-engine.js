@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { PhoneMindAR } from "./phone-mindar";
 import { createBathEffect } from "./bath-effect";
 import { createBridgeEffect } from "./bridge-effect";
+import { createShootingStar } from "./shooting-star";
 import { detectCover, smoothGrid } from "./cover-detector";
 import { createPeopleLayer } from "./people-layer";
 import { collectionsTogether, MAX_PIECES_AT_ONCE, mergeTargets, printedArea, readTarget } from "./magic-rules";
@@ -92,7 +93,7 @@ async function loadPiece(piece) {
 // `onStatus(estado)` avisa cada cambio de lo que pasa frente a la cámara:
 //   playing: ids de los cuadros animados; loading: reconocidos cuyo video todavía no llega;
 //   together: ids de las colecciones que se ven juntas; failed: los que no cargaron; isDark: falta luz; isUnknown: se ve un cuadro parecido, sin animación.
-export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onFailure }) {
+export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onTouched, onFailure }) {
   let ar;
   let disposed = false;
   let tracks = [];
@@ -224,6 +225,21 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     people.setVisible(width / (ar.video.videoWidth * cover), height / (ar.video.videoHeight * cover));
   }
 
+  // Las obras del taller reciben el toque como un punto de la pintura: 0 a 1 desde abajo a la izquierda.
+  function touchPainting({ x, y, camera, width, height }) {
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
+    const track = tracks.find(({ isPlaying, effect, anchor, piece }) => {
+      if (!isPlaying || !effect.tocar) return false;
+      const ray = raycaster.ray.clone().applyMatrix4(anchor.group.matrixWorld.clone().invert());
+      const point = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), new THREE.Vector3());
+      return point && effect.tocar(point.x + 0.5, point.y / piece.aspect + 0.5);
+    });
+    if (!track) return;
+    navigator.vibrate?.(10);
+    onTouched(track.piece.id);
+  }
+
   // Toques sobre la animación. `type` es "start", "move" o "end"; x, y van en pixeles de la pantalla.
   function touch(type, x, y) {
     if (!ar?.controller) return;
@@ -231,6 +247,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     const pointer = { x: x - left, y: y - top, radius: TOUCH_RADIUS, camera: ar.camera, width, height };
     if (type === "start") {
       touched = tracks.find((track) => track.isPlaying && track.effect.touch?.(type, pointer)) ?? null;
+      if (!touched) touchPainting(pointer);
       return;
     }
     touched?.effect.touch(type, pointer);
@@ -347,7 +364,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     });
 
     groups = collections.map((collection) => {
-      const bridge = collection.animacion.puente && createBridgeEffect(collection.animacion.puente);
+      const { puente, duracion } = collection.animacion;
+      const bridge = puente && (puente.tipo === "fugaz" ? createShootingStar(puente, duracion) : createBridgeEffect(puente));
       if (bridge) ar.scene.add(bridge.object);
       return { collection, bridge, since: null, isOn: false };
     });

@@ -5,7 +5,7 @@
 // explica a Claude cuando la persona pide una animación escribiéndola: agregar un tipo es agregarlo
 // aquí y dibujarlo en motor.js.
 //
-// Una animación: { superficie, levanta, relieve, movimiento, sonido, volumen, duracion, capas: [...] }
+// Una animación: { entrada, superficie, levanta, relieve, movimiento, sonido, volumen, duracion, capas: [...] }
 // Una capa: { id, tipo, nombre, formas, params, inicio, fin, visible }. `formas` son óvalos
 // {x, y, rx, ry} o contornos {puntos: [[x, y], ...]}, de 0 a 1 desde abajo a la izquierda de la obra;
 // sin formas, la capa ocupa toda la obra. `fin` null significa hasta el final. `conjunto: true` es una
@@ -28,6 +28,11 @@ export const PARAMS = {
   apoyo: { nombre: "Gira desde", opciones: { abajo: "Abajo", centro: "Centro", arriba: "Arriba", izquierda: "Izquierda", derecha: "Derecha" } },
   sentido: { nombre: "Sentido", opciones: { derecha: "Derecha", izquierda: "Izquierda" } },
   color: { nombre: "Color", color: true },
+  llama: { nombre: "Ondula como llama" },
+  profundidad: { nombre: "Lejos o cerca", min: -100, max: 100 },
+  cuantas: { nombre: "Cuántas", min: 1, max: 5 },
+  orden: { nombre: "Cómo laten sus zonas", opciones: { juntas: "Juntas", destiempo: "A destiempo", una: "Una a una" } },
+  tocar: { nombre: "Al tocarla", opciones: { nada: "Nada", chispas: "Estalla en chispas" } },
 };
 
 // Familias: dan color a la línea de tiempo y a los efectos.
@@ -38,7 +43,7 @@ const zona = (codigo, nombre, ayuda, params) => ({ clase: "zona", codigo, nombre
 const emisor = (codigo, nombre, ayuda, params) => ({ clase: "emisor", codigo, nombre, ayuda, params: { cantidad: 60, tamano: 40, velocidad: 45, alcance: 50, ...params } });
 
 export const TIPOS = {
-  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, suave: 10 }),
+  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, suave: 10 }),
   levantar: zona(2, "Levantar", "La zona toma volumen sin despegarse", { intensidad: 50, velocidad: 40 }),
   mecer: zona(3, "Mecer", "Se balancea desde un punto, como una cabeza o una rama", { intensidad: 35, velocidad: 35, apoyo: "abajo", suave: 60 }),
   girar: zona(4, "Girar", "Da vueltas completas, como un engrane", { velocidad: 35, sentido: "derecha", suave: 0 }),
@@ -48,10 +53,13 @@ export const TIPOS = {
   ondular: zona(8, "Ondular", "Se mueve como agua, tela o pelo", { intensidad: 40, velocidad: 50, suave: 50 }),
   recorrer: zona(9, "Fluir", "La textura corre sin parar: nubes, humo o cascada", { intensidad: 50, velocidad: 40, direccion: 0, suave: 60 }),
   parpadear: zona(10, "Parpadear", "Cierra un ojo; usa una capa por ojo", { intensidad: 100, velocidad: 46, suave: 20 }),
-  brillar: zona(11, "Encender", "Late una luz de color", { intensidad: 60, velocidad: 50, color: "#ff9a2e", suave: 80 }),
+  brillar: zona(11, "Encender", "Late una luz de color", { intensidad: 60, velocidad: 50, color: "#ff9a2e", orden: "juntas", tocar: "nada", suave: 80 }),
   colorear: zona(12, "Cambiar de color", "Los colores giran por el arcoíris", { intensidad: 60, velocidad: 30 }),
   destellar: zona(13, "Destello", "Un reflejo cruza la zona", { intensidad: 60, velocidad: 45, direccion: 20, color: "#ffffff" }),
   pincelada: zona(14, "Seguir la pincelada", "La pintura fluye por donde van sus trazos", { intensidad: 55, velocidad: 35, sentido: "derecha", suave: 50 }),
+
+  remolino: zona(15, "Remolino", "Gira despacio sobre su centro, más rápido adentro", { intensidad: 50, velocidad: 30, sentido: "derecha", suave: 70 }),
+  plano: zona(16, "Profundidad", "Al mirar de lado, la zona queda más lejos o más cerca", { profundidad: -50, suave: 50 }),
 
   burbujas: emisor(1, "Burbujas", "Suben y revientan", { velocidad: 40 }),
   chispas: emisor(2, "Chispas", "Salen hacia ti con el color de la obra", { color: null }),
@@ -64,20 +72,24 @@ export const TIPOS = {
   estrellas: emisor(9, "Estrellas", "Aparecen y titilan", { cantidad: 50, color: "#ffe9a3" }),
   salpicar: emisor(11, "Salpicar", "Sale disparado y cae: espuma, gotas o brasas", { cantidad: 90, tamano: 25, direccion: 90, color: "#ffffff" }),
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
+  fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
+  // Solo en colecciones: necesita otro cuadro al cual llegar.
+  viajar: { ...emisor(13, "Luces viajeras", "Cruzan de un cuadro a otro", { cantidad: 140, tamano: 25, velocidad: 35, color: "#ffe9a3" }), soloJuntas: true },
   bloques: emisor(10, "Bloques", "Cubos que salen y regresan", { velocidad: 35, color: null }),
 };
 
 export const OBRA = {
+  entrada: { nombre: "Al empezar", opciones: { aparecer: "Aparece", pintar: "Se pinta sola" } },
   superficie: { nombre: "Superficie", opciones: { lisa: "Lisa", bloques: "Bloques" } },
   levanta: { nombre: "Qué se levanta", opciones: { claro: "Lo claro", oscuro: "Lo oscuro", centro: "El centro" } },
   relieve: { nombre: "Relieve" },
   movimiento: { nombre: "Movimiento general" },
-  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes" } },
+  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes", noche: "Noche" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };
 
-export const QUIETA = { superficie: "lisa", levanta: "claro", relieve: 0, movimiento: 0, sonido: "ninguno", volumen: 60, duracion: 8, capas: [] };
+export const QUIETA = { entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, movimiento: 0, sonido: "ninguno", volumen: 60, duracion: 8, capas: [] };
 
 export const nuevoId = () => Math.random().toString(36).slice(2, 9);
 export const crearCapa = (tipo, formas = []) => ({ id: nuevoId(), tipo, nombre: TIPOS[tipo].nombre, formas, params: { ...TIPOS[tipo].params }, inicio: 0, fin: null, visible: true });

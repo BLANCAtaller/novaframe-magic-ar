@@ -145,12 +145,21 @@ export function montarSonido(ctx, destino, tipo) {
       entrada: (t) => { tono(t, 90, 35, 0.6, 0.005, 0.6, true); soplo(t, 500, 0.5, 0.35, 0.004, 0.6); },
     },
   });
+  // Noche en el campo: viento bajo y grillos, cada uno con su tono y su distancia.
+  const grillo = (t) => { const hz = entre(4100, 4900), lejos = entre(0.25, 1); for (let i = 0; i < 4; i++) tono(t + i * 0.05, hz, hz * 0.98, 0.022 * lejos, 0.008, 0.026); };
+  TIPOS.noche = {
+    inicio: () => { fondo(320, 0.2, 0.08); fondo(620, 0.05, 0.13); },
+    paso: () => entre(0.3, 0.9),
+    suceso: (t, n) => { grillo(t); if (n % 8 === 0) soplo(t, entre(300, 600), 2, entre(0.05, 0.12), 1.4, 2); },
+    entrada: (t) => soplo(t, 420, 1, 0.2, 1.2, 2.4),
+  };
   const sonido = TIPOS[tipo];
   sonido.inicio();
   let siguiente = null, cuenta = 0;
 
   return {
     entrada: (t) => sonido.entrada(t),
+    golpe(t) { const i = Math.floor(entre(2, 6)); [0, 1, 2].forEach((k) => campana(t + k * 0.07, ESCALA[i + k] * 1.5 ** (k % 2), 0.13 - k * 0.03)); },
     programar(desde, hasta) {
       // Tras una pausa larga no se recuperan los sucesos perdidos: sonarían todos juntos.
       if (siguiente === null || siguiente < desde) siguiente = desde;
@@ -203,6 +212,7 @@ export function crearSonido() {
       acomodar();
     },
     entrada() { if (actual) actual.entrada(ctx.currentTime + 0.05); },
+    golpe() { if (actual) actual.golpe(ctx.currentTime + 0.01); },
     andar(si) { andando = si; acomodar(); },
     esconder(si) { escondido = si; acomodar(); },
     // Pista para grabar el video; null si el sonido está apagado.

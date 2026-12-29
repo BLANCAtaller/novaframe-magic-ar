@@ -7,8 +7,27 @@
 // - `minimo`: cuántas deben verse a la vez.
 // - `capas`: iguales a las de cada obra; se encienden sobre todas las de la colección. Una capa con
 //   `obra: id` sale solo en esa, para poder usar zonas dibujadas sobre ella.
-// - `puente`: luces que viajan de un cuadro a otro.
+// - `puente`: lo que cruza de un cuadro a otro. Sin `tipo` son luces viajeras. Con `tipo: "fugaz"` es una
+//   estrella que pasa una vez por ciclo: { tipo, cuantas, tamano, direccion, color, inicio, fin }.
 export const COLLECTIONS = [
+  {
+    // Copia de la del taller. Se activa cuando haya en el AR al menos dos de estas obras.
+    id: "van-gogh-noche",
+    nombre: "Noches de Van Gogh",
+    obras: [
+      "la-noche-estrellada-vincent-van-gogh",
+      "noche-estrellada-sobre-el-rodano-vincent-van-gogh",
+      "terraza-de-cafe-por-la-noche-vincent-van-gogh",
+    ],
+    minimo: 2,
+    animacion: {
+      duracion: 15,
+      sonido: "noche",
+      volumen: 35,
+      capas: [],
+      puente: { tipo: "fugaz", cuantas: 1, tamano: 22, velocidad: 40, alcance: 62, direccion: 352, color: "#fff1c4", inicio: 10, fin: 13 },
+    },
+  },
   {
     // Provisional: las tres son de autores distintos y sirven para probar la idea.
     id: "arte-clasico",

@@ -17,6 +17,7 @@ import {
 } from "../src/lib/magic/magic-rules.js";
 import { MAGIC_PIECES } from "../src/config/magic-registry.js";
 import { groupLayers } from "../src/config/collections.js";
+import { CLASSIC_PIECES } from "../src/config/classic-pieces.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
   const causes = ["NotAllowedError", "NotFoundError", "NotReadableError", "UnsupportedBrowser", "CameraEnded"];
@@ -155,4 +156,13 @@ test("las capas de una colección llegan a sus obras, y las que nombran una obra
   assert.deepEqual(groupLayers("a", collections), [{ id: "luz", conjunto: true }]);
   assert.deepEqual(groupLayers("b", collections).map(({ id }) => id), ["luz", "zona"]);
   assert.deepEqual(groupLayers("c", collections), []);
+});
+
+test("la animación aprobada de La noche estrellada llega completa al motor", () => {
+  // El motor descarta lo que no conoce sin avisar; así se nota si su copia se queda atrás del taller.
+  const { animation } = CLASSIC_PIECES.find(({ id }) => id === "noche-estrellada");
+  const own = animation.capas.filter(({ conjunto }) => !conjunto).map(({ tipo }) => tipo);
+  assert.deepEqual(own, ["plano", "plano", "plano", "pincelada", "remolino", "remolino", "brillar", "brillar", "brillar", "salir", "fugaz"]);
+  assert.equal(animation.entrada, "pintar");
+  assert.equal(animation.sonido, "noche");
 });

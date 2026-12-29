@@ -5,12 +5,15 @@ import * as THREE from "three";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
 
 const SEGUNDOS_ENTRADA = 1.6;
+const SEGUNDOS_PINTAR = 6; // lo que tarda el cuadro en pintarse solo
 const FILAS = 40;
 const RELIEVE_MAX = 0.2; // con relieve al máximo la obra sale un quinto de su ancho
 const LADO_ALTURAS = 96;
 const LADO_MASCARA = 160;
 const REBANADAS = 10; // copias que dan grosor a una figura recortada
 const POR_COHETE = 40; // chispas que comparten cada estallido
+const ESTELA = 48; // puntos que forman cada estrella fugaz
+const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
 const DESVANECE = 0.35; // segundos en que entra y sale una capa con horario
 
@@ -118,6 +121,40 @@ function leerTrazos(imagen, aspect) {
   return { datos, ancho, alto };
 }
 
+// Lo que habría detrás de las figuras que salen. Sin esto, al mirar de lado se vería la figura dos veces.
+// Cada renglón del hueco se llena con el reflejo de lo que tiene a los lados: así conserva la pincelada.
+function pintarFondo(imagen, aspect, formas) {
+  const ancho = 640, alto = Math.round(ancho * aspect), pincel = lienzoDe(ancho, alto);
+  pincel.setTransform(1, 0, 0, -1, 0, alto);
+  pincel.drawImage(imagen, 0, 0, ancho, alto);
+  const { data } = pincel.getImageData(0, 0, ancho, alto), datos = new Uint8Array(data);
+  const figura = suavizar(Float32Array.from(pintarMascara(formas, ancho, alto, 0)), ancho, alto, 5), dentro = (x, y) => figura[y * ancho + x] > 12;
+  // Rebota entre las orillas de lo limpio cuando el hueco es más ancho que su lado.
+  const rebote = (k, largo) => { const m = k % (2 * largo); return m < largo ? m : 2 * largo - 1 - m; };
+  for (let y = 0; y < alto; y++) {
+    let limpio = 0; // dónde empieza lo limpio a la izquierda del hueco
+    for (let x = 0; x < ancho; x++) {
+      if (!dentro(x, y)) { datos[(y * ancho + x) * 4 + 3] = 0; continue; }
+      let fin = x, sigue;
+      while (fin < ancho && dentro(fin, y)) fin++;
+      sigue = fin;
+      while (sigue < ancho && !dentro(sigue, y)) sigue++;
+      const izquierda = x - limpio, derecha = sigue - fin;
+      for (let i = x; i < fin; i++) {
+        const t = (i - x + 0.5) / (fin - x), peso = !izquierda ? 1 : !derecha ? 0 : t * t * (3 - 2 * t), a = (y * ancho + i) * 4;
+        const de = (y * ancho + (izquierda ? x - 1 - rebote(i - x, izquierda) : i)) * 4, a2 = (y * ancho + (derecha ? fin + rebote(fin - 1 - i, derecha) : i)) * 4;
+        // Algo claro junto al hueco (una estrella, una ventana) no debe salir repetido: pesa más el lado oscuro.
+        const luz = (k) => data[k] + data[k + 1] + data[k + 2], sobra = Math.min(1, Math.abs(luz(de) - luz(a2)) / 200), gana = luz(de) < luz(a2) ? peso ** (1 + 5 * sobra) : 1 - (1 - peso) ** (1 + 5 * sobra);
+        for (let c = 0; c < 3; c++) datos[a + c] = data[de + c] * (1 - gana) + data[a2 + c] * gana;
+        datos[a + 3] = 255;
+      }
+      limpio = fin;
+      x = fin - 1;
+    }
+  }
+  return { datos, ancho, alto };
+}
+
 // La zona de una capa como imagen de grises, con la fila 0 abajo igual que la textura.
 function pintarMascara(formas, ancho, alto, suave) {
   const datos = new Uint8Array(ancho * alto);
@@ -140,6 +177,19 @@ function pintarMascara(formas, ancho, alto, suave) {
   const radio = Math.round((suave / 100) * Math.min(14, menor * 0.5));
   for (let i = 0; i < 2; i++) grises = suavizar(grises, ancho, alto, radio);
   return datos.map((_, i) => grises[i]);
+}
+
+// A qué figura de la capa pertenece cada punto, para que cada una lata a su tiempo. Llega hasta fuera de
+// las figuras: si se cortara en su borde, ahí se mezclarían los tiempos.
+function repartir(formas, ancho, alto) {
+  const datos = new Uint8Array(ancho * alto), cajas = formas.map((f) => medirFormas([f]));
+  if (cajas.length < 2) return datos.fill(127);
+  for (let i = 0; i < datos.length; i++) {
+    const x = ((i % ancho) + 0.5) / ancho, y = (Math.floor(i / ancho) + 0.5) / alto;
+    let cerca = Infinity;
+    cajas.forEach((c, k) => { const d = Math.hypot((x - c.x) / Math.max(0.004, c.rx), (y - c.y) / Math.max(0.004, c.ry)); if (d < cerca) { cerca = d; datos[i] = (255 * (k + 0.5)) / cajas.length; } });
+  }
+  return datos;
 }
 
 export function medirFormas(formas) {
@@ -165,6 +215,9 @@ const comun = /* glsl */ `
   uniform vec4 capaB[${MAX_ZONAS}]; // punto de apoyo y dirección
   uniform vec3 capaC[${MAX_ZONAS}]; // color
 
+  uniform vec4 entrada; // se pinta sola (0 o 1), desde dónde y qué tan lejos llega
+  varying vec2 vVista; // desde qué lado se mira la obra; de frente es 0
+
   float mascara(vec2 p, int i) { return texture(mascaras, vec3(p, float(i))).r; }
   // En la orilla no se mueve ni se levanta nada: ahí tiene que coincidir con la impresión.
   float orilla(vec2 p) {
@@ -186,12 +239,23 @@ const comun = /* glsl */ `
 // Color final de un punto de la obra con todas sus capas. Las que mueven cambian de dónde se lee la
 // imagen; las de luz cambian el color leído.
 const pintar = /* glsl */ `
-  uniform sampler2D map, trazos;
+  uniform sampler2D map, trazos, fondo;
+  uniform float hayFondo, hueco, indice; // hueco: 1 en el cuadro, 0 en las figuras que salen
 
-  vec3 leer(vec2 p) {
+  vec2 propio; // el punto que se está pintando, sin mover
+  vec4 tomar(vec2 p) {
     vec2 q = frame.xy + p * frame.zw;
-    return texture2D(map, vec2(clamp(q.x, 0.0, 1.0), clamp(q.y, visibleRange.x, visibleRange.y))).rgb;
+    return texture2D(map, vec2(clamp(q.x, 0.0, 1.0), clamp(q.y, visibleRange.x, visibleRange.y)));
   }
+  // En una colección hay pared entre los cuadros: lo que se mueve no debe traerla hacia adentro.
+  vec3 leer(vec2 p) {
+    vec4 c = tomar(p);
+    if (c.a < 0.5) c = tomar(propio);
+    if (hayFondo * hueco > 0.5) { vec4 detras = texture2D(fondo, p); c.rgb = mix(c.rgb, detras.rgb, detras.a); }
+    return c.rgb;
+  }
+  // Las capas que van antes de una figura quedan detrás de ella y no la mueven.
+  bool detras(int i) { return hueco < 0.5 && i < int(indice); }
   vec2 rotar(vec2 p, vec2 c, float a) {
     vec2 d = (p - c) * vec2(1.0, aspect);
     return c + vec2(cos(a) * d.x + sin(a) * d.y, -sin(a) * d.x + cos(a) * d.y) / vec2(1.0, aspect);
@@ -202,15 +266,20 @@ const pintar = /* glsl */ `
     return p;
   }
   vec3 pintarObra(vec2 p) {
+    propio = p;
     float libre = orilla(p);
+    vec2 r = p; // el punto de la obra que se ve aquí al mirar de lado: las luces van pegadas a él
+    vec2 borde = min(p, 1.0 - p); // junto al marco la profundidad entra poco a poco, o se estiraría la orilla
+    vec2 holgura = smoothstep(0.0, 0.16, borde * vec2(1.0, aspect));
     vec2 q = p + libre * movimiento * 0.012 * vec2(sin(time * 1.1 + p.y * 18.0), sin(time * 1.4 + p.x * 14.0));
     for (int i = 0; i < cuantas; i++) {
       int tipo = int(capaA[i].x);
-      if (tipo < 3 || tipo > 10 || tipo == 9) continue;
-      float m = mascara(p, i) * libre, fuerza = capaA[i].y, fase = capaA[i].z;
+      if (tipo < 3 || (tipo > 10 && tipo != 16) || tipo == 9 || detras(i)) continue;
+      float m = mascara(p, i) * (tipo == 16 ? 1.0 : libre), fuerza = capaA[i].y, fase = capaA[i].z;
       if (m < 0.004) continue;
       vec2 apoyo = capaB[i].xy, hacia = capaB[i].zw;
-      if (tipo == 3) q = rotar(q, apoyo, 0.22 * fuerza * sin(fase) * m);
+      if (tipo == 16) { vec2 d = vVista * 0.16 * fuerza * m * holgura; q += d; r += d; }
+      else if (tipo == 3) q = rotar(q, apoyo, 0.22 * fuerza * sin(fase) * m);
       else if (tipo == 4) { if (m > 0.5) q = rotar(q, apoyo, fase); }
       else if (tipo == 5) q = apoyo + (q - apoyo) / (1.0 + 0.3 * fuerza * (0.5 - 0.5 * cos(fase)) * m);
       else if (tipo == 6) q -= hacia * 0.12 * fuerza * sin(fase) * m;
@@ -223,9 +292,17 @@ const pintar = /* glsl */ `
     // Lo que fluye va antes que las luces, para que no las tape.
     for (int i = 0; i < cuantas; i++) {
       int tipo = int(capaA[i].x);
-      if (tipo != 9 && tipo != 14) continue;
-      float m = mascara(p, i) * libre, fuerza = capaA[i].y;
+      if ((tipo != 9 && tipo != 14 && tipo != 15) || detras(i)) continue;
+      float m = mascara(r, i) * libre, fuerza = capaA[i].y;
       if (m < 0.004) continue;
+      if (tipo == 15) {
+        // Igual que lo demás que fluye: dos copias que se relevan. Las orillas van atrás del centro.
+        float giro = capaA[i].z - 1.4 * length((r - capaB[i].xy) * vec2(1.0, aspect)), g1 = fract(giro), g2 = fract(giro + 0.5);
+        float vuelta = 1.5 * fuerza * capaB[i].z * m;
+        vec3 una = leer(rotar(q, capaB[i].xy, vuelta * (g1 - 0.5))), otra = leer(rotar(q, capaB[i].xy, vuelta * (g2 - 0.5)));
+        color = mix(color, mix(una, otra, abs(2.0 * g1 - 1.0)), smoothstep(0.0, 0.35, m));
+        continue;
+      }
       // Dos copias desfasadas que se relevan: así fluye sin que se note el salto. En la pincelada cada
       // parte releva a su tiempo, para que el cuadro entero no parezca latir.
       float fase = capaA[i].z + (tipo == 14 ? 0.35 * sin(p.x * 11.0 + 1.7 * sin(p.y * 9.0)) : 0.0);
@@ -237,12 +314,20 @@ const pintar = /* glsl */ `
     }
     for (int i = 0; i < cuantas; i++) {
       int tipo = int(capaA[i].x);
-      if (tipo != 1 && (tipo < 11 || tipo > 13)) continue;
-      float m = mascara(p, i) * libre, fuerza = capaA[i].y, fase = capaA[i].z;
+      if ((tipo != 1 && (tipo < 11 || tipo > 13)) || detras(i)) continue;
+      float m = mascara(tipo == 1 ? p : r, i) * libre, fuerza = capaA[i].y, fase = capaA[i].z;
       if (m < 0.004) continue;
       if (tipo == 1) color *= 1.0 - 0.45 * m * min(1.0, fuerza * 4.0); // sombra de la figura que salió
       // Solo se enciende lo que ya es claro en la obra: la luz parece venir de ella.
-      else if (tipo == 11) color += capaC[i] * dot(color, vec3(0.4, 0.5, 0.1)) * m * fuerza * 1.8 * (0.55 + 0.45 * sin(fase));
+      else if (tipo == 11) {
+        float cual = texture(mascaras, vec3(r, float(i))).g, late = 0.55 + 0.45 * sin(fase);
+        if (capaB[i].x > 1.5) { // una a una: cada zona se enciende en su turno y todas se apagan al final
+          float prendida = smoothstep(0.72 * cual, 0.72 * cual + 0.05, capaB[i].y) * (1.0 - smoothstep(0.93, 1.0, capaB[i].y));
+          color *= 1.0 - 0.72 * m * min(1.0, fuerza * 2.0) * (1.0 - prendida);
+          late = prendida * (0.9 + 0.1 * sin(fase + cual * 40.0));
+        } else if (capaB[i].x > 0.5) late = 0.5 + 0.5 * sin(fase * (0.6 + 0.8 * fract(cual * 7.3)) + cual * 40.0);
+        color += capaC[i] * dot(color, vec3(0.4, 0.5, 0.1)) * m * fuerza * 1.8 * late;
+      }
       else if (tipo == 12) {
         float a = fase * m * fuerza;
         vec3 eje = vec3(0.57735);
@@ -256,13 +341,36 @@ const pintar = /* glsl */ `
     }
     return color;
   }
+  float luzDe(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+  // Qué parte ya se pintó. La brillantez de cada pincelada decide su turno: aparecen trazo por trazo.
+  float pintado(vec2 p) {
+    if (entrada.x < 0.5 || reveal > 0.999) return 1.0;
+    float lejos = length((p - entrada.yz) * vec2(1.0, aspect)) / entrada.w;
+    return smoothstep(0.0, 0.05, reveal * 1.5 - lejos - 0.42 * luzDe(leer(p)));
+  }
+  // Antes de la pintura se ve la tela con el dibujo a lápiz.
+  vec3 conTela(vec3 color, vec2 p) {
+    float ya = pintado(p);
+    if (ya > 0.999) return color;
+    vec2 e = vec2(0.003, 0.0);
+    float raya = abs(luzDe(leer(p + e.xy)) - luzDe(leer(p - e.xy))) + abs(luzDe(leer(p + e.yx)) - luzDe(leer(p - e.yx)));
+    vec3 tela = vec3(0.80, 0.75, 0.64) * (0.97 + 0.03 * sin(p.x * 900.0) * sin(p.y * 900.0 * aspect));
+    return mix(tela * (1.0 - 0.55 * smoothstep(0.12, 0.5, raya)), color, ya);
+  }
+`;
+
+// Hacia dónde queda quien mira, en las medidas de la obra.
+const mirar = /* glsl */ `
+  void mirar() { vec3 ojo = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vVista = clamp(ojo.xy / max(0.05, abs(ojo.z)), -0.8, 0.8) / vec2(1.0, aspect); }
 `;
 
 const lisaVertex = /* glsl */ `
   ${comun}
+  ${mirar}
   varying vec2 vP;
   varying float vLuz;
   void main() {
+    mirar();
     vP = area.xy + area.zw * uv;
     vec3 lugar = enCuadro(vP);
     lugar.z = 0.002 + altura(vP);
@@ -278,16 +386,18 @@ const lisaFragment = /* glsl */ `
   ${pintar}
   varying vec2 vP;
   varying float vLuz;
-  void main() { gl_FragColor = vec4(pintarObra(vP) * vLuz, smoothstep(0.0, 0.4, reveal)); }
+  void main() { gl_FragColor = vec4(conTela(pintarObra(vP), vP) * vLuz, smoothstep(0.0, entrada.x > 0.5 ? 0.08 : 0.4, reveal) * tomar(vP).a); }
 `;
 
 const bloquesVertex = /* glsl */ `
   ${comun}
+  ${mirar}
   attribute vec3 cell; // columna, fila y un número al azar
   uniform vec2 grid;
   varying vec2 vP;
   varying float vLuz;
   void main() {
+    mirar();
     // Mismo armado que la Alicia del AR: de abajo hacia arriba, con algo de azar.
     float orden = 0.7 * cell.y / grid.y + 0.3 * cell.z;
     float avance = smoothstep(0.0, 1.0, clamp((reveal - orden * 0.65) / 0.35, 0.0, 1.0));
@@ -314,23 +424,30 @@ const bloquesFragment = /* glsl */ `
   ${pintar}
   varying vec2 vP;
   varying float vLuz;
-  void main() { gl_FragColor = vec4(pintarObra(vP) * vLuz, 1.0); }
+  void main() { if (tomar(vP).a < 0.5) discard; gl_FragColor = vec4(conTela(pintarObra(vP), vP) * vLuz, 1.0); }
 `;
 
 // Figura recortada: varias copias apiladas hacen de grosor, y la de enfrente lleva la obra completa.
 const recorteVertex = /* glsl */ `
   ${comun}
+  ${mirar}
   attribute float rebanada; // 0 atrás, 1 al frente
   uniform float indice;
   uniform vec4 pose; // distancia, inclinación x, inclinación y, grosor
+  uniform vec2 arder; // cuánto ondula como llama, y en qué momento va
   varying vec2 vP;
   varying float vFrente;
   void main() {
     int i = int(indice);
+    mirar();
     vP = area.xy + area.zw * uv;
     vec3 centro = enCuadro(capaB[i].xy);
     vec3 d = enCuadro(vP) - centro;
     d.z = altura(vP) - pose.w * (1.0 - rebanada);
+    // La base queda quieta y la ola sube creciendo hasta la punta.
+    float sube = clamp((vP.y - capaB[i].y) / max(0.01, 2.0 * capaA[i].w) + 0.5, 0.0, 1.0), crece = arder.x * sube * sube;
+    d.x += crece * (sin(arder.y - sube * 4.5) + 0.4 * sin(arder.y * 1.7 - sube * 11.0));
+    d.z += crece * 0.8 * cos(arder.y * 0.8 - sube * 3.5);
     float cx = cos(pose.y), sx = sin(pose.y), cy = cos(pose.z), sy = sin(pose.z);
     d = vec3(d.x, cx * d.y - sx * d.z, sx * d.y + cx * d.z);
     d = vec3(cy * d.x + sy * d.z, d.y, -sy * d.x + cy * d.z);
@@ -341,23 +458,26 @@ const recorteVertex = /* glsl */ `
 const recorteFragment = /* glsl */ `
   ${comun}
   ${pintar}
-  uniform float indice;
   varying vec2 vP;
   varying float vFrente;
   void main() {
     int i = int(indice);
     float m = mascara(vP, i);
     float alfa = vFrente > 0.99 ? smoothstep(0.3, 0.7, m) : step(0.5, m);
+    alfa *= tomar(vP).a * pintado(vP);
     if (alfa < 0.02) discard;
+    // Del grosor solo asoma el canto: con el color de la obra basta. Calcularle todas las capas a cada
+    // copia era casi todo el trabajo del cuadro, y en un teléfono se nota.
+    if (vFrente < 0.99) { propio = vP; gl_FragColor = vec4(leer(vP) * (0.45 + 0.3 * vFrente), alfa * min(1.0, reveal * 2.0)); return; }
     // La sombra que esta capa deja en el cuadro no debe oscurecer a la propia figura.
     vec3 color = pintarObra(vP) / max(0.3, 1.0 - 0.45 * m * orilla(vP) * min(1.0, capaA[i].y * 4.0));
-    gl_FragColor = vec4(color * (vFrente > 0.99 ? 1.0 : 0.45 + 0.3 * vFrente), alfa * min(1.0, reveal * 2.0));
+    gl_FragColor = vec4(color, alfa * min(1.0, reveal * 2.0));
   }
 `;
 
 const particulaComun = /* glsl */ `
   attribute vec4 seed; // origen x, origen y, dos números al azar
-  uniform float clase, fuerza, alcance, ritmo, tamano, propio, rumbo;
+  uniform float clase, fuerza, alcance, ritmo, tamano, propio, rumbo, avance, grupos;
   uniform vec3 tinte;
   uniform sampler2D map;
   varying vec3 vColor;
@@ -421,6 +541,29 @@ const spriteVertex = /* glsl */ `
       lugar.y -= 0.55 * alcance * t * t;
       grande *= smoothstep(0.0, 0.02, t) * (1.0 - 0.6 * t);
       alfa = (1.0 - smoothstep(0.5, 1.0, t)) * (0.75 + 0.25 * sin(time * 17.0 + fase));
+    } else if (c == 14) { // estrella fugaz: cada punto de la estela va un poco atrás del anterior
+      float cola = float(gl_InstanceID % ${ESTELA}) / ${ESTELA}.0, a = avance * (1.0 + 0.5 * (grupos - 1.0)) - 0.5 * float(gl_InstanceID / ${ESTELA});
+      t = max(0.0, a * 1.15 - 0.3 * cola);
+      lugar += vec3(cos(rumbo), sin(rumbo), 0.0) * t * alcance * 1.2;
+      lugar.y -= 0.1 * t * t * alcance;
+      lugar.z += 0.03 + 0.3 * alcance * sin(3.14159 * min(1.0, t));
+      grande = tamano * (cola == 0.0 ? 1.7 : 0.75 * (1.0 - 0.85 * cola));
+      alfa = pow(1.0 - cola, 1.6) * smoothstep(0.0, 0.12, a) * (1.0 - smoothstep(0.8, 1.1, a));
+    } else if (c == 15) { // la estrella que se toca: un estallido, una sola vez
+      t = avance;
+      float giro = seed.w * 6.2832, polo = 2.0 * fract(seed.z * 91.7) - 1.0, radio = sqrt(1.0 - polo * polo);
+      float abierto = (1.0 - exp(-4.5 * t)) * alcance * (0.35 + 0.65 * azar);
+      lugar += vec3(cos(giro) * radio, sin(giro) * radio, 0.9 + polo) * abierto;
+      lugar.y -= 0.5 * alcance * t * t;
+      grande *= smoothstep(0.0, 0.03, t) * (1.0 - 0.7 * t);
+      alfa = (1.0 - smoothstep(0.55, 1.0, t)) * (0.8 + 0.2 * sin(time * 19.0 + fase));
+    } else if (c == 13) { // cruza medio conjunto en arco, hacia el cuadro que le toca
+      float ida = smoothstep(0.0, 1.0, t);
+      vec2 llegada = vec2(fract(o.x + 0.5), clamp(o.y + (azar - 0.5) * 0.5, 0.1, 0.9));
+      lugar = mix(base, enCuadro(llegada), ida);
+      lugar.z = base.z + sin(3.14159 * ida) * (0.3 + seed.w) * alcance * 0.6;
+      lugar.y += sin(3.14159 * ida) * (azar - 0.3) * alcance * 0.5;
+      alfa = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.88, 1.0, t));
     } else { // estrellas
       lugar.z += seed.w * alcance;
       alfa = pow(sin(t * 3.14159), 3.0);
@@ -458,7 +601,7 @@ const spriteFragment = /* glsl */ `
       float brillo = 1.0 - smoothstep(0.08, 0.2, length(vPunto - vec2(-0.42, 0.45)));
       color = mix(iris, vec3(1.0), brillo);
       forma = r > 1.0 ? 0.0 : min(0.08 + 0.75 * borde + brillo, 1.0);
-    } else if (c == 2) {
+    } else if (c == 2 || c >= 13) {
       // Núcleo claro con halo del color de la obra en ese punto.
       forma = pow(max(0.0, 1.0 - r), 1.6);
       if (propio < 0.5) color = color / max(0.25, max(color.r, max(color.g, color.b)));
@@ -518,14 +661,14 @@ const cubosFragment = /* glsl */ `
 
 const APOYOS = { abajo: [0, -1], arriba: [0, 1], centro: [0, 0], izquierda: [-1, 0], derecha: [1, 0] };
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const vecesPorSegundo = (velocidad) => 0.05 * 2 ** (velocidad / 20);
+export const vecesPorSegundo = (velocidad) => 0.05 * 2 ** (velocidad / 20);
 
 export function crearEfecto({ piece, image, video, animacion }) {
   const mapa = video ? new THREE.VideoTexture(video) : new THREE.Texture(image);
   if (!video) mapa.needsUpdate = true;
   const anchoM = LADO_MASCARA, altoM = Math.min(320, Math.round(LADO_MASCARA * piece.aspect));
-  const mascaras = new THREE.DataArrayTexture(new Uint8Array(anchoM * altoM * MAX_ZONAS), anchoM, altoM, MAX_ZONAS);
-  Object.assign(mascaras, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1 });
+  const mascaras = new THREE.DataArrayTexture(new Uint8Array(anchoM * altoM * MAX_ZONAS * 2), anchoM, altoM, MAX_ZONAS);
+  Object.assign(mascaras, { format: THREE.RGFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1 });
 
   const vectores = (Clase) => Array.from({ length: MAX_ZONAS }, () => new Clase());
   const uniforms = {
@@ -533,6 +676,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
     mascaras: { value: mascaras },
     alturas: { value: null },
     trazos: { value: null },
+    fondo: { value: null },
+    hayFondo: { value: 0 },
+    hueco: { value: 1 },
+    indice: { value: 0 },
+    entrada: { value: new THREE.Vector4(0, 0.5, 0.5, 1) },
     cuantas: { value: 0 },
     capaA: { value: vectores(THREE.Vector4) },
     capaB: { value: vectores(THREE.Vector4) },
@@ -571,6 +719,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
   const bloques = agregar(new THREE.Mesh(new THREE.BufferGeometry(), material(bloquesVertex, bloquesFragment)));
   const recortes = new Map(); // id de capa → figura que salió
   const emisores = new Map(); // id de capa → partículas
+  const estallidos = []; // estrellas recién tocadas
 
   let actual = null, zonas = [], andando = false, enConjunto = false, nivelConjunto = 0;
 
@@ -589,7 +738,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     const rebanadas = Float32Array.from({ length: REBANADAS }, (_, i) => i / (REBANADAS - 1));
     const malla = agregar(new THREE.Mesh(
       instanciar(new THREE.PlaneGeometry(1, 1, 40, 60), "rebanada", rebanadas, 1),
-      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, pose: { value: new THREE.Vector4() } })
+      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() } })
     ));
     malla.renderOrder = 1;
     return malla;
@@ -598,7 +747,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     const semillas = new Float32Array(MAX_PARTICULAS * 4).map(() => Math.random());
     // Vidas repartidas parejo: con azar puro el humo sale a borbotones.
     for (let i = 0; i < MAX_PARTICULAS; i++) semillas[i * 4 + 2] = (i * 0.61803) % 1;
-    const propios = Object.fromEntries(["fuerza", "alcance", "ritmo", "tamano", "propio", "rumbo"].map((n) => [n, { value: 0 }]));
+    const propios = Object.fromEntries(["fuerza", "alcance", "ritmo", "tamano", "propio", "rumbo", "avance", "grupos"].map((n) => [n, { value: 0 }]));
     Object.assign(propios, { clase: { value: codigo }, tinte: { value: new THREE.Vector3(1, 1, 1) } });
     const malla = agregar(codigo === TIPOS.bloques.codigo
       ? new THREE.Mesh(instanciar(new THREE.BoxGeometry(1, 1, 1), "seed", semillas, 4), material(cubosVertex, cubosFragment, {}, propios))
@@ -613,7 +762,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     const caja = medirFormas(formas), dentro = pintarMascara(formas, anchoM, altoM, 0);
     for (let i = 0; i < MAX_PARTICULAS; i++) {
       let x = caja.x, y = caja.y;
-      if (codigo === TIPOS.cohetes.codigo && i % POR_COHETE) {
+      if (i % ({ [TIPOS.cohetes.codigo]: POR_COHETE, [TIPOS.fugaz.codigo]: ESTELA }[codigo] ?? 1)) {
         atributo.setXY(i, atributo.getX(i - 1), atributo.getY(i - 1));
         continue;
       }
@@ -640,7 +789,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
   const mover = () => {
     const total = uniforms.time.value, t = total % actual.duracion;
     zonas.forEach((capa, i) => {
-      const { codigo } = TIPOS[capa.tipo], p = capa.params, hz = vecesPorSegundo(p.velocidad), esta = presencia(capa, t);
+      const { codigo } = TIPOS[capa.tipo], p = capa.params, hz = vecesPorSegundo(p.velocidad ?? 0), esta = presencia(capa, t);
       let fase = total * hz * 2 * Math.PI, fuerza = ((p.intensidad ?? 100) / 100) * esta;
       if (capa.tipo === "girar") {
         const fin = capa.fin ?? actual.duracion, largo = fin - capa.inicio;
@@ -651,15 +800,28 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const golpe = total % (1 / hz);
         fase = suave(0, 0.09, golpe) * (1 - suave(0.16, 0.3, golpe));
       } else if (["recorrer", "destellar", "pincelada"].includes(capa.tipo)) fase = total * hz * (p.sentido === "izquierda" ? -1 : 1);
+      else if (capa.tipo === "remolino") fase = total * hz;
+      else if (capa.tipo === "plano") fuerza = (p.profundidad / 100) * esta;
+      else if (capa.tipo === "brillar") uniforms.capaB.value[i].y = (t - capa.inicio) / ((capa.fin ?? actual.duracion) - capa.inicio);
       const a = uniforms.capaA.value[i];
       a.set(codigo, fuerza, fase, a.w);
       if (capa.tipo === "salir") {
         const sale = suave(0, 1, esta) * suave(0.3, 1, uniforms.reveal.value), vaiven = (p.giro / 100) * 0.45 * sale;
-        recortes.get(capa.id).material.uniforms.pose.value.set(
+        const u = recortes.get(capa.id).material.uniforms;
+        u.arder.value.set((p.llama / 100) * 0.55 * medirFormas(capa.formas).rx * sale, fase);
+        u.pose.value.set(
           sale * (p.intensidad / 100) * 0.7 * (1 + 0.12 * Math.sin(fase)), vaiven * Math.sin(fase * 0.7), vaiven * Math.cos(fase), sale * (p.grosor / 100) * 0.12);
       }
     });
-    for (const malla of emisores.values()) malla.material.uniforms.fuerza.value = presencia(malla.userData.capa, t);
+    for (const malla of emisores.values()) {
+      const { capa } = malla.userData, u = malla.material.uniforms, fin = capa.fin ?? actual.duracion;
+      u.fuerza.value = presencia(capa, t);
+      if (capa.tipo !== "fugaz") continue;
+      // Con horario cruza una vez en ese rato; sin él, cada tanto y deja descansar el cielo.
+      const suelta = capa.inicio <= 0 && fin >= actual.duracion;
+      u.avance.value = suelta ? ((total * vecesPorSegundo(capa.params.velocidad) * 0.6) % 1) / 0.35 : (t - capa.inicio) / (fin - capa.inicio);
+      if (!suelta) u.fuerza.value = t >= capa.inicio && t <= fin ? (capa.conjunto ? suave(0, 1, nivelConjunto) : 1) : 0;
+    }
   };
 
   const efecto = {
@@ -700,15 +862,31 @@ export function crearEfecto({ piece, image, video, animacion }) {
         uniforms.trazos.value = Object.assign(new THREE.DataTexture(datos, ancho, alto), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
       }
       const huella = (c) => c && JSON.stringify([c.formas, c.params.suave]);
+      // Se pinta desde el centro del primer remolino, o del cuadro si no hay.
+      const nace = zonas.find((c) => c.tipo === "remolino"), { x: nx, y: ny } = medirFormas(nace?.formas ?? []);
+      uniforms.entrada.value.set(nueva.entrada === "pintar" ? 1 : 0, nx, ny, Math.max(...[[0, 0], [0, 1], [1, 0], [1, 1]].map(([x, y]) => Math.hypot(x - nx, (y - ny) * piece.aspect))));
+      const salen = (lista) => lista.filter((c) => c.tipo === "salir" && c.formas.length).flatMap((c) => c.formas), figuras = salen(zonas);
+      if (!video && JSON.stringify(figuras) !== JSON.stringify(salen(zonasAntes))) {
+        uniforms.fondo.value?.dispose();
+        uniforms.fondo.value = null;
+        if (figuras.length) {
+          const { datos, ancho, alto } = pintarFondo(image, piece.aspect, figuras);
+          uniforms.fondo.value = Object.assign(new THREE.DataTexture(datos, ancho, alto), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+        }
+        uniforms.hayFondo.value = figuras.length ? 1 : 0;
+      }
       zonas.forEach((capa, i) => {
         if (huella(capa) !== huella(zonasAntes[i])) {
-          mascaras.image.data.set(pintarMascara(capa.formas, anchoM, altoM, capa.params.suave), i * anchoM * altoM);
+          const zona = pintarMascara(capa.formas, anchoM, altoM, capa.params.suave), cual = repartir(capa.formas, anchoM, altoM);
+          for (let k = 0, a = i * anchoM * altoM * 2; k < zona.length; k++) { mascaras.image.data[a++] = zona[k]; mascaras.image.data[a++] = cual[k]; }
           mascaras.needsUpdate = true;
         }
         const caja = medirFormas(capa.formas), [ax, ay] = APOYOS[capa.params.apoyo ?? "centro"];
         const rumbo = ((capa.params.direccion ?? 0) * Math.PI) / 180;
         uniforms.capaA.value[i].w = capa.tipo === "destellar" ? Math.max(caja.rx, caja.ry * piece.aspect) : caja.ry;
         uniforms.capaB.value[i].set(caja.x + ax * caja.rx, caja.y + ay * caja.ry, Math.cos(rumbo), Math.sin(rumbo) / piece.aspect);
+        if (capa.tipo === "brillar") uniforms.capaB.value[i].x = ["juntas", "destiempo", "una"].indexOf(capa.params.orden);
+        if (capa.tipo === "remolino") uniforms.capaB.value[i].z = capa.params.sentido === "izquierda" ? -1 : 1;
         ponerColor(uniforms.capaC.value[i], capa.params.color);
         if (capa.tipo === "salir") {
           if (!recortes.has(capa.id)) recortes.set(capa.id, crearRecorte());
@@ -725,7 +903,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const malla = emisores.get(capa.id), u = malla.material.uniforms;
         if (JSON.stringify(malla.userData.capa?.formas) !== JSON.stringify(capa.formas)) sembrar(malla, capa.formas, codigo);
         malla.userData.capa = capa;
-        malla.geometry.instanceCount = Math.min(MAX_PARTICULAS, p.cantidad);
+        malla.geometry.instanceCount = Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
+        u.grupos.value = p.cuantas ?? 1;
         u.alcance.value = p.alcance / 100;
         u.ritmo.value = 0.04 * 2 ** (p.velocidad / 22);
         u.tamano.value = 0.006 + (p.tamano / 100) * 0.06;
@@ -734,6 +913,28 @@ export function crearEfecto({ piece, image, video, animacion }) {
         ponerColor(u.tinte.value, p.color);
       }
       mover();
+    },
+
+    // Toque en un punto de la obra (0 a 1). Contesta si ahí había algo que responde.
+    tocar(x, y) {
+      const total = uniforms.time.value % actual.duracion;
+      for (const capa of zonas) {
+        if (capa.params.tocar !== "chispas" || presencia(capa, total) < 0.1) continue;
+        const cerca = capa.formas.map((f) => medirFormas([f])).find((c) => Math.hypot((x - c.x) / Math.max(0.04, c.rx), (y - c.y) / Math.max(0.04 / piece.aspect, c.ry)) < 1.15);
+        if (!cerca) continue;
+        const malla = crearEmisor(15), u = malla.material.uniforms, semillas = malla.geometry.attributes.seed;
+        for (let i = 0; i < MAX_PARTICULAS; i++) semillas.setXY(i, cerca.x, cerca.y);
+        malla.geometry.instanceCount = CHISPAS;
+        malla.renderOrder = 3;
+        Object.assign(u.fuerza, { value: 1 }); Object.assign(u.propio, { value: 1 });
+        u.tamano.value = 0.026;
+        u.alcance.value = 0.16 + cerca.rx;
+        ponerColor(u.tinte.value, capa.params.color);
+        estallidos.push(malla);
+        if (estallidos.length > 4) tirar(estallidos.shift());
+        return true;
+      }
+      return false;
     },
 
     // Enciende o apaga poco a poco las capas marcadas `conjunto`.
@@ -754,7 +955,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (!andando || !efecto.isReady()) return;
       uniforms.time.value += segundos;
       nivelConjunto = Math.min(1, Math.max(0, nivelConjunto + (enConjunto ? 1 : -1) * (segundos / SEGUNDOS_CONJUNTO)));
-      uniforms.reveal.value = Math.min(1, uniforms.reveal.value + segundos / SEGUNDOS_ENTRADA);
+      uniforms.reveal.value = Math.min(1, uniforms.reveal.value + segundos / (actual.entrada === "pintar" ? SEGUNDOS_PINTAR : SEGUNDOS_ENTRADA));
+      for (const malla of [...estallidos]) { const u = malla.material.uniforms; u.avance.value += segundos / SEGUNDOS_CHISPAS; if (u.avance.value >= 1) { tirar(malla); estallidos.splice(estallidos.indexOf(malla), 1); } }
       mover();
     },
 
@@ -762,6 +964,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
       for (const malla of [...object.children]) tirar(malla);
       uniforms.alturas.value?.dispose();
       uniforms.trazos.value?.dispose();
+      uniforms.fondo.value?.dispose();
       mascaras.dispose();
       mapa.dispose();
     },
