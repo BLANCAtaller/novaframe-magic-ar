@@ -7,7 +7,7 @@ import { createBridgeEffect } from "./bridge-effect";
 import { createShootingStar } from "./shooting-star";
 import { detectCover, smoothGrid } from "./cover-detector";
 import { createPeopleLayer } from "./people-layer";
-import { collectionsTogether, MAX_PIECES_AT_ONCE, mergeTargets, printedArea, readTarget } from "./magic-rules";
+import { collectionsTogether, MAX_PIECES_AT_ONCE, mergeTargets, nextSharpness, printedArea, readTarget } from "./magic-rules";
 import { combineReadings, detectPrint, GRID, isBestMatch, matchLight, sampleGrid } from "./print-detector";
 import { crearEfecto } from "./taller/motor.js";
 import { createBrickEffect, createFadeEffect } from "./video-effect";
@@ -56,9 +56,10 @@ function createLayersEffect({ piece, image }) {
       else if (mesh.geometry?.hasAttribute("lugarHalo")) mesh.renderOrder = 0.3;
     });
   };
-  // Al ajustarse a la medida del cuadro, el motor vuelve a crear los halos.
-  const { setArea } = effect;
+  // Al ajustarse a la medida del cuadro o cambiar de calidad, el motor vuelve a crear esas mallas.
+  const { setArea, setCalidad } = effect;
   effect.setArea = (area) => { setArea(area); sendBehindPeople(); };
+  effect.setCalidad = (level) => { setCalidad(level); sendBehindPeople(); };
   sendBehindPeople();
   return effect;
 }
@@ -114,6 +115,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   let disposed = false;
   let tracks = [];
   let groups = [];
+  let sharpness;
   const people = createPeopleLayer();
   let nextCoverCheck = 0;
   let covers = [];
@@ -316,6 +318,15 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     track.effect.reset();
   }
 
+  // Solo con obras del taller a la vista: Alicia y Matías son ligeras y conservan su nitidez.
+  function adjustSharpness(frameMs) {
+    if (!tracks.some(({ isPlaying, effect }) => isPlaying && effect.setCalidad)) return;
+    const next = nextSharpness(sharpness, frameMs);
+    if (next.ratio !== sharpness.ratio) ar.renderer.setPixelRatio(next.ratio);
+    if (next.isLight && !sharpness.isLight) for (const { effect } of tracks) effect.setCalidad?.("ligera");
+    sharpness = next;
+  }
+
   // Enciende lo que las obras de una colección hacen juntas y lo apaga en cuanto falta alguna.
   function updateGroups(now, seconds) {
     const playing = tracks.filter((track) => track.isPlaying && track.effect.isReady());
@@ -360,7 +371,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       missTolerance: 10,
     });
     // Un iPhone reporta 3; dibujar a 2 se ve igual y calienta mucho menos el teléfono.
-    ar.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    sharpness = { ratio: Math.min(window.devicePixelRatio, 2), frames: 0, slow: 0, isLight: false };
+    ar.renderer.setPixelRatio(sharpness.ratio);
 
     tracks = loaded.map(({ piece, image, artworkGrid, lookalikeGrids }, index) => {
       const effect = EFFECTS[piece.effect]({ piece, image, video: videos.get(piece.id), onVideoBlocked });
@@ -409,6 +421,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       const now = performance.now();
       const seconds = (now - lastTime) / 1000;
       lastTime = now;
+      adjustSharpness(seconds * 1000);
       for (const { effect } of tracks) effect.update(seconds);
       updateGroups(now, seconds);
       checkCovers(now);

@@ -9,6 +9,7 @@ import {
   isRevealing,
   mergeTargets,
   nextSegmentation,
+  nextSharpness,
   parsePrintSize,
   printedArea,
   readTarget,
@@ -165,4 +166,16 @@ test("la animación aprobada de La noche estrellada llega completa al motor", ()
   assert.deepEqual(own, ["plano", "plano", "plano", "ondular", "pincelada", "remolino", "remolino", "brillar", "brillar", "brillar", "salir", "pinceladas", "espiral", "humo", "fugaz"]);
   assert.equal(animation.entrada, "pintar");
   assert.equal(animation.sonido, "noche");
+});
+
+test("la nitidez baja por pasos solo si el teléfono va lento de forma sostenida", () => {
+  const run = (state, ...frames) => frames.flatMap(([ms, times]) => Array(times).fill(ms)).reduce(nextSharpness, state);
+  const start = { ratio: 2, frames: 0, slow: 0, isLight: false };
+  assert.equal(run(start, [30, 400]).ratio, 2);
+  assert.equal(run(start, [30, 25], [300, 15]).ratio, 2, "un tropiezo no cuenta");
+  assert.equal(run(start, [80, 40]).ratio, 1.65);
+  const last = run(start, [80, 120]);
+  assert.deepEqual([last.ratio, last.isLight], [1, false]);
+  assert.equal(run(last, [80, 40]).isLight, true);
+  assert.equal(run({ ...start, ratio: 0.8 }, [80, 40]).ratio, 0.8, "nunca la sube");
 });

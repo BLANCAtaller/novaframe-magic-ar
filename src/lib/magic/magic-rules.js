@@ -144,6 +144,25 @@ export function nextSegmentation({ slow }, cost) {
   return { interval: Math.max(50, cost * 3), slow: nextSlow, isTooSlow: nextSlow >= MAX_SLOW_IN_A_ROW };
 }
 
+// Las obras del taller cuestan por punto dibujado: si el teléfono no alcanza, se dibujan menos puntos.
+// Se decide por mayoría de un tramo para que un tropiezo suelto no quite nitidez, y nunca se vuelve a
+// subir, porque estaría cambiando a cada rato. `isLight` es el último recurso, ya sin nitidez que quitar.
+const SLOW_FRAME_MS = 45;
+const FRAMES_TO_DECIDE = 40;
+const SHARPNESS_STEP = 0.35;
+
+export function nextSharpness({ ratio, frames, slow, isLight }, frameMs) {
+  const count = { frames: frames + 1, slow: slow + (frameMs > SLOW_FRAME_MS ? 1 : 0) };
+  if (count.frames < FRAMES_TO_DECIDE) return { ratio, isLight, ...count };
+  const isSlow = count.slow > FRAMES_TO_DECIDE * 0.65;
+  return {
+    ratio: isSlow ? Math.max(Math.min(ratio, 1), ratio - SHARPNESS_STEP) : ratio,
+    isLight: isLight || (isSlow && ratio <= 1),
+    frames: 0,
+    slow: 0,
+  };
+}
+
 // La parte de la pantalla que sale en el video: lo más grande que quepa en 9:16, al centro.
 export function recordingCrop({ width, height }) {
   const cropWidth = Math.min(width, (height * 9) / 16);
