@@ -1,3 +1,4 @@
+import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { CLASSIC_PIECES, CLASSICS_ID } from "./classic-pieces.js";
 
 // Cuadros con experiencia AR. Un solo QR (/magic/) reconoce todos los de esta lista.
@@ -6,8 +7,8 @@ import { CLASSIC_PIECES, CLASSICS_ID } from "./classic-pieces.js";
 //   - reconocimiento.mind: lo que busca la cámara. Se compila de la imagen EXACTA que se imprime,
 //     reducida a 1000 px por lado: más detalle del que ve la cámara solo hace pesada la descarga.
 //   - obra.webp: copia ligera de esa misma imagen, para comprobar la pieza y medir su recorte.
-//   - animacion.mp4, si usa el efecto "bricks" (se arma con ladrillos) o "fade" (el cuadro cobra
-//     vida sin transición visible; pide un video que empiece idéntico a la impresión).
+//   - animacion.mp4, si lleva video. Con el efecto "layers" se le suma lo que diga `animation`, en el
+//     formato del taller; con "fade" solo se funde y debe empezar idéntico a la impresión.
 // Si el video trae la obra con bandas, recortada o corrida, `videoFrame` dice dónde quedó, en
 // fracciones del video desde abajo a la izquierda. Sin él se supone completa y centrada.
 // Si cambia un archivo, cámbiale el nombre: Vercel guarda los .mind un año en el teléfono.
@@ -16,7 +17,7 @@ export const MAGIC_PIECES = [
     id: "alice-lego",
     name: "Alicia Lego",
     title: "Despierta a Alicia",
-    intro: "Apunta la cámara a tu cuadro y mira cómo se arma, ladrillo por ladrillo.",
+    intro: "Apunta la cámara a tu cuadro y mira cómo se arma, pieza por pieza.",
     // La v1, la azul.
     artwork: "/images/products/lego-alice/color/lego-alice-v1.webp",
     reference: "/ar/alice-lego/obra.webp",
@@ -24,7 +25,12 @@ export const MAGIC_PIECES = [
     // sobre un cuadro naranja. Bastan copias de 256 px.
     lookalikes: ["v2", "v3", "guide"].map((version) => `/ar/alice-lego/parecida-${version}.webp`),
     target: "/ar/alice-lego/reconocimiento.mind",
-    effect: "bricks",
+    effect: "layers",
+    // El sonido lo trae el video.
+    animation: limpiarAnimacion({
+      superficie: "bloques", relieve: 35, movimiento: 20,
+      capas: [{ id: "sueltas", tipo: "bloques", nombre: "Piezas sueltas", params: { cantidad: 60, alcance: 50 } }],
+    }),
     // Al cambiar el video hay que cambiarle el nombre: los teléfonos guardan el anterior.
     video: "/ar/alice-lego/animacion-2.mp4",
     // Alto entre ancho de la obra completa.

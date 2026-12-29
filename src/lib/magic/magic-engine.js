@@ -10,7 +10,7 @@ import { createPeopleLayer } from "./people-layer";
 import { collectionsTogether, MAX_PIECES_AT_ONCE, mergeTargets, nextSharpness, printedArea, readTarget } from "./magic-rules";
 import { combineReadings, detectPrint, GRID, isBestMatch, matchLight, sampleGrid } from "./print-detector";
 import { crearEfecto } from "./taller/motor.js";
-import { createBrickEffect, createFadeEffect } from "./video-effect";
+import { createFadeEffect, playVideo } from "./video-effect";
 
 // Si MindAR falla al preparar el seguimiento, su promesa nunca termina y la persona
 // se quedaría mirando "Preparando" para siempre.
@@ -45,8 +45,8 @@ const CLEAR_SIMILARITY = 0.85;
 // Lo más lejos, en pixeles de pantalla, que un toque puede caer de una burbuja: un dedo no es exacto.
 const TOUCH_RADIUS = 32;
 
-function createLayersEffect({ piece, image }) {
-  const effect = crearEfecto({ piece, image, animacion: piece.animation });
+function createLayersEffect({ piece, image, video, onVideoBlocked }) {
+  const effect = crearEfecto({ piece, image, video, animacion: piece.animation });
   // Quien se pone delante (capa 0.5) debe tapar las figuras que salen del cuadro, las sombras y los
   // halos: si no, le manchan la cara. Las partículas sí le pasan por delante.
   const sendBehindPeople = () => {
@@ -61,9 +61,24 @@ function createLayersEffect({ piece, image }) {
   effect.setArea = (area) => { setArea(area); sendBehindPeople(); };
   effect.setCalidad = (level) => { setCalidad(level); sendBehindPeople(); };
   sendBehindPeople();
+  if (!video) return effect;
+
+  // El taller deja el video en manos de quien lo muestra: aquí corre solo con el cuadro a la vista.
+  const { play, pause } = effect;
+  let isPlaying = false;
+  effect.play = () => {
+    isPlaying = true;
+    play();
+    playVideo(video, { isWanted: () => isPlaying, onVideoBlocked });
+  };
+  effect.pause = () => {
+    isPlaying = false;
+    pause();
+    video.pause();
+  };
   return effect;
 }
-const EFFECTS = { bricks: createBrickEffect, fade: createFadeEffect, bath: createBathEffect, layers: createLayersEffect };
+const EFFECTS = { fade: createFadeEffect, bath: createBathEffect, layers: createLayersEffect };
 
 async function download(url) {
   const response = await fetch(url);
@@ -318,7 +333,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     track.effect.reset();
   }
 
-  // Solo con obras del taller a la vista: Alicia y Matías son ligeras y conservan su nitidez.
+  // Solo con obras del taller a la vista, que son las pesadas: Matías conserva su nitidez.
   function adjustSharpness(frameMs) {
     if (!tracks.some(({ isPlaying, effect }) => isPlaying && effect.setCalidad)) return;
     const next = nextSharpness(sharpness, frameMs);

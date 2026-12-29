@@ -1,6 +1,6 @@
 // Reglas de la experiencia AR sin navegador ni Three.js, para poder probarlas con `node --test`.
 
-// Lo que tarda la obra en armarse o desarmarse, en segundos.
+// Lo que tarda en fundirse o retirarse un video, en segundos.
 export const REVEAL_SECONDS = 1.2;
 
 // Cuadros que se siguen al mismo tiempo. Cada uno más hace más lento el seguimiento de todos.
