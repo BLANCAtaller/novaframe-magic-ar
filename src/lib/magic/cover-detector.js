@@ -38,7 +38,8 @@ function alignedErrors(camera, errorOf) {
     if (Number.isNaN(camera[point * 3])) return NaN;
     let best = Infinity;
     for (let dy = -SLACK; dy <= SLACK; dy++) for (let dx = -SLACK; dx <= SLACK; dx++) best = Math.min(best, errorAt(row, column, shift.dy + dy, shift.dx + dx));
-    return best;
+    // En la orilla, tras alinear, puede no haber obra con qué comparar: no se sabe, no es que esté tapado.
+    return best === Infinity ? NaN : best;
   });
 }
 
