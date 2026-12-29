@@ -2,12 +2,14 @@
 // los efectos del AR (object, setArea, play, pause, reset, update, dispose; la obra mide 1 de ancho y
 // `aspect` de alto, centrada, y z sale hacia la persona), para poder llevarla allá sin rehacerla.
 import * as THREE from "three";
+import { crearMuro, geometriaSuelta, sueltaVertex, sueltaFragment, FILAS_PIEZAS } from "./piezas.js";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
 import { MAX_PINCELADAS, crearPinceladas, crearHalos } from "./volumen.js";
 
 const SEGUNDOS_ENTRADA = 1.6;
+const SEGUNDOS_PIEZAS = 2.6;
+const SEGUNDOS_REPOSO = 1.4;
 const SEGUNDOS_PINTAR = 6; // lo que tarda el cuadro en pintarse solo
-const FILAS = 40;
 const RELIEVE_MAX = 0.2; // con relieve al máximo la obra sale un quinto de su ancho
 const LADO_ALTURAS = 96;
 const LADO_MASCARA = 160;
@@ -428,44 +430,6 @@ const lisaFragment = /* glsl */ `
   }
 `;
 
-const bloquesVertex = /* glsl */ `
-  ${comun}
-  ${mirar}
-  attribute vec3 cell; // columna, fila y un número al azar
-  uniform vec2 grid;
-  varying vec2 vP;
-  varying float vLuz;
-  void main() {
-    mirar();
-    // Mismo armado que la Alicia del AR: de abajo hacia arriba, con algo de azar.
-    float orden = 0.7 * cell.y / grid.y + 0.3 * cell.z;
-    float avance = smoothstep(0.0, 1.0, clamp((reveal - orden * 0.65) / 0.35, 0.0, 1.0));
-    float lejos = 1.0 - avance;
-    vec2 centro = area.xy + area.zw * (cell.xy + 0.5) / grid;
-    // Cada bloque es una columna que nace en el cuadro: así no se ve hueco por los lados.
-    vec2 medida = area.zw * vec2(1.0, aspect) / grid;
-    vec3 local = vec3(position.xy * medida * 1.005, (position.z + 0.5) * (0.012 + altura(centro))) * min(avance * 3.0, 1.0);
-    float giro = lejos * (2.0 + cell.z * 2.0);
-    mat2 vuelta = mat2(cos(giro), sin(giro), -sin(giro), cos(giro));
-    local.yz = vuelta * local.yz;
-    vec3 n = normal;
-    n.yz = vuelta * n.yz;
-    vec3 lugar = enCuadro(centro);
-    lugar.z += lejos * (0.25 + 0.35 * cell.z);
-    lugar.xy += (centro - 0.5) * lejos * 0.5;
-    vP = centro + area.zw * position.xy / grid;
-    vLuz = n.z > 0.5 ? 1.0 : 0.55 + 0.25 * max(0.0, dot(n, normalize(vec3(-0.5, 0.8, 0.3))));
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(lugar + local, 1.0);
-  }
-`;
-const bloquesFragment = /* glsl */ `
-  ${comun}
-  ${pintar}
-  varying vec2 vP;
-  varying float vLuz;
-  void main() { if (tomar(vP).a < 0.5) discard; gl_FragColor = vec4(conTela(pintarObra(vP), vP) * vLuz, 1.0); }
-`;
-
 // Figura recortada: varias copias apiladas hacen de grosor, y la de enfrente lleva la obra completa.
 const recorteVertex = /* glsl */ `
   ${comun}
@@ -692,31 +656,6 @@ const spriteFragment = /* glsl */ `
   }
 `;
 
-const cubosVertex = /* glsl */ `
-  ${comun}
-  ${particulaComun}
-  void main() {
-    float t = vida();
-    vec2 o = origen();
-    // Sale y regresa a su lugar, para que la obra nunca se quede sin piezas.
-    float fuera = sin(t * 3.14159);
-    float a = time * (0.6 + seed.w) + seed.z * 6.28;
-    mat3 gira = mat3(cos(a), sin(a), 0.0, -sin(a), cos(a), 0.0, 0.0, 0.0, 1.0)
-      * mat3(1.0, 0.0, 0.0, 0.0, cos(a * 0.7), sin(a * 0.7), 0.0, -sin(a * 0.7), cos(a * 0.7));
-    vec3 lugar = enCuadro(o);
-    lugar.xy *= 1.0 + 0.7 * fuera * alcance;
-    lugar.z = altura(o) + fuera * (0.4 + 1.6 * seed.w) * alcance;
-    float lado = tamano * (0.7 + fract(seed.w * 7.1)) * smoothstep(0.0, 0.25, fuera) * reveal * fuerza;
-    vec3 n = gira * normal;
-    vColor = (propio > 0.5 ? tinte : colorObra(o)) * (0.6 + 0.55 * max(0.0, dot(n, normalize(vec3(-0.4, 0.7, 0.8)))));
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(lugar + gira * position * lado, 1.0);
-  }
-`;
-const cubosFragment = /* glsl */ `
-  varying vec3 vColor;
-  void main() { gl_FragColor = vec4(vColor, 1.0); }
-`;
-
 // ---------- efecto ----------
 
 const APOYOS = { abajo: [0, -1], arriba: [0, 1], centro: [0, 0], izquierda: [-1, 0], derecha: [1, 0] };
@@ -779,7 +718,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
   const tirar = (malla) => { object.remove(malla); malla.traverse((m) => { m.geometry.dispose(); m.material.dispose(); }); };
 
   const lisa = agregar(new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 90, 140), material(lisaVertex, lisaFragment, { transparent: true })));
-  const bloques = agregar(new THREE.Mesh(new THREE.BufferGeometry(), material(bloquesVertex, bloquesFragment)));
+  // Un solo tipo de muro: el que ya se llamaba "bloques", ahora con piezas de verdad.
+  const muro = agregar(crearMuro({ material, comun, mirar, pintar }));
   const recortes = new Map(); // id de capa → figura que salió
   const halos = new Map(); // id de capa → anillos de luz frente al cuadro
   const emisores = new Map(); // id de capa → partículas
@@ -787,15 +727,12 @@ export function crearEfecto({ piece, image, video, animacion }) {
 
   let actual = null, zonas = [], andando = false, enConjunto = false, nivelConjunto = 0, calidad = "plena";
 
-  const armarBloques = () => {
+  const armarMuro = () => {
     const { z: ancho, w: alto } = uniforms.area.value;
-    // Las columnas siguen la proporción para que los bloques salgan cuadrados.
-    const columnas = Math.max(1, Math.round((FILAS * ancho) / (alto * piece.aspect)));
-    const celdas = new Float32Array(columnas * FILAS * 3);
-    for (let i = 0; i < columnas * FILAS; i++) celdas.set([i % columnas, Math.floor(i / columnas), Math.random()], i * 3);
-    bloques.geometry.dispose();
-    bloques.geometry = instanciar(new THREE.BoxGeometry(1, 1, 1), "cell", celdas, 3);
-    uniforms.grid.value.set(columnas, FILAS);
+    // Las columnas siguen la proporción para que los botones queden cuadrados.
+    const columnas = Math.max(1, Math.round((FILAS_PIEZAS * ancho) / (alto * piece.aspect)));
+    uniforms.grid.value.set(columnas, FILAS_PIEZAS);
+    muro.armar(columnas, FILAS_PIEZAS, image, uniforms.area.value);
   };
 
   const crearRecorte = () => {
@@ -819,7 +756,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
       return agregar(crearPinceladas({ material, comun, mirar, propios, espiral }));
     }
     const malla = agregar(codigo === TIPOS.bloques.codigo
-      ? new THREE.Mesh(instanciar(new THREE.BoxGeometry(1, 1, 1), "seed", semillas, 4), material(cubosVertex, cubosFragment, {}, propios))
+      ? new THREE.Mesh(geometriaSuelta(semillas), material(sueltaVertex(comun, particulaComun), sueltaFragment, {}, propios))
       // Son translúcidas: si escribieran profundidad se recortarían unas a otras.
       : new THREE.Mesh(instanciar(new THREE.PlaneGeometry(1, 1), "seed", semillas, 4), material(spriteVertex, spriteFragment, { transparent: true, depthWrite: false }, propios)));
     malla.renderOrder = 2;
@@ -910,7 +847,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
 
     setArea(area) {
       uniforms.area.value.set(area.x, area.y, area.width, area.height);
-      armarBloques();
+      armarMuro();
       if (actual) efecto.setAnimacion(actual);
     },
 
@@ -938,7 +875,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
       uniforms.relieve.value = (nueva.relieve / 100) * RELIEVE_MAX;
       uniforms.movimiento.value = nueva.movimiento / 100;
       lisa.visible = nueva.superficie === "lisa";
-      bloques.visible = nueva.superficie === "bloques";
+      muro.visible = nueva.superficie === "bloques";
 
       const vivas = actual.capas.filter((c) => c.visible);
       const zonasAntes = zonas;
@@ -1047,8 +984,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
     setConjunto(si) { enConjunto = si; },
     play() { andando = true; },
     pause() { andando = false; },
-    reset() { nivelConjunto = 0; uniforms.reveal.value = 0; uniforms.time.value = 0; mover(); },
-    mostrarCompleto() { uniforms.reveal.value = 1; mover(); },
+    reset() { nivelConjunto = 0; muro.reposo.value = 0; uniforms.reveal.value = 0; uniforms.time.value = 0; mover(); },
+    mostrarCompleto() { muro.reposo.value = 1; uniforms.reveal.value = 1; mover(); },
 
     update(segundos) {
       if (video?.videoWidth) {
@@ -1064,13 +1001,17 @@ export function crearEfecto({ piece, image, video, animacion }) {
       // El video se ve completo; al terminar los ladrillos se retiran y vuelve a armarse desde el cuadro
       // impreso. Con `loop` saltaría de golpe del último cuadro al primero.
       const retira = Boolean(video && !video.loop && video.ended);
-      if (retira && uniforms.reveal.value === 0) { video.currentTime = 0; video.play().catch(() => {}); }
-      uniforms.reveal.value = THREE.MathUtils.clamp(uniforms.reveal.value + (retira ? -segundos : segundos) / (actual.entrada === "pintar" ? SEGUNDOS_PINTAR : SEGUNDOS_ENTRADA), 0, 1);
+      muro.sale.value = retira ? 1 : 0;
+      // El teléfono puede negar que vuelva a sonar solo; mudo sí lo deja, y es mejor que congelado.
+      if (retira && uniforms.reveal.value === 0) { video.currentTime = 0; video.play().catch((error) => { if (error.name === "NotAllowedError") { video.muted = true; video.play().catch(() => {}); } }); }
+      uniforms.reveal.value = THREE.MathUtils.clamp(uniforms.reveal.value + (retira ? -segundos : segundos) / (actual.entrada === "pintar" ? SEGUNDOS_PINTAR : muro.visible && !retira ? SEGUNDOS_PIEZAS : SEGUNDOS_ENTRADA), 0, 1);
+      muro.reposo.value = THREE.MathUtils.clamp(muro.reposo.value + (uniforms.reveal.value === 1 ? segundos / SEGUNDOS_REPOSO : -segundos * 4), 0, 1);
       for (const malla of [...estallidos]) { const u = malla.material.uniforms; u.avance.value += segundos / SEGUNDOS_CHISPAS; if (u.avance.value >= 1) { tirar(malla); estallidos.splice(estallidos.indexOf(malla), 1); } }
       mover();
     },
 
     dispose() {
+      muro.soltar();
       for (const malla of [...object.children]) tirar(malla);
       uniforms.alturas.value?.dispose();
       uniforms.trazos.value?.dispose();

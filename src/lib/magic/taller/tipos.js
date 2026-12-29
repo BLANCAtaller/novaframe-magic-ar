@@ -80,12 +80,12 @@ export const TIPOS = {
   espiral: { clase: "emisor", codigo: 18, nombre: "Espiral", ayuda: "Los trazos giran en espiral y suben hacia ti; con horario sube y regresa", params: { densidad: 30, tamano: 26, velocidad: 25, alcance: 50, sentido: "derecha", color: null } },
   // Solo en colecciones: necesita otro cuadro al cual llegar.
   viajar: { ...emisor(13, "Luces viajeras", "Cruzan de un cuadro a otro", { cantidad: 140, tamano: 25, velocidad: 35, color: "#ffe9a3" }), soloJuntas: true },
-  bloques: emisor(10, "Bloques", "Cubos que salen y regresan", { velocidad: 35, color: null }),
+  bloques: emisor(10, "Bloques", "Piezas con botón que salen y regresan", { velocidad: 35, color: null }),
 };
 
 export const OBRA = {
   entrada: { nombre: "Al empezar", opciones: { aparecer: "Aparece", pintar: "Se pinta sola" } },
-  superficie: { nombre: "Superficie", opciones: { lisa: "Lisa", bloques: "Bloques" } },
+  superficie: { nombre: "Superficie", opciones: { lisa: "Lisa", bloques: "Piezas armables" } },
   levanta: { nombre: "Qué se levanta", opciones: { claro: "Lo claro", oscuro: "Lo oscuro", centro: "El centro" } },
   relieve: { nombre: "Relieve" },
   oleo: { nombre: "Grosor del óleo" },
