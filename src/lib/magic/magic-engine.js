@@ -45,7 +45,13 @@ const CLEAR_SIMILARITY = 0.85;
 // Lo más lejos, en pixeles de pantalla, que un toque puede caer de una burbuja: un dedo no es exacto.
 const TOUCH_RADIUS = 32;
 
-const createLayersEffect = ({ piece, image }) => crearEfecto({ piece, image, animacion: piece.animation });
+function createLayersEffect({ piece, image }) {
+  const effect = crearEfecto({ piece, image, animacion: piece.animation });
+  // Las figuras que salen del cuadro (1 en el taller) van antes de la capa de personas (0.5): quien se
+  // pone delante debe taparlas. Las partículas (2 o más) sí le pasan por delante.
+  for (const mesh of effect.object.children) if (mesh.renderOrder === 1) mesh.renderOrder = 0.25;
+  return effect;
+}
 const EFFECTS = { bricks: createBrickEffect, fade: createFadeEffect, bath: createBathEffect, layers: createLayersEffect };
 
 async function download(url) {

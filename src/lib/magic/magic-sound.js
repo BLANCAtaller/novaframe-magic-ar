@@ -60,7 +60,7 @@ export function createMagicSound() {
     },
     // La campanita de cuando un toque hace estallar algo en esa obra.
     strike(id) {
-      active.get(id)?.sound.golpe();
+      active.get(id)?.sound.golpe(context.currentTime + 0.01);
     },
     // Lo que suena, para meterlo al video. `videos` son los <video> de las obras; `voice`, el
     // micrófono si la persona lo aceptó. Devuelve null si no hay nada que grabar.
