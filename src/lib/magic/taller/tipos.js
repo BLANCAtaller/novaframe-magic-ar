@@ -30,6 +30,7 @@ export const PARAMS = {
   color: { nombre: "Color", color: true },
   llama: { nombre: "Ondula como llama" },
   cuerpo: { nombre: "Forma redonda" },
+  camina: { nombre: "Camina y regresa" },
   halo: { nombre: "Anillos en el aire" },
   densidad: { nombre: "Cuántas pinceladas", min: 5 },
   profundidad: { nombre: "Lejos o cerca", min: -100, max: 100 },
@@ -40,13 +41,13 @@ export const PARAMS = {
 
 // Familias: dan color a la línea de tiempo y a los efectos.
 export const FAMILIAS = { movimiento: "Movimiento", luz: "Luz y color", particulas: "Partículas" };
-export const familiaDe = (tipo) => (TIPOS[tipo].clase === "emisor" ? "particulas" : [11, 12, 13].includes(TIPOS[tipo].codigo) ? "luz" : "movimiento");
+export const familiaDe = (tipo) => (TIPOS[tipo].clase === "emisor" ? "particulas" : [11, 12, 13, 17].includes(TIPOS[tipo].codigo) ? "luz" : "movimiento");
 
 const zona = (codigo, nombre, ayuda, params) => ({ clase: "zona", codigo, nombre, ayuda, params: { ...params, suave: params.suave ?? 30 } });
 const emisor = (codigo, nombre, ayuda, params) => ({ clase: "emisor", codigo, nombre, ayuda, params: { cantidad: 60, tamano: 40, velocidad: 45, alcance: 50, ...params } });
 
 export const TIPOS = {
-  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, suave: 10 }),
+  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, camina: 0, direccion: 0, suave: 10 }),
   levantar: zona(2, "Levantar", "La zona toma volumen sin despegarse", { intensidad: 50, velocidad: 40 }),
   mecer: zona(3, "Mecer", "Se balancea desde un punto, como una cabeza o una rama", { intensidad: 35, velocidad: 35, apoyo: "abajo", suave: 60 }),
   girar: zona(4, "Girar", "Da vueltas completas, como un engrane", { velocidad: 35, sentido: "derecha", suave: 0 }),
@@ -62,6 +63,7 @@ export const TIPOS = {
   pincelada: zona(14, "Seguir la pincelada", "La pintura fluye por donde van sus trazos", { intensidad: 55, velocidad: 35, sentido: "derecha", suave: 50 }),
 
   remolino: zona(15, "Remolino", "Gira despacio sobre su centro, más rápido adentro", { intensidad: 50, velocidad: 30, sentido: "derecha", suave: 70 }),
+  reflejar: zona(17, "Reflejos en el agua", "Las luces se quiebran y brillan sobre las olas", { intensidad: 55, velocidad: 35, color: "#ffd27a", suave: 40 }),
   plano: zona(16, "Profundidad", "Al mirar de lado, la zona queda más lejos o más cerca", { profundidad: -50, suave: 50 }),
 
   burbujas: emisor(1, "Burbujas", "Suben y revientan", { velocidad: 40 }),
@@ -91,7 +93,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes", noche: "Noche" } },
+  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };

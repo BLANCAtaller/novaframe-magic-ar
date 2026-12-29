@@ -18,6 +18,7 @@ const POR_COHETE = 40; // chispas que comparten cada estallido
 const ESTELA = 48; // puntos que forman cada estrella fugaz
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
+const PASOS = 9; // medios pasos de quien camina, por media vuelta
 const DESVANECE = 0.35; // segundos en que entra y sale una capa con horario
 
 // ---------- mapas ----------
@@ -300,6 +301,7 @@ const pintar = /* glsl */ `
     for (int k = 0; k < 4; k++) p -= (texture2D(trazos, p).rg * 2.0 - 1.0) * vec2(1.0, 1.0 / aspect) * largo * 0.25;
     return p;
   }
+  float aguaCerca(vec2 p, int i) { return clamp((capaB[i].y + capaA[i].w - p.y) / max(0.02, 2.0 * capaA[i].w), 0.0, 1.0); }
   vec3 pintarObra(vec2 p) {
     propio = p;
     float libre = orilla(p);
@@ -309,7 +311,7 @@ const pintar = /* glsl */ `
     vec2 q = p + libre * movimiento * 0.012 * vec2(sin(time * 1.1 + p.y * 18.0), sin(time * 1.4 + p.x * 14.0));
     for (int i = 0; i < cuantas; i++) {
       int tipo = int(capaA[i].x);
-      if (tipo < 3 || (tipo > 10 && tipo != 16) || tipo == 9 || detras(i)) continue;
+      if (tipo < 3 || (tipo > 10 && tipo < 16) || tipo == 9 || detras(i)) continue;
       float m = mascara(p, i) * (tipo == 16 ? 1.0 : libre), fuerza = capaA[i].y, fase = capaA[i].z;
       if (m < 0.004) continue;
       vec2 apoyo = capaB[i].xy, hacia = capaB[i].zw;
@@ -320,6 +322,11 @@ const pintar = /* glsl */ `
       else if (tipo == 6) q -= hacia * 0.12 * fuerza * sin(fase) * m;
       else if (tipo == 7) q += 0.02 * fuerza * m * vec2(sin(fase * 7.3) * cos(fase * 3.1), sin(fase * 5.9 + 1.0));
       else if (tipo == 8) q += 0.022 * fuerza * m * vec2(sin(fase + p.y * 30.0), 1.2 * sin(fase * 1.3 + p.x * 21.0));
+      else if (tipo == 17) {
+        // Olas que corren de lado; cerca de la orilla de arriba, que es lo lejano, son más chicas y juntas.
+        float cerca = aguaCerca(p, i), y = p.y * aspect * mix(170.0, 62.0, cerca);
+        q += fuerza * m * mix(0.25, 1.0, cerca) * vec2(0.013 * (sin(y - fase * 2.0 + 2.0 * sin(p.x * 7.0)) + 0.55 * sin(y * 2.3 + fase * 1.4 + p.x * 9.0)), 0.004 * sin(fase + p.x * 26.0));
+      }
       // Parpadear: lo de arriba del ojo baja y lo cubre.
       else if (tipo == 10) q.y += 1.6 * capaA[i].w * fase * fuerza * m;
     }
@@ -349,7 +356,7 @@ const pintar = /* glsl */ `
     }
     for (int i = 0; i < cuantas; i++) {
       int tipo = int(capaA[i].x);
-      if ((tipo != 1 && (tipo < 11 || tipo > 13)) || detras(i)) continue;
+      if ((tipo != 1 && tipo != 17 && (tipo < 11 || tipo > 13)) || detras(i)) continue;
       float m = mascara(tipo == 1 ? p : r, i) * libre, fuerza = capaA[i].y, fase = capaA[i].z;
       if (m < 0.004) continue;
       if (tipo == 1) color *= 1.0 - 0.45 * m * min(1.0, fuerza * 4.0); // sombra de la figura que salió
@@ -362,6 +369,14 @@ const pintar = /* glsl */ `
           late = prendida * (0.9 + 0.1 * sin(fase + cual * 40.0));
         } else if (capaB[i].x > 0.5) late = 0.5 + 0.5 * sin(fase * (0.6 + 0.8 * fract(cual * 7.3)) + cual * 40.0);
         color += capaC[i] * dot(color, vec3(0.4, 0.5, 0.1)) * m * fuerza * 1.8 * late;
+      }
+      else if (tipo == 17) {
+        // Las crestas atrapan la luz: brilla lo que en la pintura ya es reflejo, y el agua oscura apenas.
+        float cerca = aguaCerca(p, i), y = p.y * aspect * mix(210.0, 80.0, cerca);
+        float cresta = pow(0.5 + 0.5 * sin(y - fase * 2.4 + 2.6 * sin(p.x * 17.0 + fase * 0.5) + 1.7 * sin(p.x * 47.0 + y * 0.37)), 3.0);
+        float reflejo = smoothstep(0.28, 0.62, dot(color, vec3(0.45, 0.45, 0.1)));
+        color *= 1.0 + m * fuerza * (0.1 * (cresta - 0.35) + reflejo * (1.5 * cresta - 0.45));
+        color += capaC[i] * m * fuerza * reflejo * cresta * 0.3;
       }
       else if (tipo == 12) {
         float a = fase * m * fuerza;
@@ -441,6 +456,7 @@ const recorteVertex = /* glsl */ `
   uniform vec2 arder; // cuánto ondula como llama, y en qué momento va
   varying vec2 vP;
   uniform float cuerpo; // 0 plana, 1 redonda
+  uniform vec4 andar; // cuánto se movió de su lugar, tamaño, y hacia dónde mira (1 o -1)
   varying float vFrente;
   varying vec2 vLado; // hacia dónde mira su superficie
   void main() {
@@ -470,6 +486,9 @@ const recorteVertex = /* glsl */ `
     float cx = cos(pose.y), sx = sin(pose.y), cy = cos(pose.z), sy = sin(pose.z);
     d = vec3(d.x, cx * d.y - sx * d.z, sx * d.y + cx * d.z);
     d = vec3(cy * d.x + sy * d.z, d.y, -sy * d.x + cy * d.z);
+    // Al alejarse encoge desde los pies, que son los que pisan el suelo.
+    float pies = -capaA[i].w * aspect;
+    d.xy = vec2(d.x * andar.w, d.y - pies) * andar.z + vec2(0.0, pies) + andar.xy;
     vFrente = rebanada;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(centro + d + vec3(0.0, 0.0, pose.x + 0.004), 1.0);
   }
@@ -739,7 +758,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     const rebanadas = Float32Array.from({ length: REBANADAS[calidad] }, (_, i) => i / (REBANADAS[calidad] - 1));
     const malla = agregar(new THREE.Mesh(
       instanciar(new THREE.PlaneGeometry(1, 1, 24, 48), "rebanada", rebanadas, 1),
-      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() }, cuerpo: { value: 0 }, caja: { value: new THREE.Vector4(0, 0, 1, 1) } })
+      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() }, cuerpo: { value: 0 }, andar: { value: new THREE.Vector4(0, 0, 1, 1) }, caja: { value: new THREE.Vector4(0, 0, 1, 1) } })
     ));
     malla.renderOrder = 1;
     return malla;
@@ -819,6 +838,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const u = recortes.get(capa.id).material.uniforms;
         u.cuerpo.value = (p.cuerpo / 100) * sale;
         u.arder.value.set((p.llama / 100) * 0.55 * (1 + 1.3 * viento) * medirFormas(capa.formas).rx * sale, fase);
+        // Camina de ida y vuelta una vez por ciclo, y se da la vuelta en cada punta.
+        const vuelta = (t / actual.duracion) * 2 * Math.PI, rumbo = (p.direccion * Math.PI) / 180, lleva = (0.5 - 0.5 * Math.cos(vuelta)) * (p.camina / 100) * 0.3 * sale;
+        const paso = p.camina ? 0.03 * medirFormas(capa.formas).ry * Math.abs(Math.sin(vuelta) * Math.sin(vuelta * PASOS)) : 0;
+        const mira = p.camina ? 1 - 2 * suave(0.47, 0.53, t / actual.duracion) + 2 * suave(0.97, 1, t / actual.duracion) : 1;
+        u.andar.value.set(Math.cos(rumbo) * lleva, Math.sin(rumbo) * lleva + paso, 1 - 1.6 * Math.sin(rumbo) * lleva, mira);
         u.pose.value.set(
           sale * (p.intensidad / 100) * 0.7 * (1 + 0.12 * Math.sin(fase)), vaiven * Math.sin(fase * 0.7), vaiven * Math.cos(fase), sale * (p.grosor / 100) * 0.12);
       }

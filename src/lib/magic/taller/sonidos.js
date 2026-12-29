@@ -154,6 +154,29 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
     suceso: (t, n) => { grillo(t); if (n % 8 === 0) soplo(t, entre(300, 600), 2, entre(0.05, 0.12), 1.4, 2); },
     entrada: (t) => soplo(t, 420, 1, 0.2, 1.2, 2.4),
   };
+  // Río de noche: corriente baja, chapoteos suaves contra la orilla y algún grillo lejano.
+  TIPOS.rio = {
+    inicio: () => { fondo(480, 0.17, 0.14); fondo(1500, 0.03, 0.23); },
+    paso: () => entre(0.25, 1.1),
+    suceso: (t, n) => {
+      for (let i = 0, veces = entre(1, 4); i < veces; i++) { const hz = entre(260, 620); tono(t + i * entre(0.06, 0.13), hz, hz * entre(1.15, 1.5), entre(0.015, 0.05), 0.02, entre(0.06, 0.14), true); }
+      if (n % 3 === 0) soplo(t, entre(500, 1100), 0.9, entre(0.05, 0.12), 0.5, 1.1);
+      if (n % 5 === 0) grillo(t + 0.3);
+    },
+    entrada: (t) => { soplo(t, 420, 0.7, 0.22, 0.9, 2); soplo(t + 0.7, 1300, 0.7, 0.07, 0.5, 1.8); },
+  };
+  // Terraza de café: voces que no se entienden (ruido con forma de sílabas), copas y platos.
+  const voz = (t) => {
+    const grave = entre(280, 520), lejos = entre(0.3, 1);
+    for (let i = 0, silabas = Math.floor(entre(3, 9)), cuando = t; i < silabas; i++) { soplo(cuando, grave * entre(0.8, 1.5), 5, 0.16 * lejos, 0.03, entre(0.07, 0.16)); soplo(cuando, grave * entre(2.6, 3.8), 6, 0.035 * lejos, 0.03, 0.08); cuando += entre(0.13, 0.24); }
+  };
+  const copa = (t) => { const hz = entre(2100, 3300), fuerte = entre(0.012, 0.035); tono(t, hz, hz, fuerte, 0.002, 0.7, true); tono(t, hz * 2.4, hz * 2.4, fuerte * 0.4, 0.002, 0.3, true); };
+  TIPOS.cafe = {
+    inicio: () => { fondo(380, 0.13, 0.21); fondo(900, 0.035, 0.33); },
+    paso: () => entre(0.12, 0.5),
+    suceso: (t, n) => { voz(t); if (Math.random() < 0.16) { copa(t); if (Math.random() < 0.5) copa(t + 0.09); } if (n % 17 === 0) soplo(t, 3200, 4, 0.06, 0.002, 0.05); },
+    entrada: (t) => { copa(t + 0.2); copa(t + 0.32); soplo(t, 420, 0.8, 0.14, 1, 1.6); },
+  };
   const sonido = TIPOS[tipo];
   if (!soloEntrada) sonido.inicio();
   let siguiente = null, cuenta = 0;
