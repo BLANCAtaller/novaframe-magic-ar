@@ -8,7 +8,17 @@
       "permanent": false
     },
     {
+      "source": "/stock/",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
       "source": "/marketplace",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/marketplace/",
       "destination": "/obras",
       "permanent": false
     },
@@ -18,7 +28,17 @@
       "permanent": false
     },
     {
+      "source": "/top-deployments/",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
       "source": "/deployment-hub",
+      "destination": "/carrito",
+      "permanent": false
+    },
+    {
+      "source": "/deployment-hub/",
       "destination": "/carrito",
       "permanent": false
     },
@@ -28,12 +48,27 @@
       "permanent": false
     },
     {
+      "source": "/laboratorio/",
+      "destination": "/tu-foto",
+      "permanent": false
+    },
+    {
       "source": "/magic",
       "destination": "/realidad-aumentada",
       "permanent": false
     },
     {
+      "source": "/magic/",
+      "destination": "/realidad-aumentada",
+      "permanent": false
+    },
+    {
       "source": "/magic/:path*",
+      "destination": "/realidad-aumentada",
+      "permanent": false
+    },
+    {
+      "source": "/magic/:path*/",
       "destination": "/realidad-aumentada",
       "permanent": false
     }

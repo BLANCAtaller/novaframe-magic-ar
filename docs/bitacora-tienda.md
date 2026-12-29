@@ -63,3 +63,8 @@ Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firesto
 - Recorrido con un lector de pantalla real (VoiceOver o TalkBack).
 - 41 componentes viejos sin uso en `src/components`: borrarlos solo con el sí de Jesus.
 - Fotos sin plástico de Astronauta Espacial y Nubes Rosas (las debe tomar Jesus).
+
+## Redirecciones con diagonal final (29-dic-2026)
+
+En la vista previa ya subida, `/stock` redirigía y `/magic/` daba 404: Vercel compara la
+diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecciones.test.mjs` lo cuida.
