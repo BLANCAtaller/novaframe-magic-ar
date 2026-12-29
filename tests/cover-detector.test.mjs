@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectCover } from "../src/lib/magic/cover-detector.js";
+import { detectCover, smoothGrid } from "../src/lib/magic/cover-detector.js";
 import { GRID, matchLight } from "../src/lib/magic/print-detector.js";
 
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
@@ -42,4 +42,21 @@ test("la pared fuera de la impresión no cuenta como alguien delante", () => {
   const camera = makeGrid((u, v) => (u < 0.15 || u > 0.85 ? [150, 160, 165] : lit(paint(u, v))));
   const area = { x: 0.15, y: 0, width: 0.7, height: 1 };
   assert.equal(detectCover(camera, artwork, area, matchLight(clear, artwork)).isCovered, false);
+});
+
+test("si el seguimiento va un poco atrasado, el desfase no parece alguien delante", () => {
+  const fine = (u, v) => [120 + 90 * Math.sin(u * 60 + v * 7), 120 + 90 * Math.sin(v * 55 - u * 11), 120 + 90 * Math.cos(u * 45 + v * 40)];
+  const seen = (du, dv) => smoothGrid(makeGrid((u, v) => lit(fine(u + du / GRID, v + dv / GRID))));
+  const print = smoothGrid(makeGrid(fine));
+  const light = matchLight(seen(0, 0), print);
+  // Sin alinear, más de la mitad de los puntos parecería tapada.
+  const late = seen(2.3, -1.4);
+  const raw = Array.from({ length: GRID * GRID }, (_, point) => light.errorOf(late, point) > 0.35).filter(Boolean).length;
+  assert.ok(raw > (GRID * GRID) / 2);
+  assert.equal(detectCover(late, print, FULL, light).isCovered, false);
+});
+
+test("una mancha chica, como un reflejo, no enciende el detector de personas", () => {
+  const camera = makeGrid((u, v) => (u > 0.45 && u < 0.6 && v > 0.45 && v < 0.6 ? SKIN : lit(paint(u, v))));
+  assert.equal(detectCover(camera, artwork, FULL, matchLight(clear, artwork)).isCovered, false);
 });

@@ -1,21 +1,40 @@
 // Colecciones: cuadros que, al verse juntos, agregan una animación además de la suya.
+// Es el mismo formato que arma el taller de efectos, para copiar aquí lo que se diseñe allá:
 //
-// Una colección tiene dos partes:
-//   - Lo que cambia DENTRO de cada obra son capas normales del taller marcadas con `conjunto: true`
-//     en la animación de esa obra. Se encienden y se apagan solas.
-//   - Lo que pasa ENTRE los cuadros es `puente`: luces que viajan de uno a otro.
+// { id, nombre, obras: [ids del taller], minimo,
+//   animacion: { duracion, sonido, volumen, capas: [...], puente: { cantidad, tamano, velocidad, alcance, color } | null } }
 //
-// { id, nombre, piezas: [ids], minimo, sonido, volumen, puente: { cantidad, tamano, velocidad, alcance, color } }
-// `minimo` es cuántas deben verse a la vez. Los números van de 0 a 100, como en el taller.
+// - `minimo`: cuántas deben verse a la vez.
+// - `capas`: iguales a las de cada obra; se encienden sobre todas las de la colección. Una capa con
+//   `obra: id` sale solo en esa, para poder usar zonas dibujadas sobre ella.
+// - `puente`: luces que viajan de un cuadro a otro.
 export const COLLECTIONS = [
   {
     // Provisional: las tres son de autores distintos y sirven para probar la idea.
     id: "arte-clasico",
     nombre: "Arte clásico",
-    piezas: ["noche-estrellada", "gran-ola", "nocturno-whistler"],
+    obras: [
+      "la-noche-estrellada-vincent-van-gogh",
+      "la-gran-ola-de-kanagawa-katsushika-hokusai",
+      "nocturno-en-negro-y-oro-el-cohete-que-cae-james-mcneill-whistler",
+    ],
     minimo: 2,
-    sonido: "magia",
-    volumen: 60,
-    puente: { cantidad: 140, tamano: 30, velocidad: 45, alcance: 45, color: "#ffd98a" },
+    animacion: {
+      duracion: 12,
+      sonido: "magia",
+      volumen: 60,
+      capas: [
+        { id: "junta-luz", tipo: "destellar", params: { intensidad: 45, velocidad: 45, color: "#ffd98a" } },
+        { id: "junta-estrellas", tipo: "estrellas", params: { cantidad: 45, tamano: 30, alcance: 45, color: "#ffe2a0" } },
+      ],
+      puente: { cantidad: 140, tamano: 30, velocidad: 45, alcance: 45, color: "#ffd98a" },
+    },
   },
 ];
+
+// Lo que las colecciones agregan a una obra. `conjunto` le dice al motor que solo aparece en grupo.
+export const groupLayers = (obra, collections = COLLECTIONS) =>
+  collections
+    .filter(({ obras }) => obras.includes(obra))
+    .flatMap(({ animacion }) => animacion.capas.filter((capa) => !capa.obra || capa.obra === obra))
+    .map((capa) => ({ ...capa, conjunto: true }));

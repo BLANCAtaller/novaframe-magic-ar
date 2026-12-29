@@ -76,10 +76,15 @@ export function matchLight(camera, artwork) {
 
   const compare = (trusted) => {
     const fits = [0, 1, 2].map((channel) => fitLight(camera, artwork, channel, trusted));
-    const errorOf = (reading, point) => fits.reduce((total, { gain, base, scale }, c) => {
-      const expected = gain * artwork[point * CHANNELS + c] + base;
-      return total + Math.abs(reading[point * CHANNELS + c] - expected) / scale / CHANNELS;
-    }, 0);
+    // `source` es el punto de la obra con que se compara; normalmente es el mismo lugar.
+    const errorOf = (reading, point, source = point) => {
+      let total = 0;
+      for (let c = 0; c < CHANNELS; c++) {
+        const { gain, base, scale } = fits[c];
+        total += Math.abs(reading[point * CHANNELS + c] - (gain * artwork[source * CHANNELS + c] + base)) / scale / CHANNELS;
+      }
+      return total;
+    };
     return { fits, errorOf, errorAt: (point) => errorOf(camera, point) };
   };
 
@@ -92,7 +97,7 @@ export function matchLight(camera, artwork) {
   return {
     errors: Float32Array.from({ length: GRID * GRID }, (_, point) => errorAt(point)),
     // La misma luz aplicada a otra lectura, para cuando algo ya tapa el cuadro.
-    errorsOf: (reading) => Float32Array.from({ length: GRID * GRID }, (_, point) => errorOf(reading, point)),
+    errorOf,
     // Parte del centro que coincide. Es mejor que una correlación global: un reflejo tapa puntos
     // pero deja intactos los demás, mientras que otra obra del mismo estilo falla en todos lados.
     similarity: central.filter((point) => errorAt(point) < SAME_POINT).length / central.length,

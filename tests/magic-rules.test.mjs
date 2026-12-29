@@ -16,6 +16,7 @@ import {
   scanningMessage,
 } from "../src/lib/magic/magic-rules.js";
 import { MAGIC_PIECES } from "../src/config/magic-registry.js";
+import { groupLayers } from "../src/config/collections.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
   const causes = ["NotAllowedError", "NotFoundError", "NotReadableError", "UnsupportedBrowser", "CameraEnded"];
@@ -128,7 +129,7 @@ test("el permiso negado se explica según el teléfono", () => {
 });
 
 test("una colección se cumple solo con el mínimo de cuadros a la vista", () => {
-  const collection = { piezas: ["a", "b", "c"], minimo: 2 };
+  const collection = { obras: ["a", "b", "c"], minimo: 2 };
   assert.deepEqual(collectionsTogether([collection], ["a", "x"]), []);
   assert.deepEqual(collectionsTogether([collection], ["c", "a"]), [collection]);
 });
@@ -147,4 +148,11 @@ test("si separar a la persona tarda demasiado varias veces, se quita; una sola v
   assert.equal(pace.isTooSlow, false);
   assert.equal(nextSegmentation(pace, 400).isTooSlow, true);
   assert.equal(nextSegmentation(nextSegmentation(pace, 20), 400).isTooSlow, false);
+});
+
+test("las capas de una colección llegan a sus obras, y las que nombran una obra solo a esa", () => {
+  const collections = [{ obras: ["a", "b"], animacion: { capas: [{ id: "luz" }, { id: "zona", obra: "b" }] } }];
+  assert.deepEqual(groupLayers("a", collections), [{ id: "luz", conjunto: true }]);
+  assert.deepEqual(groupLayers("b", collections).map(({ id }) => id), ["luz", "zona"]);
+  assert.deepEqual(groupLayers("c", collections), []);
 });

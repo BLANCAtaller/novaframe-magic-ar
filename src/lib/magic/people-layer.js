@@ -74,14 +74,25 @@ export function createPeopleLayer() {
       });
   }
 
-  // Marca en la imagen de cámara los puntos tapados de cada cuadro, con algo de margen: el contorno
-  // fino lo da el detector de personas.
+  // Dónde se le cree al detector de personas: fuera de los cuadros, siempre; dentro, solo en los puntos
+  // tapados y con algo de margen, porque ahí también ve a las personas pintadas.
   function drawGate(covers) {
     gate.globalCompositeOperation = "source-over";
-    gate.fillStyle = "#000";
+    gate.fillStyle = "#fff";
     gate.fillRect(0, 0, WIDTH, HEIGHT);
+    gate.fillStyle = "#000";
+    for (const { project, area } of covers) {
+      const [left, right, top, bottom] = [area.x, area.x + area.width, 1 - area.y - area.height, 1 - area.y];
+      gate.beginPath();
+      for (const [u, v] of [[left, top], [right, top], [right, bottom], [left, bottom]]) {
+        const { x, y } = project(u, v);
+        gate.lineTo(x * WIDTH, y * HEIGHT);
+      }
+      gate.fill();
+    }
     gate.fillStyle = "#fff";
     for (const { cells, project } of covers) {
+      if (!cells) continue;
       const at = (row, column) => {
         const { x, y } = project((column + 0.5) / GRID, (row + 0.5) / GRID);
         return [x * WIDTH, y * HEIGHT];
@@ -108,10 +119,11 @@ export function createPeopleLayer() {
     // Milisegundos entre lecturas, para las mediciones.
     get interval() { return pace.interval; },
     setVisible: (width, height) => uniforms.visible.value.set(width, height),
-    // `covers`: los cuadros con algo delante, [{ cells, project }]. `project(u, v)` da el punto de la
-    // cámara en fracciones, desde arriba a la izquierda.
-    update(now, seconds, video, covers) {
-      isWanted = covers.length > 0;
+    // `covers`: los cuadros a la vista, [{ cells, area, project }]; `cells` es null si nada los tapa.
+    // `project(u, v)` da el punto de la cámara en fracciones, desde arriba a la izquierda.
+    // Sin nadie delante no trabaja, salvo al grabar: ahí la gente también sale a un lado.
+    update(now, seconds, video, covers, isRecording) {
+      isWanted = covers.length > 0 && (isRecording || covers.some(({ cells }) => cells));
       if (isWanted) load();
       const isOn = state === "on" && isWanted;
       uniforms.level.value = THREE.MathUtils.clamp(uniforms.level.value + (isOn ? seconds : -seconds) / 0.25, 0, 1);

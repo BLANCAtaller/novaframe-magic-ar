@@ -110,14 +110,14 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
   };
 
   // Solo importan las colecciones que se pueden completar con estos cuadros.
-  const [collections] = useState(() => COLLECTIONS.filter(({ piezas, minimo }) => pieces.filter((piece) => piezas.includes(piece.id)).length >= minimo));
+  const [collections] = useState(() => COLLECTIONS.filter(({ obras, minimo }) => pieces.filter((piece) => obras.includes(piece.obra)).length >= minimo));
   const togetherNames = collections.filter(({ id: collectionId }) => status.together.includes(collectionId)).map(({ nombre }) => nombre);
 
   const handleStatus = (next) => {
     setStatus(next);
     soundRef.current?.setPlaying([
       ...pieces.filter((piece) => piece.animation && next.playing.includes(piece.id)).map((piece) => ({ id: piece.id, ...piece.animation })),
-      ...collections.filter((collection) => next.together.includes(collection.id)),
+      ...collections.filter((collection) => next.together.includes(collection.id)).map(({ id: collectionId, animacion }) => ({ id: collectionId, ...animacion })),
     ]);
     if (next.playing.length === 0) return;
     setHasFound(true);

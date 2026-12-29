@@ -152,8 +152,8 @@ export function recordingCrop({ width, height }) {
 }
 
 // Las colecciones que se cumplen con los cuadros que se ven ahora.
-export const collectionsTogether = (collections, playingIds) =>
-  collections.filter(({ piezas, minimo }) => piezas.filter((id) => playingIds.includes(id)).length >= minimo);
+export const collectionsTogether = (collections, playingWorks) =>
+  collections.filter(({ obras, minimo }) => obras.filter((obra) => playingWorks.includes(obra)).length >= minimo);
 
 // "Alicia Lego o Matías en la bañera"
 export const listNames = (pieces, type = "disjunction") =>

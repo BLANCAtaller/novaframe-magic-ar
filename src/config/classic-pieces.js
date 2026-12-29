@@ -4,33 +4,31 @@
 // `animation` usa el formato del taller de efectos (src/lib/magic/taller/tipos.js): las zonas van en
 // fracciones de la obra, de 0 a 1 desde abajo a la izquierda.
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
+import { groupLayers } from "./collections.js";
 
 export const CLASSICS_ID = "clasicos";
 
 const oval = (x, y, rx, ry) => ({ x, y, rx, ry });
 const outline = (...puntos) => ({ puntos });
 
-// Lo que cada obra agrega cuando se ve junto a las demás de su colección.
-const TOGETHER = [
-  { id: "junta-luz", tipo: "destellar", conjunto: true, params: { intensidad: 45, velocidad: 45, color: "#ffd98a" } },
-  { id: "junta-estrellas", tipo: "estrellas", conjunto: true, params: { cantidad: 45, tamano: 30, alcance: 45, color: "#ffe2a0" } },
-];
-
-const classic = ({ id, animation, ...piece }) => ({
+// `obra` es el id con que el taller conoce la pieza; las colecciones usan ese.
+const classic = ({ id, obra, animation, ...piece }) => ({
   id,
+  obra,
   title: piece.name,
   artwork: `/ar/${id}/obra.webp`,
   reference: `/ar/${id}/obra.webp`,
   lookalikes: [],
   target: `/ar/${id}/reconocimiento.mind`,
   effect: "layers",
-  animation: limpiarAnimacion({ duracion: 12, ...animation, capas: [...animation.capas, ...TOGETHER] }),
+  animation: limpiarAnimacion({ duracion: 12, ...animation, capas: [...animation.capas, ...groupLayers(obra)] }),
   ...piece,
 });
 
 export const CLASSIC_PIECES = [
   classic({
     id: "noche-estrellada",
+    obra: "la-noche-estrellada-vincent-van-gogh",
     name: "La noche estrellada",
     intro: "Vincent van Gogh, 1889. Interpretación animada de NovaFrame.",
     aspect: 23756 / 30000,
@@ -52,6 +50,7 @@ export const CLASSIC_PIECES = [
   }),
   classic({
     id: "gran-ola",
+    obra: "la-gran-ola-de-kanagawa-katsushika-hokusai",
     name: "La gran ola",
     intro: "Katsushika Hokusai, 1831. Interpretación animada de NovaFrame.",
     aspect: 5640 / 8242,
@@ -73,6 +72,7 @@ export const CLASSIC_PIECES = [
   }),
   classic({
     id: "nocturno-whistler",
+    obra: "nocturno-en-negro-y-oro-el-cohete-que-cae-james-mcneill-whistler",
     name: "Nocturno en negro y oro",
     intro: "James McNeill Whistler, 1875. Interpretación animada de NovaFrame.",
     aspect: 5807 / 4371,

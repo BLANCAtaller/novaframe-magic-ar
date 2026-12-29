@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { PhoneMindAR } from "./phone-mindar";
 import { createBathEffect } from "./bath-effect";
 import { createBridgeEffect } from "./bridge-effect";
-import { detectCover } from "./cover-detector";
+import { detectCover, smoothGrid } from "./cover-detector";
 import { createPeopleLayer } from "./people-layer";
 import { collectionsTogether, MAX_PIECES_AT_ONCE, mergeTargets, printedArea, readTarget } from "./magic-rules";
 import { combineReadings, detectPrint, GRID, isBestMatch, matchLight, sampleGrid } from "./print-detector";
@@ -192,16 +192,20 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
   // Busca si alguien se puso delante de los cuadros animados.
   function checkCovers(now) {
+    if (people.state === "unavailable") covers = [];
     if (now < nextCoverCheck || people.state === "unavailable") return;
     nextCoverCheck = now + COVER_CHECK_MS;
     const playing = tracks.filter((track) => track.isPlaying && ar.isTracking(track.anchor.targetIndex));
     if (playing.length > 0) {
       const image = takeSnapshot();
       for (const track of playing) {
-        const camera = readCamera(track, image);
-        const light = matchLight(camera, track.artworkGrid);
-        if (light?.similarity > CLEAR_SIMILARITY || !track.light) track.light = light;
-        const { cells, isCovered } = detectCover(camera, track.artworkGrid, track.area, track.light);
+        const camera = smoothGrid(readCamera(track, image));
+        track.smoothArtwork ??= smoothGrid(track.artworkGrid);
+        const light = matchLight(camera, track.smoothArtwork);
+        // Si alguien ya estaba delante al empezar, sirve la mejor lectura hasta que se quite.
+        const best = track.light?.similarity ?? 0;
+        if (light && light.similarity > Math.min(best, CLEAR_SIMILARITY)) track.light = light;
+        const { cells, isCovered } = detectCover(camera, track.smoothArtwork, track.area, track.light);
         if (!isCovered && now - track.coveredAt > COVER_HOLD_MS) track.cells = null;
         if (!isCovered) continue;
         track.coveredAt = now;
@@ -209,8 +213,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       }
     }
     covers = tracks
-      .filter((track) => track.isPlaying && track.cells)
-      .map((track) => ({ cells: track.cells, project: cameraProjector(track, 1, 1) }));
+      .filter((track) => track.isPlaying)
+      .map((track) => ({ cells: track.cells, area: track.area, project: cameraProjector(track, 1, 1) }));
   }
 
   // MindAR ensancha la cámara para llenar la pantalla: qué parte de ella se alcanza a ver.
@@ -282,16 +286,16 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   // Enciende lo que las obras de una colección hacen juntas y lo apaga en cuanto falta alguna.
   function updateGroups(now, seconds) {
     const playing = tracks.filter((track) => track.isPlaying && track.effect.isReady());
-    const complete = collectionsTogether(collections, playing.map((track) => track.piece.id));
+    const complete = collectionsTogether(collections, playing.map((track) => track.piece.obra));
     for (const group of groups) {
       const { collection, bridge } = group;
-      const isMember = (track) => collection.piezas.includes(track.piece.id);
+      const isMember = (track) => collection.obras.includes(track.piece.obra);
       if (!complete.includes(collection)) group.since = null;
       else group.since ??= now;
       group.isOn = group.since !== null && now - group.since > TOGETHER_MS;
       for (const track of tracks.filter(isMember)) track.effect.setConjunto?.(group.isOn);
       const members = group.isOn ? playing.filter(isMember) : [];
-      bridge.update(seconds, members.map(({ anchor, piece }) => ({ matrix: anchor.group.matrix, aspect: piece.aspect })));
+      bridge?.update(seconds, members.map(({ anchor, piece }) => ({ matrix: anchor.group.matrix, aspect: piece.aspect })));
     }
   }
 
@@ -343,8 +347,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     });
 
     groups = collections.map((collection) => {
-      const bridge = createBridgeEffect(collection.puente);
-      ar.scene.add(bridge.object);
+      const bridge = collection.animacion.puente && createBridgeEffect(collection.animacion.puente);
+      if (bridge) ar.scene.add(bridge.object);
       return { collection, bridge, since: null, isOn: false };
     });
 
@@ -375,7 +379,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       updateGroups(now, seconds);
       checkCovers(now);
       fitPeople();
-      people.update(now, seconds, ar.video, covers);
+      people.update(now, seconds, ar.video, covers, Boolean(onFrame));
       checkLight(now);
       reportStatus(now);
       ar.renderer.render(ar.scene, ar.camera);
@@ -392,7 +396,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     }
     ar?.dispose();
     for (const { effect } of tracks) effect.dispose();
-    for (const { bridge } of groups) bridge.dispose();
+    for (const { bridge } of groups) bridge?.dispose();
     people.dispose();
   }
 

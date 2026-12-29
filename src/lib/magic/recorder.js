@@ -8,8 +8,9 @@ const HEIGHT = 1280;
 // Instagram acepta historias de otras apps de hasta 20 segundos.
 export const MAX_RECORDING_SECONDS = 20;
 
-// MP4 primero: es lo único que graba iPhone y lo que mejor reciben Instagram y WhatsApp.
-const FORMATS = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"];
+// MP4 con H.264 primero: es lo único que graba iPhone y lo que Instagram pide. Un MP4 a secas va al
+// final porque algunos Android lo llenan con VP9, que otras apps no siempre abren.
+const FORMATS = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
 
 const findFormat = () => FORMATS.find((format) => MediaRecorder.isTypeSupported?.(format)) ?? "";
 

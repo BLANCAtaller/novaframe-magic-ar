@@ -200,8 +200,8 @@ function ClipPanel({ clip, onAgain }) {
         )}
         <div className="rounded-lg bg-white/10 p-4 text-base">
           <p>{BRAND.instagram ? `Al subir tu historia, menciona a @${BRAND.instagram} para que la compartamos.` : "¿Lo subes a tus historias? Lleva este texto."}</p>
-          <button type="button" onClick={copy} className="mt-2 flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">
-            <Copy aria-hidden className="size-5" /> {isCopied ? "Texto copiado" : `Copiar “${STORY_TEXT}”`}
+          <button type="button" onClick={copy} className="mt-2 flex min-h-12 items-center gap-2 text-left font-semibold underline underline-offset-4">
+            <Copy aria-hidden className="size-5 shrink-0" /> {isCopied ? "Texto copiado" : `Copiar “${STORY_TEXT}”`}
           </button>
         </div>
         <button type="button" onClick={onAgain} className={`${wideButton} border border-white/40`}>
