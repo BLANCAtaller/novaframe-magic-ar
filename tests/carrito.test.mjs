@@ -2,15 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { CUSTOM_PIECE, PIECES, STOCK, dimensionsOf, findPiece, priceOf } from '../src/data/catalog.js';
+import { MAGIC_PIECES } from '../src/config/magic-registry.js';
+import { PAUSED_PIECES } from '../src/config/store.js';
 import { STOCK_PIECES } from '../src/data/stockPieces.js';
 import { addLine, cartTotal, needsDeposit, orderMessage, sanitizeLines } from '../src/lib/cart.js';
 
-test('se venden 6 piezas impresas y 1 sobre pedido, todas con imagen y precio', () => {
+test('se venden 6 piezas impresas, todas con imagen y precio', () => {
   assert.equal(STOCK.length, 6);
-  assert.equal(PIECES.length, 7);
+  assert.equal(PIECES.length, 6);
   for (const p of PIECES) {
     assert.ok(existsSync(`public${p.image}`) && existsSync(`public${p.thumb}`), p.slug);
     for (const s of p.sizes) assert.ok(priceOf(p, s) > 0, `${p.slug} ${s}`);
+  }
+});
+
+test('una pieza en pausa no sale en la tienda ni en la cámara', () => {
+  for (const id of PAUSED_PIECES) {
+    assert.equal(findPiece(id), null, id);
+    assert.ok(!MAGIC_PIECES.some((piece) => piece.id === id), id);
   }
 });
 
@@ -35,20 +44,20 @@ test('una pieza única no se puede pedir dos veces', () => {
 });
 
 test('sobre pedido sí acumula cantidad', () => {
-  const line = { slug: 'matias-bubble-bath', size: '30x36cm' };
+  const line = { slug: 'tu-foto', size: '30x36cm' };
   assert.equal(cartTotal(addLine(addLine([], line), line)), 798);
 });
 
 test('un carrito viejo o dañado no rompe ni cobra precios anteriores', () => {
   for (const bad of [null, {}, 'x', [null], [{ slug: 'boss-bunny', size: '45x60cm', quantity: 1, price: 2450 }],
-    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'geisha-pop-art', size: '100x140cm', quantity: 1 }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 'NaN' }]]) {
+    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'geisha-pop-art', size: '100x140cm', quantity: 1 }], [{ slug: 'tu-foto', size: '30x36cm', quantity: 'NaN' }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 1 }]]) {
     assert.deepEqual(sanitizeLines(bad), []);
   }
   assert.equal(cartTotal([{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1, price: 1 }]), 649);
 });
 
 test('las piezas horizontales se miden acostadas', () => {
-  assert.deepEqual(dimensionsOf(findPiece('matias-bubble-bath'), '60x80cm'), { width: 80, height: 60 });
+  assert.deepEqual(dimensionsOf({ landscape: true, sizes: ['60x80cm'] }, '60x80cm'), { width: 80, height: 60 });
 });
 
 test('la foto horizontal del cliente se pide acostada y no se mezcla con la vertical', () => {

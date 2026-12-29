@@ -61,7 +61,7 @@ export default function Catalogo() {
     ['all', t('Todas', 'All')],
     ['stock', t('Listas para entregar', 'Ready to deliver')],
     ['order', t('Sobre pedido', 'Made to order')],
-  ];
+  ].filter(([id]) => id === 'all' || PIECES.some((p) => p.type === id));
   const reset = () => { setType('all'); setCategory('all'); };
 
   return (
@@ -78,7 +78,8 @@ export default function Catalogo() {
 
       <div className="mt-10 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div role="group" aria-label={t('Disponibilidad', 'Availability')} className="flex flex-wrap gap-2">
-          {types.map(([id, label]) => (
+          {/* Con un solo tipo de obra, el filtro no filtra nada. */}
+          {types.length > 2 && types.map(([id, label]) => (
             <button
               key={id}
               type="button"

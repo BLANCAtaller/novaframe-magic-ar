@@ -16,7 +16,7 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const spaceGrotesk = Space_Grotesk({ variable: '--font-space-grotesk', subsets: ['latin'], preload: false });
 
 const title = 'NovaFrame — Cuadros en lona impresa';
-const description = 'Cuadros impresos en lona: piezas listas, tu foto en la medida que elijas y uno que cobra vida con la cámara del teléfono. Entrega en Chihuahua.';
+const description = 'Cuadros impresos en lona: piezas listas para entregar y tu foto en la medida que elijas. Entrega en Chihuahua.';
 const shareImage = { url: '/images/branding/compartir.jpg', width: 1200, height: 630, alt: 'Tres cuadros de NovaFrame junto al logo del cubo' };
 
 export const metadata = {

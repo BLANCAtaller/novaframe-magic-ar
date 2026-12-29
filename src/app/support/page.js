@@ -128,12 +128,12 @@ export default function SupportPage() {
 
             <Topic id="realidad-aumentada" title={title['realidad-aumentada']}>
               <p className={body}>
-                {t('Hoy funciona con Matías en la Bañera. Apuntas la cámara de tu teléfono al cuadro y se mueve en la pantalla. Se abre en Safari o Chrome, sin instalar una app, y la imagen de tu cámara no sale del teléfono.', 'Today it works with Matías en la Bañera. Point your phone camera at the picture and it moves on screen. It opens in Safari or Chrome with no app to install, and your camera image never leaves the phone.')}
+                {t('Apuntas la cámara de tu teléfono al cuadro y se mueve en la pantalla. Por ahora ninguna obra de la tienda la incluye; te avisamos por WhatsApp cuando llegue la primera. Se abre en Safari o Chrome, sin instalar una app, y la imagen de tu cámara no sale del teléfono.', 'Point your phone camera at the picture and it moves on screen. No piece in the store includes it yet; we will tell you over WhatsApp when the first one arrives. It opens in Safari or Chrome with no app to install, and your camera image never leaves the phone.')}
               </p>
               <p className={body}>
                 {t('Si no lo reconoce, busca buena luz, evita reflejos y encuadra el cuadro completo. Si bloqueaste la cámara, permítela en los ajustes del navegador y recarga.', 'If it is not recognized, find good light, avoid glare and fit the whole picture in the frame. If you blocked the camera, allow it in your browser settings and reload.')}
               </p>
-              <p><Link href="/realidad-aumentada/" className={`${link} inline-flex min-h-11 items-center text-lg`}>{t('Probar la realidad aumentada', 'Try augmented reality')}</Link></p>
+              <p><Link href="/realidad-aumentada/" className={`${link} inline-flex min-h-11 items-center text-lg`}>{t('Ver qué es y pedir aviso', 'See what it is and get notified')}</Link></p>
             </Topic>
 
             <Topic id="cuidado" title={title.cuidado}>

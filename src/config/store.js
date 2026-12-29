@@ -19,6 +19,13 @@ export const VISIBLE_STOCK = [
   'estatua-bubblegum',
 ];
 
+/** Piezas en pausa: siguen en el repositorio, pero no salen en la tienda, en la experiencia de
+ *  cámara ni en los archivos que se publican. Para reactivar una, se quita de esta lista.
+ *  Matías: la imagen trae una firma que no es de Jesus (29-dic-2026); falta saber de quién es. */
+export const PAUSED_PIECES = ['matias-bubble-bath'];
+
+export const INSTAGRAM_URL = 'https://www.instagram.com/novaframe.art/';
+
 /** La entrega gratis en Chihuahua está en la Lista de Precios. PROVISIONAL: cotizar por
  *  WhatsApp el envío a otra ciudad. No agregar plazos que no estén confirmados. */
 export const DELIVERY = {

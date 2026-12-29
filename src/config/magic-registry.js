@@ -1,3 +1,5 @@
+import { PAUSED_PIECES } from './store.js';
+
 // Cuadros con experiencia AR. Un solo QR (/magic/) reconoce todos los de esta lista.
 //
 // Para agregar una pieza hacen falta tres archivos en public/ar/<id>/ y una entrada aquí:
@@ -48,7 +50,7 @@ export const MAGIC_PIECES = [
     aspect: 1874 / 2272,
     print: { width: 50, height: 40 },
   },
-];
+].filter((piece) => !PAUSED_PIECES.includes(piece.id));
 
 // Dirección fija de los QR impresos. No se toma de la página abierta: desde una vista previa, el
 // generador haría códigos que dejan de servir al caducar ese enlace.

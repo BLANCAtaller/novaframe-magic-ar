@@ -40,6 +40,11 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Velocidad en teléfono simulado (Chromium, 390 px, procesador 4 veces más lento, 1.6 Mb/s, archivos con brotli): la obra principal aparece en 1.2 s en la portada (antes 3.2) y 1.1 s en la ficha (antes 3.2). La miniatura se precarga y cubre el hueco mientras llega la imagen completa.
 - Quedan más lentas: realidad aumentada 2.3 s, carrito 2.1 s, arma tu pared 1.9 s.
 
+## Matías en pausa (29-dic-2026)
+- La firma de los azulejos no es de Jesus. `PAUSED_PIECES` en `src/config/store.js` lo saca de la tienda, de la cámara y de `out/`; los archivos siguen en el repositorio. Para reactivarlo basta quitarlo de esa lista.
+- La pestaña de realidad aumentada queda explicando qué es y con aviso por WhatsApp, porque ninguna otra pieza de la web la tiene.
+- Instagram en el pie de página: @novaframe.art.
+
 ## Antes de publicar
 - Matías: la imagen trae una firma en los azulejos (arriba a la derecha) y la estrella de IA (abajo a la derecha). Falta que Jesus confirme de quién es la firma.
 

@@ -1,4 +1,4 @@
-import { PRICE_LIST, VISIBLE_STOCK } from '../config/store.js';
+import { PAUSED_PIECES, PRICE_LIST, VISIBLE_STOCK } from '../config/store.js';
 import { AVAILABLE_STOCK } from './stockPieces.js';
 
 /**
@@ -81,7 +81,7 @@ const onOrder = [
     accent: '#2fd6a8',
     ar: true,
   },
-];
+].filter((piece) => !PAUSED_PIECES.includes(piece.slug));
 
 export const CUSTOM_PIECE = {
   slug: 'tu-foto',

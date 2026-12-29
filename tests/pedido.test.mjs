@@ -8,7 +8,7 @@ import {
 
 const customer = { ...EMPTY_CUSTOMER, name: ' Ana  López ', phone: '+52 (614) 123-4567', colonia: 'Centro', ciudad: 'Parral, Chih.' };
 const lines = [{ slug: 'geisha-pop-art', size: undefined, quantity: 1 }];
-const matias = [{ slug: 'matias-bubble-bath', size: '60x80cm', quantity: 2 }];
+const foto = [{ slug: 'tu-foto', size: '60x80cm', quantity: 2 }];
 
 test('acepta el teléfono como la gente lo escribe', () => {
   for (const p of ['6141234567', '614 123 4567', '614-123-4567', '+52 614 123 4567', '+52 1 614 123 4567', '(614) 123.4567', ' 526141234567 ']) {
@@ -41,7 +41,7 @@ test('datos guardados dañados no rompen el formulario', () => {
 });
 
 test('un pedido guardado dañado se ignora y uno bueno se recupera', () => {
-  const good = { folio: 'NF-ABC12', lines: matias, customer: toOrderCustomer(customer), saved: 'sent' };
+  const good = { folio: 'NF-ABC12', lines: foto, customer: toOrderCustomer(customer), saved: 'sent' };
   assert.deepEqual(parseOrder(JSON.stringify(good)), good);
   for (const bad of ['{', '{}', JSON.stringify({ ...good, folio: '<b>' }), JSON.stringify({ ...good, lines: [] }), JSON.stringify({ ...good, customer: { name: 'x' } })]) {
     assert.equal(parseOrder(bad), null, bad);
@@ -50,10 +50,10 @@ test('un pedido guardado dañado se ignora y uno bueno se recupera', () => {
 
 test('la firma cambia solo cuando cambia el pedido', () => {
   const c = toOrderCustomer(customer);
-  assert.equal(orderSignature(matias, c), orderSignature([...matias], { ...c }));
-  assert.notEqual(orderSignature(matias, c), orderSignature([{ ...matias[0], quantity: 3 }], c));
-  assert.notEqual(orderSignature(matias, c), orderSignature(matias, { ...c, notes: 'x' }));
-  assert.equal(sameLines(matias, lines), false);
+  assert.equal(orderSignature(foto, c), orderSignature([...foto], { ...c }));
+  assert.notEqual(orderSignature(foto, c), orderSignature([{ ...foto[0], quantity: 3 }], c));
+  assert.notEqual(orderSignature(foto, c), orderSignature(foto, { ...c, notes: 'x' }));
+  assert.equal(sameLines(foto, lines), false);
 });
 
 test('una foto acostada y una vertical son pedidos distintos, y el mensaje dice la medida girada', () => {
@@ -69,8 +69,8 @@ test('una foto acostada y una vertical son pedidos distintos, y el mensaje dice 
 });
 
 test('el anticipo es la mitad de las piezas grandes, no de todo el carrito', () => {
-  assert.equal(depositAmount([...matias, { slug: 'tu-foto', size: '90x120cm', quantity: 1 }]), 895);
-  assert.equal(depositAmount(matias), 0);
+  assert.equal(depositAmount([...foto, { slug: 'tu-foto', size: '90x120cm', quantity: 1 }]), 895);
+  assert.equal(depositAmount(foto), 0);
 });
 
 test('el enlace conserva acentos, saltos y emojis, y no falla con un emoji cortado', () => {
