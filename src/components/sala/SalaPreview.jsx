@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Loader2 } from 'lucide-react';
+import { useCart } from '@/contexts/CartContext';
 import { sizeLabel } from '@/data/catalog';
 import { useLang, useT } from '@/contexts/LanguageContext';
+import { lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
 import { DEPTH_CM, FOCAL, PHOTO, getRoom, layoutRow } from './rooms';
 
@@ -12,7 +14,7 @@ import { DEPTH_CM, FOCAL, PHOTO, getRoom, layoutRow } from './rooms';
 const Sala3D = dynamic(() => import('./Sala3D'), {
   ssr: false,
   loading: () => (
-    <div className="absolute inset-0 z-20 grid place-items-center bg-black/50">
+    <div className="fixed inset-0 z-[210] grid place-items-center bg-black/80">
       <Loader2 className="h-8 w-8 animate-spin text-neon-blue motion-reduce:animate-none" aria-hidden="true" />
     </div>
   ),
@@ -152,14 +154,17 @@ function Measures({ row, room }) {
  * items: [{ piece, size }] · room: 'sala' | 'recamara' | 'oficina', o una sala hecha con la foto del cliente (escala.js)
  * onSelect(item, index): si viene, cada cuadro se puede tocar.
  * onReorder(from, to): si viene, arrastrar un cuadro de lado lo cambia de lugar.
+ * onResize(piece, size): si viene, avisa la medida que se eligió dentro del 3D.
  * Extras: selected (índice marcado), measures (cotas), allow3d, priority, children (encima).
  */
 export default function SalaPreview({
-  items = [], room: roomId = 'sala', className = '', onSelect, onReorder,
+  items = [], room: roomId = 'sala', className = '', onSelect, onReorder, onResize,
   selected = -1, measures = false, allow3d = true, priority = false, children,
 }) {
   const t = useT();
   const { lang } = useLang();
+  const cart = useCart();
+  const arrangement = useRef({}); // acomodo hecho en 3D
   const room = typeof roomId === 'object' ? roomId : getRoom(roomId);
   const row = useMemo(() => {
     const seen = {};
@@ -331,7 +336,13 @@ export default function SalaPreview({
 
       {in3d && (
         <Sala3D
-          items={items} room={room}
+          items={items} room={room} arrangement={arrangement} onResize={onResize}
+          onAdd={(piece, size) => {
+            const line = { slug: piece.slug, size };
+            if (!cart.lines.some((l) => lineKey(l) === lineKey(line))) cart.add(line);
+            setMode('photo');
+            cart.open();
+          }}
           onClose={() => setMode('photo')}
           onError={() => setMode('retry')}
         />

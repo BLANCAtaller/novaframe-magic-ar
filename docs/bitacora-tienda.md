@@ -74,3 +74,9 @@ Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firesto
 
 En la vista previa ya subida, `/stock` redirigía y `/magic/` daba 404: Vercel compara la
 diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecciones.test.mjs` lo cuida.
+
+## Cuartos realistas y para recorrer (29-dic-2026, tarde)
+- Sustituyen a las salas modeladas en el navegador. Se modelan en Blender desde código y la luz se calcula una vez (`scripts/salas3d`): el teléfono solo pega imágenes, por eso puede verse como foto sin pedirle más trabajo.
+- Un dedo gira, dos dedos caminan y acercan. Tocar un cuadro deja moverlo y cambiar su medida con precio de lista. Solo la medida que existe se agrega al carrito; las demás se piden por WhatsApp.
+- Cada cuarto pesa alrededor de 1 MB y se descarga solo al tocar «Ver en 3D».
+- Frase principal «Un QR para todos tus cuadros», con aviso de que todavía no está disponible.

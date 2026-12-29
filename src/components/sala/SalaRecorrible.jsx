@@ -1,0 +1,216 @@
+'use client';
+
+import { Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import CuadroEnSala from './CuadroEnSala';
+import { FOV, cameraAt, hangAt, startView, turn, walk, zoom } from './recorrido';
+import { EXTRAS, disposeRoom, loadRoom } from './salaHorneada';
+
+const TAP = 8; // pixeles que puede temblar un dedo y seguir siendo un toque
+
+function Room({ id, onReady, onError }) {
+  const { gl, scene, invalidate } = useThree();
+  const [room, setRoom] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    let env;
+    loadRoom(id).then((loaded) => {
+      if (!alive) return;
+      const pmrem = new THREE.PMREMGenerator(gl);
+      env = pmrem.fromEquirectangular(loaded.reflejo);
+      pmrem.dispose();
+      scene.environment = env.texture;
+      setRoom(loaded.group);
+    }, (error) => alive && onError(error));
+    return () => { alive = false; scene.environment = null; env?.dispose(); disposeRoom(id); };
+  }, [id, gl, scene, onError]);
+  useEffect(() => { if (room) { onReady(); invalidate(); } }, [room, onReady, invalidate]);
+  return room && <primitive object={room} />;
+}
+
+/** Lleva la cámara a donde pide el cliente, con un poco de inercia, y escucha los dedos. */
+function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
+  const { camera, gl, scene, invalidate } = useThree();
+  const now = useRef(null);
+  const slow = useRef({ frames: 0, time: 0, done: false });
+  const setDpr = useThree((s) => s.setDpr);
+  const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const latest = useRef({});
+  latest.current = { frames, onTap, onDrag, onTouch };
+
+  const go = useCallback((next) => { view.current = next; invalidate(); }, [view, invalidate]);
+  useImperativeHandle(api, () => ({
+    zoom: (factor) => go(zoom(view.current, factor)),
+    turn: (yaw, pitch) => go(turn(view.current, yaw, pitch)),
+    walk: (ahead, side) => go(walk(view.current, ahead, side)),
+    reset: (next) => go(next),
+  }), [go, view]);
+
+  useLayoutEffect(() => {
+    // Llega caminando desde un paso atrás, para que se entienda que es un cuarto.
+    now.current = calm ? { ...view.current } : { ...view.current, d: view.current.d + 1.1, yaw: view.current.yaw + 0.35 };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useFrame((_, delta) => {
+    const v = now.current;
+    const to = view.current;
+    const k = calm ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 11);
+    let rest = 0;
+    Object.keys(to).forEach((key) => {
+      let diff = to[key] - v[key];
+      if (key === 'yaw') diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // por el lado corto
+      v[key] += diff * k;
+      rest += Math.abs(diff);
+    });
+    const at = cameraAt(v, solid);
+    camera.position.set(at.x, at.y, at.z);
+    camera.lookAt(v.x, v.y, v.z);
+    if (rest > 0.0015) invalidate();
+
+    // Si el celular no alcanza a dibujar fluido, baja la nitidez una sola vez.
+    const m = slow.current;
+    if (m.done || delta > 0.25) return;
+    m.frames += 1; m.time += delta;
+    if (m.frames < 24) return;
+    if (m.time / m.frames > 0.03) { m.done = true; setDpr(1); }
+    m.frames = 0; m.time = 0;
+  });
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const ray = new THREE.Raycaster();
+    const fingers = new Map();
+    let held = null; // cuadro bajo el dedo: { id, dx, dy }
+    let travel = 0;
+    let pair = null;
+
+    const aim = (x, y) => {
+      const box = el.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), camera);
+    };
+    const wallAt = (x, y) => {
+      aim(x, y);
+      return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.03), new THREE.Vector3());
+    };
+    const frameAt = (x, y) => {
+      aim(x, y);
+      // Lo primero que toca el rayo: detrás de una lámpara no se agarra un cuadro.
+      return ray.intersectObjects(scene.children, true)[0]?.object.userData.cuadro ?? null;
+    };
+    const pairOf = () => {
+      const [a, b] = [...fingers.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) };
+    };
+    const metresPerPixel = () => (2 * Math.tan((FOV * Math.PI) / 360) * Math.max(1.2, cameraAt(view.current).d)) / el.clientHeight;
+
+    const down = (e) => {
+      if (fingers.size >= 2) return;
+      el.setPointerCapture?.(e.pointerId);
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, walk: e.button === 2 || e.shiftKey });
+      if (fingers.size === 2) { pair = pairOf(); held = null; travel = TAP + 1; latest.current.onTouch(); return; }
+      travel = 0;
+      const id = frameAt(e.clientX, e.clientY);
+      const frame = id && latest.current.frames.find((f) => f.id === id);
+      const p = frame && wallAt(e.clientX, e.clientY);
+      held = p ? { id, selected: frame.selected, dx: frame.x - p.x, dy: frame.y - p.y } : null;
+    };
+    const move = (e) => {
+      const f = fingers.get(e.pointerId);
+      if (!f) return;
+      const dx = e.clientX - f.x;
+      const dy = e.clientY - f.y;
+      if (fingers.size === 1 && travel <= TAP) {
+        travel = Math.max(travel, Math.hypot(dx, dy));
+        if (travel <= TAP) return;
+        latest.current.onTouch();
+      }
+      f.x = e.clientX; f.y = e.clientY;
+      if (fingers.size === 2) {
+        const next = pairOf();
+        const scale = metresPerPixel();
+        // Como arrastrar el piso: bajar los dedos acerca, llevarlos a la izquierda camina a la derecha.
+        let v = walk(view.current, (next.y - pair.y) * scale * 1.5, (pair.x - next.x) * scale);
+        if (Math.abs(next.gap - pair.gap) > 0.5) v = zoom(v, pair.gap / next.gap, wallAt(next.x, next.y));
+        pair = next;
+        go(v);
+      } else if (held?.selected) {
+        const p = wallAt(e.clientX, e.clientY);
+        if (p) latest.current.onDrag(held.id, p.x + held.dx, p.y + held.dy);
+        invalidate();
+      } else if (f.walk) {
+        const scale = metresPerPixel();
+        go(walk(view.current, dy * scale * 1.5, -dx * scale));
+      } else {
+        go(turn(view.current, (-dx / el.clientWidth) * 2.6, (dy / el.clientHeight) * 1.6));
+      }
+    };
+    const up = (e) => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (e.type === 'pointerup' && travel <= TAP && !fingers.size) latest.current.onTap(held?.id ?? null);
+      held = null;
+      pair = null;
+      travel = TAP + 1; // el dedo que queda sigue girando, ya no es un toque
+    };
+    const wheel = (e) => {
+      e.preventDefault();
+      latest.current.onTouch();
+      go(zoom(view.current, Math.exp(THREE.MathUtils.clamp(e.deltaY, -80, 80) * (e.ctrlKey ? 0.008 : 0.0025)), wallAt(e.clientX, e.clientY)));
+    };
+    const menu = (e) => e.preventDefault();
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('contextmenu', menu);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('contextmenu', menu);
+    };
+  }, [gl, camera, scene, view, go, invalidate]);
+  return null;
+}
+
+/** frames: [{ id, art, x, y, width, height, selected }] en metros. */
+export default function SalaRecorrible({ room, frames, api, onSelect, onMove, onTouch, onReady, onError }) {
+  const extra = EXTRAS[room.id];
+  const start = useCallback(() => {
+    const left = Math.min(...frames.map((f) => f.x - f.width / 2));
+    const right = Math.max(...frames.map((f) => f.x + f.width / 2));
+    const top = Math.max(...frames.map((f) => f.y + f.height / 2));
+    return { ...startView({ width: right - left, height: top * 2, focus: extra.focus, aspect: window.innerWidth / window.innerHeight }), x: (left + right) / 2 };
+  }, [frames, extra]);
+  const view = useRef(null);
+  view.current ??= start();
+  const walker = useRef(null);
+  useImperativeHandle(api, () => ({
+    zoom: (f) => walker.current?.zoom(f),
+    turn: (a, b) => walker.current?.turn(a, b),
+    walk: (a, b) => walker.current?.walk(a, b),
+    reset: () => walker.current?.reset(start()),
+  }), [start]);
+  const drag = (id, x, y) => {
+    const f = frames.find((o) => o.id === id);
+    onMove(id, hangAt({ ...f, x, y }, frames.filter((o) => o.id !== id)));
+  };
+
+  return (
+    <Canvas
+      frameloop="demand" dpr={[1, 2]}
+      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: extra.exposure, powerPreference: 'high-performance' }}
+      camera={{ fov: FOV, near: 0.04, far: 16 }}
+      style={{ touchAction: 'none' }}
+    >
+      <Room id={room.id} onReady={onReady} onError={onError} />
+      {/* Cada cuadro espera su imagen por su cuenta: si cambia una, no parpadea todo el cuarto */}
+      {frames.map((f) => <Suspense key={f.id} fallback={null}><CuadroEnSala {...f} light={extra.art} /></Suspense>)}
+      <Walker view={view} solid={extra.solid} frames={frames} api={walker} onTap={onSelect} onDrag={drag} onTouch={onTouch} />
+    </Canvas>
+  );
+}

@@ -8,7 +8,7 @@ import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 const button = 'inline-flex min-h-14 items-center justify-center rounded-lg px-7 text-lg font-extrabold transition-colors';
 
 /** La pestaña mientras ninguna obra de la tienda tiene realidad aumentada: explica qué es
- *  y deja pedir aviso, sin prometer fecha ni enseñar una pieza que no se vende aquí. */
+ *  (con la frase que eligió Jesus, 29-dic-2026) y deja pedir aviso, sin prometer fecha ni enseñar una pieza que no se vende aquí. */
 export default function ProximaObra() {
   const t = useT();
   const notify = `https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(
@@ -16,7 +16,7 @@ export default function ProximaObra() {
   )}`;
   const steps = [
     [t('Cuelgas tu cuadro', 'You hang your picture'), t('Es una lona impresa, igual que las demás.', 'It is a printed canvas, like the others.')],
-    [t('Le apuntas con el teléfono', 'You point your phone at it'), t('Se abre en Safari o Chrome, sin instalar una app.', 'It opens in Safari or Chrome, with no app to install.')],
+    [t('Escaneas el QR y le apuntas', 'You scan the QR and point at it'), t('Es el mismo código para todos tus cuadros y se abre en Safari o Chrome.', 'It is the same code for all your pictures and it opens in Safari or Chrome.')],
     [t('La obra se mueve', 'The artwork moves'), t('La animación aparece sobre el cuadro mientras lo tengas a la vista. Lo que ve la cámara no sale de tu teléfono.', 'The animation appears over the picture while you keep it in view. What the camera sees never leaves your phone.')],
   ];
 
@@ -25,12 +25,12 @@ export default function ProximaObra() {
       <div className="mx-auto grid max-w-[90rem] gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-center lg:gap-20">
         <div>
           <TituloNeon className="text-[clamp(2.7rem,12vw,5.5rem)] leading-[0.9] lg:text-[clamp(4rem,6.4vw,6.5rem)] lg:leading-[0.9]">
-            {t('Cuadros que cobran vida', 'Pictures that come alive')}
+            {t('Un QR para todos tus cuadros', 'One QR for all your pictures')}
           </TituloNeon>
           <p className="mt-6 max-w-[36rem] text-lg text-white/85">
             {t(
-              'Estamos preparando la primera obra de la tienda con realidad aumentada. Escríbenos y te avisamos cuando puedas probarla aquí.',
-              'We are preparing the first piece in the store with augmented reality. Message us and we will tell you when you can try it here.',
+              'Escaneas un solo código y cobra vida el cuadro que tengas enfrente, o varios a la vez. Todavía no está disponible: escríbenos y te avisamos cuando salga la primera obra.',
+              'Scan a single code and the picture in front of you comes alive, or several at once. It is not available yet: message us and we will tell you when the first piece is out.',
             )}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

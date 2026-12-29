@@ -1,18 +1,19 @@
 'use client';
 
-import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, useTexture } from '@react-three/drei';
-import * as THREE from 'three';
-import { Loader2, Minus, Plus, X } from 'lucide-react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useTexture } from '@react-three/drei';
+import { Check, Loader2, Minus, Plus, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { buildRoom, FLOOR, isModeled } from './habitaciones';
-import { DEPTH_CM, FOCAL, layoutRow, wallToPhoto } from './rooms';
-
-const M = 0.01; // la escena está en metros y el catálogo en centímetros
-const FOV = 35;
-const TURN = 0.6; // tope de giro: más allá se nota que la sala es una foto
+import { dimensionsOf, sizeLabel } from '@/data/catalog';
+import { sizesToTry } from '@/data/medidas';
+import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
+import { cn, formatNumber } from '@/lib/utils';
+import SalaFoto from './SalaFoto';
+import SalaRecorrible from './SalaRecorrible';
+import { hangAt } from './recorrido';
+import { layoutRow } from './rooms';
+import { isModeled } from './salaHorneada';
 
 class Boundary extends Component {
   state = { failed: false };
@@ -21,356 +22,219 @@ class Boundary extends Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-/** Sala modelada. Las sombras se calculan una vez y no en cada cuadro de animación: nada se
- *  mueve, solo la cámara, y así gira fluido en el celular. */
-function ModeledRoom({ room, row }) {
-  const { gl, scene, invalidate } = useThree();
-  const built = useMemo(() => buildRoom(room.id), [room.id]);
-  useEffect(() => () => built.dispose(), [built]);
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue';
+const ROUND = `grid h-12 w-12 place-items-center rounded-full border border-white/25 bg-black/75 text-white transition-colors hover:border-neon-blue hover:text-neon-blue ${FOCUS}`;
 
-  useEffect(() => {
-    // Reflejos suaves para el metal, la cerámica y el piso pulido.
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const studio = new RoomEnvironment();
-    const env = pmrem.fromScene(studio, 0.04);
-    scene.environment = env.texture;
-    scene.environmentIntensity = 0.3;
-    scene.background = new THREE.Color(built.back);
-    invalidate();
-    return () => { scene.environment = null; scene.background = null; env.dispose(); studio.dispose(); pmrem.dispose(); };
-  }, [gl, scene, built, invalidate]);
-
-  useEffect(() => {
-    gl.shadowMap.autoUpdate = false;
-    gl.shadowMap.needsUpdate = true;
-    invalidate();
-    return () => { gl.shadowMap.autoUpdate = true; };
-  }, [gl, built, row, invalidate]);
-
-  const { sun } = built;
-  return (
-    <>
-      <primitive object={built.group} />
-      <directionalLight
-        color={sun.color} intensity={sun.power} position={sun.at} castShadow
-        shadow-mapSize={[2048, 2048]} shadow-radius={5} shadow-bias={-0.0003} shadow-normalBias={0.012}
-      >
-        <orthographicCamera attach="shadow-camera" args={[-2.7, 2.7, 2.3, -2.3, 0.1, 9]} />
-      </directionalLight>
-    </>
-  );
-}
-
-/** El muro es la misma foto, "planchada" punto por punto: en la oficina la perspectiva se
- *  corrige con las UV, así los cuadros siguen a la misma escala que en la vista inicial. */
-function Wall({ room }) {
-  const photo = useTexture(room.photo);
-  useEffect(() => () => { if (room.photo.startsWith('blob:')) useTexture.clear(room.photo); }, [room.photo]);
-  const geometry = useMemo(() => {
-    const k = room.pxPerCm;
-    // De frente se usa la foto completa; en ángulo, solo el tramo de muro que existe.
-    // De más a cada lado, para que al girar no se vea el vacío: ahí la foto se repite en espejo.
-    const x0 = room.turn ? -150 : -(room.center.x + 512) / k;
-    const x1 = room.turn ? 135 : (1536 - room.center.x) / k;
-    const y1 = room.turn ? 85 : (room.center.y + 300) / k;
-    const y0 = room.turn ? -72 : -(1324 - room.center.y) / k;
-    const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0, room.turn ? 48 : 1, room.turn ? 24 : 1);
-    g.translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
-    const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i += 1) {
-      const p = wallToPhoto(room, pos.getX(i), pos.getY(i));
-      g.attributes.uv.setXY(i, p.x, 1 - p.y);
-    }
-    g.scale(M, M, M);
-    return g;
-  }, [room]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  useMemo(() => { photo.colorSpace = THREE.SRGBColorSpace; photo.anisotropy = 8; photo.wrapS = photo.wrapT = THREE.MirroredRepeatWrapping; }, [photo]);
-
-  return (
-    <>
-      <mesh geometry={geometry}><meshBasicMaterial map={photo} /></mesh>
-      {/* La foto ya trae su luz; esta capa solo recibe la sombra de los cuadros */}
-      <mesh position-z={0.001} receiveShadow>
-        <planeGeometry args={[4, 3]} />
-        <shadowMaterial transparent opacity={0.6} />
-      </mesh>
-    </>
-  );
-}
-
-function useGlow() {
-  const glow = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,255,255,.55)');
-    g.addColorStop(0.55, 'rgba(255,255,255,.14)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }, []);
-  useEffect(() => () => glow.dispose(), [glow]);
-  return glow;
-}
-
-/** Bastidor con los cantos en espejo (idea y recorte vienen de WallProjector). */
-function CanvasFrame({ item, glow, modeled }) {
-  const art = useTexture(item.piece.image);
-  const w = item.width * M;
-  const h = item.height * M;
-  const d = DEPTH_CM * M;
-
-  const materials = useMemo(() => {
-    const crop = (rx, ry, ox, oy) => {
-      const tex = art.clone();
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
-      tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
-      tex.repeat.set(rx, ry);
-      tex.offset.set(ox, oy);
-      return tex;
-    };
-    const mat = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.75, metalness: 0 });
-    // Medio punto porcentual de recorte tapa la línea clara que dejan algunas orillas.
-    const face = crop(0.99, 0.99, 0.005, 0.005);
-    // En la sala modelada la luz es cálida y cambiaría los colores de la obra: el frente va tal cual.
-    const front = modeled ? new THREE.MeshBasicMaterial({ map: face, color: '#f4f4f4', toneMapped: false }) : mat(face, '#ffffff');
-    return [
-      mat(crop(d / w, 1, 1, 0), '#bbbbbb'), // derecha
-      mat(crop(d / w, 1, -d / w, 0), '#bbbbbb'), // izquierda
-      mat(crop(1, d / h, 0, 1), '#dddddd'), // arriba
-      mat(crop(1, d / h, 0, -d / h), '#999999'), // abajo
-      front,
-      new THREE.MeshStandardMaterial({ color: '#2a221a' }),
-    ];
-  }, [art, w, h, d, modeled]);
-  useEffect(() => () => materials.forEach((m) => { m.map?.dispose(); m.dispose(); }), [materials]);
-
-  // La foto del cliente crea una dirección nueva en cada recorte: sin esto se acumulan en memoria.
-  const url = item.piece.image;
-  useEffect(() => () => {
-    if (!url.startsWith('blob:')) return;
-    useTexture.clear(url);
-    art.dispose();
-  }, [url, art]);
-
-  return (
-    <group position-x={item.x * M}>
-      {glow && (
-        <mesh position-z={0.002} scale={[w + 0.6, h + 0.6, 1]}>
-          <planeGeometry />
-          <meshBasicMaterial map={glow} color={item.piece.accent} transparent opacity={0.6} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </mesh>
-      )}
-      <mesh position-z={d / 2 + 0.003} material={materials} castShadow>
-        <boxGeometry args={[w, h, d]} />
-      </mesh>
-    </group>
-  );
-}
-
-/** Entra desde el punto donde se tomó la foto hasta quedar cerca de los cuadros. */
-function Approach({ room, row, modeled }) {
-  const { camera, size, invalidate } = useThree();
-  const controls = useThree((s) => s.controls);
-  const progress = useRef(0);
-  const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-
-  const { near, from, y } = useMemo(() => {
-    if (modeled) {
-      const view = modeledView(row, size.width / size.height);
-      return { near: view.distance, from: view.distance * 1.35, y: view.y };
-    }
-    const from = (FOCAL / room.pxPerCm) * M;
-    const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    const byHeight = (row.height * M * 1.35) / 2 / half;
-    const byWidth = (row.width * M * 1.3) / 2 / half / (size.width / size.height);
-    return { near: Math.min(from, Math.max(byHeight, byWidth) + DEPTH_CM * M), from, y: 0 };
-  }, [row, size, room, modeled]);
-
-  useEffect(() => { progress.current = 0; invalidate(); }, [near, invalidate]);
-  useFrame((_, delta) => {
-    if (!controls) return;
-    if (progress.current >= 1) {
-      if (!modeled) return;
-      // Al acercarse, la mira sube del centro del cuarto a los cuadros: si no, se acercaría al hueco del muro.
-      const shift = y * THREE.MathUtils.smoothstep(controls.getDistance(), 1.1, near * 0.95) - controls.target.y;
-      if (Math.abs(shift) < 0.0005) return;
-      controls.target.y += shift;
-      camera.position.y += shift;
-      controls.update();
-      return;
-    }
-    progress.current = calm ? 1 : Math.min(1, progress.current + Math.min(delta, 0.05) / 1.1);
-    // Alejarse más enseñaría dónde termina la foto.
-    controls.maxDistance = progress.current === 1 ? Math.min(from, near * (modeled ? 1.12 : 1.3)) : from;
-    controls.target.set(0, y, 0);
-    const e = 1 - (1 - progress.current) ** 3;
-    // Llega un poco de lado: de frente el volumen del bastidor no se nota.
-    const angle = (modeled ? -0.3 : -0.42) * e;
-    const distance = THREE.MathUtils.lerp(from, near, e);
-    camera.position.set(Math.sin(angle) * distance, y + (modeled ? 0.2 : 0.04) * e, Math.cos(angle) * distance);
-    controls.update();
-    invalidate();
-  });
-  return null;
-}
-
-/** Si el celular no alcanza a dibujar fluido mientras se gira, baja la nitidez una sola vez.
- *  Solo mide cuadros seguidos: entre un toque y otro la escena está quieta a propósito. */
-function KeepSmooth() {
-  const setDpr = useThree((s) => s.setDpr);
-  const slow = useRef({ frames: 0, time: 0, done: false });
-  useFrame((_, delta) => {
-    const m = slow.current;
-    if (m.done || delta > 0.25) return;
-    m.frames += 1; m.time += delta;
-    if (m.frames < 24) return;
-    if (m.time / m.frames > 0.03) { m.done = true; setDpr(1); }
-    m.frames = 0; m.time = 0;
-  });
-  return null;
-}
-
-/** En la sala modelada llega a donde se ven los cuadros junto con el mueble: eso es lo que
- *  dice si la medida le queda. Con el botón de acercar se ve la obra de cerca. */
-const FURNITURE = 2.2;
-function modeledView(row, aspect) {
-  const top = (row.height * M) / 2 + 0.16;
-  const bottom = FLOOR - 0.02;
-  const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  const wide = Math.max(row.width * M + 0.3, aspect < 1 ? FURNITURE * 0.82 : FURNITURE);
-  const distance = Math.max((top - bottom) / 2 / half, wide / 2 / half / aspect);
-  return { distance: Math.min(distance, 6.2), y: (top + bottom) / 2 };
-}
-
-export default function Sala3D({ items, room, onClose, onError }) {
+/**
+ * La sala en 3D, a pantalla completa: con dos dedos se camina, y dentro de la página ese
+ * gesto pelearía con el de bajar.
+ *
+ * arrangement: ref donde queda el acomodo del cliente, para que siga ahí si sale y vuelve a entrar.
+ * onAdd(piece, size): si viene, la medida que ya se vende se puede agregar desde aquí.
+ * onResize(piece, size): avisa afuera, para que la página muestre la misma medida.
+ */
+export default function Sala3D({ items, room, arrangement, onAdd, onResize, onClose, onError }) {
   const t = useT();
   const box = useRef(null);
-  const controls = useRef(null);
+  const api = useRef(null);
   const [ready, setReady] = useState(false);
-  const row = useMemo(() => layoutRow(items), [items]);
+  const [hint, setHint] = useState(true);
+  const [selected, setSelected] = useState(null);
   const modeled = isModeled(room);
 
+  const placed = useMemo(() => {
+    const seen = {};
+    return layoutRow(items).placed.map(({ piece, size, x }) => {
+      seen[piece.slug] = (seen[piece.slug] ?? 0) + 1;
+      return { id: `${piece.slug}|${seen[piece.slug]}`, piece, size, x: x / 100, y: 0 };
+    });
+  }, [items]);
+  // id → { x, y, size, from }. `from` es la medida que tenía afuera: si allá elige otra, esa manda.
+  const [changes, setChanges] = useState(() => arrangement?.current ?? {});
+  useEffect(() => { if (arrangement) arrangement.current = changes; }, [arrangement, changes]);
+  const frames = useMemo(() => placed.map((p) => {
+    const { size, from, ...moved } = changes[p.id] ?? {};
+    const f = { ...p, ...moved, size: from === p.size ? size : p.size };
+    const { width, height } = dimensionsOf(p.piece, f.size);
+    return { ...f, own: p.size, art: p.piece.image, width: width / 100, height: height / 100, selected: p.id === selected };
+  }), [placed, changes, selected]);
+  const current = frames.find((f) => f.selected);
+
+  const change = useCallback((id, patch) => setChanges((all) => ({ ...all, [id]: { ...all[id], ...patch } })), []);
+  const resize = (size) => {
+    const { width, height } = dimensionsOf(current.piece, size);
+    change(current.id, { size, from: current.own, ...hangAt({ x: current.x, y: current.y, width: width / 100, height: height / 100 }) });
+    onResize?.(current.piece, size);
+  };
+
+  // La página de atrás no se mueve mientras se recorre la sala, y al salir el foco regresa a su lugar.
   useEffect(() => {
-    const el = box.current;
-    el.focus({ preventScroll: true });
-    // La rueda es de la página: si el 3D se la queda, el cliente ya no puede bajar.
-    // El gesto de pellizco del touchpad llega con ctrlKey y ese sí acerca.
-    const wheel = (e) => { if (!e.ctrlKey) e.stopPropagation(); };
-    el.addEventListener('wheel', wheel, { capture: true });
-    return () => el.removeEventListener('wheel', wheel, { capture: true });
+    const before = document.activeElement;
+    const { overflow } = document.documentElement.style;
+    document.documentElement.style.overflow = 'hidden';
+    box.current.focus({ preventScroll: true });
+    return () => { document.documentElement.style.overflow = overflow; before?.focus?.({ preventScroll: true }); };
   }, []);
 
-  const zoom = (factor) => {
-    const c = controls.current;
-    if (!c) return;
-    const camera = c.object;
-    const distance = THREE.MathUtils.clamp(camera.position.distanceTo(c.target) * factor, c.minDistance, c.maxDistance);
-    camera.position.sub(c.target).setLength(distance).add(c.target);
-    c.update();
-  };
-  const turn = (step) => {
-    const c = controls.current;
-    if (!c) return;
-    const spherical = new THREE.Spherical().setFromVector3(c.object.position.clone().sub(c.target));
-    spherical.theta = THREE.MathUtils.clamp(spherical.theta + step, -TURN, TURN);
-    c.object.position.setFromSpherical(spherical).add(c.target);
-    c.update();
-  };
   // Sin limpiar, la imagen que falló por mala señal queda en memoria como error y reintentar no sirve.
-  const fail = () => {
+  const fail = useCallback(() => {
     useTexture.clear([room.photo, ...items.map((i) => i.piece.image)]);
     onError();
-  };
+  }, [room.photo, items, onError]);
+  const onReady = useCallback(() => setReady(true), []);
+  const onTouch = useCallback(() => setHint(false), []);
 
+  const nudge = (dx, dy) => {
+    if (current) change(current.id, hangAt({ ...current, x: current.x + dx * 0.05, y: current.y + dy * 0.05 }));
+    else if (dx) api.current?.turn(dx * 0.14, 0);
+    else api.current?.turn(0, dy * 0.1);
+  };
   const onKeyDown = (e) => {
+    if (e.key === 'Tab') {
+      const stops = [...box.current.querySelectorAll('button:not(:disabled), a[href], input')];
+      const edge = e.shiftKey ? stops[0] : stops.at(-1);
+      if (document.activeElement === edge || (e.shiftKey && document.activeElement === box.current)) {
+        e.preventDefault();
+        (e.shiftKey ? stops.at(-1) : stops[0]).focus();
+      }
+      return;
+    }
+    const walk = (a, s) => () => api.current?.walk?.(a, s);
     const action = {
-      ArrowLeft: () => turn(-0.12), ArrowRight: () => turn(0.12),
-      '+': () => zoom(0.85), '-': () => zoom(1.18), Escape: onClose,
+      ArrowLeft: () => nudge(-1, 0), ArrowRight: () => nudge(1, 0), ArrowUp: () => nudge(0, 1), ArrowDown: () => nudge(0, -1),
+      w: walk(0.3, 0), s: walk(-0.3, 0), a: walk(0, -0.3), d: walk(0, 0.3),
+      '+': () => api.current?.zoom(0.85), '-': () => api.current?.zoom(1.18),
+      Escape: () => (current ? setSelected(null) : onClose()),
     }[e.key];
-    if (!action) return;
+    if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
+    e.stopPropagation();
+    setHint(false);
     action();
   };
 
-  const round = 'grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-black/75 text-white transition-colors hover:border-neon-blue hover:text-neon-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue';
-  const back = (room.pxPerCm ? FOCAL / room.pxPerCm : 400) * M;
-
-  // `!pan-y`: OrbitControls pone touch-action: none en línea y el dedo dejaría de mover la página.
-  return (
+  return createPortal(
     <div
       ref={box}
-      tabIndex={0}
+      tabIndex={-1}
       onKeyDown={onKeyDown}
-      role="application"
-      aria-label={t('Sala en 3D. Flechas para girar, más y menos para acercar, Escape para salir.', '3D room. Arrows to turn, plus and minus to zoom, Escape to exit.')}
-      className="absolute inset-0 z-20 [&_*]:![touch-action:pan-y] cursor-grab bg-black outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neon-blue active:cursor-grabbing"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('Sala en 3D', '3D room')}
+      className="fixed inset-0 z-[210] h-[100dvh] select-none overflow-hidden overscroll-none bg-black text-white outline-none [-webkit-touch-callout:none]"
     >
-      <Boundary onError={fail}>
-        <Canvas
-          key={modeled ? 'modelada' : 'foto'}
-          flat={!modeled}
-          shadows={modeled ? 'percentage' : true}
-          frameloop="demand"
-          dpr={[1, 1.75]}
-          camera={{ position: [0, 0, back], fov: FOV, near: 0.05, far: 20 }}
-        >
-          {!modeled && (
-            <>
-              <ambientLight intensity={1.9} />
-              <directionalLight
-                position={[-room.shadow.x * 0.22, room.shadow.y * 0.2, 2]}
-                intensity={1.7} castShadow
-                shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-bias={-0.0004}
-              >
-                <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.2, -1.2, 0.1, 6]} />
-              </directionalLight>
-            </>
-          )}
-          <Suspense fallback={null}>
-            <Scene room={room} row={row} modeled={modeled} onReady={() => setReady(true)} />
-          </Suspense>
-          <OrbitControls
-            ref={controls} makeDefault enablePan={false} dampingFactor={0.08}
-            minDistance={0.35} maxDistance={back}
-            minAzimuthAngle={-TURN} maxAzimuthAngle={TURN}
-            minPolarAngle={modeled ? 1.36 : 1.15} maxPolarAngle={modeled ? 1.68 : 1.8} rotateSpeed={0.6}
-          />
-        </Canvas>
-      </Boundary>
+      <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing">
+        <Boundary onError={fail}>
+          {modeled
+            ? <SalaRecorrible room={room} frames={frames} api={api} onSelect={(id) => { setSelected(id); setHint(false); }} onMove={change} onTouch={onTouch} onReady={onReady} onError={fail} />
+            : <SalaFoto items={items} room={room} api={api} onReady={onReady} />}
+        </Boundary>
+      </div>
 
-      {!ready && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center" role="status">
-          <span className="flex items-center gap-3 text-base text-white">
-            <Loader2 className="h-6 w-6 animate-spin text-neon-blue motion-reduce:animate-none" aria-hidden="true" />
-            {t('Abriendo la sala', 'Opening the room')}
-          </span>
+      {/* Mientras llega el 3D se ve la foto de esa sala, no un cuadro negro */}
+      <div aria-hidden={ready} className={cn('pointer-events-none absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none', ready && 'opacity-0')}>
+        <img src={room.photo} alt="" className="h-full w-full object-cover opacity-50 blur-md" />
+        {!ready && (
+          <p role="status" className="absolute inset-0 grid place-items-center">
+            <span className="flex items-center gap-3 rounded-full bg-black/70 px-5 py-3 text-base">
+              <Loader2 className="h-6 w-6 animate-spin text-neon-blue motion-reduce:animate-none" aria-hidden="true" />
+              {t('Abriendo la sala', 'Opening the room')}
+            </span>
+          </p>
+        )}
+      </div>
+
+      <button type="button" onClick={onClose} className={cn(ROUND, 'absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))]')} aria-label={t('Salir del 3D', 'Exit 3D')}><X size={22} aria-hidden="true" /></button>
+
+      {ready && hint && modeled && (
+        <div className="pointer-events-none absolute inset-x-3 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+5rem))] mx-auto w-fit max-w-md rounded-2xl bg-black/80 px-5 py-4 text-base leading-relaxed">
+          <p className="[@media(pointer:fine)]:hidden">{t('Un dedo gira. Dos dedos te mueven por el cuarto y pellizcar acerca.', 'One finger turns. Two fingers move you around the room and pinching zooms in.')}</p>
+          <p className="hidden [@media(pointer:fine)]:block">{t('Arrastra para girar, con el botón derecho para caminar, y usa la rueda para acercarte.', 'Drag to turn, use the right button to walk, and the wheel to zoom in.')}</p>
+          <p>{t('Toca un cuadro para moverlo o cambiar su medida.', 'Tap a piece to move it or change its size.')}</p>
         </div>
       )}
 
-      <div className="absolute bottom-3 right-3 flex gap-2">
-        <button type="button" className={round} onClick={() => zoom(1.25)} aria-label={t('Alejar', 'Zoom out')}><Minus size={20} aria-hidden="true" /></button>
-        <button type="button" className={round} onClick={() => zoom(0.8)} aria-label={t('Acercar', 'Zoom in')}><Plus size={20} aria-hidden="true" /></button>
-        <button type="button" className={round} onClick={onClose} aria-label={t('Salir del 3D', 'Exit 3D')}><X size={20} aria-hidden="true" /></button>
-      </div>
-    </div>
+      {current ? (
+        <Panel
+          key={current.id} frame={current} t={t}
+          onSize={resize} onDone={() => setSelected(null)}
+          onAdd={onAdd && current.piece.type !== 'custom' ? () => onAdd(current.piece, current.size) : null}
+        />
+      ) : (
+        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 flex justify-between gap-2">
+          <div>
+            {modeled && Object.keys(changes).length > 0 && (
+              <button type="button" onClick={() => setChanges({})} className={cn('min-h-12 rounded-full border border-white/25 bg-black/75 px-5 text-base font-bold hover:border-neon-blue hover:text-neon-blue', FOCUS)}>
+                {t('Deshacer acomodo', 'Undo layout')}
+              </button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {modeled && <button type="button" className={ROUND} onClick={() => api.current?.reset()} aria-label={t('Volver al inicio', 'Back to start')}><RotateCcw size={20} aria-hidden="true" /></button>}
+            <button type="button" className={ROUND} onClick={() => api.current?.zoom(1.3)} aria-label={t('Alejar', 'Zoom out')}><Minus size={22} aria-hidden="true" /></button>
+            <button type="button" className={ROUND} onClick={() => api.current?.zoom(0.75)} aria-label={t('Acercar', 'Zoom in')}><Plus size={22} aria-hidden="true" /></button>
+          </div>
+        </div>
+      )}
+
+      {/* Los cuadros se tocan en el lienzo; con teclado o lector de pantalla se eligen aquí */}
+      {modeled && (
+        <ul className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:left-3 focus-within:top-3 focus-within:rounded-xl focus-within:bg-black/85 focus-within:p-3">
+          {frames.map((f) => (
+            <li key={f.id}>
+              <button type="button" aria-pressed={f.selected} onClick={() => setSelected(f.selected ? null : f.id)} className={cn('min-h-11 px-3 text-base', FOCUS)}>
+                {t(`Mover o cambiar ${f.piece.name}, ${sizeLabel(f.piece, f.size)}`, `Move or change ${f.piece.name}, ${sizeLabel(f.piece, f.size)}`)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>,
+    document.body,
   );
 }
 
-function Scene({ room, row, modeled, onReady }) {
-  const glow = useGlow();
-  // Se monta hasta que cargaron las texturas (Suspense), por eso aquí ya está lista.
-  useEffect(() => { onReady(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+/** Medidas y precio del cuadro tocado. El precio siempre es el de la lista. */
+function Panel({ frame, t, onSize, onAdd, onDone }) {
+  const { piece, size } = frame;
+  const sizes = useMemo(() => sizesToTry(piece), [piece]);
+  const option = sizes.find((s) => s.size === size);
+  const list = useRef(null);
+  useEffect(() => { list.current?.querySelector('[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, []);
+  const ask = t(
+    `Hola, vi ${piece.name} en la sala 3D y me interesa en ${sizeLabel(piece, size)} ($${formatNumber(option.price)}). ¿Me la pueden imprimir en esa medida?`,
+    `Hi, I saw ${piece.name} in the 3D room and I am interested in ${sizeLabel(piece, size)} ($${formatNumber(option.price)} MXN). Can you print it in that size?`,
+  );
+  const main = `inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-center text-base font-bold leading-tight text-black transition-colors hover:bg-neon-blue ${FOCUS}`;
+
   return (
-    <>
-      {modeled ? <ModeledRoom room={room} row={row} /> : <Wall room={room} />}
-      {row.placed.map((item, i) => <CanvasFrame key={`${item.piece.slug}-${i}`} item={item} modeled={modeled} glow={modeled ? null : glow} />)}
-      <Approach room={room} row={row} modeled={modeled} />
-      {modeled && <KeepSmooth />}
-    </>
+    <section aria-label={piece.name} className="absolute inset-x-0 bottom-0 border-t border-white/15 bg-black/90 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[26rem] sm:rounded-2xl sm:border">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-black leading-tight tracking-tight">{piece.name}</h2>
+          <p aria-live="polite" className="mt-1 text-base text-white/85">
+            {sizeLabel(piece, size)}{piece.type !== 'custom' && (option.ready ? t(', lista para entregar', ', ready to deliver') : t(', se imprime sobre pedido', ', printed on order'))}
+            {option.crop && t('. La imagen se recorta un poco.', '. The image is cropped a little.')}
+          </p>
+        </div>
+        <p className="whitespace-nowrap text-2xl font-black tracking-tight tabular-nums">${formatNumber(option.price)}</p>
+      </div>
+      <div ref={list} role="radiogroup" aria-label={t('Medida', 'Size')} className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        {sizes.map((s) => (
+          <button
+            key={s.size} type="button" role="radio" aria-checked={s.size === size} onClick={() => onSize(s.size)}
+            className={cn('min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-base font-bold tabular-nums transition-colors', s.size === size ? 'border-neon-blue bg-neon-blue text-black' : 'border-white/35 hover:border-white', FOCUS)}
+          >
+            {sizeLabel(piece, s.size)}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-white/80">{t('Arrastra el cuadro para cambiarlo de lugar.', 'Drag the piece to change its place.')}</p>
+      <div className="mt-3 flex gap-2">
+        {option.ready && onAdd && <button type="button" onClick={onAdd} className={main}><ShoppingBag size={20} aria-hidden="true" /> {t('Agregar al carrito', 'Add to cart')}</button>}
+        {!option.ready && <a href={`https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(ask)}`} target="_blank" rel="noopener noreferrer" className={main}>{t('Pedirla en esta medida', 'Order it in this size')}</a>}
+        <button type="button" onClick={onDone} className={cn('inline-flex min-h-[52px] items-center gap-2 rounded-2xl border-2 border-white/35 px-5 text-base font-bold hover:border-white', FOCUS)}><Check size={20} aria-hidden="true" /> {t('Listo', 'Done')}</button>
+      </div>
+    </section>
   );
 }

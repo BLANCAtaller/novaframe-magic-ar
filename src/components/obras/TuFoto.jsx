@@ -176,7 +176,7 @@ export default function TuFoto() {
             <div ref={sala.stage} tabIndex={-1} className="scroll-mt-20 space-y-4 outline-none">
               {sala.pared.adjusting
                 ? <AjustePared stacked photo={sala.pared.photo} onDone={sala.hang} onCancel={() => sala.pared.setAdjusting(false)} />
-                : roomItems && <SalaPreview items={roomItems} room={sala.place} measures className="w-full" />}
+                : roomItems && <SalaPreview items={roomItems} room={sala.place} measures onResize={(_, next) => setSize(next)} className="w-full" />}
               {roomItems && <SalaControles sala={sala} items={roomItems} />}
             </div>
           ) : (
