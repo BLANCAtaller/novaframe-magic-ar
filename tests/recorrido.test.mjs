@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cameraAt, hangAt, settle, startView, turn, walk, zoom } from '../src/components/sala/recorrido.js';
-import { sizesToTry } from '../src/data/medidas.js';
+import { sizesToTry } from '../src/data/catalog.js';
 import { PIECES } from '../src/data/catalog.js';
 import { PRICE_LIST } from '../src/config/store.js';
 

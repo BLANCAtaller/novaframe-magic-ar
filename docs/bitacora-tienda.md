@@ -62,6 +62,12 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Peso extra: unos 10 kB comprimidos, solo al tocar "Ver en 3D". Hasta 74 mallas y 71 mil triángulos. Las sombras se calculan una sola vez.
 - Abrir la sala en Chromium sin tarjeta gráfica: de 1.0-2.9 s a 2.7-5.1 s. Falta medir en un iPhone real; si gira lento, baja la nitidez sola.
 
+## Envío y otras medidas (29-dic-2026, sin publicar)
+
+- Envío fuera de la ciudad de Chihuahua: `SHIPPING` en `src/config/store.js`. $180 por pieza, gratis si las obras suman más de $3,000 (con $3,000 exactos se cobra).
+- Las obras impresas también se piden en otras medidas de la lista que no recorten demasiado (`sizesToTry` en `src/data/catalog.js`). En el pedido salen como «otra medida, por confirmar».
+- Probado en Chromium a 360, 820 y 1440: ficha, carrito, mensaje y sala 3D. Sin probar en iPhone.
+
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 

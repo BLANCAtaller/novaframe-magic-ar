@@ -26,8 +26,13 @@ export const PAUSED_PIECES = ['matias-bubble-bath'];
 
 export const INSTAGRAM_URL = 'https://www.instagram.com/novaframe.art/';
 
-/** La entrega gratis en Chihuahua está en la Lista de Precios. PROVISIONAL: cotizar por
- *  WhatsApp el envío a otra ciudad. No agregar plazos que no estén confirmados. */
+/** Envío fuera de la ciudad de Chihuahua (Jesus, 29-dic-2026): se cobra por pieza y es gratis
+ *  cuando las obras suman MÁS de `freeOver`; con esa cantidad exacta todavía se cobra. */
+export const SHIPPING = { perPiece: 180, freeOver: 3000 };
+const freeOver = SHIPPING.freeOver.toLocaleString('en-US');
+
+/** La entrega gratis en Chihuahua está en la Lista de Precios.
+ *  No agregar plazos que no estén confirmados. */
 export const DELIVERY = {
   pickupCity: 'Chihuahua',
   home: {
@@ -37,8 +42,8 @@ export const DELIVERY = {
   },
   shipping: {
     id: 'shipping',
-    es: { title: 'Envío a otra ciudad', note: 'Te cotizamos el envío por WhatsApp' },
-    en: { title: 'Shipping to another city', note: 'We quote shipping over WhatsApp' },
+    es: { title: 'Envío a otra ciudad', note: `$${SHIPPING.perPiece} por pieza. Gratis si tus obras suman más de $${freeOver}` },
+    en: { title: 'Shipping to another city', note: `$${SHIPPING.perPiece} MXN per piece. Free when your pieces add up to more than $${freeOver} MXN` },
   },
 };
 

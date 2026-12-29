@@ -5,7 +5,7 @@ import { CUSTOM_PIECE, PIECES, STOCK, dimensionsOf, findPiece, priceOf } from '.
 import { MAGIC_PIECES } from '../src/config/magic-registry.js';
 import { PAUSED_PIECES } from '../src/config/store.js';
 import { STOCK_PIECES } from '../src/data/stockPieces.js';
-import { addLine, cartTotal, needsDeposit, orderMessage, sanitizeLines } from '../src/lib/cart.js';
+import { addLine, cartTotal, needsDeposit, orderMessage, orderTotal, sanitizeLines, shippingCost } from '../src/lib/cart.js';
 
 test('se venden 6 piezas impresas, todas con imagen y precio', () => {
   assert.equal(STOCK.length, 6);
@@ -74,9 +74,32 @@ test('el mensaje del pedido lleva pieza, medida, total y entrega', () => {
     customer: { name: ' Ana ', phone: '6141234567', delivery: 'shipping', zone: 'Delicias' },
     folio: 'NF-ABCDE',
   });
-  for (const text of ['Geisha Pop Art', '42 × 82 cm', '$2,469', 'envío por cotizar', 'Nombre: Ana', 'Delicias', 'NF-ABCDE', 'mando mi foto']) {
+  for (const text of ['Geisha Pop Art', '42 × 82 cm', '$2,469', 'Envío: $360', '*Total: $2,829*', 'Nombre: Ana', 'Delicias', 'NF-ABCDE', 'mando mi foto']) {
     assert.ok(message.includes(text), text);
   }
   assert.ok(!message.includes('admin'));
   assert.ok(needsDeposit([{ size: '90x120cm' }]));
+});
+
+test('el envío cuesta $180 por pieza y es gratis solo arriba de $3,000', () => {
+  const photo = (size, quantity) => [{ slug: 'tu-foto', size, quantity }];
+  assert.equal(shippingCost(photo('50x70cm', 1), 'shipping'), 180);
+  assert.equal(shippingCost(photo('50x70cm', 2), 'shipping'), 360);
+  assert.equal(orderTotal(photo('50x70cm', 2), 'shipping'), 679 * 2 + 360);
+  assert.equal(shippingCost(photo('50x70cm', 2), 'home'), 0);
+  // 599 × 5 = 2,995 todavía paga; 2,190 + 849 = 3,039 ya no.
+  assert.equal(shippingCost(photo('42x52cm', 5), 'shipping'), 900);
+  const big = [...photo('100x140cm', 1), ...photo('60x90cm', 1)];
+  assert.equal(shippingCost(big, 'shipping'), 0);
+  const customer = { name: 'Ana', phone: '6141234567', zone: 'Delicias' };
+  assert.ok(orderMessage({ lines: big, customer: { ...customer, delivery: 'shipping' }, folio: 'NF-1' }).includes('Envío: gratis'));
+  assert.ok(!orderMessage({ lines: big, customer: { ...customer, delivery: 'home' }, folio: 'NF-1' }).includes('Envío'));
+});
+
+test('una obra en otra medida se pide a precio de lista, con cantidad y por confirmar', () => {
+  const other = { slug: 'city-reflection', size: '60x90cm' };
+  const lines = addLine(addLine(addLine([], other), other), { slug: 'city-reflection', size: findPiece('city-reflection').sizes[0] });
+  assert.deepEqual(lines.map((l) => l.quantity), [2, 1]);
+  const message = orderMessage({ lines, customer: { name: 'Ana', phone: '6141234567', delivery: 'home' }, folio: 'NF-1' });
+  assert.ok(message.includes('60 × 90 cm · otra medida, por confirmar · $1,698') && message.includes('lista para entregar'));
 });

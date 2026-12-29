@@ -111,9 +111,13 @@ export function findPiece(slug) {
 
 /** Precio de lista de una pieza en una medida; null si esa medida no se vende. */
 export function priceOf(piece, size = piece?.sizes[0]) {
-  if (!piece?.sizes.includes(size)) return null;
-  return PRICE_LIST[size] ?? null;
+  if (!piece) return null;
+  const sold = piece.sizes.includes(size) || (piece.type === 'stock' && sizesToTry(piece).some((s) => s.size === size));
+  return sold ? PRICE_LIST[size] ?? null : null;
 }
+
+/** Ya impresa y única. La misma obra en otra medida se imprime sobre pedido. */
+export const isReady = (piece, size) => piece.type === 'stock' && piece.sizes.includes(size);
 
 export const lowestPrice = (piece) => Math.min(...piece.sizes.map((size) => priceOf(piece, size)));
 
@@ -130,4 +134,30 @@ export function dimensionsOf(piece, size = piece?.sizes[0]) {
 export function sizeLabel(piece, size = piece?.sizes[0]) {
   const { width, height } = dimensionsOf(piece, size);
   return `${width} × ${height} cm`;
+}
+
+/** Cuánto puede cambiar la proporción: hasta una cuarta parte de la imagen queda fuera. Más
+ *  que eso ya corta caras o cascos. `crop` avisa desde que el recorte se nota. */
+const MAX_CROP = 0.28;
+const NOTICED = 0.06;
+const area = (size) => size.match(/\d+/g).map(Number).reduce((a, b) => a * b);
+
+/**
+ * Medidas de la lista de precios en las que se vende una obra. `ready` es la que ya está
+ * impresa; las demás se piden con su precio de lista y se confirman por WhatsApp antes de
+ * cobrar (Jesus, 29-dic-2026): falta ver que la imagen aguante esa medida.
+ */
+export function sizesToTry(piece) {
+  if (piece.type === 'custom') return piece.sizes.map((size) => ({ size, price: PRICE_LIST[size], ready: true, crop: false }));
+  const own = dimensionsOf(piece, piece.sizes[0]);
+  const shape = Math.log(own.width / own.height);
+  return Object.keys(PRICE_LIST)
+    .map((size) => {
+      const { width, height } = dimensionsOf(piece, size);
+      const change = Math.abs(Math.log(width / height) - shape);
+      return { size, price: PRICE_LIST[size], ready: piece.sizes.includes(size), change };
+    })
+    .filter((s) => s.ready || s.change < MAX_CROP)
+    .sort((a, b) => area(a.size) - area(b.size))
+    .map(({ change, ...s }) => ({ ...s, crop: !s.ready && change > NOTICED }));
 }

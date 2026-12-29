@@ -1,5 +1,5 @@
-import { findPiece, priceOf, sizeLabel } from '../data/catalog.js';
-import { DELIVERY, DEPOSIT_SIZES } from '../config/store.js';
+import { findPiece, isReady, priceOf, sizeLabel } from '../data/catalog.js';
+import { DELIVERY, DEPOSIT_SIZES, SHIPPING } from '../config/store.js';
 
 /** Un renglón del carrito solo guarda qué pieza, qué medida y cuántas.
  *  Nombre y precio se leen siempre del catálogo, así un carrito viejo
@@ -18,7 +18,7 @@ export function sanitizeLines(raw) {
     // Solo la foto del cliente puede ir acostada; en las obras lo decide el catálogo.
     if (piece.type === 'custom' && line.landscape) clean.landscape = true;
     const previous = byKey.get(lineKey(clean))?.quantity ?? 0;
-    clean.quantity = piece.type === 'stock' ? 1 : Math.min(previous + quantity, 20);
+    clean.quantity = isReady(piece, line.size) ? 1 : Math.min(previous + quantity, 20);
     byKey.set(lineKey(clean), clean);
   }
   return [...byKey.values()];
@@ -33,12 +33,19 @@ export function detailLines(lines) {
     const base = findPiece(line.slug);
     const piece = line.landscape ? { ...base, landscape: true } : base;
     const unitPrice = priceOf(piece, line.size);
-    return { ...line, key: lineKey(line), piece, unitPrice, total: unitPrice * line.quantity };
+    return { ...line, key: lineKey(line), piece, ready: isReady(piece, line.size), unitPrice, total: unitPrice * line.quantity };
   });
 }
 
 export const cartTotal = (lines) => detailLines(lines).reduce((sum, l) => sum + l.total, 0);
 export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity, 0);
+
+/** Lo que cuesta mandar el pedido; 0 si se entrega en la ciudad o la compra ya lo cubre. */
+export const shippingCost = (lines, delivery) => (
+  delivery === 'shipping' && cartTotal(lines) <= SHIPPING.freeOver ? cartCount(lines) * SHIPPING.perPiece : 0
+);
+export const orderTotal = (lines, delivery) => cartTotal(lines) + shippingCost(lines, delivery);
+
 export const needsDeposit = (lines) => lines.some((l) => DEPOSIT_SIZES.includes(l.size));
 
 /** 50% solo de las piezas grandes, que son las que lo piden en la lista de precios. */
@@ -48,20 +55,28 @@ export const depositAmount = (lines) => detailLines(lines)
 
 const money = (n) => `$${new Intl.NumberFormat('es-MX').format(n)}`;
 
+/** Cómo se consigue cada renglón, para que Jesus sepa qué tiene que confirmar. */
+function availability({ piece, ready }) {
+  if (ready) return 'lista para entregar';
+  return piece.type === 'stock' ? 'otra medida, por confirmar' : 'sobre pedido';
+}
+
 /** Mensaje que recibe Jesus. Siempre en español y sin datos internos. */
 export function orderMessage({ lines, customer, folio }) {
   const details = detailLines(lines);
   const delivery = customer.delivery === 'shipping' ? DELIVERY.shipping : DELIVERY.home;
+  const shipping = shippingCost(lines, customer.delivery);
   const rows = details.flatMap((l, i) => [
     `${i + 1}. *${l.piece.name}*${l.quantity > 1 ? ` ×${l.quantity}` : ''}`,
-    `   ${sizeLabel(l.piece, l.size)} · ${l.piece.type === 'stock' ? 'lista para entregar' : 'sobre pedido'} · ${money(l.total)}`,
+    `   ${sizeLabel(l.piece, l.size)} · ${availability(l)} · ${money(l.total)}`,
   ]);
   return [
     `Hola, quiero hacer este pedido en NovaFrame (${folio}):`,
     '',
     ...rows,
     '',
-    `*Total: ${money(cartTotal(lines))}*${customer.delivery === 'shipping' ? ' + envío por cotizar' : ''}`,
+    ...(customer.delivery === 'shipping' ? [`Obras: ${money(cartTotal(lines))}`, `Envío: ${shipping ? money(shipping) : 'gratis'}`] : []),
+    `*Total: ${money(orderTotal(lines, customer.delivery))}*`,
     ...(needsDeposit(lines) ? [`Anticipo del 50% de las piezas grandes: ${money(depositAmount(lines))}`] : []),
     '',
     `Nombre: ${customer.name.trim()}`,

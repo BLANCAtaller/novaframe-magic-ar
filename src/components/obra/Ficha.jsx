@@ -7,7 +7,7 @@ import AddToCartButton from '@/components/carrito/AddToCartButton';
 import ObraCard from '@/components/obras/ObraCard';
 import { DELIVERY, DEPOSIT_SIZES } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
-import { PIECES, defaultSize, findPiece, priceOf, sizeLabel } from '@/data/catalog';
+import { PIECES, defaultSize, findPiece, isReady, priceOf, sizeLabel, sizesToTry } from '@/data/catalog';
 import { shareLink } from '@/lib/compartir';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
@@ -28,12 +28,15 @@ export default function Ficha({ slug }) {
   const { lang } = useLang();
   const l = lang === 'EN' ? 'en' : 'es';
   const piece = findPiece(slug);
-  const isOrder = piece.type === 'order';
   const [size, setSize] = useState(defaultSize(piece));
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState('obra');
   const [shared, setShared] = useState('');
 
+  const isStock = piece.type === 'stock';
+  const isOrder = !isReady(piece, size);
+  const otherSizes = isStock ? sizesToTry(piece).filter((s) => !s.ready) : [];
+  const cropped = otherSizes.find((s) => s.size === size)?.crop;
   const price = priceOf(piece, size);
   const total = price * quantity;
   const label = sizeLabel(piece, size);
@@ -88,15 +91,33 @@ export default function Ficha({ slug }) {
             </div>
             <p className="mt-3 flex items-start gap-2.5 text-base text-white/85">
               <span aria-hidden="true" className={cn('mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full', isOrder ? 'border-2 border-neon-pink' : 'bg-neon-blue')} />
-              {isOrder
-                ? t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on canvas in the size you choose.')
-                : t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on canvas.')}
+              {isOrder && isStock && t('En esta medida se imprime sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien.', 'In this size it is printed to order. Before charging you, we confirm over WhatsApp that the image looks right.')}
+              {isOrder && isStock && cropped && t(' La imagen se recorta para llenar la medida: mírala en «En tu espacio».', ' The image is cropped to fill the size: see it under “In your room”.')}
+              {isOrder && !isStock && t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on canvas in the size you choose.')}
+              {!isOrder && t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on canvas.')}
             </p>
+
+            {isStock && otherSizes.length > 0 && (
+              <details className="group mt-6 border-y border-white/20">
+                <summary className={cn('flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold hover:text-neon-blue [&::-webkit-details-marker]:hidden', FOCUS)}>
+                  {t('Pedirla en otra medida', 'Order it in another size')}
+                  <Plus size={20} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-45 motion-reduce:transition-none" />
+                </summary>
+                <div className="pb-5">
+                  <SizePicker compact piece={piece} sizes={otherSizes.map((s) => s.size)} value={size} onChange={chooseSize} />
+                </div>
+              </details>
+            )}
+            {isOrder && isStock && (
+              <button type="button" onClick={() => { chooseSize(piece.sizes[0]); setQuantity(1); }} className={cn('mt-3 min-h-11 text-left text-base font-bold text-neon-blue underline underline-offset-4', FOCUS)}>
+                {t(`Volver a la que ya está lista, ${sizeLabel(piece)}`, `Back to the one that is ready, ${sizeLabel(piece)}`)}
+              </button>
+            )}
 
             {isOrder && (
               <div className="mt-8">
                 {/* Con la sala abierta en teléfono, el selector ya está junto a ella */}
-                <div className={cn(view === 'espacio' && 'max-lg:hidden')}>
+                <div className={cn(view === 'espacio' && 'max-lg:hidden', isStock && 'hidden')}>
                   <h2 className="mb-3 text-xl font-black tracking-tight">{t('Elige la medida', 'Choose a size')}</h2>
                   <SizePicker piece={piece} value={size} onChange={chooseSize} />
                 </div>

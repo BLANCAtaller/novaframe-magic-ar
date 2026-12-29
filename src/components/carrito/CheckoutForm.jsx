@@ -13,6 +13,7 @@ import {
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
 import CartLines, { FOCUS } from './CartLines';
+import Totales from './Totales';
 
 export const DOUBLE_TAP_MS = 900;
 
@@ -23,7 +24,7 @@ function readCustomer() {
 export default function CheckoutForm({ previous, onOpen, onPreviousSent, onForget }) {
   const t = useT();
   const lang = useLang().lang === 'EN' ? 'en' : 'es';
-  const { items, lines, total } = useCart();
+  const { items, lines } = useCart();
   const [customer, setCustomer] = useState(readCustomer);
   const [attempted, setAttempted] = useState(false);
   const [left, setLeft] = useState({}); // campos que el cliente ya dejó escritos
@@ -133,13 +134,7 @@ export default function CheckoutForm({ previous, onOpen, onPreviousSent, onForge
           <h2 id="pedido-obras" className="text-2xl font-bold tracking-tight">{t('Tus obras', 'Your pieces')}</h2>
           <CartLines />
           <div className="mt-2 border-t border-white/40 pt-5">
-            <p className="flex items-baseline justify-between gap-4">
-              <span className="text-lg">Total</span>
-              <span className="text-4xl font-black tabular-nums tracking-tight">
-                ${formatNumber(total)} <span className="text-lg font-bold">MXN</span>
-              </span>
-            </p>
-            {isShipping && <p className="mt-1 text-right text-base text-white/80">{t('más el envío, que te cotizamos', 'plus shipping, which we’ll quote')}</p>}
+            <Totales lines={lines} delivery={customer.delivery} />
           </div>
           <div className="mt-6 space-y-3 text-base text-white/80">
             {needsDeposit(lines) && (
@@ -150,8 +145,11 @@ export default function CheckoutForm({ previous, onOpen, onPreviousSent, onForge
                 )}
               </p>
             )}
-            {items.some((l) => l.piece.type === 'stock') && (
+            {items.some((l) => l.ready) && (
               <p>{t('Las piezas únicas pueden venderse mientras tanto. Apartamos la tuya cuando confirmemos por WhatsApp.', 'One-of-a-kind pieces can sell in the meantime. We set yours aside once we confirm over WhatsApp.')}</p>
+            )}
+            {items.some((l) => l.piece.type === 'stock' && !l.ready) && (
+              <p>{t('Las obras en otra medida se imprimen sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien en esa medida.', 'Artworks in another size are printed to order. Before charging you, we confirm over WhatsApp that the image looks right in that size.')}</p>
             )}
             {items.some((l) => l.piece.type === 'custom') && (
               <p>{t('Tu foto nos la mandas en el mismo chat de WhatsApp, después del pedido.', 'You send us your photo in the same WhatsApp chat, right after the order.')}</p>

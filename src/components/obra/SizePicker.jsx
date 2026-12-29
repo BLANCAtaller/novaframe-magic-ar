@@ -5,16 +5,16 @@ import { dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
 
 /** Medidas con su silueta dibujada a la misma escala: se comparan de un vistazo. */
-export default function SizePicker({ piece, value, onChange, compact = false }) {
+export default function SizePicker({ piece, value, onChange, compact = false, sizes = piece.sizes }) {
   const t = useT();
-  const tallest = Math.max(...piece.sizes.map((s) => dimensionsOf(piece, s).height));
-  const widest = Math.max(...piece.sizes.map((s) => dimensionsOf(piece, s).width));
+  const tallest = Math.max(...sizes.map((s) => dimensionsOf(piece, s).height));
+  const widest = Math.max(...sizes.map((s) => dimensionsOf(piece, s).width));
   // --b: tamaño en pantalla del lado mayor de la medida más grande.
   const part = (cm) => `calc(var(--b) * ${(cm / Math.max(tallest, widest)).toFixed(4)})`;
 
   return (
     <div role="group" aria-label={t(`Medida de ${piece.name}`, `Size of ${piece.name}`)} className={cn('grid gap-2', compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4')}>
-      {piece.sizes.map((size) => {
+      {sizes.map((size) => {
         const { width, height } = dimensionsOf(piece, size);
         const on = size === value;
         return (

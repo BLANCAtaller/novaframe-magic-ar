@@ -73,7 +73,8 @@ export default function SupportPage() {
                 <li>{t('El pedido se abre escrito en WhatsApp. Envíalo y ahí acordamos contigo el pago y la entrega.', 'Your order opens in WhatsApp, already written. Send it and we will arrange payment and delivery with you there.')}</li>
               </ol>
               <p className={body}>
-                {t('En la página no se paga nada ni se piden datos de tarjeta. Las piezas marcadas como listas ya están impresas y hay una de cada una; las demás se imprimen sobre pedido.', 'You do not pay on this site, and we never ask for card details here. Pieces marked as ready are already printed and there is one of each; the rest are printed to order.')}
+                {t('En la página no se paga nada ni se piden datos de tarjeta. Las piezas marcadas como listas ya están impresas y hay una de cada una; las demás se imprimen sobre pedido.', 'You do not pay on this site, and we never ask for card details here. Pieces marked as ready are already printed and there is one of each; the rest are printed to order.')}{' '}
+                {t('También puedes pedir una obra en otra medida: confirmamos por WhatsApp que quede bien antes de cobrarte.', 'You can also order an artwork in another size: we confirm over WhatsApp that it looks right before charging you.')}
               </p>
               <p><Link href="/obras/" className={`${link} inline-flex min-h-11 items-center text-lg`}>{t('Ver las obras', 'See the artwork')}</Link></p>
             </Topic>

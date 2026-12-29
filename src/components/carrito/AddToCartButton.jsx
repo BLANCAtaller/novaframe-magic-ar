@@ -4,14 +4,14 @@ import { Check, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
-import { findPiece, priceOf } from '@/data/catalog';
+import { findPiece, isReady, priceOf } from '@/data/catalog';
 import { addLine, lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
 import { setFlight } from './flight';
 
 export default function AddToCartButton({ slug, size, quantity = 1, landscape = false, className = '', children }) {
   const t = useT();
-  const { add, has, open } = useCart();
+  const { add, lines, open } = useCart();
   const [justAdded, setJustAdded] = useState(false);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function AddToCartButton({ slug, size, quantity = 1, landscape = 
   const piece = findPiece(slug);
   const finalSize = size ?? piece?.sizes[0];
   const available = Boolean(piece) && priceOf(piece, finalSize) != null;
-  const alreadyIn = available && piece.type === 'stock' && has(piece.slug);
+  const alreadyIn = available && isReady(piece, finalSize) && lines.some((l) => lineKey(l) === lineKey({ slug: piece.slug, size: finalSize }));
 
   const handleClick = (event) => {
     if (!alreadyIn) {

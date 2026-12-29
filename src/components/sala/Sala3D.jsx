@@ -6,8 +6,7 @@ import { useTexture } from '@react-three/drei';
 import { Check, Loader2, Minus, Plus, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { dimensionsOf, sizeLabel } from '@/data/catalog';
-import { sizesToTry } from '@/data/medidas';
-import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
+import { sizesToTry } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
 import SalaFoto from './SalaFoto';
 import SalaRecorrible from './SalaRecorrible';
@@ -201,10 +200,6 @@ function Panel({ frame, t, onSize, onAdd, onDone }) {
   const option = sizes.find((s) => s.size === size);
   const list = useRef(null);
   useEffect(() => { list.current?.querySelector('[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, []);
-  const ask = t(
-    `Hola, vi ${piece.name} en la sala 3D y me interesa en ${sizeLabel(piece, size)} ($${formatNumber(option.price)}). ¿Me la pueden imprimir en esa medida?`,
-    `Hi, I saw ${piece.name} in the 3D room and I am interested in ${sizeLabel(piece, size)} ($${formatNumber(option.price)} MXN). Can you print it in that size?`,
-  );
   const main = `inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-center text-base font-bold leading-tight text-black transition-colors hover:bg-neon-blue ${FOCUS}`;
 
   return (
@@ -214,7 +209,7 @@ function Panel({ frame, t, onSize, onAdd, onDone }) {
           <h2 className="text-lg font-black leading-tight tracking-tight">{piece.name}</h2>
           <p aria-live="polite" className="mt-1 text-base text-white/85">
             {sizeLabel(piece, size)}{piece.type !== 'custom' && (option.ready ? t(', lista para entregar', ', ready to deliver') : t(', la confirmamos por WhatsApp', ', we confirm it over WhatsApp'))}
-            {option.crop && t('. La imagen se recorta un poco.', '. The image is cropped a little.')}
+            {option.crop && t('. La imagen se recorta como la ves aquí.', '. The image is cropped as you see it here.')}
           </p>
         </div>
         <p className="whitespace-nowrap text-2xl font-black tracking-tight tabular-nums">${formatNumber(option.price)}</p>
@@ -231,8 +226,7 @@ function Panel({ frame, t, onSize, onAdd, onDone }) {
       </div>
       <p className="mt-3 text-sm text-white/80">{t('Arrastra el cuadro para cambiarlo de lugar.', 'Drag the piece to change its place.')}</p>
       <div className="mt-3 flex gap-2">
-        {option.ready && onAdd && <button type="button" onClick={onAdd} className={main}><ShoppingBag size={20} aria-hidden="true" /> {t('Agregar al carrito', 'Add to cart')}</button>}
-        {!option.ready && <a href={`https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(ask)}`} target="_blank" rel="noopener noreferrer" className={main}>{t('Pedirla en esta medida', 'Order it in this size')}</a>}
+        {onAdd && <button type="button" onClick={onAdd} className={main}><ShoppingBag size={20} aria-hidden="true" /> {t('Agregar al carrito', 'Add to cart')}</button>}
         <button type="button" onClick={onDone} className={cn('inline-flex min-h-[52px] items-center gap-2 rounded-2xl border-2 border-white/35 px-5 text-base font-bold hover:border-white', FOCUS)}><Check size={20} aria-hidden="true" /> {t('Listo', 'Done')}</button>
       </div>
     </section>

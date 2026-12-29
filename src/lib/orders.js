@@ -1,5 +1,5 @@
 import { sizeLabel } from '@/data/catalog';
-import { cartTotal, detailLines } from './cart';
+import { detailLines, orderTotal } from './cart';
 
 /**
  * Guarda una copia del pedido en Firestore sin detener la venta: el pedido de
@@ -25,7 +25,7 @@ export async function saveOrder({ lines, customer, folio }) {
       items: detailLines(lines).map((l) => ({
         name: l.piece.name, size: sizeLabel(l.piece, l.size), quantity: l.quantity, price: l.total, imageUrl: l.piece.thumb ?? '',
       })),
-      totalInvestment: cartTotal(lines),
+      totalInvestment: orderTotal(lines, customer.delivery),
       createdAt: serverTimestamp(),
       status: 'PENDING_VALIDATION',
     });

@@ -162,7 +162,7 @@ export default function CartDrawer() {
                 <span className="text-3xl font-black tabular-nums tracking-tight">${formatNumber(total)} <span className="text-base font-bold">MXN</span></span>
               </p>
               <p className="mt-1 text-sm text-white/75">
-                {DELIVERY.home[lang].title}: {DELIVERY.home[lang].note.toLowerCase()}. {DELIVERY.shipping[lang].title}: {t('se cotiza aparte', 'quoted separately')}.
+                {DELIVERY.home[lang].title}: {DELIVERY.home[lang].note.toLowerCase()}. {DELIVERY.shipping[lang].title}: {DELIVERY.shipping[lang].note}.
               </p>
               {needsDeposit(lines) && (
                 <p className="mt-2 text-base font-bold">

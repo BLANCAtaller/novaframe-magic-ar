@@ -77,12 +77,13 @@ export default function CartLines({ onNavigate }) {
               </div>
               <p className="text-sm text-white/75">{sizeLabel(line.piece, line.size)}</p>
               <p className="text-sm text-white/75">
-                {line.piece.type === 'stock'
+                {line.ready
                   ? t('Pieza única, ya impresa', 'One of a kind, already printed')
                   : t('Se imprime sobre pedido', 'Printed to order')}
+                {!line.ready && line.piece.type === 'stock' && t('. Confirmamos la medida por WhatsApp', '. We confirm the size over WhatsApp')}
               </p>
               <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-                {line.piece.type === 'stock' ? <span /> : (
+                {line.ready ? <span /> : (
                   <div
                     role="group"
                     aria-label={`${t('Cantidad de', 'Quantity of')} ${line.piece.name}`}

@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import { DELIVERY } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { sizeLabel } from '@/data/catalog';
-import { cartTotal, depositAmount, detailLines, needsDeposit, orderMessage } from '@/lib/cart';
+import { depositAmount, detailLines, needsDeposit, orderMessage } from '@/lib/cart';
 import { whatsappUrl } from '@/lib/pedido';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
 import { FOCUS, PieceThumb } from './CartLines';
+import Totales from './Totales';
 import { DOUBLE_TAP_MS } from './CheckoutForm';
 
 const TITLE = 'max-w-5xl text-[clamp(2.75rem,10vw,6.5rem)] font-black uppercase leading-[0.9] tracking-tighter outline-none';
@@ -143,11 +144,7 @@ export function OrderPending({ order, onOpen, onEdit, onSent }) {
               </li>
             ))}
           </ul>
-          <p className="flex items-baseline justify-between gap-4 border-t border-white/40 pt-4">
-            <span className="text-lg">Total</span>
-            <span className="text-3xl font-black tabular-nums tracking-tight">${formatNumber(cartTotal(order.lines))} <span className="text-base font-bold">MXN</span></span>
-          </p>
-          {customer.delivery === 'shipping' && <p className="mt-1 text-right text-base text-white/80">{t('más el envío, que te cotizamos', 'plus shipping, which we’ll quote')}</p>}
+          <div className="border-t border-white/40 pt-4"><Totales lines={order.lines} delivery={customer.delivery} /></div>
           {needsDeposit(order.lines) && (
             <p className="mt-3 text-base">{t('Anticipo del 50% en piezas grandes', '50% deposit on large pieces')}: ${formatNumber(depositAmount(order.lines))} MXN</p>
           )}
@@ -156,7 +153,7 @@ export function OrderPending({ order, onOpen, onEdit, onSent }) {
             <p className="break-words">{delivery[lang].title}: {customer.zone}</p>
             {customer.notes && <p className="whitespace-pre-line break-words">{customer.notes}</p>}
           </div>
-          {items.some((l) => l.piece.type === 'stock') && (
+          {items.some((l) => l.ready) && (
             <p className="mt-6 text-base text-white/80">{t('Apartamos la pieza cuando confirmemos por WhatsApp.', 'We set the piece aside once we confirm over WhatsApp.')}</p>
           )}
           <button type="button" onClick={onEdit} className={cn('mt-2 min-h-11 text-base font-bold underline underline-offset-4 hover:text-neon-blue', FOCUS)}>
