@@ -3,6 +3,7 @@
 // `aspect` de alto, centrada, y z sale hacia la persona), para poder llevarla allá sin rehacerla.
 import * as THREE from "three";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
+import { MAX_PINCELADAS, crearPinceladas, crearHalos } from "./volumen.js";
 
 const SEGUNDOS_ENTRADA = 1.6;
 const SEGUNDOS_PINTAR = 6; // lo que tarda el cuadro en pintarse solo
@@ -10,7 +11,7 @@ const FILAS = 40;
 const RELIEVE_MAX = 0.2; // con relieve al máximo la obra sale un quinto de su ancho
 const LADO_ALTURAS = 96;
 const LADO_MASCARA = 160;
-const REBANADAS = 10; // copias que dan grosor a una figura recortada
+const REBANADAS = { plena: 10, ligera: 5 }; // copias que dan grosor a una figura recortada
 const POR_COHETE = 40; // chispas que comparten cada estallido
 const ESTELA = 48; // puntos que forman cada estrella fugaz
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
@@ -121,6 +122,28 @@ function leerTrazos(imagen, aspect) {
   return { datos, ancho, alto };
 }
 
+// El grosor del óleo: hacia dónde baja la pintura en cada punto. Se toma del detalle fino (la obra menos
+// ella misma borrosa), porque ahí están las cerdas; lo claro y lo oscuro de la escena no son relieve.
+function leerOleo(imagen, aspect) {
+  const ancho = aspect > 1 ? Math.round(896 / aspect) : 896, alto = Math.round(ancho * aspect), n = ancho * alto;
+  const pincel = lienzoDe(ancho, alto);
+  pincel.setTransform(1, 0, 0, -1, 0, alto);
+  pincel.drawImage(imagen, 0, 0, ancho, alto);
+  const pixeles = pincel.getImageData(0, 0, ancho, alto).data, luz = new Float32Array(n);
+  for (let i = 0; i < n; i++) luz[i] = 0.3 * pixeles[i * 4] + 0.59 * pixeles[i * 4 + 1] + 0.11 * pixeles[i * 4 + 2];
+  const fino = suavizar(luz, ancho, alto, 1), grueso = suavizar(luz, ancho, alto, 7), datos = new Uint8Array(n * 4);
+  const h = (x, y) => { const i = Math.min(alto - 1, Math.max(0, y)) * ancho + Math.min(ancho - 1, Math.max(0, x)); return fino[i] - grueso[i]; };
+  let suma = 0;
+  for (let i = 0; i < n; i += 7) suma += Math.abs(fino[i] - grueso[i]);
+  // Se mide contra el contraste de cada obra: una de colores suaves también tiene pintura.
+  const fuerza = 127 / Math.max(3, (suma / (n / 7)) * 5);
+  for (let y = 0, i = 0; y < alto; y++) for (let x = 0; x < ancho; x++, i++) {
+    datos[i * 4] = Math.min(255, Math.max(0, 127.5 + fuerza * (h(x + 1, y) - h(x - 1, y))));
+    datos[i * 4 + 1] = Math.min(255, Math.max(0, 127.5 + fuerza * (h(x, y + 1) - h(x, y - 1))));
+  }
+  return { datos, ancho, alto };
+}
+
 // Lo que habría detrás de las figuras que salen. Sin esto, al mirar de lado se vería la figura dos veces.
 // Cada renglón del hueco se llena con el reflejo de lo que tiene a los lados: así conserva la pincelada.
 function pintarFondo(imagen, aspect, formas) {
@@ -205,6 +228,7 @@ export function medirFormas(formas) {
 // ---------- shaders ----------
 
 const comun = /* glsl */ `
+  const float HONDO = 0.19; // cuánto se corre lo más lejano al mirar de lado
   uniform float aspect, time, reveal, relieve, movimiento;
   uniform vec4 area, frame; // parte impresa de la obra, y dónde está la obra dentro del video
   uniform vec2 visibleRange; // franja del video sin barras negras
@@ -239,7 +263,8 @@ const comun = /* glsl */ `
 // Color final de un punto de la obra con todas sus capas. Las que mueven cambian de dónde se lee la
 // imagen; las de luz cambian el color leído.
 const pintar = /* glsl */ `
-  uniform sampler2D map, trazos, fondo;
+  uniform sampler2D map, trazos, fondo, pasta;
+  uniform float oleo; // cuánto se nota el grosor de la pintura
   uniform float hayFondo, hueco, indice; // hueco: 1 en el cuadro, 0 en las figuras que salen
 
   vec2 propio; // el punto que se está pintando, sin mover
@@ -252,6 +277,14 @@ const pintar = /* glsl */ `
     vec4 c = tomar(p);
     if (c.a < 0.5) c = tomar(propio);
     if (hayFondo * hueco > 0.5) { vec4 detras = texture2D(fondo, p); c.rgb = mix(c.rgb, detras.rgb, detras.a); }
+    // La luz va aquí, y no al final, para que el relieve viaje con la pintura cuando fluye o gira.
+    if (oleo > 0.0) {
+      vec2 baja = texture2D(pasta, p).rg * 2.0 - 1.0;
+      vec3 n = normalize(vec3(-baja * 1.6 * oleo, 1.0));
+      vec3 luz = normalize(vec3(vec2(-0.55, 0.6) + vVista * vec2(1.6, 1.6 * aspect) + 0.18 * vec2(sin(time * 0.45), cos(time * 0.33)), 0.9));
+      float mojado = pow(max(0.0, dot(n, normalize(luz + vec3(0.0, 0.0, 1.0)))), 40.0) - pow(max(0.0, normalize(luz + vec3(0.0, 0.0, 1.0)).z), 40.0);
+      c.rgb = c.rgb * clamp(dot(n, luz) / luz.z, 0.45, 1.7) + max(0.0, mojado) * 0.3 * oleo * (0.35 + c.rgb);
+    }
     return c.rgb;
   }
   // Las capas que van antes de una figura quedan detrás de ella y no la mueven.
@@ -278,7 +311,7 @@ const pintar = /* glsl */ `
       float m = mascara(p, i) * (tipo == 16 ? 1.0 : libre), fuerza = capaA[i].y, fase = capaA[i].z;
       if (m < 0.004) continue;
       vec2 apoyo = capaB[i].xy, hacia = capaB[i].zw;
-      if (tipo == 16) { vec2 d = vVista * 0.16 * fuerza * m * holgura; q += d; r += d; }
+      if (tipo == 16) { vec2 d = vVista * HONDO * fuerza * m * holgura; q += d; r += d; }
       else if (tipo == 3) q = rotar(q, apoyo, 0.22 * fuerza * sin(fase) * m);
       else if (tipo == 4) { if (m > 0.5) q = rotar(q, apoyo, fase); }
       else if (tipo == 5) q = apoyo + (q - apoyo) / (1.0 + 0.3 * fuerza * (0.5 - 0.5 * cos(fase)) * m);
@@ -433,17 +466,33 @@ const recorteVertex = /* glsl */ `
   ${mirar}
   attribute float rebanada; // 0 atrás, 1 al frente
   uniform float indice;
+  uniform vec4 caja; // parte de la obra que ocupa la figura
   uniform vec4 pose; // distancia, inclinación x, inclinación y, grosor
   uniform vec2 arder; // cuánto ondula como llama, y en qué momento va
   varying vec2 vP;
+  uniform float cuerpo; // 0 plana, 1 redonda
   varying float vFrente;
+  varying vec2 vLado; // hacia dónde mira su superficie
   void main() {
     int i = int(indice);
     mirar();
-    vP = area.xy + area.zw * uv;
+    vP = caja.xy + caja.zw * uv;
     vec3 centro = enCuadro(capaB[i].xy);
     vec3 d = enCuadro(vP) - centro;
     d.z = altura(vP) - pose.w * (1.0 - rebanada);
+    vLado = vec2(0.0);
+    if (cuerpo > 0.0) {
+      // Qué tan adentro de la figura está: mientras más lejos del borde, más sale.
+      float adentro = 0.0;
+      for (int k = 0; k < 8; k++) {
+        float a = float(k) * 0.7854;
+        vec2 rumbo = vec2(cos(a), sin(a));
+        float hay = mascara(vP + rumbo * vec2(1.0, 1.0 / aspect) * (k % 2 == 0 ? 0.05 : 0.025), i);
+        adentro += hay / 8.0;
+        vLado -= rumbo * hay / 4.0;
+      }
+      d.z += rebanada * cuerpo * 0.11 * sqrt(adentro) * smoothstep(0.35, 1.0, adentro);
+    }
     // La base queda quieta y la ola sube creciendo hasta la punta.
     float sube = clamp((vP.y - capaB[i].y) / max(0.01, 2.0 * capaA[i].w) + 0.5, 0.0, 1.0), crece = arder.x * sube * sube;
     d.x += crece * (sin(arder.y - sube * 4.5) + 0.4 * sin(arder.y * 1.7 - sube * 11.0));
@@ -459,11 +508,15 @@ const recorteFragment = /* glsl */ `
   ${comun}
   ${pintar}
   varying vec2 vP;
+  uniform float cuerpo;
   varying float vFrente;
+  varying vec2 vLado;
   void main() {
     int i = int(indice);
     float m = mascara(vP, i);
     float alfa = vFrente > 0.99 ? smoothstep(0.3, 0.7, m) : step(0.5, m);
+    // Por dentro las copias quedan tapadas por la de enfrente: solo hace falta su orilla.
+    if (alfa < 0.02 || (vFrente < 0.99 && m > 0.995)) discard;
     alfa *= tomar(vP).a * pintado(vP);
     if (alfa < 0.02) discard;
     // Del grosor solo asoma el canto: con el color de la obra basta. Calcularle todas las capas a cada
@@ -471,6 +524,7 @@ const recorteFragment = /* glsl */ `
     if (vFrente < 0.99) { propio = vP; gl_FragColor = vec4(leer(vP) * (0.45 + 0.3 * vFrente), alfa * min(1.0, reveal * 2.0)); return; }
     // La sombra que esta capa deja en el cuadro no debe oscurecer a la propia figura.
     vec3 color = pintarObra(vP) / max(0.3, 1.0 - 0.45 * m * orilla(vP) * min(1.0, capaA[i].y * 4.0));
+    color *= 1.0 + cuerpo * clamp(dot(vLado, vec2(-0.6, 0.5) + vVista), -0.5, 0.7);
     gl_FragColor = vec4(color, alfa * min(1.0, reveal * 2.0));
   }
 `;
@@ -677,6 +731,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
     alturas: { value: null },
     trazos: { value: null },
     fondo: { value: null },
+    pasta: { value: null },
+    oleo: { value: 0 },
     hayFondo: { value: 0 },
     hueco: { value: 1 },
     indice: { value: 0 },
@@ -713,15 +769,16 @@ export function crearEfecto({ piece, image, video, animacion }) {
     object.add(malla);
     return malla;
   };
-  const tirar = (malla) => { object.remove(malla); malla.geometry.dispose(); malla.material.dispose(); };
+  const tirar = (malla) => { object.remove(malla); malla.traverse((m) => { m.geometry.dispose(); m.material.dispose(); }); };
 
   const lisa = agregar(new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 90, 140), material(lisaVertex, lisaFragment, { transparent: true })));
   const bloques = agregar(new THREE.Mesh(new THREE.BufferGeometry(), material(bloquesVertex, bloquesFragment)));
   const recortes = new Map(); // id de capa → figura que salió
+  const halos = new Map(); // id de capa → anillos de luz frente al cuadro
   const emisores = new Map(); // id de capa → partículas
   const estallidos = []; // estrellas recién tocadas
 
-  let actual = null, zonas = [], andando = false, enConjunto = false, nivelConjunto = 0;
+  let actual = null, zonas = [], andando = false, enConjunto = false, nivelConjunto = 0, calidad = "plena";
 
   const armarBloques = () => {
     const { z: ancho, w: alto } = uniforms.area.value;
@@ -735,10 +792,10 @@ export function crearEfecto({ piece, image, video, animacion }) {
   };
 
   const crearRecorte = () => {
-    const rebanadas = Float32Array.from({ length: REBANADAS }, (_, i) => i / (REBANADAS - 1));
+    const rebanadas = Float32Array.from({ length: REBANADAS[calidad] }, (_, i) => i / (REBANADAS[calidad] - 1));
     const malla = agregar(new THREE.Mesh(
-      instanciar(new THREE.PlaneGeometry(1, 1, 40, 60), "rebanada", rebanadas, 1),
-      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() } })
+      instanciar(new THREE.PlaneGeometry(1, 1, 24, 48), "rebanada", rebanadas, 1),
+      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() }, cuerpo: { value: 0 }, caja: { value: new THREE.Vector4(0, 0, 1, 1) } })
     ));
     malla.renderOrder = 1;
     return malla;
@@ -749,6 +806,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     for (let i = 0; i < MAX_PARTICULAS; i++) semillas[i * 4 + 2] = (i * 0.61803) % 1;
     const propios = Object.fromEntries(["fuerza", "alcance", "ritmo", "tamano", "propio", "rumbo", "avance", "grupos"].map((n) => [n, { value: 0 }]));
     Object.assign(propios, { clase: { value: codigo }, tinte: { value: new THREE.Vector3(1, 1, 1) } });
+    if (codigo === TIPOS.pinceladas.codigo) return agregar(crearPinceladas({ material, comun, mirar, propios }));
     const malla = agregar(codigo === TIPOS.bloques.codigo
       ? new THREE.Mesh(instanciar(new THREE.BoxGeometry(1, 1, 1), "seed", semillas, 4), material(cubosVertex, cubosFragment, {}, propios))
       // Son translúcidas: si escribieran profundidad se recortarían unas a otras.
@@ -760,7 +818,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
   const sembrar = (malla, formas, codigo) => {
     const atributo = malla.geometry.attributes.seed;
     const caja = medirFormas(formas), dentro = pintarMascara(formas, anchoM, altoM, 0);
-    for (let i = 0; i < MAX_PARTICULAS; i++) {
+    for (let i = 0; i < atributo.count; i++) {
       let x = caja.x, y = caja.y;
       if (i % ({ [TIPOS.cohetes.codigo]: POR_COHETE, [TIPOS.fugaz.codigo]: ESTELA }[codigo] ?? 1)) {
         atributo.setXY(i, atributo.getX(i - 1), atributo.getY(i - 1));
@@ -808,6 +866,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (capa.tipo === "salir") {
         const sale = suave(0, 1, esta) * suave(0.3, 1, uniforms.reveal.value), vaiven = (p.giro / 100) * 0.45 * sale;
         const u = recortes.get(capa.id).material.uniforms;
+        u.cuerpo.value = (p.cuerpo / 100) * sale;
         u.arder.value.set((p.llama / 100) * 0.55 * medirFormas(capa.formas).rx * sale, fase);
         u.pose.value.set(
           sale * (p.intensidad / 100) * 0.7 * (1 + 0.12 * Math.sin(fase)), vaiven * Math.sin(fase * 0.7), vaiven * Math.cos(fase), sale * (p.grosor / 100) * 0.12);
@@ -833,6 +892,16 @@ export function crearEfecto({ piece, image, video, animacion }) {
     setArea(area) {
       uniforms.area.value.set(area.x, area.y, area.width, area.height);
       armarBloques();
+      if (actual) efecto.setAnimacion(actual);
+    },
+
+    // "ligera" dibuja lo mismo con menos copias, para teléfonos que no alcancen.
+    setCalidad(nueva) {
+      if (nueva === calidad || !REBANADAS[nueva]) return;
+      calidad = nueva;
+      for (const malla of recortes.values()) tirar(malla);
+      recortes.clear();
+      efecto.setAnimacion(actual);
     },
 
     // Cambia la animación sin reiniciarla: así los controles responden mientras se mueven.
@@ -857,9 +926,14 @@ export function crearEfecto({ piece, image, video, animacion }) {
       zonas = vivas.filter((c) => TIPOS[c.tipo].clase === "zona").slice(0, MAX_ZONAS);
       uniforms.cuantas.value = zonas.length;
       // Se calcula solo si alguna capa lo usa: tarda y no todas las obras lo necesitan.
-      if (!uniforms.trazos.value && zonas.some((c) => c.tipo === "pincelada")) {
+      if (!uniforms.trazos.value && vivas.some((c) => c.tipo === "pincelada" || c.tipo === "pinceladas")) {
         const { datos, ancho, alto } = leerTrazos(image, piece.aspect);
         uniforms.trazos.value = Object.assign(new THREE.DataTexture(datos, ancho, alto), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+      }
+      uniforms.oleo.value = video ? 0 : nueva.oleo / 100;
+      if (uniforms.oleo.value && !uniforms.pasta.value) {
+        const { datos, ancho, alto } = leerOleo(image, piece.aspect);
+        uniforms.pasta.value = Object.assign(new THREE.DataTexture(datos, ancho, alto), { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, needsUpdate: true });
       }
       const huella = (c) => c && JSON.stringify([c.formas, c.params.suave]);
       // Se pinta desde el centro del primer remolino, o del cuadro si no hay.
@@ -890,10 +964,21 @@ export function crearEfecto({ piece, image, video, animacion }) {
         ponerColor(uniforms.capaC.value[i], capa.params.color);
         if (capa.tipo === "salir") {
           if (!recortes.has(capa.id)) recortes.set(capa.id, crearRecorte());
-          recortes.get(capa.id).material.uniforms.indice.value = i;
+          const u = recortes.get(capa.id).material.uniforms, a = uniforms.area.value, aire = 0.02 + capa.params.suave * 0.001;
+          u.indice.value = i;
+          // La malla cubre solo la figura: extendida a toda la obra, cada copia repasaba el cuadro entero.
+          const x0 = Math.max(a.x, caja.x - caja.rx - aire), y0 = Math.max(a.y, caja.y - caja.ry - aire / piece.aspect);
+          u.caja.value.set(x0, y0, Math.min(a.x + a.z, caja.x + caja.rx + aire) - x0, Math.min(a.y + a.w, caja.y + caja.ry + aire / piece.aspect) - y0);
         }
       });
       for (const [id, malla] of recortes) if (!zonas.some((c) => c.id === id && c.tipo === "salir")) { tirar(malla); recortes.delete(id); }
+
+      for (const [id, malla] of halos) { tirar(malla); halos.delete(id); }
+      zonas.forEach((capa, i) => {
+        if (capa.tipo !== "brillar" || !capa.params.halo || !capa.formas.length) return;
+        const lugares = capa.formas.map((f, k) => { const c = medirFormas([f]); return [c.x, c.y, c.rx, (k + 0.5) / capa.formas.length]; });
+        halos.set(capa.id, agregar(crearHalos({ material, comun, mirar, lugares, indice: i, cuerpo: capa.params.halo / 100, tinte: uniforms.capaC.value[i] })));
+      });
 
       const fuentes = vivas.filter((c) => TIPOS[c.tipo].clase === "emisor");
       for (const [id, malla] of emisores) if (!fuentes.some((c) => c.id === id)) { tirar(malla); emisores.delete(id); }
@@ -903,7 +988,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const malla = emisores.get(capa.id), u = malla.material.uniforms;
         if (JSON.stringify(malla.userData.capa?.formas) !== JSON.stringify(capa.formas)) sembrar(malla, capa.formas, codigo);
         malla.userData.capa = capa;
-        malla.geometry.instanceCount = Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
+        malla.geometry.instanceCount = capa.tipo === "pinceladas" ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
+        if (malla.children.length) malla.children[0].visible = calidad === "plena";
         u.grupos.value = p.cuantas ?? 1;
         u.alcance.value = p.alcance / 100;
         u.ritmo.value = 0.04 * 2 ** (p.velocidad / 22);
@@ -965,6 +1051,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
       uniforms.alturas.value?.dispose();
       uniforms.trazos.value?.dispose();
       uniforms.fondo.value?.dispose();
+      uniforms.pasta.value?.dispose();
       mascaras.dispose();
       mapa.dispose();
     },

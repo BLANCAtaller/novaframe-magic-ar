@@ -1,5 +1,5 @@
-// Copia del taller de efectos (/mnt/project-files/taller-efectos/app/src): lo que se diseña allá se ve
-// igual aquí. Si cambia en un lado, hay que llevarlo al otro.
+// Fuente única del motor de animación: la usan el visor de realidad aumentada y el taller de efectos,
+// que se compila desde esta misma carpeta. Un cambio aquí llega a los dos.
 //
 // Qué puede hacer una capa. Esta lista arma los menús, los controles, la validación y lo que se le
 // explica a Claude cuando la persona pide una animación escribiéndola: agregar un tipo es agregarlo
@@ -29,6 +29,9 @@ export const PARAMS = {
   sentido: { nombre: "Sentido", opciones: { derecha: "Derecha", izquierda: "Izquierda" } },
   color: { nombre: "Color", color: true },
   llama: { nombre: "Ondula como llama" },
+  cuerpo: { nombre: "Forma redonda" },
+  halo: { nombre: "Anillos en el aire" },
+  densidad: { nombre: "Cuántas pinceladas", min: 5 },
   profundidad: { nombre: "Lejos o cerca", min: -100, max: 100 },
   cuantas: { nombre: "Cuántas", min: 1, max: 5 },
   orden: { nombre: "Cómo laten sus zonas", opciones: { juntas: "Juntas", destiempo: "A destiempo", una: "Una a una" } },
@@ -43,7 +46,7 @@ const zona = (codigo, nombre, ayuda, params) => ({ clase: "zona", codigo, nombre
 const emisor = (codigo, nombre, ayuda, params) => ({ clase: "emisor", codigo, nombre, ayuda, params: { cantidad: 60, tamano: 40, velocidad: 45, alcance: 50, ...params } });
 
 export const TIPOS = {
-  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, suave: 10 }),
+  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, suave: 10 }),
   levantar: zona(2, "Levantar", "La zona toma volumen sin despegarse", { intensidad: 50, velocidad: 40 }),
   mecer: zona(3, "Mecer", "Se balancea desde un punto, como una cabeza o una rama", { intensidad: 35, velocidad: 35, apoyo: "abajo", suave: 60 }),
   girar: zona(4, "Girar", "Da vueltas completas, como un engrane", { velocidad: 35, sentido: "derecha", suave: 0 }),
@@ -53,7 +56,7 @@ export const TIPOS = {
   ondular: zona(8, "Ondular", "Se mueve como agua, tela o pelo", { intensidad: 40, velocidad: 50, suave: 50 }),
   recorrer: zona(9, "Fluir", "La textura corre sin parar: nubes, humo o cascada", { intensidad: 50, velocidad: 40, direccion: 0, suave: 60 }),
   parpadear: zona(10, "Parpadear", "Cierra un ojo; usa una capa por ojo", { intensidad: 100, velocidad: 46, suave: 20 }),
-  brillar: zona(11, "Encender", "Late una luz de color", { intensidad: 60, velocidad: 50, color: "#ff9a2e", orden: "juntas", tocar: "nada", suave: 80 }),
+  brillar: zona(11, "Encender", "Late una luz de color", { intensidad: 60, velocidad: 50, color: "#ff9a2e", orden: "juntas", halo: 0, tocar: "nada", suave: 80 }),
   colorear: zona(12, "Cambiar de color", "Los colores giran por el arcoíris", { intensidad: 60, velocidad: 30 }),
   destellar: zona(13, "Destello", "Un reflejo cruza la zona", { intensidad: 60, velocidad: 45, direccion: 20, color: "#ffffff" }),
   pincelada: zona(14, "Seguir la pincelada", "La pintura fluye por donde van sus trazos", { intensidad: 55, velocidad: 35, sentido: "derecha", suave: 50 }),
@@ -73,6 +76,7 @@ export const TIPOS = {
   salpicar: emisor(11, "Salpicar", "Sale disparado y cae: espuma, gotas o brasas", { cantidad: 90, tamano: 25, direccion: 90, color: "#ffffff" }),
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
+  pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
   // Solo en colecciones: necesita otro cuadro al cual llegar.
   viajar: { ...emisor(13, "Luces viajeras", "Cruzan de un cuadro a otro", { cantidad: 140, tamano: 25, velocidad: 35, color: "#ffe9a3" }), soloJuntas: true },
   bloques: emisor(10, "Bloques", "Cubos que salen y regresan", { velocidad: 35, color: null }),
@@ -83,13 +87,14 @@ export const OBRA = {
   superficie: { nombre: "Superficie", opciones: { lisa: "Lisa", bloques: "Bloques" } },
   levanta: { nombre: "Qué se levanta", opciones: { claro: "Lo claro", oscuro: "Lo oscuro", centro: "El centro" } },
   relieve: { nombre: "Relieve" },
+  oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes", noche: "Noche" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };
 
-export const QUIETA = { entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, movimiento: 0, sonido: "ninguno", volumen: 60, duracion: 8, capas: [] };
+export const QUIETA = { entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, sonido: "ninguno", volumen: 60, duracion: 8, capas: [] };
 
 export const nuevoId = () => Math.random().toString(36).slice(2, 9);
 export const crearCapa = (tipo, formas = []) => ({ id: nuevoId(), tipo, nombre: TIPOS[tipo].nombre, formas, params: { ...TIPOS[tipo].params }, inicio: 0, fin: null, visible: true });
