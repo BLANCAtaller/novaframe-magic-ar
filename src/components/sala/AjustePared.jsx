@@ -8,8 +8,9 @@ import { MIN_GAP, parseCm, roomFromPhoto } from './escala';
 const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white';
 const clamp = (v, min = 0.02, max = 0.98) => Math.min(max, Math.max(min, v));
 
-/** Dos líneas sobre algo que el cliente puede medir, y el punto donde quiere colgar. */
-export default function AjustePared({ photo, onDone, onCancel }) {
+/** Dos líneas sobre algo que el cliente puede medir, y el punto donde quiere colgar.
+ *  `stacked`: todo en una columna, para lugares angostos como la ficha. */
+export default function AjustePared({ photo, onDone, onCancel, stacked = false }) {
   const t = useT();
   const box = useRef(null);
   const [marks, setMarks] = useState({ a: 0.35, b: 0.65, x: 0.5, y: 0.38 });
@@ -60,7 +61,7 @@ export default function AjustePared({ photo, onDone, onCancel }) {
   );
 
   return (
-    <form onSubmit={submit} className="grid gap-5 px-4 sm:px-0 md:grid-cols-2 md:items-start">
+    <form onSubmit={submit} className={cn('grid gap-5 px-4 sm:px-0', !stacked && 'md:grid-cols-2 md:items-start')}>
       <div ref={box} className="relative mx-auto aspect-square w-full max-w-[min(34rem,58svh)] select-none overflow-hidden bg-black">
         <img src={photo} alt={t('Foto de tu pared', 'Photo of your wall')} width={1024} height={1024} draggable={false} className="h-full w-full object-cover" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 bg-neon-blue/15" style={{ left: `${marks.a * 100}%`, width: `${(marks.b - marks.a) * 100}%` }} />

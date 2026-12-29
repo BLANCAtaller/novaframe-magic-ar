@@ -22,11 +22,15 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Precios de la Lista aprobada el 28-dic-2026: cambiaron los 16.
 - Piezas, medidas, precio y existencia salen de `src/data/catalogo-publico.js`, que genera `scripts/actualizar-catalogo.mjs` desde un JSON con solo datos públicos. Si trae otro campo, no actualiza nada.
 
+## Ciclo 5 (29-dic-2026)
+- La foto de la pared del cliente también sirve en la ficha (`sala/MiPared.jsx`). Se mide una vez y vale para todas las obras mientras la pestaña siga abierta.
+- Al terminar de medir, la página sube al resultado: en teléfono quedaba fuera de la pantalla.
+
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 
 ## Siguientes mejoras
-- Usar la foto de la propia pared también en la ficha de cada obra y en Tu foto.
+- Usar la foto de la propia pared también en Tu foto.
 - Recorrido completo con lector de pantalla.
 - 41 componentes viejos sin uso en `src/components`: borrarlos solo con el sí de Jesus.
 - Fotos sin plástico de Astronauta Espacial y Nubes Rosas (las debe tomar Jesus).

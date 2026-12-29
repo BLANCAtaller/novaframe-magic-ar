@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Camera, Check, Share2, ShoppingBag, Shuffle, X } from 'lucide-react';
-import { cropOf, cropToUrl, openPhoto } from '@/components/obras/foto';
+import { ArrowLeft, ArrowRight, Check, Share2, ShoppingBag, Shuffle, X } from 'lucide-react';
 import SizePicker from '@/components/obra/SizePicker';
 import TituloNeon from '@/components/obras/TituloNeon';
 import { useCart } from '@/contexts/CartContext';
@@ -14,6 +13,7 @@ import { cn, formatNumber } from '@/lib/utils';
 import RoomPicker from './RoomPicker';
 import SalaPreview from './SalaPreview';
 import AjustePared from './AjustePared';
+import { MiParedBotones, showResult, useMiPared } from './MiPared';
 import { ROOMS, fitsInRoom, getRoom } from './rooms';
 
 const MAX = 3;
@@ -50,12 +50,10 @@ export default function ArmaTuPared() {
   const t = useT();
   const cart = useCart();
   const [room, setRoom] = useState('sala'); // id de rooms.js, o 'mia' con la foto del cliente
-  const [photo, setPhoto] = useState(null);
-  const [mine, setMine] = useState(null);
-  const [adjusting, setAdjusting] = useState(false);
-  const [opening, setOpening] = useState(false);
-  const file = useRef(null);
-  const place = room === 'mia' ? mine : getRoom(room);
+  const pared = useMiPared();
+  const stage = useRef(null);
+  // Al cambiar la foto hay un instante sin escala: mientras tanto se usa la sala.
+  const place = room === 'mia' && pared.wall ? pared.wall : getRoom(room === 'mia' ? 'sala' : room);
   const [wall, setWall] = useState(START);
   const [selected, setSelected] = useState(-1);
   const [notice, setNotice] = useState('');
@@ -107,37 +105,24 @@ export default function ArmaTuPared() {
   const changeRoom = (id) => {
     const next = trim(wall, getRoom(id));
     setRoom(id);
-    setAdjusting(false);
+    pared.setAdjusting(false);
     setWall(next);
     setNotice(next.length < wall.length ? t('En este muro caben menos: quitamos la primera.', 'This wall fits fewer: we took down the first one.') : '');
   };
 
-  // La foto del cliente se abre aquí mismo; nunca se sube.
-  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
-  const openMine = async (chosen) => {
-    setOpening(true);
-    try {
-      const opened = await openPhoto(chosen);
-      // De una foto vertical interesa la parte alta: abajo casi siempre salen muebles.
-      const square = await cropToUrl(opened, cropOf(opened, { width: 1, height: 1 }, { x: 0.5, y: 0.35, zoom: 1 }));
-      URL.revokeObjectURL(opened.url);
-      if (!square) throw new Error('sin recorte');
-      if (room === 'mia') setRoom('sala');
-      setMine(null);
-      setPhoto(square);
-      setAdjusting(true);
-      setNotice('');
-    } catch {
+  const openMine = async (file) => {
+    if (!(await pared.open(file))) {
       setNotice(t('No pudimos abrir esa foto. Prueba con otra en JPG o PNG.', 'We could not open that photo. Try another one in JPG or PNG.'));
-    } finally {
-      setOpening(false);
+      return;
     }
+    if (room === 'mia') setRoom('sala');
+    setNotice('');
   };
   const hangMine = (made) => {
     const next = trim(wall, made);
-    setMine(made);
+    pared.save(made);
+    showResult(stage);
     setRoom('mia');
-    setAdjusting(false);
     setWall(next);
     setNotice(next.length < wall.length ? t('En tu pared caben menos: quitamos la primera.', 'Your wall fits fewer: we took down the first one.') : '');
   };
@@ -210,8 +195,8 @@ export default function ArmaTuPared() {
         </header>
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8">
-          <div className="min-w-0">
-            {adjusting ? <AjustePared photo={photo} onDone={hangMine} onCancel={() => setAdjusting(false)} /> : <SalaPreview
+          <div ref={stage} tabIndex={-1} className="min-w-0 scroll-mt-20 outline-none">
+            {pared.adjusting ? <AjustePared photo={pared.photo} onDone={hangMine} onCancel={() => pared.setAdjusting(false)} /> : <SalaPreview
               items={items} room={place} selected={selected} priority measures={n > 0}
               onSelect={(_, i) => setSelected(i === selected ? -1 : i)}
               onReorder={move}
@@ -224,17 +209,11 @@ export default function ArmaTuPared() {
               )}
             </SalaPreview>}
 
-            <div className="mt-4 flex flex-wrap gap-2 px-4 sm:px-0">
-              <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const [chosen] = e.target.files; e.target.value = ''; if (chosen) openMine(chosen); }} />
-              <button type="button" onClick={() => file.current.click()} disabled={opening} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-sm border-2 border-neon-blue px-4 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black sm:flex-none', FOCUS)}>
-                <Camera size={20} aria-hidden="true" />
-                {opening ? t('Abriendo tu foto…', 'Opening your photo…') : photo ? t('Cambiar la foto', 'Change the photo') : t('Verlas en una foto de mi pared', 'See them on a photo of my wall')}
-              </button>
-              {photo && !adjusting && (
-                <button type="button" onClick={() => (room === 'mia' || !mine ? setAdjusting(true) : hangMine(mine))} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center rounded-sm border-2 border-white/30 px-4 text-base font-bold transition-colors hover:border-white sm:flex-none', FOCUS)}>
-                  {room === 'mia' || !mine ? t('Ajustar la escala', 'Adjust the scale') : t('Volver a mi pared', 'Back to my wall')}
-                </button>
-              )}
+            <div className="mt-4 px-4 sm:px-0">
+              <MiParedBotones
+                pared={pared} active={room === 'mia'} onFile={openMine} onBack={() => hangMine(pared.wall)}
+                label={t('Verlas en una foto de mi pared', 'See them on a photo of my wall')}
+              />
             </div>
 
             <Rack wall={wall} onToggle={toggle} />
