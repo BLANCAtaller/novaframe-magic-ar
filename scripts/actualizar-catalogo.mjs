@@ -1,6 +1,6 @@
 /**
  * Pasa a la tienda los datos públicos que exporta el taller de Jesus.
- *   node scripts/actualizar-catalogo.mjs exportacion.json
+ *   node scripts/actualizar-catalogo.mjs /mnt/project-files/catalogo-publico/catalogo.json
  *
  * El repositorio es público: solo pasan los campos de la lista. Si llega otro
  * (costo, margen, cliente...) se detiene, en vez de quitarlo en silencio, para
@@ -42,6 +42,12 @@ export function problemsOf(data) {
   return problems;
 }
 
+/** De la medida más chica a la más grande: la tienda las muestra en el orden del archivo. */
+export function byArea(prices) {
+  const area = (size) => size.match(/\d+/g).map(Number).reduce((a, b) => a * b);
+  return Object.fromEntries(Object.entries(prices).sort(([a], [b]) => area(a) - area(b)));
+}
+
 export const moduleOf = (data) => `/** Generado por scripts/actualizar-catalogo.mjs. No editar a mano: el siguiente cambio lo pisa. */
 export const PUBLIC_CATALOG = ${JSON.stringify(data, null, 2)};
 `;
@@ -53,6 +59,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`No se actualizó nada:\n- ${problems.join('\n- ')}`);
     process.exit(1);
   }
-  writeFileSync(new URL('../src/data/catalogo-publico.js', import.meta.url), moduleOf(data));
+  writeFileSync(new URL('../src/data/catalogo-publico.js', import.meta.url), moduleOf({ ...data, prices: byArea(data.prices) }));
   console.log(`${data.pieces.length} piezas y ${Object.keys(data.prices).length} precios actualizados.`);
 }

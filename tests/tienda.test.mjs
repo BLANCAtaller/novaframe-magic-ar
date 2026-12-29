@@ -6,11 +6,11 @@ import { PUBLIC_CATALOG } from '../src/data/catalogo-publico.js';
 import { problemsOf } from '../scripts/actualizar-catalogo.mjs';
 import { toWhatsAppNumber } from '../src/lib/phone.js';
 
-test('hay 14 piezas únicas que suman el total del inventario', () => {
-  assert.equal(AVAILABLE_STOCK.length, 14);
-  assert.equal(new Set(STOCK_PIECES.map((p) => p.id)).size, 14);
+test('las 6 piezas únicas a la venta suman el total de la lista', () => {
+  assert.equal(AVAILABLE_STOCK.length, 6);
+  assert.equal(new Set(STOCK_PIECES.map((p) => p.id)).size, 6);
   assert.ok(STOCK_PIECES.every((p) => p.unitsInStock === 1));
-  assert.equal(STOCK_PIECES.reduce((sum, p) => sum + p.price, 0), 8598);
+  assert.equal(STOCK_PIECES.reduce((sum, p) => sum + p.price, 0), 3674);
 });
 
 test('cada pieza tiene su foto', () => {

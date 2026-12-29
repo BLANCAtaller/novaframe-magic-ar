@@ -1,7 +1,8 @@
 import { PUBLIC_CATALOG } from './catalogo-publico.js';
 
 /**
- * Inventario físico: las únicas 14 piezas ya impresas, una de cada una.
+ * Inventario físico: piezas ya impresas, una de cada una. El taller solo manda las que
+ * pueden ir en la web; las de solo bazar tienen texto aquí, pero no aparecen.
  *
  * Van separadas del catálogo porque son piezas únicas con precio cerrado:
  * el catálogo se imprime sobre pedido y suma cargos por medida, marco y LED.

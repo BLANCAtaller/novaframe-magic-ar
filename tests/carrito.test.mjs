@@ -14,7 +14,7 @@ test('se venden 6 piezas impresas y 1 sobre pedido, todas con imagen y precio', 
   }
 });
 
-test('las 14 piezas tienen imagen enderezada: activarlas es solo agregarlas a VISIBLE_STOCK', () => {
+test('cada pieza impresa tiene imagen enderezada: activarla es solo agregarla a VISIBLE_STOCK', () => {
   for (const { slug } of STOCK_PIECES) {
     const file = slug.replace('stock-', '');
     assert.ok(existsSync(`public/images/obras/${file}.webp`) && existsSync(`public/images/obras/${file}-600.webp`), file);

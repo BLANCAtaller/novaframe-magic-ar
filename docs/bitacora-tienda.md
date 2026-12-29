@@ -26,6 +26,11 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - La foto de la pared del cliente también sirve en la ficha (`sala/MiPared.jsx`). Se mide una vez y vale para todas las obras mientras la pestaña siga abierta.
 - Al terminar de medir, la página sube al resultado: en teléfono quedaba fuera de la pantalla.
 
+- El primer catálogo del taller ya alimenta la tienda: 6 piezas y 16 precios, iguales a los que había.
+
+## Antes de publicar
+- Matías: la imagen trae una firma en los azulejos (arriba a la derecha) y la estrella de IA (abajo a la derecha). Falta que Jesus confirme de quién es la firma.
+
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 
