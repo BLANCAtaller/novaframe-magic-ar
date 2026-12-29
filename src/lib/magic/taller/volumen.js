@@ -1,0 +1,175 @@
+// Capas que viven delante del cuadro y le dan cuerpo: pinceladas sueltas que siguen los trazos de la obra
+// y halos de anillos alrededor de las luces. Comparten uniforms con el motor, que es quien las mueve.
+import * as THREE from "three";
+
+export const MAX_PINCELADAS = 1400;
+const TRAMOS = 7; // segmentos de cada pincelada: con menos, se notan los quiebres en un remolino
+const PASOS = 12; // cuántas veces consulta hacia dónde corre el trazo
+const ANILLOS = 4; // discos que forman cada halo, uno delante del otro
+
+// Una zona con profundidad se ve corrida al mirar de lado; lo que flota sobre ella se corre igual.
+const asomo = /* glsl */ `
+  vec2 asomo(vec2 p) {
+    vec2 d = vec2(0.0);
+    for (int i = 0; i < cuantas; i++) if (int(capaA[i].x) == 16) d += vVista * HONDO * capaA[i].y * mascara(p, i);
+    return d;
+  }
+`;
+
+const pinceladaVertex = (comun, mirar) => /* glsl */ `
+  ${comun}
+  ${mirar}
+  ${asomo}
+  attribute vec4 seed; // origen x, origen y, vida, azar
+  uniform float fuerza, alcance, ritmo, tamano, propio, sombra;
+  uniform vec3 tinte;
+  uniform sampler2D map, trazos, fondo;
+  uniform float hayFondo;
+  varying vec2 vPunto;
+  varying vec3 vColor;
+  varying float vAzar;
+
+  vec2 corriente(vec2 p) { return texture2D(trazos, p).rg * 2.0 - 1.0; }
+  void main() {
+    mirar();
+    float azar = fract(seed.w * 13.7), t = fract(time * ritmo * (0.6 + 0.8 * seed.w) + seed.z);
+    vec2 inicio = seed.xy, p = inicio, va = vec2(1.0, 0.0);
+    // El trazo avanza por la pintura, y su cuerpo ocupa el tramo que acaba de recorrer.
+    float largo = tamano * (2.2 + 2.6 * azar), recorre = t * (0.05 + 0.16 * alcance) + uv.x * largo;
+    // Todos los puntos de una pincelada pisan el mismo camino, con pasos iguales; si cada uno llevara su
+    // propio paso, cerca de un remolino tomarían rumbos distintos y saldría en zigzag.
+    float tranco = (0.05 + 0.16 * alcance + largo) / ${PASOS}.0;
+    for (int k = 0; k < ${PASOS}; k++) {
+      // Fuera del cuadro ya no hay pintura que leer: el trazo sale volando en la dirección que llevaba.
+      if (min(min(p.x, p.y), min(1.0 - p.x, 1.0 - p.y)) > 0.02 || k == 0) {
+        // Un trazo no dice de qué lado empieza: si el siguiente apunta al revés, se sigue de frente.
+        vec2 c = corriente(clamp(p, 0.02, 0.98));
+        va = normalize((k > 0 && dot(c, va) < 0.0 ? -c : c) + va * 0.05);
+      }
+      p += va * vec2(1.0, 1.0 / aspect) * clamp(recorre - float(k) * tranco, 0.0, tranco);
+    }
+    float sale = sin(3.14159 * t), crece = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.8, 1.0, t)) * fuerza;
+    float alto = 0.006 + sale * sale * alcance * (0.05 + 0.38 * seed.w * seed.w);
+
+    // Mientras el cuadro se pinta solo, las pinceladas llegan volando y se posan donde les toca.
+    if (entrada.x > 0.5 && reveal < 0.999) {
+      float falta = length((inicio - entrada.yz) * vec2(1.0, aspect)) / entrada.w + 0.25 * azar - (reveal * 1.5 - 0.1);
+      float lejos = smoothstep(0.0, 0.35, falta);
+      alto += lejos * (0.25 + 0.5 * azar);
+      p += (inicio - entrada.yz).yx * vec2(-1.0, 1.0) * lejos * 0.5;
+      crece = max(crece, smoothstep(0.4, 0.3, falta) * smoothstep(-0.12, 0.02, falta)) * smoothstep(0.45, 0.35, falta);
+    }
+
+    vec3 lugar = enCuadro(p - asomo(inicio));
+    vec2 costado = vec2(-va.y, va.x);
+    float punta = pow(max(0.0, sin(3.14159 * (0.06 + 0.88 * uv.x))), 0.45);
+    lugar.xy += costado * (uv.y - 0.5) * tamano * (0.55 + 0.6 * azar) * punta * crece;
+    // Se curva como una hoja: los extremos quedan más cerca del cuadro que el centro.
+    lugar.z += altura(inicio) + alto * (0.75 + 0.25 * sin(3.14159 * uv.x));
+    if (sombra > 0.5) { lugar.xy += vec2(0.3, -0.45) * alto; lugar.z = altura(inicio) + 0.003; }
+    if (crece < 0.02 || min(min(inicio.x - area.x, area.x + area.z - inicio.x), min(inicio.y - area.y, area.y + area.w - inicio.y)) < 0.0) lugar = vec3(0.0, 0.0, -9.0);
+
+    vec4 c = texture2D(map, frame.xy + clamp(inicio, 0.0, 1.0) * frame.zw);
+    if (c.a < 0.5) crece = 0.0;
+    // Detrás de una figura que salió ya no está la figura: el trazo toma lo que quedó en su lugar.
+    if (hayFondo > 0.5) { vec4 detras = texture2D(fondo, inicio); c.rgb = mix(c.rgb, detras.rgb, detras.a); }
+    // La luz le pega distinto según hacia dónde apunta y desde dónde se mira, como al óleo fresco.
+    float brillo = pow(abs(dot(costado, normalize(vec2(-0.5, 0.75) + vVista * 1.4))), 6.0);
+    vColor = (propio > 0.5 ? tinte : c.rgb) * (0.86 + 0.3 * azar) + 0.22 * brillo * (0.3 + c.rgb);
+    vPunto = uv;
+    vAzar = seed.w;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(lugar, 1.0);
+  }
+`;
+const pinceladaFragment = /* glsl */ `
+  uniform float sombra;
+  varying vec2 vPunto;
+  varying vec3 vColor;
+  varying float vAzar;
+  void main() {
+    // Cerdas del pincel: surcos a lo largo, y puntas gastadas en vez de un corte recto.
+    float surco = sin(vPunto.y * 21.0 + vAzar * 40.0) * 0.5 + 0.5, fino = sin(vPunto.y * 47.0 + vAzar * 91.0) * 0.5 + 0.5;
+    float extremo = min(vPunto.x, 1.0 - vPunto.x), orilla = min(vPunto.y, 1.0 - vPunto.y);
+    if (extremo < 0.13 * surco * fino || orilla < 0.05 * fino) discard;
+    if (sombra > 0.5) { gl_FragColor = vec4(0.0, 0.01, 0.03, 0.2 * smoothstep(0.0, 0.3, orilla)); return; }
+    gl_FragColor = vec4(vColor * (0.84 + 0.2 * surco + 0.1 * fino) * (0.8 + 0.4 * vPunto.y), 1.0);
+  }
+`;
+
+const haloVertex = (comun, mirar) => /* glsl */ `
+  ${comun}
+  ${mirar}
+  ${asomo}
+  attribute vec4 lugarHalo; // centro x, centro y, radio, número de figura (0 a 1)
+  attribute float anillo; // 0 junto al cuadro, 1 el más cercano a la persona
+  uniform float indice, cuerpo;
+  varying vec2 vPunto;
+  varying float vAnillo, vLate, vCual;
+  void main() {
+    mirar();
+    int i = int(indice);
+    float cual = lugarHalo.w, fase = capaA[i].z, late = 0.55 + 0.45 * sin(fase);
+    if (capaB[i].x > 1.5) late = smoothstep(0.72 * cual, 0.72 * cual + 0.05, capaB[i].y) * (1.0 - smoothstep(0.93, 1.0, capaB[i].y));
+    else if (capaB[i].x > 0.5) late = 0.5 + 0.5 * sin(fase * (0.6 + 0.8 * fract(cual * 7.3)) + cual * 40.0);
+    // Las ondas salen de la luz y se abren hacia la persona.
+    float onda = fract(anillo + time * 0.045 * (0.7 + 0.6 * fract(cual * 5.1)));
+    vec3 lugar = enCuadro(lugarHalo.xy - asomo(lugarHalo.xy));
+    lugar.z += altura(lugarHalo.xy) + 0.008 + onda * lugarHalo.z * 1.3 * cuerpo;
+    lugar.xy += position.xy * 2.0 * lugarHalo.z * (0.9 + 1.0 * onda);
+    vPunto = position.xy * 2.0;
+    vAnillo = onda;
+    vCual = cual;
+    vLate = (0.35 + 0.65 * late) * capaA[i].y * cuerpo * sin(3.14159 * onda) * smoothstep(0.75, 1.0, reveal);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(lugar, 1.0);
+  }
+`;
+const haloFragment = /* glsl */ `
+  uniform float time;
+  uniform vec3 tinte;
+  varying vec2 vPunto;
+  varying float vAnillo, vLate, vCual;
+  void main() {
+    float r = length(vPunto), a = atan(vPunto.y, vPunto.x);
+    if (r > 1.0) discard;
+    // Los anillos son pinceladas cortas que dan vuelta, unos hacia un lado y otros hacia el otro.
+    float banda = r * 5.0, n = floor(banda), lado = mod(n, 2.0) * 2.0 - 1.0;
+    float corte = sin(a * (5.0 + 3.0 * n) + n * 2.3 + vCual * 30.0 + time * 0.35 * lado);
+    float trazo = smoothstep(-0.15, 0.35, corte) * smoothstep(0.0, 0.25, fract(banda)) * smoothstep(1.0, 0.7, fract(banda));
+    float luz = (0.5 * trazo * step(1.0, n) + 0.28 * pow(1.0 - r, 1.5)) * smoothstep(1.0, 0.72, r);
+    float alfa = min(1.0, 1.7 * luz * vLate);
+    if (alfa < 0.004) discard;
+    gl_FragColor = vec4(mix(tinte, vec3(1.0, 0.98, 0.88), 0.35 * trazo), alfa);
+  }
+`;
+
+const instanciada = (base, atributos) => {
+  const geometria = new THREE.InstancedBufferGeometry();
+  geometria.index = base.index;
+  for (const n of ["position", "uv"]) geometria.setAttribute(n, base.attributes[n]);
+  for (const [n, [datos, medida]] of Object.entries(atributos)) { geometria.setAttribute(n, new THREE.InstancedBufferAttribute(datos, medida)); geometria.instanceCount = datos.length / medida; }
+  return geometria;
+};
+
+export function crearPinceladas({ material, comun, mirar, propios }) {
+  const semillas = new Float32Array(MAX_PINCELADAS * 4).map(() => Math.random());
+  for (let i = 0; i < MAX_PINCELADAS; i++) semillas[i * 4 + 2] = (i * 0.61803) % 1;
+  const geometria = instanciada(new THREE.PlaneGeometry(1, 1, TRAMOS, 1), { seed: [semillas, 4] });
+  // PlaneGeometry pone uv.y=1 arriba; aquí x va a lo largo del trazo.
+  const vertice = pinceladaVertex(comun, mirar);
+  const malla = new THREE.Mesh(geometria, material(vertice, pinceladaFragment, { side: THREE.DoubleSide }, { ...propios, sombra: { value: 0 } }));
+  // Su sombra sobre el cuadro es lo que hace ver que flotan.
+  const sombra = new THREE.Mesh(geometria, material(vertice, pinceladaFragment, { side: THREE.DoubleSide, transparent: true, depthWrite: false }, { ...propios, sombra: { value: 1 } }));
+  sombra.frustumCulled = false;
+  sombra.renderOrder = 1;
+  malla.add(sombra);
+  return malla;
+}
+
+export function crearHalos({ material, comun, mirar, lugares, indice, cuerpo, tinte }) {
+  const n = lugares.length * ANILLOS, donde = new Float32Array(n * 4), anillos = new Float32Array(n);
+  for (let i = 0; i < n; i++) { donde.set(lugares[Math.floor(i / ANILLOS)], i * 4); anillos[i] = (i % ANILLOS) / ANILLOS; }
+  const malla = new THREE.Mesh(instanciada(new THREE.PlaneGeometry(1, 1), { lugarHalo: [donde, 4], anillo: [anillos, 1] }),
+    material(haloVertex(comun, mirar), haloFragment, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, { indice: { value: indice }, cuerpo: { value: cuerpo }, tinte: { value: tinte } }));
+  malla.renderOrder = 2;
+  return malla;
+}
