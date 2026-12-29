@@ -28,6 +28,10 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 
 - El primer catálogo del taller ya alimenta la tienda: 6 piezas y 16 precios, iguales a los que había.
 
+## Ciclo 6 (29-dic-2026)
+- Botón para compartir cada obra e imágenes nuevas para el enlace (`scripts/imagenes-compartir.py`).
+- `scripts/limpiar-salida.mjs` corre tras compilar y deja fuera de lo publicado las imágenes de piezas de solo bazar (antes se abrían con su dirección). La salida bajó de 76 a 33 MB. No borra nada del repositorio. El panel viejo de AR en /admin pierde sus miniaturas.
+
 ## Antes de publicar
 - Matías: la imagen trae una firma en los azulejos (arriba a la derecha) y la estrella de IA (abajo a la derecha). Falta que Jesus confirme de quién es la firma.
 

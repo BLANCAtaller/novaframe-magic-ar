@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, MessageCircle, Minus, Plus } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Minus, Plus, Share2 } from 'lucide-react';
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import ObraCard from '@/components/obras/ObraCard';
 import { DELIVERY, DEPOSIT_SIZES } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { PIECES, defaultSize, findPiece, priceOf, sizeLabel } from '@/data/catalog';
+import { shareLink } from '@/lib/compartir';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
 import SizePicker from './SizePicker';
@@ -31,6 +32,7 @@ export default function Ficha({ slug }) {
   const [size, setSize] = useState(defaultSize(piece));
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState('obra');
+  const [shared, setShared] = useState('');
 
   const price = priceOf(piece, size);
   const total = price * quantity;
@@ -44,6 +46,11 @@ export default function Ficha({ slug }) {
     // En computadora la sala está a un lado y se ve el cambio. En teléfono quedó arriba,
     // fuera de vista: cambiarla solo movería la página bajo el dedo.
     if (window.matchMedia('(min-width: 1024px)').matches) setView('espacio');
+  };
+
+  const share = async () => {
+    const url = `${window.location.origin}${window.location.pathname}`;
+    setShared(await shareLink({ title: piece.name, text: t(`Mira este cuadro: ${piece.name}`, `Look at this artwork: ${piece.name}`), url }));
   };
 
   const steps = [
@@ -118,6 +125,16 @@ export default function Ficha({ slug }) {
             >
               <MessageCircle size={20} aria-hidden="true" /> {t('Preguntar por esta obra', 'Ask about this artwork')}
             </a>
+            <button
+              type="button" onClick={share}
+              className={cn('mt-3 flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl px-6 text-base font-bold text-white/85 underline-offset-4 transition-colors hover:text-neon-blue hover:underline', FOCUS)}
+            >
+              <Share2 size={20} aria-hidden="true" /> {t('Compartir esta obra', 'Share this artwork')}
+            </button>
+            <p role="status" className="text-center text-base text-white/85 empty:hidden">
+              {shared === 'copied' && t('Enlace copiado. Pégalo en un mensaje.', 'Link copied. Paste it in a message.')}
+              {shared === 'failed' && t('No se pudo compartir. Copia la dirección de tu navegador.', 'Could not share. Copy the address from your browser.')}
+            </p>
 
             <section className="mt-10 border-t border-white/20 pt-6">
               <h2 className="text-xl font-black tracking-tight">{t('Entrega', 'Delivery')}</h2>

@@ -9,6 +9,7 @@ import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
 import { PIECES, defaultSize, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
 import { lineKey } from '@/lib/cart';
+import { shareLink } from '@/lib/compartir';
 import { cn, formatNumber } from '@/lib/utils';
 import RoomPicker from './RoomPicker';
 import SalaPreview from './SalaPreview';
@@ -152,15 +153,9 @@ export default function ArmaTuPared() {
   };
 
   const share = async () => {
-    const data = { title: 'NovaFrame', text: t('Mira cómo quedaría esta pared', 'Look at how this wall would turn out'), url: window.location.href };
-    try {
-      if (navigator.share) { await navigator.share(data); return; }
-      await navigator.clipboard.writeText(data.url);
-      setNotice(t('Enlace copiado.', 'Link copied.'));
-    } catch (error) {
-      // Cerrar el menú de compartir también llega aquí y no es una falla.
-      if (error.name !== 'AbortError') setNotice(t('No se pudo compartir. Copia la dirección de tu navegador.', 'Could not share. Copy the address from your browser.'));
-    }
+    const result = await shareLink({ title: 'NovaFrame', text: t('Mira cómo quedaría esta pared', 'Look at how this wall would turn out'), url: window.location.href });
+    if (result === 'copied') setNotice(t('Enlace copiado.', 'Link copied.'));
+    if (result === 'failed') setNotice(t('No se pudo compartir. Copia la dirección de tu navegador.', 'Could not share. Copy the address from your browser.'));
   };
 
   const buy = () => {
