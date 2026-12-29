@@ -51,6 +51,14 @@ test('las piezas horizontales se miden acostadas', () => {
   assert.deepEqual(dimensionsOf(findPiece('matias-bubble-bath'), '60x80cm'), { width: 80, height: 60 });
 });
 
+test('la foto horizontal del cliente se pide acostada y no se mezcla con la vertical', () => {
+  const line = { slug: 'tu-foto', size: '90x120cm' };
+  const lines = addLine(addLine([], line), { ...line, landscape: true });
+  assert.equal(lines.length, 2);
+  const message = orderMessage({ lines, customer: { name: 'Ana', phone: '6141234567', delivery: 'home' }, folio: 'NF-1' });
+  assert.ok(message.includes('90 × 120 cm') && message.includes('120 × 90 cm'));
+});
+
 test('el mensaje del pedido lleva pieza, medida, total y entrega', () => {
   const message = orderMessage({
     lines: [{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1 }, { slug: CUSTOM_PIECE.slug, size: '90x120cm', quantity: 1 }],

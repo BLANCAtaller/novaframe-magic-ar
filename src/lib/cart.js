@@ -4,7 +4,7 @@ import { DELIVERY, DEPOSIT_SIZES } from '../config/store.js';
 /** Un renglón del carrito solo guarda qué pieza, qué medida y cuántas.
  *  Nombre y precio se leen siempre del catálogo, así un carrito viejo
  *  guardado en el teléfono no puede cobrar un precio anterior. */
-export const lineKey = ({ slug, size }) => `${slug}|${size}`;
+export const lineKey = ({ slug, size, landscape }) => `${slug}|${size}${landscape ? '|h' : ''}`;
 
 export function sanitizeLines(raw) {
   if (!Array.isArray(raw)) return [];
@@ -15,6 +15,8 @@ export function sanitizeLines(raw) {
     const quantity = Math.floor(Number(line.quantity));
     if (!(quantity >= 1)) continue;
     const clean = { slug: piece.slug, size: line.size, quantity };
+    // Solo la foto del cliente puede ir acostada; en las obras lo decide el catálogo.
+    if (piece.type === 'custom' && line.landscape) clean.landscape = true;
     const previous = byKey.get(lineKey(clean))?.quantity ?? 0;
     clean.quantity = piece.type === 'stock' ? 1 : Math.min(previous + quantity, 20);
     byKey.set(lineKey(clean), clean);
@@ -28,7 +30,8 @@ export function addLine(lines, line) {
 
 export function detailLines(lines) {
   return sanitizeLines(lines).map((line) => {
-    const piece = findPiece(line.slug);
+    const base = findPiece(line.slug);
+    const piece = line.landscape ? { ...base, landscape: true } : base;
     const unitPrice = priceOf(piece, line.size);
     return { ...line, key: lineKey(line), piece, unitPrice, total: unitPrice * line.quantity };
   });

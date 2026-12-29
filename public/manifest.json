@@ -1,13 +1,14 @@
 {
-  "name": "NovaFrame — Cuadros Premium en Lona HD",
+  "name": "NovaFrame — Cuadros en lona impresa",
   "short_name": "NovaFrame",
-  "description": "Cuadros decorativos premium impresos en lona HD de alta fidelidad. Diseños únicos con envío a todo México.",
+  "description": "Cuadros impresos en lona: piezas listas, tu foto por medida y realidad aumentada.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
-  "orientation": "portrait-primary",
-  "categories": ["shopping", "lifestyle"],
+  "categories": [
+    "shopping"
+  ],
   "lang": "es-MX",
   "icons": [
     {
@@ -17,10 +18,16 @@
       "purpose": "any"
     },
     {
-      "src": "/images/branding/logo_v3.webp",
-      "type": "image/webp",
+      "src": "/images/branding/icono-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/branding/icono-512.png",
+      "type": "image/png",
       "sizes": "512x512",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

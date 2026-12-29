@@ -1,0 +1,70 @@
+'use client';
+
+import Link from 'next/link';
+import { useRef } from 'react';
+import { useT } from '@/contexts/LanguageContext';
+import { findPiece, priceOf } from '@/data/catalog';
+import { cn, formatNumber } from '@/lib/utils';
+import { useInView } from './hooks';
+import { bodyText, container, primaryButton, secondaryButton, sectionTitle } from './ui';
+import s from './living.module.css';
+
+// [x %, y desde abajo %, tamaño en % del ancho, cuánto sube en % del ancho, duración s, desfase s].
+// Los puntos son los montones de espuma de la obra, los mismos de la experiencia de cámara.
+const BUBBLES = [
+  [8, 16, 6, 92, 7.5, 0], [14, 20, 3.5, 78, 6.2, 2.1], [30, 14, 8, 98, 8.4, 1.2], [38, 14, 4, 84, 6.8, 3.6],
+  [45, 14, 5.4, 90, 7.8, 5.4], [60, 18, 9.5, 88, 9, 7.6], [67, 24, 4, 74, 6.4, 5.8], [75, 28, 6.4, 80, 8, 6.9],
+  [82, 32, 4.6, 66, 7, 1.7], [88, 34, 7.4, 74, 8.6, 3.2], [93, 30, 3.6, 70, 6, 5.2], [22, 15, 4.6, 86, 7.2, 6.3],
+];
+
+export default function LivingArt() {
+  const t = useT();
+  const artRef = useRef(null);
+  const inView = useInView(artRef);
+  const piece = findPiece('matias-bubble-bath');
+  if (!piece) return null;
+
+  return (
+    <section aria-labelledby="titulo-ar" className={cn(s.section, 'relative overflow-hidden py-16 sm:py-24')} style={{ '--accent': piece.accent }}>
+      <div className={cn(container, 'grid items-center gap-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14')}>
+        <div ref={artRef} className={cn(s.scene, !inView && s.paused)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={piece.thumb}
+            srcSet={`${piece.thumb} 600w, ${piece.image} 1400w`}
+            sizes="(min-width: 1024px) 620px, 92vw"
+            width="1400"
+            height="1155"
+            loading="lazy"
+            alt={piece.name}
+            className={s.art}
+          />
+          <div aria-hidden="true">
+            {BUBBLES.map(([x, y, size, rise, duration, offset]) => (
+              <span
+                key={`${x}-${y}`}
+                className={s.bubble}
+                style={{ left: `${x}%`, bottom: `${y}%`, width: `${size}%`, '--rise': `${rise}cqw`, animationDuration: `${duration}s`, animationDelay: `${-offset}s` }}
+              />
+            ))}
+          </div>
+        </div>
+        <div>
+          <h2 id="titulo-ar" className={sectionTitle}>{t('Este baño se sale del cuadro', 'This bath spills out of the frame')}</h2>
+          <p className={cn(bodyText, 'mt-6')}>
+            {t(
+              'Apuntas la cámara del teléfono a Matías y el agua se mueve, sube el humo y las burbujas flotan fuera de la lona. Se abre en el navegador, sin instalar nada.',
+              'Point your phone camera at Matías and the water moves, the smoke rises and the bubbles float off the canvas. It opens in your browser, nothing to install.',
+            )}
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link href="/realidad-aumentada/" className={primaryButton}>{t('Ver cómo cobra vida', 'See it come alive')}</Link>
+            <Link href={`/obra/${piece.slug}/`} className={secondaryButton}>
+              {t('Matías desde', 'Matías from')} ${formatNumber(priceOf(piece))}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

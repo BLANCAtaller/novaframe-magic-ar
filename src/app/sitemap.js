@@ -1,38 +1,10 @@
+import { SITE_URL } from '@/config/store';
+import { PIECES } from '@/data/catalog';
+
 export const dynamic = 'force-static';
 
-export default function sitemap() {
-  const baseUrl = 'https://novaframe.pages.dev';
+const PAGES = ['/', '/obras/', '/arma-tu-pared/', '/realidad-aumentada/', '/tu-foto/', '/support/'];
 
-  return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/top-deployments`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/laboratorio`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/support`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/deployment-hub`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.6,
-    },
-  ];
+export default function sitemap() {
+  return [...PAGES, ...PIECES.map((piece) => `/obra/${piece.slug}/`)].map((path) => ({ url: `${SITE_URL}${path}` }));
 }

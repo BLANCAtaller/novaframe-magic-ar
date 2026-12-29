@@ -24,19 +24,15 @@ export default function CompileView() {
         });
 
         const exportedBuffer = await compiler.exportData();
-        const response = await fetch('/api/save-mind', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${process.env.NEXT_PUBLIC_ADMIN_API_KEY}`
-          },
-          body: exportedBuffer,
-        });
-        const result = await response.json();
-        if (result.success) {
-          setStatus('Saved alice.mind successfully!');
-        } else {
-          setStatus('Failed to save alice.mind');
-        }
+        // Se descarga en vez de subirse: la página es estática, y mandar la clave de
+        // administrador desde aquí la dejaría visible para cualquiera en el código público.
+        const url = URL.createObjectURL(new Blob([exportedBuffer]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'reconocimiento.mind';
+        link.click();
+        URL.revokeObjectURL(url);
+        setStatus('Listo: se descargó reconocimiento.mind');
       } catch (err) {
         setStatus(`Error: ${err.message}`);
         console.error(err);

@@ -1,14 +1,10 @@
+import { SITE_URL } from '@/config/store';
+
 export const dynamic = 'force-static';
 
 export default function robots() {
   return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: ['/admin/', '/admin', '/ar-viewer', '/deployment-hub'],
-      },
-    ],
-    sitemap: 'https://novaframe.pages.dev/sitemap.xml',
+    rules: [{ userAgent: '*', allow: '/', disallow: ['/admin', '/compile', '/laboratorio', '/magic'] }],
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

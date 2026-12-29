@@ -3,7 +3,30 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    /* El encabezado es fijo: sin este margen taparía el título al que salta un enlace. */
+    scroll-padding-top: 6rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     @apply bg-black text-white;
+  }
+
+  /* `:where` no suma peso: cualquier clase de la página puede cambiar este foco.
+     La experiencia de cámara queda fuera, tiene el suyo. */
+  :where(:focus-visible:not([data-magic-phase] *)) {
+    outline: 2px solid #00ffff;
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(*:not([data-magic-phase], [data-magic-phase] *)),
+    :where(*:not([data-magic-phase], [data-magic-phase] *))::before,
+    :where(*:not([data-magic-phase], [data-magic-phase] *))::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

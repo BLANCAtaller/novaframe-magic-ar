@@ -1,0 +1,278 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pause, Play } from 'lucide-react';
+import { useT } from '@/contexts/LanguageContext';
+import { PIECES, STOCK, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import { cn, formatNumber } from '@/lib/utils';
+import { useInView } from './hooks';
+import { focusRing, primaryButton, secondaryButton } from './ui';
+import s from './hero.module.css';
+
+// Abre la estatua: sus rosas y turquesas son los colores de la marca.
+const OPENING = 'estatua-bubblegum';
+const available = STOCK.length ? STOCK : PIECES;
+const WORKS = [...available].sort((a, b) => (b.slug === OPENING) - (a.slug === OPENING));
+const FROM_PRICE = Math.min(...available.map((p) => priceOf(p)));
+
+const HOLD_MS = 4200;
+const MUTATION_MS = 760;
+
+// Franjas en que se rompe la obra: [inicio %, fin %, salto en % del ancho, retraso ms].
+const SLICES = [
+  [0, 9, -26, 60], [9, 15, 44, 0], [15, 28, -14, 130], [28, 34, 62, 40], [34, 47, 20, 180],
+  [47, 53, -55, 20], [53, 66, 16, 150], [66, 72, -40, 80], [72, 88, 30, 200], [88, 100, -18, 110],
+];
+
+const aspectOf = (piece) => {
+  const { width, height } = dimensionsOf(piece);
+  return width / height;
+};
+
+// Forma de la obra para el CSS.
+const shapeOf = (piece) => ({ '--aspect': aspectOf(piece), '--wide': aspectOf(piece) > 0.8 ? 1 : 0 });
+
+const SIZES = '(min-width: 1024px) 340px, 50vw';
+// Las imágenes miden 600 y 1400 px en su lado más largo; el ancho sale de la proporción.
+const srcSetOf = (piece) => {
+  const ratio = Math.min(1, aspectOf(piece));
+  return `${piece.thumb} ${Math.round(600 * ratio)}w, ${piece.image} ${Math.round(1400 * ratio)}w`;
+};
+
+function Art({ piece, className, ...props }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={piece.thumb} srcSet={srcSetOf(piece)} sizes={SIZES} draggable={false} className={className} {...props} />
+  );
+}
+
+function Slices({ piece, mode }) {
+  return (
+    <div aria-hidden="true" className={cn(s.slices, mode === 'in' ? s.slicesIn : s.slicesOut)} style={shapeOf(piece)}>
+      {SLICES.map(([from, to, jump, delay]) => (
+        <div
+          key={from}
+          className={s.slice}
+          style={{ clipPath: `inset(${from}% 0 ${100 - to}% 0)`, '--jump': `${mode === 'in' ? -jump : jump}%`, '--delay': `${delay}ms` }}
+        >
+          <Art piece={piece} alt="" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function HomeHero() {
+  const t = useT();
+  const sectionRef = useRef(null);
+  const inView = useInView(sectionRef);
+  const [{ index, previous, run }, setScene] = useState({ index: 0, previous: null, run: 0 });
+  const [playing, setPlaying] = useState(true);
+  const [hovering, setHovering] = useState(false);
+  const request = useRef(0);
+  const swipe = useRef(null);
+
+  const piece = WORKS[index];
+  const behind = [1, 2, 3, 4].map((step) => WORKS[(index + step) % WORKS.length]).slice(0, WORKS.length - 1);
+
+  const mutateTo = useCallback((next) => {
+    const id = ++request.current;
+    const image = new Image();
+    image.sizes = SIZES;
+    image.srcset = srcSetOf(WORKS[next]);
+    // Se espera a tener la obra lista: con red lenta, la mutación mostraría franjas vacías.
+    image.decode().catch(() => {}).then(() => {
+      if (id !== request.current) return;
+      setScene((scene) => (scene.index === next ? scene : { index: next, previous: scene.index, run: scene.run + 1 }));
+    });
+  }, []);
+
+  const choose = (next) => {
+    setPlaying(false); // Quien elige una obra quiere verla, no que se le vaya.
+    mutateTo((next + WORKS.length) % WORKS.length);
+  };
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
+    return () => { request.current += 1; };
+  }, []);
+
+  useEffect(() => {
+    if (previous === null) return undefined;
+    const timer = setTimeout(() => setScene((scene) => ({ ...scene, previous: null })), MUTATION_MS);
+    return () => clearTimeout(timer);
+  }, [run, previous]);
+
+  useEffect(() => {
+    if (!playing || !inView || hovering || WORKS.length < 2) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) mutateTo((index + 1) % WORKS.length);
+    }, HOLD_MS);
+    return () => clearInterval(timer);
+  }, [playing, inView, hovering, index, mutateTo]);
+
+  // Profundidad: cursor y desplazamiento mueven variables CSS, sin volver a dibujar React.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || !inView || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const target = { x: 0, y: 0, scroll: 0 };
+    const now = { x: 0, y: 0, scroll: 0 };
+    let frame = 0;
+    const step = () => {
+      let moving = false;
+      for (const key of ['x', 'y', 'scroll']) {
+        const gap = target[key] - now[key];
+        now[key] += gap * 0.12;
+        if (Math.abs(gap) > 0.002) moving = true;
+        el.style.setProperty(`--${key}`, now[key].toFixed(4));
+      }
+      frame = moving ? requestAnimationFrame(step) : 0;
+    };
+    const wake = () => { if (!frame) frame = requestAnimationFrame(step); };
+    const onPointer = (e) => {
+      if (e.pointerType !== 'mouse') return;
+      target.x = (e.clientX / window.innerWidth) * 2 - 1;
+      target.y = (e.clientY / window.innerHeight) * 2 - 1;
+      wake();
+    };
+    const onScroll = () => {
+      target.scroll = Math.min(1, window.scrollY / el.offsetHeight);
+      wake();
+    };
+    onScroll();
+    el.addEventListener('pointermove', onPointer);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [inView]);
+
+  const onPointerDown = (e) => { swipe.current = { x: e.clientX, moved: false }; };
+  const onPointerUp = (e) => {
+    const start = swipe.current;
+    if (!start || Math.abs(e.clientX - start.x) < 40) return;
+    start.moved = true;
+    choose(index + (e.clientX < start.x ? 1 : -1));
+  };
+
+  const mutating = previous !== null;
+
+  return (
+    <section ref={sectionRef} className={s.hero} aria-labelledby="titulo-inicio">
+      <div className={s.lights} aria-hidden="true">
+        {WORKS.map((work, i) => (
+          <div key={work.slug} className={s.light} style={{ '--accent': work.accent, opacity: i === index ? 1 : 0 }} />
+        ))}
+      </div>
+
+      <div className={s.layout}>
+        <h1 id="titulo-inicio" className={s.title}>
+          <span className={s.line}>{t('EL ARTE ES', 'ART IS')} </span>
+          <span
+            key={run}
+            data-text={t('MUTACIÓN', 'MUTATION')}
+            className={cn(s.line, s.mutant, mutating && s.glitch)}
+          >
+            {t('MUTACIÓN', 'MUTATION')}
+          </span>
+        </h1>
+
+        <div
+          className={s.stage}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering(true)}
+          onPointerLeave={() => setHovering(false)}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+        >
+          {behind.map((work, i) => (
+            <div key={i} aria-hidden="true" className={cn(s.slot, s[`slot${i}`])}>
+              <div key={work.slug} className={cn(s.back, run > 0 && s.backSwap)} style={{ '--aspect': aspectOf(work) }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={work.thumb} alt="" draggable={false} loading="lazy" fetchPriority="low" />
+              </div>
+            </div>
+          ))}
+
+          <Link
+            href={`/obra/${piece.slug}/`}
+            draggable={false}
+            onClick={(e) => { if (swipe.current?.moved) e.preventDefault(); swipe.current = null; }}
+            className={cn(s.slot, s.main)}
+            aria-label={`${piece.name}, ${sizeLabel(piece)}, $${formatNumber(priceOf(piece))} MXN`}
+          >
+            <span className={s.float}>
+              <span className={s.canvas} style={{ ...shapeOf(piece), '--accent': piece.accent }}>
+                <Art
+                  key={piece.slug}
+                  piece={piece}
+                  alt=""
+                  fetchPriority={index === 0 ? 'high' : 'auto'}
+                  className={cn(s.face, mutating && s.faceMutating)}
+                />
+                <span aria-hidden="true" className={s.edge} style={{ backgroundImage: `url(${piece.thumb})` }} />
+              </span>
+              {mutating && (
+                <span key={run} className={s.mutation}>
+                  <Slices piece={WORKS[previous]} mode="out" />
+                  <Slices piece={piece} mode="in" />
+                </span>
+              )}
+            </span>
+          </Link>
+        </div>
+
+        <div className={s.caption}>
+          <Link href={`/obra/${piece.slug}/`} className={cn('flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3 rounded-sm', focusRing)}>
+            <span className="min-w-0">
+              <span className="block truncate text-base font-bold leading-tight">{piece.name}</span>
+              <span className="block text-sm leading-tight text-white/75">{sizeLabel(piece)}</span>
+            </span>
+            <span className="shrink-0 text-xl font-black tabular-nums">${formatNumber(priceOf(piece))}</span>
+          </Link>
+          {WORKS.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setPlaying((value) => !value)}
+              aria-label={playing ? t('Pausar el cambio de obras', 'Pause the artwork change') : t('Reanudar el cambio de obras', 'Resume the artwork change')}
+              className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/30 bg-black/40 hover:border-white', focusRing)}
+            >
+              {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+            </button>
+          )}
+        </div>
+
+        <p className={s.lead}>
+          {t('Cuadros impresos en lona, listos para entregar', 'Canvas prints, ready to deliver')}{' '}
+          <strong className="whitespace-nowrap font-black text-white">{t('desde', 'from')} ${formatNumber(FROM_PRICE)} MXN</strong>
+        </p>
+
+        <div className={s.actions}>
+          <Link href="/obras/" className={cn(primaryButton, 'px-3 sm:px-8')}>{t('Ver las obras', 'See the art')}</Link>
+          <Link href="/arma-tu-pared/" className={cn(secondaryButton, 'px-3 sm:px-8')}>{t('Arma tu pared', 'Build your wall')}</Link>
+        </div>
+
+        {WORKS.length > 1 && (
+          <div className={s.picker} role="group" aria-label={t('Elige una obra', 'Choose an artwork')}>
+            {WORKS.map((work, i) => (
+              <button
+                key={work.slug}
+                type="button"
+                aria-label={work.name}
+                aria-pressed={i === index}
+                onClick={() => choose(i)}
+                className={cn(s.pick, focusRing)}
+                style={{ '--accent': work.accent }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={work.thumb} alt="" width="26" height="40" loading="lazy" fetchPriority="low" draggable={false} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,15 +1,7 @@
-'use client';
+import Redirigir from '@/components/obras/Redirigir';
 
-import React from 'react';
-import dynamic from 'next/dynamic';
-
-const StockDeployment = dynamic(() => import('@/components/StockDeployment'), { 
-  ssr: false,
-  loading: () => <div className="min-h-screen bg-black flex items-center justify-center text-neon-cyan font-mono text-xs tracking-[0.3em] uppercase">CARGANDO_RESERVA_TACTICA...</div>
-});
+export const metadata = { robots: { index: false } };
 
 export default function StockPage() {
-  return (
-    <StockDeployment />
-  );
+  return <Redirigir to="/obras/" />;
 }

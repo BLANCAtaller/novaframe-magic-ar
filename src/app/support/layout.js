@@ -1,10 +1,6 @@
 export const metadata = {
-  title: "Soporte y Garantía",
-  description: "Centro de ayuda de NovaFrame. Información sobre envíos, calidad, garantía y personalización de cuadros premium.",
-  openGraph: {
-    title: "Soporte — NovaFrame",
-    description: "Todo lo que necesitas saber sobre envíos, calidad y garantía.",
-  },
+  title: 'Ayuda',
+  description: 'Cómo comprar en NovaFrame, entrega, medidas y precios, cuadros con tu foto, realidad aumentada y cuidado de tu lona.',
 };
 
 export default function SupportLayout({ children }) {

@@ -1,144 +1,92 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 
+const LINK_DISTANCE = 130;
+const FRAME_MS = 1000 / 30;
+
+/** Polvo de neón detrás de las páginas. Es adorno: no corre con "reducir movimiento", con la
+ *  pestaña oculta ni sobre la cámara, y empieza cuando la página ya está dibujada. */
 export default function ParticleBackground() {
   const canvasRef = useRef(null);
-  const [isMounted, setIsMounted] = React.useState(false);
+  const isCamera = usePathname()?.startsWith('/magic') ?? false;
 
   useEffect(() => {
-    setIsMounted(true);
+    if (isCamera) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
-
     const ctx = canvas.getContext('2d');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (!ctx) return;
-    let animationFrameId;
 
     let particles = [];
-    const particleCount = 120;
-    const mouse = { x: null, y: null, radius: 250 };
+    let frame = 0;
+    let last = 0;
+    let isStarted = false;
 
     const resize = () => {
+      // En teléfono la barra del navegador cambia el alto al deslizar: solo cuenta el ancho.
+      if (canvas.width === window.innerWidth && particles.length) return;
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
+      particles = Array.from({ length: canvas.width < 768 ? 18 : 40 }, (_, i) => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: (Math.random() - 0.5) * 0.5,
+        size: 0.6 + Math.random() * 1.3,
+        color: i % 4 ? '0,255,255' : '255,0,255',
+      }));
     };
 
-    const handleMouseMove = (e) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-
-    class Particle {
-      constructor() {
-        this.init();
-      }
-
-      init() {
-        this.x = Math.random() * canvas.width;
-        this.y = Math.random() * canvas.height;
-        this.vx = (Math.random() - 0.5) * 0.3;
-        this.vy = (Math.random() - 0.5) * 0.3;
-        this.size = Math.random() * 1.5 + 0.5;
-        this.alpha = Math.random() * 0.4 + 0.1;
-        this.baseSize = this.size;
-      }
-
-      update() {
-        this.x += this.vx;
-        this.y += this.vy;
-
-        if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
-        if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
-
-        // Mouse Interactivity
-        const dx = mouse.x - this.x;
-        const dy = mouse.y - this.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        
-        if (distance < mouse.radius) {
-          const forceDirectionX = dx / distance;
-          const forceDirectionY = dy / distance;
-          const force = (mouse.radius - distance) / mouse.radius;
-          const directionX = forceDirectionX * force * 2;
-          const directionY = forceDirectionY * force * 2;
-          
-          this.x -= directionX;
-          this.y -= directionY;
-          this.size = this.baseSize * 2.5;
-          this.alpha = 0.8;
-        } else {
-          if (this.size > this.baseSize) this.size -= 0.1;
-          if (this.alpha > 0.2) this.alpha -= 0.01;
-        }
-      }
-
-      draw() {
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(6, 182, 212, ${this.alpha})`;
-        ctx.fill();
-      }
-    }
-
-    const init = () => {
-      particles = [];
-      for (let i = 0; i < particleCount; i++) {
-        particles.push(new Particle());
-      }
-    };
-
-    const animate = () => {
+    const draw = (now) => {
+      frame = requestAnimationFrame(draw);
+      if (now - last < FRAME_MS) return;
+      last = now;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      particles.forEach(p => {
-        p.update();
-        p.draw();
-      });
-
-      // Draw connections
-      for (let i = 0; i < particles.length; i++) {
+      particles.forEach((p, i) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+        if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+        ctx.fillStyle = `rgba(${p.color},.5)`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
         for (let j = i + 1; j < particles.length; j++) {
-          const dx = particles[i].x - particles[j].x;
-          const dy = particles[i].y - particles[j].y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          
-          if (dist < 150) {
-            const opacity = 1 - (dist / 150);
-            ctx.beginPath();
-            ctx.lineWidth = 0.5;
-            ctx.strokeStyle = `rgba(6, 182, 212, ${opacity * 0.15})`;
-            ctx.moveTo(particles[i].x, particles[i].y);
-            ctx.lineTo(particles[j].x, particles[j].y);
-            ctx.stroke();
-          }
+          const q = particles[j];
+          const distance = Math.hypot(p.x - q.x, p.y - q.y);
+          if (distance > LINK_DISTANCE) continue;
+          ctx.strokeStyle = `rgba(${p.color},${0.14 * (1 - distance / LINK_DISTANCE)})`;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.stroke();
         }
-      }
-
-      animationFrameId = requestAnimationFrame(animate);
+      });
     };
 
-    window.addEventListener('resize', resize);
-    resize();
-    init();
-    animate();
+    const update = () => {
+      cancelAnimationFrame(frame);
+      if (!isStarted) return;
+      if (reduced.matches) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      else if (!document.hidden) frame = requestAnimationFrame(draw);
+    };
 
+    const timer = setTimeout(() => { isStarted = true; resize(); update(); }, 1500);
+    const onResize = () => { if (isStarted) resize(); };
+    window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', update);
+    reduced.addEventListener('change', update);
     return () => {
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('mousemove', handleMouseMove);
-      cancelAnimationFrame(animationFrameId);
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', update);
+      reduced.removeEventListener('change', update);
     };
-  }, []);
+  }, [isCamera]);
 
-  if (!isMounted) return null;
-
-  return (
-    <canvas 
-      ref={canvasRef} 
-      className="fixed inset-0 pointer-events-none z-0 opacity-40"
-      style={{ filter: 'blur(1px)' }}
-    />
-  );
+  if (isCamera) return null;
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 opacity-50" />;
 }

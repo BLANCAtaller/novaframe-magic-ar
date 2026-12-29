@@ -1,78 +1,56 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { motion, useSpring } from 'framer-motion';
+import { useEffect, useRef } from 'react';
 
+/** Aro de luz que acompaña al puntero. El puntero normal nunca se esconde: se elige una
+ *  obra con precisión, y en la cámara o con teclado el aro no estorba. */
 export default function CustomCursor() {
-  const [hoverState, setHoverState] = useState('default');
-  const [isMounted, setIsMounted] = useState(false);
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
-  
-  const mouseX = useSpring(0, { damping: 20, stiffness: 800 });
-  const mouseY = useSpring(0, { damping: 20, stiffness: 800 });
-  const dotX = useSpring(0, { damping: 10, stiffness: 2000 });
-  const dotY = useSpring(0, { damping: 10, stiffness: 2000 });
+  const ringRef = useRef(null);
 
   useEffect(() => {
-    // Detectar dispositivos táctiles (móvil/tablet) — no renderizar cursor
-    const isTouch = window.matchMedia('(hover: none)').matches || 
-                    window.matchMedia('(pointer: coarse)').matches ||
-                    'ontouchstart' in window;
-    setIsTouchDevice(isTouch);
-    if (isTouch) return;
+    const allowed = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    if (!allowed.matches) return;
+    const ring = ringRef.current;
+    const at = { x: 0, y: 0, scale: 1 };
+    const to = { x: 0, y: 0, scale: 1 };
+    let frame = 0;
 
-    const moveMouse = (e) => {
-      mouseX.set(e.clientX - 16);
-      mouseY.set(e.clientY - 16);
-      dotX.set(e.clientX - 2);
-      dotY.set(e.clientY - 2);
+    // Solo pide cuadros mientras el aro va en camino; quieto no gasta nada.
+    const step = () => {
+      for (const key of ['x', 'y', 'scale']) at[key] += (to[key] - at[key]) * 0.28;
+      ring.style.transform = `translate3d(${at.x}px, ${at.y}px, 0) scale(${at.scale})`;
+      const isMoving = Math.abs(to.x - at.x) + Math.abs(to.y - at.y) > 0.1 || Math.abs(to.scale - at.scale) > 0.01;
+      frame = isMoving ? requestAnimationFrame(step) : 0;
     };
-
-    const handleHover = (e) => {
-      const target = e.target;
-      if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.closest('button') || target.closest('a')) {
-        setHoverState('pointer');
-      } else if (target.tagName === 'IMG' || target.closest('.canvas-texture')) {
-        setHoverState('image');
-      } else {
-        setHoverState('default');
+    const onMove = (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (ring.style.opacity !== '1') {
+        ring.style.opacity = '1';
+        at.x = e.clientX;
+        at.y = e.clientY;
       }
+      to.x = e.clientX;
+      to.y = e.clientY;
+      to.scale = e.target.closest?.('a, button, summary, label, [role="button"]') ? 1.5 : 1;
+      if (!frame) frame = requestAnimationFrame(step);
     };
+    const onLeave = () => { ring.style.opacity = '0'; };
 
-    window.addEventListener('mousemove', moveMouse);
-    window.addEventListener('mouseover', handleHover);
-    setIsMounted(true);
-    
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('mouseleave', onLeave);
     return () => {
-      window.removeEventListener('mousemove', moveMouse);
-      window.removeEventListener('mouseover', handleHover);
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
     };
-  }, [mouseX, mouseY, dotX, dotY]);
-
-  // No renderizar en dispositivos táctiles ni antes del montaje
-  if (isTouchDevice || !isMounted) return null;
+  }, []);
 
   return (
-    <>
-      <motion.div
-        className="cursor-ring"
-        style={{
-          x: mouseX,
-          y: mouseY,
-          scale: hoverState === 'pointer' ? 1.5 : hoverState === 'image' ? 2 : 1,
-          borderColor: hoverState === 'pointer' ? '#c026d3' : hoverState === 'image' ? '#06b6d4' : 'rgba(255,255,255,0.5)',
-          borderWidth: hoverState !== 'default' ? '1px' : '2px',
-        }}
-      />
-      <motion.div
-        className="cursor-dot"
-        style={{
-          x: dotX,
-          y: dotY,
-          backgroundColor: hoverState === 'pointer' ? '#c026d3' : hoverState === 'image' ? '#06b6d4' : 'white',
-          opacity: hoverState === 'image' ? 0 : 1,
-        }}
-      />
-    </>
+    <div
+      ref={ringRef}
+      aria-hidden="true"
+      style={{ opacity: 0 }}
+      className="pointer-events-none fixed -left-4 -top-4 z-[60] size-8 rounded-full border border-neon-blue/60 transition-opacity duration-200"
+    />
   );
 }

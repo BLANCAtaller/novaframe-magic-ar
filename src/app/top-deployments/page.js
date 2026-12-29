@@ -1,12 +1,7 @@
-'use client';
+import Redirigir from '@/components/obras/Redirigir';
 
-import React from 'react';
-import Navbar from '@/components/Navbar';
-import TopDeployments from '@/components/TopDeployments';
-import Footer from '@/components/Footer';
+export const metadata = { robots: { index: false } };
 
 export default function TopDeploymentsPage() {
-  return (
-    <TopDeployments />
-  );
+  return <Redirigir to="/obras/" />;
 }

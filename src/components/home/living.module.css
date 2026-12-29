@@ -1,0 +1,24 @@
+.section { background: radial-gradient(70% 60% at 30% 50%, color-mix(in srgb, var(--accent) 30%, #000), #000 100%); }
+.scene { container-type: inline-size; position: relative; max-width: 40rem; width: 100%; margin: 0 auto; }
+.art { display: block; width: 100%; height: auto; box-shadow: 0 30px 90px color-mix(in srgb, var(--accent) 35%, transparent), 0 20px 40px rgb(0 0 0 / 0.6); }
+.bubble {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.95) 0 6%, rgb(255 255 255 / 0.16) 20%, rgb(170 240 255 / 0.2) 58%, rgb(255 190 250 / 0.65) 86%, rgb(200 255 250 / 0.8) 97%, transparent 100%);
+  opacity: 0;
+  animation: rise 6s linear infinite;
+}
+.paused .bubble { animation-play-state: paused; }
+/* --rise lleva cada burbuja más arriba de la orilla del cuadro: ahí está la gracia. */
+@keyframes rise {
+  0% { transform: translate(0, 0) scale(0.2); opacity: 0; }
+  10% { transform: translate(14%, calc(var(--rise) * -0.1)) scale(1); opacity: 1; }
+  45% { transform: translate(-34%, calc(var(--rise) * -0.45)) scale(1); }
+  93% { transform: translate(26%, calc(var(--rise) * -0.95)) scale(1); opacity: 1; }
+  97% { transform: translate(28%, calc(var(--rise) * -0.99)) scale(1.35); opacity: 0.5; }
+  100% { transform: translate(28%, calc(var(--rise) * -1)) scale(1.5); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble { animation: none; opacity: 0.9; transform: translate(0, calc(var(--rise) * -0.8)); }
+}

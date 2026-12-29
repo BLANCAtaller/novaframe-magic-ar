@@ -1,12 +1,7 @@
-'use client';
+import Redirigir from '@/components/obras/Redirigir';
 
-import React from 'react';
-import DeploymentHub from '@/components/DeploymentHub';
+export const metadata = { robots: { index: false } };
 
 export default function DeploymentHubPage() {
-  return (
-    <div className="pb-20">
-      <DeploymentHub />
-    </div>
-  );
+  return <Redirigir to="/carrito/" />;
 }
