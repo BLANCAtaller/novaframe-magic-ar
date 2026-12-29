@@ -1,5 +1,33 @@
 {
   "cleanUrls": true,
+  "ignoreCommand": "[ \"$VERCEL_ENV\" = \"preview\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_ZWst845dpr1GNa1RIJW4ltsPIzAg\" ]",
+  "redirects": [
+    {
+      "source": "/stock",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/marketplace",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/top-deployments",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/deployment-hub",
+      "destination": "/carrito",
+      "permanent": false
+    },
+    {
+      "source": "/laboratorio",
+      "destination": "/tu-foto",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*).mind",

@@ -24,22 +24,18 @@ const nextConfig = {
     // Esto elimina el pipeline /_next/image que fallaba en móvil.
     unoptimized: true,
   },
-  /*
   webpack: (config, { isServer }) => {
-    config.resolve.alias = {
-      ...config.resolve.alias,
-      'three': path.resolve(__dirname, 'src/three-compat.js'),
-    };
-
+    // MindAR 1.2.5 importa `sRGBEncoding`, que Three.js eliminó. Se le da una versión
+    // compatible SOLO a sus archivos: un alias global rompe @react-three/xr.
+    config.module.rules.push({
+      test: /[\\/]node_modules[\\/]mind-ar[\\/]dist[\\/]/,
+      resolve: { alias: { three$: path.resolve(__dirname, 'src/three-compat.js') } },
+    });
     if (!isServer) {
-      config.resolve.fallback = {
-        ...config.resolve.fallback,
-        fs: false,
-      };
+      config.resolve.fallback = { ...config.resolve.fallback, fs: false };
     }
     return config;
   },
-  */
 };
 
 export default nextConfig;

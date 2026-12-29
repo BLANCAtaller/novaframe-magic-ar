@@ -1,0 +1,127 @@
+import { PRICE_LIST, VISIBLE_STOCK } from '../config/store.js';
+import { AVAILABLE_STOCK } from './stockPieces.js';
+
+/**
+ * Catálogo único de la tienda. Toda página, el carrito y el pedido leen de aquí,
+ * para que el mismo cuadro nunca salga con dos precios.
+ *
+ * type: 'stock'  = ya impresa, pieza única, medida y precio cerrados
+ *       'order'  = se imprime en la medida que elija el cliente
+ *       'custom' = foto o idea del cliente
+ */
+
+// Color dominante de cada obra: tiñe la luz de su ficha y su tarjeta.
+const ACCENTS = {
+  'astronauta-wormhole': '#8b7cff',
+  'geisha-pop-art': '#ff3b4e',
+  'astronauta-espacial': '#ff9a5c',
+  'astronauta-nubes-rosas': '#ff5c9d',
+  'city-reflection': '#ffb02e',
+  'estatua-bubblegum': '#ff4fa3',
+  'marilyn-pop-art': '#ff2d3f',
+  'mario-vitral': '#4a7dff',
+  'pato-millonario': '#3fa79a',
+  'mickey-grafiti': '#d9e021',
+  'jack-daniels-vintage': '#d8d2c4',
+  'cyberpunk-rojo': '#ff1f3d',
+  'mickey-money': '#d9b23a',
+  joker: '#4d8fb0',
+};
+
+const EN = {
+  'astronauta-wormhole': 'An astronaut crossing a wormhole of blue and violet light.',
+  'geisha-pop-art': 'A tattooed geisha in sunglasses, in black, cream and red.',
+  'astronauta-espacial': 'An astronaut facing the sunlight. Almost square format.',
+  'astronauta-nubes-rosas': 'An astronaut floating among pink clouds and a turquoise sky.',
+  'city-reflection': 'A city reflected in the glasses of a face lit in pink.',
+  'estatua-bubblegum': 'A classical sculpture with pink glasses, headphones and bubble gum.',
+  'marilyn-pop-art': 'A pop portrait in intense reds with paint strokes.',
+  'mario-vitral': 'Mario mid-jump, in a colorful stained-glass style.',
+  'pato-millonario': 'A tycoon duck in a top hat over finance clippings.',
+  'mickey-grafiti': 'An irreverent character over a graffiti background.',
+  'jack-daniels-vintage': 'A classic whiskey label in black and white.',
+  'cyberpunk-rojo': 'A futuristic urban figure on a red background.',
+  'mickey-money': 'A crowned character with dollar-sign eyes, over bills.',
+  joker: 'A dark portrait of the villain in blues and blacks.',
+};
+
+const stock = VISIBLE_STOCK.flatMap((slug) => {
+  const p = AVAILABLE_STOCK.find((piece) => piece.slug === `stock-${slug}`);
+  // Vendida (unitsInStock = 0): desaparece sola de la tienda.
+  if (!p) return [];
+  return [{
+    slug,
+    type: 'stock',
+    name: p.name,
+    description: { es: p.description, en: EN[slug] },
+    category: p.category,
+    sizes: [p.size],
+    image: `/images/obras/${slug}.webp`,
+    thumb: `/images/obras/${slug}-600.webp`,
+    photo: p.imageUrl, // foto real de la pieza, sin enderezar
+    accent: ACCENTS[slug],
+  }];
+});
+
+// Alicia y las piezas con personajes o marcas se venden solo en persona (Jesus, 28-dic-2026).
+const onOrder = [
+  {
+    slug: 'matias-bubble-bath',
+    type: 'order',
+    name: 'Matías en la Bañera',
+    description: {
+      es: 'Un pug con puro, espuma hasta el pecho y cero preocupaciones.',
+      en: 'A pug with a cigar, bubbles up to the chest and zero worries.',
+    },
+    category: 'Mascotas',
+    landscape: true,
+    sizes: ['30x36cm', '42x52cm', '60x80cm', '80x100cm'],
+    image: '/images/obras/matias-bubble-bath.webp',
+    thumb: '/images/obras/matias-bubble-bath-600.webp',
+    accent: '#2fd6a8',
+    ar: true,
+  },
+];
+
+export const CUSTOM_PIECE = {
+  slug: 'tu-foto',
+  type: 'custom',
+  name: 'Tu foto en un cuadro',
+  description: {
+    es: 'Tu mascota, tu familia o tu idea, impresa en lona. Nos mandas la imagen por WhatsApp.',
+    en: 'Your pet, your family or your idea, printed on canvas. Send us the image over WhatsApp.',
+  },
+  category: 'Personalizado',
+  sizes: Object.keys(PRICE_LIST),
+  image: null,
+  thumb: null,
+  accent: '#00ffff',
+};
+
+export const PIECES = [...stock, ...onOrder];
+export const STOCK = stock;
+export const ON_ORDER = onOrder;
+
+export function findPiece(slug) {
+  if (!slug) return null;
+  const clean = String(slug).replace(/^stock-/, '');
+  if (clean === CUSTOM_PIECE.slug) return CUSTOM_PIECE;
+  return PIECES.find((p) => p.slug === clean) ?? null;
+}
+
+/** Precio de lista de una pieza en una medida; null si esa medida no se vende. */
+export function priceOf(piece, size = piece?.sizes[0]) {
+  if (!piece?.sizes.includes(size)) return null;
+  return PRICE_LIST[size] ?? null;
+}
+
+/** Medida real para dibujar la pieza a escala, en cm y ya girada si es horizontal. */
+export function dimensionsOf(piece, size = piece?.sizes[0]) {
+  const [a, b] = size.match(/\d+/g).map(Number);
+  return piece?.landscape ? { width: b, height: a } : { width: a, height: b };
+}
+
+export function sizeLabel(piece, size = piece?.sizes[0]) {
+  const { width, height } = dimensionsOf(piece, size);
+  return `${width} × ${height} cm`;
+}

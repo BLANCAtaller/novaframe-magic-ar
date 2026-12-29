@@ -1,12 +1,9 @@
-import * as THREE from '../node_modules/three/build/three.module.js';
+// Puente entre MindAR 1.2.5 y las versiones actuales de Three.js.
+// next.config.mjs entrega este archivo únicamente a los módulos de MindAR;
+// el resto del sitio importa el Three.js real.
+export * from 'three';
 
-// Re-export everything from the real three
-export * from '../node_modules/three/build/three.module.js';
-
-// Add missing constants that were removed in three@0.152.0
+// Three.js retiró esta constante. MindAR solo la asigna a `renderer.outputEncoding`,
+// propiedad que Three.js ya ignora, así que basta con que exista. El color correcto
+// lo da `renderer.outputColorSpace`, que ya es sRGB por defecto.
 export const sRGBEncoding = 3001;
-export const LinearEncoding = 3000;
-export const NoEncoding = 3000;
-
-// Export default for compatibility
-export default THREE;

@@ -1,0 +1,68 @@
+import { findPiece, priceOf, sizeLabel } from '../data/catalog.js';
+import { DELIVERY, DEPOSIT_SIZES } from '../config/store.js';
+
+/** Un renglón del carrito solo guarda qué pieza, qué medida y cuántas.
+ *  Nombre y precio se leen siempre del catálogo, así un carrito viejo
+ *  guardado en el teléfono no puede cobrar un precio anterior. */
+export const lineKey = ({ slug, size }) => `${slug}|${size}`;
+
+export function sanitizeLines(raw) {
+  if (!Array.isArray(raw)) return [];
+  const byKey = new Map();
+  for (const line of raw) {
+    const piece = findPiece(line?.slug);
+    if (!piece || priceOf(piece, line.size) == null) continue;
+    const quantity = Math.floor(Number(line.quantity));
+    if (!(quantity >= 1)) continue;
+    const clean = { slug: piece.slug, size: line.size, quantity };
+    const previous = byKey.get(lineKey(clean))?.quantity ?? 0;
+    clean.quantity = piece.type === 'stock' ? 1 : Math.min(previous + quantity, 20);
+    byKey.set(lineKey(clean), clean);
+  }
+  return [...byKey.values()];
+}
+
+export function addLine(lines, line) {
+  return sanitizeLines([...lines, { quantity: 1, ...line }]);
+}
+
+export function detailLines(lines) {
+  return sanitizeLines(lines).map((line) => {
+    const piece = findPiece(line.slug);
+    const unitPrice = priceOf(piece, line.size);
+    return { ...line, key: lineKey(line), piece, unitPrice, total: unitPrice * line.quantity };
+  });
+}
+
+export const cartTotal = (lines) => detailLines(lines).reduce((sum, l) => sum + l.total, 0);
+export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity, 0);
+export const needsDeposit = (lines) => lines.some((l) => DEPOSIT_SIZES.includes(l.size));
+
+const money = (n) => `$${new Intl.NumberFormat('es-MX').format(n)}`;
+
+/** Mensaje que recibe Jesus. Siempre en español y sin datos internos. */
+export function orderMessage({ lines, customer, folio }) {
+  const details = detailLines(lines);
+  const delivery = customer.delivery === 'shipping' ? DELIVERY.shipping : DELIVERY.home;
+  const rows = details.flatMap((l, i) => [
+    `${i + 1}. *${l.piece.name}*${l.quantity > 1 ? ` ×${l.quantity}` : ''}`,
+    `   ${sizeLabel(l.piece, l.size)} · ${l.piece.type === 'stock' ? 'lista para entregar' : 'sobre pedido'} · ${money(l.total)}`,
+  ]);
+  return [
+    `Hola, quiero hacer este pedido en NovaFrame (${folio}):`,
+    '',
+    ...rows,
+    '',
+    `*Total: ${money(cartTotal(lines))}*${customer.delivery === 'shipping' ? ' + envío por cotizar' : ''}`,
+    '',
+    `Nombre: ${customer.name.trim()}`,
+    `Teléfono: ${customer.phone.trim()}`,
+    `Entrega: ${delivery.es.title}${customer.zone?.trim() ? ` (${customer.zone.trim()})` : ''}`,
+    ...(customer.notes?.trim() ? [`Nota: ${customer.notes.trim()}`] : []),
+    ...(details.some((l) => l.piece.type === 'custom') ? ['', 'En seguida te mando mi foto por aquí.'] : []),
+  ].join('\n');
+}
+
+export function newFolio(now = Date.now()) {
+  return `NF-${now.toString(36).slice(-5).toUpperCase()}`;
+}

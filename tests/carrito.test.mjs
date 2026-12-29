@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { CUSTOM_PIECE, PIECES, STOCK, dimensionsOf, findPiece, priceOf } from '../src/data/catalog.js';
+import { STOCK_PIECES } from '../src/data/stockPieces.js';
+import { addLine, cartTotal, needsDeposit, orderMessage, sanitizeLines } from '../src/lib/cart.js';
+
+test('se venden 6 piezas impresas y 1 sobre pedido, todas con imagen y precio', () => {
+  assert.equal(STOCK.length, 6);
+  assert.equal(PIECES.length, 7);
+  for (const p of PIECES) {
+    assert.ok(existsSync(`public${p.image}`) && existsSync(`public${p.thumb}`), p.slug);
+    for (const s of p.sizes) assert.ok(priceOf(p, s) > 0, `${p.slug} ${s}`);
+  }
+});
+
+test('las 14 piezas tienen imagen enderezada: activarlas es solo agregarlas a VISIBLE_STOCK', () => {
+  for (const { slug } of STOCK_PIECES) {
+    const file = slug.replace('stock-', '');
+    assert.ok(existsSync(`public/images/obras/${file}.webp`) && existsSync(`public/images/obras/${file}-600.webp`), file);
+  }
+});
+
+test('el precio de lista coincide con el del inventario', () => {
+  for (const p of STOCK) {
+    assert.equal(priceOf(p), STOCK_PIECES.find((s) => s.slug === `stock-${p.slug}`).price, p.slug);
+  }
+});
+
+test('una pieza única no se puede pedir dos veces', () => {
+  const line = { slug: 'geisha-pop-art', size: '42x82cm' };
+  const lines = addLine(addLine([], line), line);
+  assert.deepEqual(lines, [{ ...line, quantity: 1 }]);
+  assert.equal(cartTotal(lines), 549);
+});
+
+test('sobre pedido sí acumula cantidad', () => {
+  const line = { slug: 'matias-bubble-bath', size: '30x36cm' };
+  assert.equal(cartTotal(addLine(addLine([], line), line)), 598);
+});
+
+test('un carrito viejo o dañado no rompe ni cobra precios anteriores', () => {
+  for (const bad of [null, {}, 'x', [null], [{ slug: 'boss-bunny', size: '45x60cm', quantity: 1, price: 2450 }],
+    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'geisha-pop-art', size: '100x140cm', quantity: 1 }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 'NaN' }]]) {
+    assert.deepEqual(sanitizeLines(bad), []);
+  }
+  assert.equal(cartTotal([{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1, price: 1 }]), 549);
+});
+
+test('las piezas horizontales se miden acostadas', () => {
+  assert.deepEqual(dimensionsOf(findPiece('matias-bubble-bath'), '60x80cm'), { width: 80, height: 60 });
+});
+
+test('el mensaje del pedido lleva pieza, medida, total y entrega', () => {
+  const message = orderMessage({
+    lines: [{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1 }, { slug: CUSTOM_PIECE.slug, size: '90x120cm', quantity: 1 }],
+    customer: { name: ' Ana ', phone: '6141234567', delivery: 'shipping', zone: 'Delicias' },
+    folio: 'NF-ABCDE',
+  });
+  for (const text of ['Geisha Pop Art', '42 × 82 cm', '$2,039', 'envío por cotizar', 'Nombre: Ana', 'Delicias', 'NF-ABCDE', 'mando mi foto']) {
+    assert.ok(message.includes(text), text);
+  }
+  assert.ok(!message.includes('admin'));
+  assert.ok(needsDeposit([{ size: '90x120cm' }]));
+});

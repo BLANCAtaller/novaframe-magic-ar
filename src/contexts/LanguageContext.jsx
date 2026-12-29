@@ -23,3 +23,9 @@ export const useLang = () => {
   }
   return context;
 };
+
+/** Texto en los dos idiomas donde se usa: `const t = useT(); t('Comprar', 'Buy')`. */
+export const useT = () => {
+  const { lang } = useLang();
+  return (es, en) => (lang === 'EN' ? en : es);
+};

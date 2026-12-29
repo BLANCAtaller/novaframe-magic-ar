@@ -7,14 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests",
-    "postinstall": "node patch-mind-ar.js"
+    "test": "node --test tests/*.mjs"
   },
   "engines": {
-    "node": "20.x"
+    "node": "24.x"
   },
   "overrides": {
-    "camera-controls": "3.1.0"
+    "camera-controls": "3.1.0",
+    "canvas": "npm:empty-npm-package@1.0.0"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
@@ -46,6 +46,4 @@
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.3"
   }
-
-
 }

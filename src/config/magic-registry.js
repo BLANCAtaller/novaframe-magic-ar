@@ -1,19 +1,72 @@
-export const MAGIC_REGISTRY = {
-  "alice-lego": {
-    "name": "Alicia en el País de las Maravillas",
-    "description": "Edición Coleccionista - Estilo Voxel Art",
-    "target": "/alice.mind",
-    "video": "/images/products/lego-alice/color/alice_anim.mp4",
-    "poster": "/images/products/lego-alice/color/frame-1.jpg",
-    "scale": 1.0,
-    "position": [0, 0, 0],
-    "rotation": [0, 0, 0]
+// Cuadros con experiencia AR. Un solo QR (/magic/) reconoce todos los de esta lista.
+//
+// Para agregar una pieza hacen falta tres archivos en public/ar/<id>/ y una entrada aquí:
+//   - reconocimiento.mind: lo que busca la cámara. Se compila de la imagen EXACTA que se imprime,
+//     reducida a 1000 px por lado: más detalle del que ve la cámara solo hace pesada la descarga.
+//   - obra.webp: copia ligera de esa misma imagen, para comprobar la pieza y medir su recorte.
+//   - animacion.mp4, si usa el efecto "bricks" (se arma con ladrillos) o "fade" (el cuadro cobra
+//     vida sin transición visible; pide un video que empiece idéntico a la impresión).
+// Si el video trae la obra con bandas, recortada o corrida, `videoFrame` dice dónde quedó, en
+// fracciones del video desde abajo a la izquierda. Sin él se supone completa y centrada.
+// Si cambia un archivo, cámbiale el nombre: Vercel guarda los .mind un año en el teléfono.
+export const MAGIC_PIECES = [
+  {
+    id: "alice-lego",
+    name: "Alicia Lego",
+    title: "Despierta a Alicia",
+    intro: "Apunta la cámara a tu cuadro y mira cómo se arma, ladrillo por ladrillo.",
+    // La v1, la azul.
+    artwork: "/images/products/lego-alice/color/lego-alice-v1.webp",
+    reference: "/ar/alice-lego/obra.webp",
+    // Otras versiones en venta con el mismo dibujo. Sin compararlas, el video azul se armaría
+    // sobre un cuadro naranja. Bastan copias de 256 px.
+    lookalikes: ["v2", "v3", "guide"].map((version) => `/ar/alice-lego/parecida-${version}.webp`),
+    target: "/ar/alice-lego/reconocimiento.mind",
+    effect: "bricks",
+    video: "/ar/alice-lego/animacion.mp4",
+    // Alto entre ancho de la obra completa.
+    aspect: 2730 / 1536,
+    // Medida en cm que se supone mientras la cámara no alcance a ver las orillas del cuadro.
+    print: { width: 38, height: 78 },
+    // El video quedó corrido 4 px de 720 a la derecha respecto a la obra.
+    videoFrame: { x: 4 / 720, y: 0, width: 1, height: 1 },
+    // Franja vertical útil del video, de abajo (0) a arriba (1): fuera de ella hay barras negras.
+    videoVisibleRange: [0.01, 0.99],
   },
-  "default": {
-    "name": "NovaFrame AR Experience",
-    "description": "Apunta a tu cuadro NovaFrame para iniciar",
-    "target": "/alice.mind",
-    "video": "/images/products/lego-alice/color/alice_anim.mp4",
-    "scale": 1.0
-  }
-};
+  {
+    id: "matias-bubble-bath",
+    name: "Matías en la bañera",
+    title: "Despierta a Matías",
+    intro: "Apunta la cámara a tu cuadro y acompáñalo en su baño de burbujas.",
+    // La v1, la verde.
+    artwork: "/images/products/matias-bubble-bath/color/matias-bubble-bath-v1.webp",
+    reference: "/ar/matias-bubble-bath/obra.webp",
+    lookalikes: ["v2", "v3"].map((version) => `/ar/matias-bubble-bath/parecida-${version}.webp`),
+    target: "/ar/matias-bubble-bath/reconocimiento.mind",
+    // Provisional, dibujada a partir de la propia imagen. Al llegar su video: effect "fade" y `video`.
+    effect: "bath",
+    aspect: 1874 / 2272,
+    print: { width: 50, height: 40 },
+  },
+];
+
+// Dirección fija de los QR impresos. No se toma de la página abierta: desde una vista previa, el
+// generador haría códigos que dejan de servir al caducar ese enlace.
+// En vercel.json esta dirección solo abre el AR; lo demás manda a la tienda.
+export const QR_ORIGIN = "https://novaframe-magic-ar.vercel.app";
+
+// La experiencia general, la del QR único.
+export const ALL_PIECES_ID = "default";
+
+// Los QR que se generaron antes con la dirección general eran todos de Alicia.
+export const LEGACY_QR_PIECE_ID = "alice-lego";
+
+export const MAGIC_IDS = [ALL_PIECES_ID, ...MAGIC_PIECES.map((piece) => piece.id)];
+
+export function findPieces(id) {
+  const piece = MAGIC_PIECES.find((candidate) => candidate.id === id);
+  return piece ? [piece] : MAGIC_PIECES;
+}
+
+// El mismo WhatsApp de ventas del pie de página, con el mensaje ya escrito.
+export const HELP_URL = `https://wa.me/526321059822?text=${encodeURIComponent("Hola, necesito ayuda para ver mi cuadro con realidad aumentada.")}`;

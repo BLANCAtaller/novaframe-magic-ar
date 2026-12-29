@@ -2,18 +2,24 @@
 
 import React, { useState, useRef } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { MAGIC_REGISTRY } from "@/config/magic-registry";
+import { ALL_PIECES_ID, MAGIC_PIECES, QR_ORIGIN } from "@/config/magic-registry";
 import { Download, Printer, Copy, Check, Sparkles, Layout } from "lucide-react";
 import { motion } from "framer-motion";
 
+// El primero es el que va con todos los pedidos: un solo QR que reconoce cualquier cuadro.
+// La medida ya no viaja en el enlace, porque la cámara mide sola el borde de cada pieza.
+const OPTIONS = [
+  { id: ALL_PIECES_ID, name: "Todos los cuadros (QR único)", path: "/magic/" },
+  ...MAGIC_PIECES.map(({ id, name }) => ({ id, name, path: `/magic/${id}/` })),
+];
+
 export default function MagicGenerator() {
-  const [selectedId, setSelectedId] = useState(Object.keys(MAGIC_REGISTRY)[0]);
+  const [selectedId, setSelectedId] = useState(ALL_PIECES_ID);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef(null);
 
-  const product = MAGIC_REGISTRY[selectedId];
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const magicUrl = `${baseUrl}/magic/${selectedId}`;
+  const product = OPTIONS.find((option) => option.id === selectedId);
+  const magicUrl = `${QR_ORIGIN}${product.path}`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(magicUrl);
@@ -22,13 +28,14 @@ export default function MagicGenerator() {
   };
 
   const downloadCard = () => {
-    const canvas = document.querySelector("canvas");
+    // Dentro de la tarjeta: el fondo del sitio también es un canvas y va primero en la página.
+    const canvas = cardRef.current?.querySelector("canvas");
     if (!canvas) return;
     
     // Simple download of the QR for now, 
     // in a real scenario we'd use html2canvas for the whole card
     const link = document.createElement("a");
-    link.download = `novaframe-magic-${selectedId}.png`;
+    link.download = `novaframe-magic-${selectedId === ALL_PIECES_ID ? "todos" : selectedId}.png`;
     link.href = canvas.toDataURL();
     link.click();
   };
@@ -49,7 +56,7 @@ export default function MagicGenerator() {
           <section>
             <label className="block text-xs uppercase tracking-widest text-cyan-500 mb-4">Seleccionar Producto</label>
             <div className="grid gap-2">
-              {Object.keys(MAGIC_REGISTRY).map((id) => (
+              {OPTIONS.map(({ id, name }) => (
                 <button
                   key={id}
                   onClick={() => setSelectedId(id)}
@@ -59,8 +66,7 @@ export default function MagicGenerator() {
                       : "bg-transparent border-white/10 text-white/50 hover:border-white/30"
                   }`}
                 >
-                  <div className="font-bold">{MAGIC_REGISTRY[id].name}</div>
-                  <div className="text-[10px] opacity-60 uppercase">{id}</div>
+                  <div className="font-bold">{name}</div>
                 </button>
               ))}
             </div>
@@ -111,19 +117,14 @@ export default function MagicGenerator() {
             </div>
 
             <div className="bg-white p-3 rounded-lg shadow-[0_0_20px_rgba(255,255,255,0.1)]">
-              <QRCodeCanvas 
-                value={magicUrl} 
-                size={160}
+              <QRCodeCanvas
+                value={magicUrl}
+                // 1024 px para que se imprima nítido; en pantalla se ve a 160.
+                size={1024}
+                style={{ width: 160, height: 160 }}
                 level="H"
-                includeMargin={false}
-                imageSettings={{
-                  src: "/logo.png", // Fallback if logo exists
-                  x: undefined,
-                  y: undefined,
-                  height: 30,
-                  width: 30,
-                  excavate: true,
-                }}
+                // Sin este borde blanco muchos lectores no detectan el código.
+                marginSize={4}
               />
             </div>
 
@@ -133,7 +134,6 @@ export default function MagicGenerator() {
               </div>
               <div className="py-2 border-t border-white/10">
                 <div className="text-[10px] font-bold uppercase truncate">{product.name}</div>
-                <div className="text-[8px] text-white/30">ID: {selectedId}</div>
               </div>
             </div>
           </motion.div>

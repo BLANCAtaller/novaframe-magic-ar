@@ -29,6 +29,7 @@ const spaceGrotesk = Space_Grotesk({
 
 import { TerminalProvider } from "@/contexts/TerminalContext";
 import { DeploymentProvider } from "@/contexts/DeploymentContext";
+import { CartProvider } from "@/contexts/CartContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import Navbar from "@/components/Navbar";
 import CustomCursor from "@/components/CustomCursor";
@@ -50,7 +51,7 @@ export const metadata = {
   openGraph: {
     type: "website",
     locale: "es_MX",
-    url: "https://novaframe.pages.dev",
+    url: "https://novaframe-one.vercel.app",
     siteName: "NovaFrame",
     title: "NovaFrame — Cuadros Premium en Lona HD",
     description: "Cuadros decorativos premium impresos en lona HD de alta fidelidad. Diseños únicos con envío a todo México.",
@@ -81,7 +82,7 @@ export const metadata = {
     "apple-mobile-web-app-status-bar-style": "black-translucent",
     "mobile-web-app-capable": "yes",
   },
-  metadataBase: new URL("https://novaframe.pages.dev"),
+  metadataBase: new URL("https://novaframe-one.vercel.app"),
 };
 
 export default function RootLayout({ children }) {
@@ -97,6 +98,7 @@ export default function RootLayout({ children }) {
       </head>
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-black text-white selection:bg-neon-pink selection:text-white overflow-x-hidden">
         <LanguageProvider>
+        <CartProvider>
         <DeploymentProvider>
           <TerminalProvider>
             {/* Persistent UI Primitives */}
@@ -136,6 +138,7 @@ export default function RootLayout({ children }) {
             <Footer />
           </TerminalProvider>
         </DeploymentProvider>
+        </CartProvider>
         </LanguageProvider>
       </body>
     </html>
