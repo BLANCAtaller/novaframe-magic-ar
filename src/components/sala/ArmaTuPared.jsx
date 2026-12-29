@@ -167,7 +167,7 @@ export default function ArmaTuPared() {
         <header className="flex flex-col gap-3 px-5 pb-4 pt-4 sm:px-0 lg:flex-row lg:items-end lg:justify-between lg:gap-12 lg:pb-6 lg:pt-6">
           <TituloNeon className="text-[clamp(2.1rem,10.6vw,5.75rem)] leading-[0.88]">{t('Arma tu pared', 'Build your wall')}</TituloNeon>
           <p className="max-w-[30rem] text-pretty text-base leading-relaxed text-white/85 lg:text-lg">
-            {t('Toca una obra para colgarla. Arrástrala para cambiarla de lugar. Todo sale a escala real.', 'Tap an artwork to hang it. Drag it to change its place. Everything is drawn to real scale.')}
+            {t('Toca una obra para colgarla. Arrástrala para cambiarla de lugar. Los cuadros salen a escala entre sí; el cuarto es una referencia.', 'Tap an artwork to hang it. Drag it to change its place. Pieces are to scale with each other; the room is a reference.')}
           </p>
         </header>
 

@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import Ficha from '@/components/obra/Ficha';
 import { SITE_URL } from '@/config/store';
-import { PIECES, dimensionsOf, findPiece, priceOf, sizeLabel } from '@/data/catalog';
+import { PIECES, findPiece, priceOf, sizeLabel } from '@/data/catalog';
 import { formatNumber } from '@/lib/utils';
 
 export const dynamicParams = false;
@@ -17,16 +17,14 @@ export async function generateMetadata({ params }) {
   const title = `${piece.name}, ${price}`;
   const description = `${piece.description.es} ${many ? `${piece.sizes.length} medidas, se imprime sobre pedido.` : `${sizeLabel(piece)}, pieza única lista para entregar.`}`;
   const url = `/obra/${piece.slug}/`;
-  const { width, height } = dimensionsOf(piece);
-  // Se declara el tamaño para que WhatsApp arme el cuadro de vista previa a la primera.
-  const scale = 1400 / Math.max(width, height);
-  const image = { url: piece.image, width: Math.round(width * scale), height: Math.round(height * scale), alt: piece.name };
+  // JPG y no WebP: es lo que toda app de mensajes sabe mostrar al compartir el enlace.
+  const image = { url: `/images/compartir/${piece.slug}.jpg`, width: 1200, height: 630, alt: piece.name };
   return {
     title,
     description,
     alternates: { canonical: url },
     openGraph: { type: 'website', locale: 'es_MX', siteName: 'NovaFrame', title, description, url, images: [image] },
-    twitter: { card: 'summary_large_image', title, description, images: [piece.image] },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
   };
 }
 

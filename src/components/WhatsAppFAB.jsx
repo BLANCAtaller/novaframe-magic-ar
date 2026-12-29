@@ -10,7 +10,7 @@ import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 
 // Aquí hay controles de compra fijos abajo en teléfono; el botón los taparía.
-const HAS_BOTTOM_BAR = /^\/(obra|carrito|arma-tu-pared|tu-foto)(\/|$)/;
+const HAS_BOTTOM_BAR = /^\/tu-foto(\/|$)/;
 
 /** El mensaje llega con el tema puesto, para que Jesus sepa de qué le hablan. */
 function firstMessage(pathname, t) {
@@ -52,8 +52,8 @@ export default function WhatsAppFAB() {
       className={cn(
         'group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-[#25d366] text-black shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.6)] transition-transform duration-200 motion-reduce:transition-none lg:right-6',
         HAS_BOTTOM_BAR.test(pathname ?? '') && 'max-lg:hidden',
-        // En el carrito el único WhatsApp debe ser el del pedido ya escrito.
-        pathname?.startsWith('/carrito') && 'hidden',
+        // En el carrito el único WhatsApp es el del pedido ya escrito; en la ficha y la pared taparía la compra.
+        /^\/(carrito|obra|arma-tu-pared)(\/|$)/.test(pathname ?? '') && 'hidden',
         isTucked && 'max-lg:invisible max-lg:translate-y-24',
       )}
     >

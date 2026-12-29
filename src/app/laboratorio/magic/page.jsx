@@ -1,7 +1,7 @@
-"use client";
+import Redirigir from '@/components/obras/Redirigir';
 
-import MagicGenerator from "@/components/MagicGenerator";
+export const metadata = { robots: { index: false } };
 
 export default function MagicLabPage() {
-  return <MagicGenerator />;
+  return <Redirigir to="/tu-foto/" />;
 }

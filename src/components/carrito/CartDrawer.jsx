@@ -87,7 +87,11 @@ export default function CartDrawer() {
   // Cambiar de página (incluido el botón atrás) cierra el panel.
   const closeRef = useRef(close);
   closeRef.current = close;
-  useEffect(() => { closeRef.current(); }, [pathname]);
+  useEffect(() => {
+    // Sin esperar la animación: mientras el <dialog> sigue abierto, la página nueva no acepta toques ni teclado.
+    if (dialogRef.current?.open) dialogRef.current.close();
+    closeRef.current();
+  }, [pathname]);
 
   const keepFocusInside = (event) => {
     if (event.key !== 'Tab') return;

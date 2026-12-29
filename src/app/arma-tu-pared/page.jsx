@@ -1,6 +1,6 @@
 import ArmaTuPared from '@/components/sala/ArmaTuPared';
 
-const description = 'Elige hasta tres cuadros, míralos juntos a escala real en una sala, cambia el orden y agrégalos al carrito.';
+const description = 'Elige hasta tres cuadros, míralos juntos a escala en una sala, cambia el orden y agrégalos al carrito.';
 
 export const metadata = {
   title: 'Arma tu pared',
