@@ -25,7 +25,8 @@ export const MAGIC_PIECES = [
     lookalikes: ["v2", "v3", "guide"].map((version) => `/ar/alice-lego/parecida-${version}.webp`),
     target: "/ar/alice-lego/reconocimiento.mind",
     effect: "bricks",
-    video: "/ar/alice-lego/animacion.mp4",
+    // Al cambiar el video hay que cambiarle el nombre: los teléfonos guardan el anterior.
+    video: "/ar/alice-lego/animacion-2.mp4",
     // Alto entre ancho de la obra completa.
     aspect: 2730 / 1536,
     // Medida en cm que se supone mientras la cámara no alcance a ver las orillas del cuadro.

@@ -6,7 +6,6 @@ import {
   collectionsTogether,
   describeCameraError,
   focalLength,
-  isRevealing,
   mergeTargets,
   nextSegmentation,
   nextSharpness,
@@ -33,17 +32,6 @@ test("un error desconocido o vacío también da una salida", () => {
     const { title, help } = describeCameraError(error);
     assert.ok(title && help);
   }
-});
-
-test("los ladrillos entran al empezar y se retiran antes de que acabe el video", () => {
-  assert.equal(isRevealing({ time: 0, duration: 8 }), true);
-  assert.equal(isRevealing({ time: 6, duration: 8 }), true);
-  assert.equal(isRevealing({ time: 7.5, duration: 8 }), false);
-});
-
-test("sin duración conocida el video se queda visible", () => {
-  // En iOS `duration` es NaN hasta que cargan los metadatos.
-  assert.equal(isRevealing({ time: 0, duration: NaN }), true);
 });
 
 test("un cuadro más angosto que la obra solo muestra su parte central", () => {

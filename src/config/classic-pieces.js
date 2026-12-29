@@ -33,7 +33,7 @@ export const CLASSIC_PIECES = [
     name: "La noche estrellada",
     intro: "Vincent van Gogh, 1889. Interpretación animada de NovaFrame.",
     hint: "Toca una estrella o la luna.",
-    aspect: 1188 / 1500,
+    aspect: 1200 / 1500,
     print: { width: 80, height: 60 },
     animation: NOCHE_ESTRELLADA,
   }),

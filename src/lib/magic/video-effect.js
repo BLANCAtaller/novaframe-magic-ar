@@ -1,6 +1,6 @@
 // Efectos con video sobre el cuadro: "bricks" lo arma pieza por pieza y "fade" lo funde.
 import * as THREE from "three";
-import { centeredFrame, isRevealing, REVEAL_SECONDS } from "./magic-rules";
+import { centeredFrame, REVEAL_SECONDS } from "./magic-rules";
 import { brickFragmentShader, brickVertexShader, fadeFragmentShader, fadeVertexShader } from "./video-shader";
 
 const ROWS = 32;
@@ -91,8 +91,9 @@ function createVideoEffect({ piece, video, onVideoBlocked }, shaders, { hasBrick
       frameUniform.value.set(frame.x, frame.y, frame.width, frame.height);
 
       const step = seconds / REVEAL_SECONDS;
-      const showing = isRevealing({ time: video.currentTime, duration: video.duration });
-      reveal.value = THREE.MathUtils.clamp(reveal.value + (showing ? step : -step), 0, 1);
+      // Alicia termina desarmada y empieza intacta: repetir tal cual daría un salto. La obra se retira
+      // al acabar el video, no antes, para no tapar el final, que es donde más se mueve.
+      reveal.value = THREE.MathUtils.clamp(reveal.value + (video.ended ? -step : step), 0, 1);
 
       // Repetimos a mano, no con `loop`, para esperar a que se retire por completo.
       if (video.ended && reveal.value === 0) {

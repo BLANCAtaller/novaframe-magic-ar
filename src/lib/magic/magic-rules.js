@@ -64,13 +64,6 @@ export function describeCameraError(error, userAgent = "") {
   return { ...description, steps: PERMISSION_STEPS[/iPhone|iPad/.test(userAgent) ? "iphone" : "other"] };
 }
 
-// El video termina con Alicia desarmada y empieza con ella intacta: repetirlo tal cual da un
-// salto brusco. Retiramos los ladrillos justo antes del final para volver a la impresión real.
-export function isRevealing({ time, duration }) {
-  if (!Number.isFinite(duration)) return true;
-  return time < duration - REVEAL_SECONDS;
-}
-
 // Qué parte de la obra se ve en el cuadro impreso, en fracciones de 0 a 1. Los tamaños de venta
 // no son 9:16 como la obra: al imprimir se llena el cuadro y se recorta por igual lo que sobra.
 export function printedArea({ aspect, print }) {
