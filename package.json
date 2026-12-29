@@ -25,7 +25,6 @@
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "firebase": "^12.11.0",
-    "firebase-admin": "^13.8.0",
     "framer-motion": "^12.38.0",
     "lucide-react": "^0.468.0",
     "mind-ar": "^1.2.5",

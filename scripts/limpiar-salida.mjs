@@ -5,22 +5,15 @@
  * `public/` queda abierto en la web. Aquí se sacan de lo que se publica.
  */
 import { readdirSync, rmSync, existsSync } from 'node:fs';
-import { MAGIC_PIECES } from '../src/config/magic-registry.js';
 import { PAUSED_PIECES } from '../src/config/store.js';
 import { PIECES } from '../src/data/catalog.js';
 
 const OUT = new URL('../out/images/', import.meta.url);
-// La experiencia de cámara usa estas: quien compró el cuadro en el bazar la necesita.
-const AR_PRODUCTS = MAGIC_PIECES.map((piece) => piece.artwork.split('/')[3]);
-
 const slugs = PIECES.map((piece) => piece.slug);
 const rules = {
   stock: (file) => slugs.includes(file.replace('.webp', '')),
   obras: (file) => slugs.includes(file.replace(/(-600)?\.webp$/, '')),
-  products: (folder) => AR_PRODUCTS.includes(folder),
   compartir: (file) => !PAUSED_PIECES.includes(file.replace('.jpg', '')),
-  gallery: () => false,
-  upload: () => false,
 };
 
 let removed = 0;
@@ -33,10 +26,20 @@ for (const [folder, keep] of Object.entries(rules)) {
     removed += 1;
   }
 }
-for (const id of PAUSED_PIECES) {
-  const dir = new URL(`../ar/${id}/`, OUT);
-  if (!existsSync(dir)) continue;
-  rmSync(dir, { recursive: true });
+
+/** Lo que no es de la tienda. La cámara se publica en su propia dirección (proyecto
+ *  novaframe-magic-ar) y aquí `vercel.json` manda /magic/ a la página que la explica. */
+const NOT_STORE = [
+  'magic', 'ar', 'alice.mind', 'images/products',
+  'compile', 'api', 'admin/ar-preview',
+  'videos', 'mockups', 'dark_plant_art.png', 'images/gallery', 'images/upload', 'images/metadata.json',
+  'images/whatsapp_qr.webp', 'images/whatsapp_qr_thumb.webp', 'images/whatsapp_qr_functional.webp', 'images/whatsapp_qr_functional_thumb.webp',
+  'file.svg', 'globe.svg', 'next.svg', 'vercel.svg', 'window.svg',
+];
+for (const path of NOT_STORE) {
+  const target = new URL(`../${path}`, OUT);
+  if (!existsSync(target)) continue;
+  rmSync(target, { recursive: true });
   removed += 1;
 }
-console.log(`Salida lista: ${removed} imágenes o carpetas que no van en la web se quedaron fuera.`);
+console.log(`Salida lista: ${removed} archivos o carpetas que no van en la web se quedaron fuera.`);

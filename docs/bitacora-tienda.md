@@ -46,7 +46,15 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Instagram en el pie de página: @novaframe.art.
 
 ## Antes de publicar
-- Matías: la imagen trae una firma en los azulejos (arriba a la derecha) y la estrella de IA (abajo a la derecha). Falta que Jesus confirme de quién es la firma.
+- Falta el sí final de Jesus. Destino: proyecto de Vercel `novaframe` (novaframe-one.vercel.app). Reemplaza el despliegue `dpl_HQoeZWiyfxpL1e43cGEFzx5MFXgp` del 4-may-2026; para regresar se restaura ese.
+- Matías no sale: la firma de los azulejos no es de Jesus y se repite con el mismo trazo en las tres versiones.
+
+## Revisión de seguridad (29-dic-2026)
+- Sin claves, costos ni márgenes en lo que se publica. La única clave en el historial es la pública de Firebase, que va en cualquier página web.
+- Pedidos y solicitudes de ayuda: leerlos sin sesión devuelve 403. Falta confirmar que las reglas publicadas en Firebase son las de `firestore.rules`: `products` responde 200 sin sesión (vacía) y aquí se niega.
+- `limpiar-salida.mjs` deja fuera la cámara, el compilador, las API viejas, videos e imágenes de solo bazar. `/magic/` lleva a la página de realidad aumentada. Si la rama del AR se une a esta, hay que quitar `magic`, `ar` e `images/products` de `NOT_STORE`.
+- Encabezados de seguridad en `vercel.json`. La cámara queda bloqueada en la tienda (`Permissions-Policy`): cambiarla al traer el AR.
+- Dependencias: de 26 avisos a 7; los que quedan son de herramientas de compilación, no llegan al navegador.
 
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
