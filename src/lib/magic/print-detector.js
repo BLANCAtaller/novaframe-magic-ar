@@ -66,7 +66,7 @@ function fitLight(camera, artwork, channel, trusted) {
 
 // La luz del cuarto cambia brillo y contraste. La calculamos con la zona central, que está
 // impresa en cualquier medida, y luego vemos cuánto se aparta cada punto de lo esperado.
-function matchLight(camera, artwork) {
+export function matchLight(camera, artwork) {
   const central = [];
   for (let point = 0; point < GRID * GRID; point++) {
     const isSeen = !Number.isNaN(camera[point * CHANNELS]);
@@ -76,21 +76,23 @@ function matchLight(camera, artwork) {
 
   const compare = (trusted) => {
     const fits = [0, 1, 2].map((channel) => fitLight(camera, artwork, channel, trusted));
-    const errorAt = (point) => fits.reduce((total, { gain, base, scale }, c) => {
+    const errorOf = (reading, point) => fits.reduce((total, { gain, base, scale }, c) => {
       const expected = gain * artwork[point * CHANNELS + c] + base;
-      return total + Math.abs(camera[point * CHANNELS + c] - expected) / scale / CHANNELS;
+      return total + Math.abs(reading[point * CHANNELS + c] - expected) / scale / CHANNELS;
     }, 0);
-    return { fits, errorAt };
+    return { fits, errorOf, errorAt: (point) => errorOf(camera, point) };
   };
 
   // Segunda pasada sin la mitad que peor coincide: un reflejo falsearía la luz de todo el cuadro.
   const first = compare(central);
   const limit = median(central.map(first.errorAt));
-  const { fits, errorAt } = compare(central.filter((point) => first.errorAt(point) <= limit));
+  const { fits, errorAt, errorOf } = compare(central.filter((point) => first.errorAt(point) <= limit));
   if (fits.reduce((total, fit) => total + fit.correlation, 0) / CHANNELS < MIN_CORRELATION) return null;
 
   return {
     errors: Float32Array.from({ length: GRID * GRID }, (_, point) => errorAt(point)),
+    // La misma luz aplicada a otra lectura, para cuando algo ya tapa el cuadro.
+    errorsOf: (reading) => Float32Array.from({ length: GRID * GRID }, (_, point) => errorOf(reading, point)),
     // Parte del centro que coincide. Es mejor que una correlación global: un reflejo tapa puntos
     // pero deja intactos los demás, mientras que otra obra del mismo estilo falla en todos lados.
     similarity: central.filter((point) => errorAt(point) < SAME_POINT).length / central.length,

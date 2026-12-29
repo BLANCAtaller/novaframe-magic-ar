@@ -1,0 +1,148 @@
+// Pone a la persona delante de la animación. La cámara ya la muestra detrás del lienzo, así que basta
+// con borrar la animación donde está ella. Las burbujas y chispas se dibujan después: pasan por
+// delante, y la persona queda en medio, como parte de la escena.
+import * as THREE from "three";
+import { GRID } from "./print-detector";
+import { nextSegmentation } from "./magic-rules";
+
+const WIDTH = 192;
+const HEIGHT = 256;
+
+const vertexShader = /* glsl */ `
+  uniform vec2 visible; // parte de la cámara que cabe en la pantalla
+  varying vec2 vUv;
+  void main() {
+    vUv = 0.5 + position.xy * visible;
+    gl_Position = vec4(position.xy * 2.0, 0.0, 1.0);
+  }
+`;
+const fragmentShader = /* glsl */ `
+  uniform sampler2D mask;
+  uniform float level;
+  varying vec2 vUv;
+  void main() {
+    gl_FragColor = vec4(0.0, 0.0, 0.0, level * smoothstep(0.35, 0.7, texture2D(mask, vUv).r));
+  }
+`;
+
+export function createPeopleLayer() {
+  const pixels = new Uint8Array(WIDTH * HEIGHT);
+  const mask = new THREE.DataTexture(pixels, WIDTH, HEIGHT, THREE.RedFormat);
+  mask.magFilter = mask.minFilter = THREE.LinearFilter;
+  mask.unpackAlignment = 1;
+
+  const uniforms = { mask: { value: mask }, level: { value: 0 }, visible: { value: new THREE.Vector2(1, 1) } };
+  const object = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.ShaderMaterial({
+      uniforms, vertexShader, fragmentShader,
+      transparent: true, depthTest: false, depthWrite: false,
+      // Resta en vez de pintar: deja transparente el lienzo y se ve la cámara.
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    })
+  );
+  object.frustumCulled = false;
+  object.visible = false;
+  // Después de las obras (0) y antes de burbujas, chispas y luces (1 en adelante).
+  object.renderOrder = 0.5;
+
+  const input = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const gate = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  for (const { canvas } of [input, gate]) Object.assign(canvas, { width: WIDTH, height: HEIGHT });
+
+  let segmenter = null;
+  let state = "off"; // off -> loading -> on; "unavailable" si no carga o el teléfono no alcanza
+  let pace = { interval: 0, slow: 0 };
+  let nextRun = 0;
+  let isWanted = false;
+  let isDisposed = false;
+
+  function load() {
+    if (state !== "off") return;
+    state = "loading";
+    // Pesa unos 3 MB: se baja solo cuando alguien va a salir en la imagen.
+    import("./people-segmenter")
+      .then(({ createPeopleSegmenter }) => createPeopleSegmenter())
+      .then((created) => {
+        if (isDisposed) return created.dispose();
+        segmenter = created;
+        state = "on";
+      })
+      .catch((cause) => {
+        console.warn("Sin separación de personas:", cause);
+        state = "unavailable";
+      });
+  }
+
+  // Marca en la imagen de cámara los puntos tapados de cada cuadro, con algo de margen: el contorno
+  // fino lo da el detector de personas.
+  function drawGate(covers) {
+    gate.globalCompositeOperation = "source-over";
+    gate.fillStyle = "#000";
+    gate.fillRect(0, 0, WIDTH, HEIGHT);
+    gate.fillStyle = "#fff";
+    for (const { cells, project } of covers) {
+      const at = (row, column) => {
+        const { x, y } = project((column + 0.5) / GRID, (row + 0.5) / GRID);
+        return [x * WIDTH, y * HEIGHT];
+      };
+      const [ax, ay] = at(GRID / 2, GRID / 2);
+      const [bx, by] = at(GRID / 2 + 1, GRID / 2 + 1);
+      const radius = 2.5 * Math.max(1.5, Math.hypot(bx - ax, by - ay));
+      gate.beginPath();
+      for (let i = 0; i < cells.length; i++) {
+        if (!cells[i]) continue;
+        const [x, y] = at(Math.floor(i / GRID), i % GRID);
+        gate.moveTo(x + radius, y);
+        gate.arc(x, y, radius, 0, Math.PI * 2);
+      }
+      gate.fill();
+    }
+    return gate.getImageData(0, 0, WIDTH, HEIGHT).data;
+  }
+
+  return {
+    object,
+    load,
+    get state() { return state; },
+    // Milisegundos entre lecturas, para las mediciones.
+    get interval() { return pace.interval; },
+    setVisible: (width, height) => uniforms.visible.value.set(width, height),
+    // `covers`: los cuadros con algo delante, [{ cells, project }]. `project(u, v)` da el punto de la
+    // cámara en fracciones, desde arriba a la izquierda.
+    update(now, seconds, video, covers) {
+      isWanted = covers.length > 0;
+      if (isWanted) load();
+      const isOn = state === "on" && isWanted;
+      uniforms.level.value = THREE.MathUtils.clamp(uniforms.level.value + (isOn ? seconds : -seconds) / 0.25, 0, 1);
+      object.visible = uniforms.level.value > 0;
+      if (!isOn || now < nextRun) return;
+
+      const started = performance.now();
+      input.drawImage(video, 0, 0, WIDTH, HEIGHT);
+      const confidence = segmenter.segment(input.canvas, now);
+      const allowed = drawGate(covers);
+      for (let row = 0; row < HEIGHT; row++) {
+        // WebGL cuenta las filas desde abajo.
+        const to = (HEIGHT - 1 - row) * WIDTH;
+        const from = row * WIDTH;
+        for (let x = 0; x < WIDTH; x++) pixels[to + x] = (confidence[from + x] * allowed[(from + x) * 4]) | 0;
+      }
+      mask.needsUpdate = true;
+
+      pace = nextSegmentation(pace, performance.now() - started);
+      nextRun = now + pace.interval;
+      if (!pace.isTooSlow) return;
+      state = "unavailable";
+      segmenter.dispose();
+      segmenter = null;
+    },
+    dispose() {
+      isDisposed = true;
+      segmenter?.dispose();
+      object.geometry.dispose();
+      object.material.dispose();
+      mask.dispose();
+    },
+  };
+}

@@ -2,13 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Volume2, VolumeX, X } from "lucide-react";
+import { X } from "lucide-react";
+import { COLLECTIONS } from "@/config/collections";
 import { ALL_PIECES_ID, findPieces, LEGACY_QR_PIECE_ID } from "@/config/magic-registry";
 import { describeCameraError, listNames, parsePrintSize, scanningMessage } from "@/lib/magic/magic-rules";
+import { createMagicSound } from "@/lib/magic/magic-sound";
+import MagicRecorder from "./MagicRecorder";
 import { ErrorPanel, GalleryWall, HelpPanel, IntroPanel, StartingPanel } from "./MagicPanels";
 
 // Tiempo tras el que conviene decir algo más: que la carga va lenta o cómo encuadrar mejor.
 const PATIENCE_MS = 9000;
+const HINT_MS = 6000;
+const TOUCH_TYPES = { pointerdown: "start", pointermove: "move", pointerup: "end", pointercancel: "end" };
 
 // El motor pesa más de 1 MB: se descarga aparte para que la entrada aparezca de inmediato.
 const loadEngine = () => import("@/lib/magic/magic-engine");
@@ -26,7 +31,7 @@ function loadPieces(id) {
   return pieces.map((piece) => (piece.id === measuredId ? { ...piece, print } : piece));
 }
 
-const NOTHING_SEEN = { playing: [], loading: [], failed: [], isDark: false, isUnknown: false };
+const NOTHING_SEEN = { playing: [], loading: [], together: [], failed: [], people: "off", isDark: false, isUnknown: false };
 
 export default function MagicScanner({ id = ALL_PIECES_ID }) {
   const [pieces] = useState(() => loadPieces(id));
@@ -35,6 +40,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
   const containerRef = useRef(null);
   const videosRef = useRef(new Map());
   const engineRef = useRef(null);
+  const soundRef = useRef(null);
   // Si el navegador no puede abrir la cámara (el de Instagram, por ejemplo), lo decimos al entrar
   // y no después de que la persona ya tocó el botón.
   const [error, setError] = useState(() =>
@@ -49,9 +55,12 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
   const [isTakingLong, setIsTakingLong] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [hintsShown, setHintsShown] = useState([]);
 
   const isPlaying = phase === "camera" && status.playing.length > 0;
-  const isScanning = phase === "camera" && !isPlaying;
+  // Al grabar no se tapa la imagen con la guía, aunque el cuadro se pierda un momento.
+  const isScanning = phase === "camera" && !isPlaying && !isRecording;
 
   useEffect(() => {
     // Adelanta la descarga mientras la persona lee la entrada. Si falla no importa:
@@ -60,7 +69,9 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    soundRef.current = createMagicSound();
     return () => {
+      soundRef.current.dispose();
       document.body.style.overflow = previousOverflow;
       engineRef.current?.dispose();
       engineRef.current = null;
@@ -76,6 +87,20 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     };
   }, [phase, isScanning]);
 
+  // La pista de que se puede tocar sale una sola vez por cuadro, unos segundos.
+  const hinted = pieces.find((piece) => piece.hint && status.playing.includes(piece.id) && !hintsShown.includes(piece.id));
+  const hintedId = hinted?.id;
+  useEffect(() => {
+    if (!hintedId || phase !== "camera") return;
+    const timer = setTimeout(() => setHintsShown((shown) => [...shown, hintedId]), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [hintedId, phase]);
+
+  const handlePointer = (event) => {
+    if (event.type === "pointerdown") event.currentTarget.setPointerCapture(event.pointerId);
+    engineRef.current?.touch(TOUCH_TYPES[event.type], event.clientX, event.clientY);
+  };
+
   const fail = (cause) => {
     console.error("Experiencia AR:", cause);
     engineRef.current?.dispose();
@@ -84,8 +109,16 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     setPhase("error");
   };
 
+  // Solo importan las colecciones que se pueden completar con estos cuadros.
+  const [collections] = useState(() => COLLECTIONS.filter(({ piezas, minimo }) => pieces.filter((piece) => piezas.includes(piece.id)).length >= minimo));
+  const togetherNames = collections.filter(({ id: collectionId }) => status.together.includes(collectionId)).map(({ nombre }) => nombre);
+
   const handleStatus = (next) => {
     setStatus(next);
+    soundRef.current?.setPlaying([
+      ...pieces.filter((piece) => piece.animation && next.playing.includes(piece.id)).map((piece) => ({ id: piece.id, ...piece.animation })),
+      ...collections.filter((collection) => next.together.includes(collection.id)),
+    ]);
     if (next.playing.length === 0) return;
     setHasFound(true);
     setIsHelpOpen(false);
@@ -116,6 +149,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
       engine = createMagicEngine({
         container,
         pieces,
+        collections,
         videos,
         onStep: setStep,
         onStatus: handleStatus,
@@ -132,6 +166,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
 
   const setMuted = (muted) => {
     for (const video of videosRef.current.values()) video.muted = muted;
+    soundRef.current.setOn(!muted);
     setIsMuted(muted);
   };
 
@@ -149,14 +184,22 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     }
   };
 
-  // Solo hay sonido en las piezas con video; en las demás el botón no haría nada.
-  const hasSound = isPlaying && pieces.some((piece) => piece.video && status.playing.includes(piece.id));
+  // Solo hay sonido en las piezas con video o con animación del taller; en las demás el botón no haría nada.
+  const hasSound = isPlaying && pieces.some((piece) => (piece.video || piece.animation) && status.playing.includes(piece.id));
 
   // Va directo en <body> porque el <main> del sitio tiene su propio z-index y dejaría
   // el menú y el botón de WhatsApp por encima de la cámara.
   return createPortal(
     <div data-magic-phase={isPlaying ? "playing" : phase} className="fixed inset-0 z-[10000] overflow-hidden bg-black font-sans text-white">
-      <div ref={containerRef} className="absolute inset-0 isolate overflow-hidden" />
+      <div
+        ref={containerRef}
+        onPointerDown={handlePointer}
+        onPointerMove={handlePointer}
+        onPointerUp={handlePointer}
+        onPointerCancel={handlePointer}
+        // Sin touch-none el navegador tomaría el arrastre como desplazar la página.
+        className="absolute inset-0 isolate touch-none overflow-hidden select-none"
+      />
       {pieces.filter((piece) => piece.video).map((piece) => (
         <video
           key={piece.id}
@@ -222,13 +265,30 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
       )}
       {isScanning && isHelpOpen && <HelpPanel pieces={pieces} onClose={() => setIsHelpOpen(false)} />}
 
-      {hasSound && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={() => setMuted(!isMuted)} className={`px-5 ${roundButtonClass}`}>
-            {isMuted ? <Volume2 aria-hidden className="size-5" /> : <VolumeX aria-hidden className="size-5" />}
-            {isMuted ? "Activar sonido" : "Quitar sonido"}
-          </button>
-        </div>
+      {isPlaying && togetherNames.length > 0 && (
+        <p role="status" className="pointer-events-none absolute inset-x-0 top-[max(1.25rem,env(safe-area-inset-top))] mx-auto w-fit max-w-[60vw] rounded-full bg-black/70 px-4 py-2 text-center text-base">
+          Colección reunida: {togetherNames.join(" y ")}
+        </p>
+      )}
+
+      {isPlaying && togetherNames.length === 0 && hinted && !isRecording && (
+        <p role="status" className="pointer-events-none absolute inset-x-0 top-[max(1.25rem,env(safe-area-inset-top))] mx-auto w-fit max-w-[60vw] rounded-2xl bg-black/70 px-4 py-2 text-center text-base text-balance">
+          {hinted.hint}
+        </p>
+      )}
+
+      {phase === "camera" && (
+        <MagicRecorder
+          engineRef={engineRef}
+          soundRef={soundRef}
+          videosRef={videosRef}
+          isPlaying={isPlaying}
+          hasSound={hasSound}
+          isMuted={isMuted}
+          isPeopleUnavailable={status.people === "unavailable"}
+          onToggleSound={() => setMuted(!isMuted)}
+          onRecordingChange={setIsRecording}
+        />
       )}
 
       {/* Recarga completa a propósito: libera la memoria de video que MindAR deja reservada. */}

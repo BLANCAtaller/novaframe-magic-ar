@@ -1,0 +1,136 @@
+// Copia del taller de efectos (/mnt/project-files/taller-efectos/app/src): lo que se diseña allá se ve
+// igual aquí. Si cambia en un lado, hay que llevarlo al otro.
+//
+// Qué puede hacer una capa. Esta lista arma los menús, los controles, la validación y lo que se le
+// explica a Claude cuando la persona pide una animación escribiéndola: agregar un tipo es agregarlo
+// aquí y dibujarlo en motor.js.
+//
+// Una animación: { superficie, levanta, relieve, movimiento, sonido, volumen, duracion, capas: [...] }
+// Una capa: { id, tipo, nombre, formas, params, inicio, fin, visible }. `formas` son óvalos
+// {x, y, rx, ry} o contornos {puntos: [[x, y], ...]}, de 0 a 1 desde abajo a la izquierda de la obra;
+// sin formas, la capa ocupa toda la obra. `fin` null significa hasta el final. `conjunto: true` es una
+// capa que solo aparece cuando la obra se ve junto a otras de su colección (ver collections.js).
+
+export const MAX_ZONAS = 16;
+export const MAX_EMISORES = 6;
+export const MAX_PARTICULAS = 240;
+
+export const PARAMS = {
+  intensidad: { nombre: "Intensidad" },
+  velocidad: { nombre: "Velocidad" },
+  grosor: { nombre: "Grosor" },
+  giro: { nombre: "Inclinación" },
+  cantidad: { nombre: "Cantidad", max: MAX_PARTICULAS },
+  tamano: { nombre: "Tamaño" },
+  alcance: { nombre: "Qué tan lejos llega" },
+  direccion: { nombre: "Dirección", max: 360, unidad: "°" },
+  suave: { nombre: "Borde suave" },
+  apoyo: { nombre: "Gira desde", opciones: { abajo: "Abajo", centro: "Centro", arriba: "Arriba", izquierda: "Izquierda", derecha: "Derecha" } },
+  sentido: { nombre: "Sentido", opciones: { derecha: "Derecha", izquierda: "Izquierda" } },
+  color: { nombre: "Color", color: true },
+};
+
+// Familias: dan color a la línea de tiempo y a los efectos.
+export const FAMILIAS = { movimiento: "Movimiento", luz: "Luz y color", particulas: "Partículas" };
+export const familiaDe = (tipo) => (TIPOS[tipo].clase === "emisor" ? "particulas" : [11, 12, 13].includes(TIPOS[tipo].codigo) ? "luz" : "movimiento");
+
+const zona = (codigo, nombre, ayuda, params) => ({ clase: "zona", codigo, nombre, ayuda, params: { ...params, suave: params.suave ?? 30 } });
+const emisor = (codigo, nombre, ayuda, params) => ({ clase: "emisor", codigo, nombre, ayuda, params: { cantidad: 60, tamano: 40, velocidad: 45, alcance: 50, ...params } });
+
+export const TIPOS = {
+  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, suave: 10 }),
+  levantar: zona(2, "Levantar", "La zona toma volumen sin despegarse", { intensidad: 50, velocidad: 40 }),
+  mecer: zona(3, "Mecer", "Se balancea desde un punto, como una cabeza o una rama", { intensidad: 35, velocidad: 35, apoyo: "abajo", suave: 60 }),
+  girar: zona(4, "Girar", "Da vueltas completas, como un engrane", { velocidad: 35, sentido: "derecha", suave: 0 }),
+  latir: zona(5, "Latir o respirar", "Crece y regresa", { intensidad: 40, velocidad: 50, suave: 60 }),
+  desplazar: zona(6, "Ir y venir", "Se mueve en una dirección y regresa", { intensidad: 35, velocidad: 40, direccion: 90, suave: 50 }),
+  temblar: zona(7, "Temblar", "Vibra", { intensidad: 30, velocidad: 70 }),
+  ondular: zona(8, "Ondular", "Se mueve como agua, tela o pelo", { intensidad: 40, velocidad: 50, suave: 50 }),
+  recorrer: zona(9, "Fluir", "La textura corre sin parar: nubes, humo o cascada", { intensidad: 50, velocidad: 40, direccion: 0, suave: 60 }),
+  parpadear: zona(10, "Parpadear", "Cierra un ojo; usa una capa por ojo", { intensidad: 100, velocidad: 46, suave: 20 }),
+  brillar: zona(11, "Encender", "Late una luz de color", { intensidad: 60, velocidad: 50, color: "#ff9a2e", suave: 80 }),
+  colorear: zona(12, "Cambiar de color", "Los colores giran por el arcoíris", { intensidad: 60, velocidad: 30 }),
+  destellar: zona(13, "Destello", "Un reflejo cruza la zona", { intensidad: 60, velocidad: 45, direccion: 20, color: "#ffffff" }),
+  pincelada: zona(14, "Seguir la pincelada", "La pintura fluye por donde van sus trazos", { intensidad: 55, velocidad: 35, sentido: "derecha", suave: 50 }),
+
+  burbujas: emisor(1, "Burbujas", "Suben y revientan", { velocidad: 40 }),
+  chispas: emisor(2, "Chispas", "Salen hacia ti con el color de la obra", { color: null }),
+  humo: emisor(3, "Humo", "Sube y se abre", { cantidad: 14, tamano: 60, velocidad: 40, color: "#dbe0e6" }),
+  fuego: emisor(4, "Fuego", "Llamas que suben", { cantidad: 90, velocidad: 65, alcance: 35 }),
+  nieve: emisor(5, "Nieve", "Cae despacio frente al cuadro", { cantidad: 110, tamano: 25, color: "#ffffff" }),
+  lluvia: emisor(6, "Lluvia", "Gotas rápidas", { cantidad: 140, tamano: 40, velocidad: 85, color: "#bfe6ff" }),
+  petalos: emisor(7, "Pétalos", "Caen girando", { cantidad: 45, color: "#ff8fb1" }),
+  corazones: emisor(8, "Corazones", "Suben flotando", { cantidad: 30, color: "#ff3b5c" }),
+  estrellas: emisor(9, "Estrellas", "Aparecen y titilan", { cantidad: 50, color: "#ffe9a3" }),
+  salpicar: emisor(11, "Salpicar", "Sale disparado y cae: espuma, gotas o brasas", { cantidad: 90, tamano: 25, direccion: 90, color: "#ffffff" }),
+  cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
+  bloques: emisor(10, "Bloques", "Cubos que salen y regresan", { velocidad: 35, color: null }),
+};
+
+export const OBRA = {
+  superficie: { nombre: "Superficie", opciones: { lisa: "Lisa", bloques: "Bloques" } },
+  levanta: { nombre: "Qué se levanta", opciones: { claro: "Lo claro", oscuro: "Lo oscuro", centro: "El centro" } },
+  relieve: { nombre: "Relieve" },
+  movimiento: { nombre: "Movimiento general" },
+  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes" } },
+  volumen: { nombre: "Volumen" },
+  duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
+};
+
+export const QUIETA = { superficie: "lisa", levanta: "claro", relieve: 0, movimiento: 0, sonido: "ninguno", volumen: 60, duracion: 8, capas: [] };
+
+export const nuevoId = () => Math.random().toString(36).slice(2, 9);
+export const crearCapa = (tipo, formas = []) => ({ id: nuevoId(), tipo, nombre: TIPOS[tipo].nombre, formas, params: { ...TIPOS[tipo].params }, inicio: 0, fin: null, visible: true });
+
+// ---------- validación ----------
+// Todo lo que viene de fuera (guardado, pegado o escrito por Claude) pasa por aquí antes de usarse.
+
+const numero = (v, min, max, base) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : base);
+const uno = (v) => numero(v, 0, 1, 0.5);
+
+function limpiarValor(def, valor, base) {
+  if (def.opciones) return Object.hasOwn(def.opciones, valor) ? valor : base;
+  if (def.color) return /^#[0-9a-f]{6}$/i.test(valor) || (valor === null && base === null) ? valor : base;
+  return numero(valor, def.min ?? 0, def.max ?? 100, base);
+}
+
+function limpiarForma(forma) {
+  if (Array.isArray(forma?.puntos)) {
+    const puntos = forma.puntos.filter((p) => Array.isArray(p) && p.length === 2).slice(0, 200).map((p) => p.map(uno));
+    return puntos.length > 2 ? { puntos } : null;
+  }
+  if (typeof forma?.x !== "number" || typeof forma?.y !== "number") return null;
+  return { x: uno(forma.x), y: uno(forma.y), rx: numero(forma.rx, 0.004, 1, 0.1), ry: numero(forma.ry, 0.004, 1, 0.1) };
+}
+
+export function limpiarAnimacion(dato) {
+  const limpia = { capas: [] };
+  for (const [campo, def] of Object.entries(OBRA)) limpia[campo] = limpiarValor(def, dato?.[campo], QUIETA[campo]);
+  const cupo = { zona: MAX_ZONAS, emisor: MAX_EMISORES };
+  const ids = new Set();
+  for (const capa of Array.isArray(dato?.capas) ? dato.capas : []) {
+    if (!Object.hasOwn(TIPOS, capa?.tipo)) continue;
+    const tipo = TIPOS[capa.tipo];
+    if (cupo[tipo.clase]-- <= 0) continue;
+    const params = {};
+    for (const [nombre, base] of Object.entries(tipo.params)) params[nombre] = limpiarValor(PARAMS[nombre], capa.params?.[nombre], base);
+    const inicio = numero(capa.inicio, 0, limpia.duracion - 0.5, 0);
+    const fin = typeof capa.fin === "number" && capa.fin < limpia.duracion ? numero(capa.fin, inicio + 0.5, limpia.duracion, null) : null;
+    const id = typeof capa.id === "string" && capa.id && !ids.has(capa.id) ? capa.id.slice(0, 20) : nuevoId();
+    ids.add(id);
+    limpia.capas.push({
+      id, tipo: capa.tipo, params, inicio, fin,
+      nombre: String(capa.nombre || tipo.nombre).slice(0, 40),
+      formas: (Array.isArray(capa.formas) ? capa.formas : []).slice(0, 24).map(limpiarForma).filter(Boolean),
+      visible: capa.visible !== false,
+      conjunto: capa.conjunto === true,
+    });
+  }
+  return limpia;
+}
+
+// Lo que la persona ajustó en la primera muestra, antes de que hubiera capas.
+export function desdeReceta(r) {
+  const capas = TIPOS[r.particulas] ? [{ ...crearCapa(r.particulas), params: { ...TIPOS[r.particulas].params, cantidad: r.cantidad, alcance: r.alcance * 100, velocidad: r.velocidad * 100 } }] : [];
+  return limpiarAnimacion({ ...r, relieve: r.relieve * 100, movimiento: r.movimiento * 100, volumen: (r.volumen ?? 0.6) * 100, capas });
+}

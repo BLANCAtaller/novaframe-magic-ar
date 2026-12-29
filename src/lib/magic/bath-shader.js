@@ -1,6 +1,8 @@
 // Matías en la bañera: anima la propia imagen y suelta burbujas y humo fuera del cuadro.
 // Las coordenadas de la obra van de 0 a 1, desde abajo a la izquierda, y salen de medir la imagen.
 
+import { POP_SECONDS } from "./bubbles";
+
 export const bathVertexShader = /* glsl */ `
   uniform float aspect;
   uniform vec4 area; // parte impresa de la obra: x, y, ancho, alto
@@ -76,6 +78,7 @@ export const bathFragmentShader = /* glsl */ `
 // Burbujas y humo comparten geometría: cuadritos que siempre miran a la cámara.
 export const floatingVertexShader = /* glsl */ `
   attribute vec4 seed; // origen x, origen y, azar, tipo (0 burbuja, 1 humo)
+  attribute vec4 touch; // cuánto la movieron (x, y), cuándo la tronaron (-1: no) y en qué vuelta
   uniform float aspect;
   uniform vec4 area;
   uniform float time;
@@ -84,10 +87,15 @@ export const floatingVertexShader = /* glsl */ `
   varying float vAlpha;
   varying float vKind;
   varying float vRandom;
+  varying float vPop;
 
   void main() {
     float isSmoke = seed.w;
-    float life = fract(time * mix(0.09 + 0.07 * seed.z, 0.14, isSmoke) + seed.z * 7.3);
+    // bubbles.js repite estas cuentas para saber qué burbuja tocaron: si cambian aquí, también allá.
+    float progress = time * mix(0.09 + 0.07 * seed.z, 0.14, isSmoke) + seed.z * 7.3;
+    float life = fract(progress);
+    float isTouched = (1.0 - isSmoke) * step(abs(floor(progress) - touch.w), 0.5);
+    float pop = isTouched * step(0.0, touch.z) * clamp((time - touch.z) / ${POP_SECONDS.toFixed(2)}, 0.0, 1.0);
 
     // Si la impresión recortó el origen, sale de la orilla más cercana y no del aire.
     vec2 start = clamp(seed.xy, area.xy + 0.03, area.xy + area.zw - 0.03);
@@ -97,15 +105,19 @@ export const floatingVertexShader = /* glsl */ `
     vec3 bubble = vec3(0.05 * sin(time * 1.1 + phase), life * (0.55 + 0.45 * seed.z), life * (0.12 + 0.3 * seed.z));
     vec3 smoke = vec3(0.07 * life * sin(time * 0.8 + life * 7.0) + 0.06 * life, 0.42 * life, 0.05 + 0.1 * life);
     place += mix(bubble, smoke, isSmoke);
+    place.xy += touch.xy * isTouched;
 
     float size = mix(0.014 + 0.03 * fract(seed.z * 13.7), 0.025 + 0.13 * life, isSmoke);
     // La burbuja crece al salir de la espuma y revienta: se ensancha de golpe y desaparece.
     size *= mix(smoothstep(0.0, 0.12, life) * (1.0 + 0.5 * smoothstep(0.97, 1.0, life)), 1.0, isSmoke);
 
+    size *= 1.0 + 1.2 * pop;
+    vPop = pop;
+
     vPoint = position.xy * 2.0;
     vKind = isSmoke;
     vRandom = seed.z;
-    vAlpha = reveal * mix(1.0 - smoothstep(0.97, 1.0, life), 0.2 * smoothstep(0.0, 0.12, life) * (1.0 - life), isSmoke);
+    vAlpha = reveal * mix(1.0 - smoothstep(0.97, 1.0, life), 0.2 * smoothstep(0.0, 0.12, life) * (1.0 - life), isSmoke) * (1.0 - pop);
 
     vec4 view = modelViewMatrix * vec4(place, 1.0);
     // La matriz trae la escala de MindAR; la usamos para que el tamaño sea relativo al cuadro.
@@ -120,6 +132,7 @@ export const floatingFragmentShader = /* glsl */ `
   varying float vAlpha;
   varying float vKind;
   varying float vRandom;
+  varying float vPop;
 
   void main() {
     float r = length(vPoint);
@@ -137,7 +150,9 @@ export const floatingFragmentShader = /* glsl */ `
     vec3 rainbow = 0.72 + 0.28 * cos(turn * 2.0 + vec3(0.0, 2.1, 4.2));
     float shine = 1.0 - smoothstep(0.08, 0.2, length(vPoint - vec2(-0.42, 0.45)));
     float shineLow = 0.5 * (1.0 - smoothstep(0.03, 0.12, length(vPoint - vec2(0.45, -0.5))));
-    float alpha = 0.08 + 0.75 * rim + shine + shineLow;
+    // Al tronar solo queda el anillo, hecho gotas.
+    float drops = step(0.0, sin(turn * 9.0)) * rim * 1.6;
+    float alpha = mix(0.08 + 0.75 * rim + shine + shineLow, drops, step(0.001, vPop));
     gl_FragColor = vec4(mix(rainbow, vec3(1.0), clamp(shine + shineLow, 0.0, 1.0)), min(alpha, 1.0) * vAlpha);
   }
 `;

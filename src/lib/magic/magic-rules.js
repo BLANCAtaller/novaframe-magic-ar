@@ -134,6 +134,27 @@ export function mergeTargets(bodies) {
   return merged.buffer;
 }
 
+// Cada cuánto separar a la persona del fondo, según lo que tardó la última vez. Se deja libre dos
+// tercios del tiempo para el seguimiento; si aun así tarda demasiado varias veces, conviene quitarlo.
+const SLOW_SEGMENTATION_MS = 150;
+const MAX_SLOW_IN_A_ROW = 5;
+
+export function nextSegmentation({ slow }, cost) {
+  const nextSlow = cost > SLOW_SEGMENTATION_MS ? slow + 1 : 0;
+  return { interval: Math.max(50, cost * 3), slow: nextSlow, isTooSlow: nextSlow >= MAX_SLOW_IN_A_ROW };
+}
+
+// La parte de la pantalla que sale en el video: lo más grande que quepa en 9:16, al centro.
+export function recordingCrop({ width, height }) {
+  const cropWidth = Math.min(width, (height * 9) / 16);
+  const cropHeight = (cropWidth * 16) / 9;
+  return { x: (width - cropWidth) / 2, y: (height - cropHeight) / 2, width: cropWidth, height: cropHeight };
+}
+
+// Las colecciones que se cumplen con los cuadros que se ven ahora.
+export const collectionsTogether = (collections, playingIds) =>
+  collections.filter(({ piezas, minimo }) => piezas.filter((id) => playingIds.includes(id)).length >= minimo);
+
 // "Alicia Lego o Matías en la bañera"
 export const listNames = (pieces, type = "disjunction") =>
   new Intl.ListFormat("es", { type }).format(pieces.map((piece) => piece.name));

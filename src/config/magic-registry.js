@@ -1,3 +1,5 @@
+import { CLASSIC_PIECES, CLASSICS_ID } from "./classic-pieces.js";
+
 // Cuadros con experiencia AR. Un solo QR (/magic/) reconoce todos los de esta lista.
 //
 // Para agregar una pieza hacen falta tres archivos en public/ar/<id>/ y una entrada aquí:
@@ -45,6 +47,7 @@ export const MAGIC_PIECES = [
     target: "/ar/matias-bubble-bath/reconocimiento.mind",
     // Provisional, dibujada a partir de la propia imagen. Al llegar su video: effect "fade" y `video`.
     effect: "bath",
+    hint: "Toca una burbuja para tronarla o arrástrala.",
     aspect: 1874 / 2272,
     print: { width: 50, height: 40 },
   },
@@ -61,9 +64,10 @@ export const ALL_PIECES_ID = "default";
 // Los QR que se generaron antes con la dirección general eran todos de Alicia.
 export const LEGACY_QR_PIECE_ID = "alice-lego";
 
-export const MAGIC_IDS = [ALL_PIECES_ID, ...MAGIC_PIECES.map((piece) => piece.id)];
+export const MAGIC_IDS = [ALL_PIECES_ID, CLASSICS_ID, ...MAGIC_PIECES.map((piece) => piece.id)];
 
 export function findPieces(id) {
+  if (id === CLASSICS_ID) return CLASSIC_PIECES;
   const piece = MAGIC_PIECES.find((candidate) => candidate.id === id);
   return piece ? [piece] : MAGIC_PIECES;
 }

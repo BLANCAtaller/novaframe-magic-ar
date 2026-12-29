@@ -3,8 +3,12 @@
 import * as THREE from "three";
 import { PhoneMindAR } from "./phone-mindar";
 import { createBathEffect } from "./bath-effect";
-import { MAX_PIECES_AT_ONCE, mergeTargets, printedArea, readTarget } from "./magic-rules";
-import { combineReadings, detectPrint, GRID, isBestMatch, sampleGrid } from "./print-detector";
+import { createBridgeEffect } from "./bridge-effect";
+import { detectCover } from "./cover-detector";
+import { createPeopleLayer } from "./people-layer";
+import { collectionsTogether, MAX_PIECES_AT_ONCE, mergeTargets, printedArea, readTarget } from "./magic-rules";
+import { combineReadings, detectPrint, GRID, isBestMatch, matchLight, sampleGrid } from "./print-detector";
+import { crearEfecto } from "./taller/motor.js";
 import { createBrickEffect, createFadeEffect } from "./video-effect";
 
 // Si MindAR falla al preparar el seguimiento, su promesa nunca termina y la persona
@@ -26,7 +30,22 @@ const DARK = 45;
 // Lo que dura el aviso de que el cuadro que se ve no es de los animados.
 const UNKNOWN_NOTICE_MS = 5000;
 
-const EFFECTS = { bricks: createBrickEffect, fade: createFadeEffect, bath: createBathEffect };
+// Lo que deben durar juntos los cuadros de una colección antes de su animación: si no, al pasar la
+// cámara de uno a otro se encendería por un instante.
+const TOGETHER_MS = 700;
+
+// Cada cuánto se revisa si alguien se puso delante de un cuadro, y cuánto se espera para creer que ya
+// se quitó: si no, la persona parpadearía al moverse.
+const COVER_CHECK_MS = 120;
+const COVER_HOLD_MS = 600;
+// Con un parecido menor ya hay algo delante: esa luz no sirve de referencia.
+const CLEAR_SIMILARITY = 0.85;
+
+// Lo más lejos, en pixeles de pantalla, que un toque puede caer de una burbuja: un dedo no es exacto.
+const TOUCH_RADIUS = 32;
+
+const createLayersEffect = ({ piece, image }) => crearEfecto({ piece, image, animacion: piece.animation });
+const EFFECTS = { bricks: createBrickEffect, fade: createFadeEffect, bath: createBathEffect, layers: createLayersEffect };
 
 async function download(url) {
   const response = await fetch(url);
@@ -72,11 +91,17 @@ async function loadPiece(piece) {
 // `onStep(paso)`: "permission" al pedir la cámara y "preparing" cuando ya la hay.
 // `onStatus(estado)` avisa cada cambio de lo que pasa frente a la cámara:
 //   playing: ids de los cuadros animados; loading: reconocidos cuyo video todavía no llega;
-//   failed: los que no cargaron; isDark: falta luz; isUnknown: se ve un cuadro parecido, sin animación.
-export function createMagicEngine({ container, pieces, videos, onStep, onStatus, onVideoBlocked, onFailure }) {
+//   together: ids de las colecciones que se ven juntas; failed: los que no cargaron; isDark: falta luz; isUnknown: se ve un cuadro parecido, sin animación.
+export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onFailure }) {
   let ar;
   let disposed = false;
   let tracks = [];
+  let groups = [];
+  const people = createPeopleLayer();
+  let nextCoverCheck = 0;
+  let covers = [];
+  let onFrame = null;
+  let touched = null;
   let isDark = false;
   let unknownUntil = 0;
   let nextLightCheck = 0;
@@ -104,7 +129,9 @@ export function createMagicEngine({ container, pieces, videos, onStep, onStatus,
     const status = {
       playing: ids(playing.filter((track) => track.effect.isReady())),
       loading: ids(playing.filter((track) => !track.effect.isReady())),
+      together: groups.filter((group) => group.isOn).map((group) => group.collection.id),
       failed: [...failed],
+      people: people.state,
       isDark: isDark && playing.length === 0,
       isUnknown: now < unknownUntil && playing.length === 0,
     };
@@ -147,16 +174,63 @@ export function createMagicEngine({ container, pieces, videos, onStep, onStatus,
     isDark = total / count < DARK;
   }
 
-  // Lee la cámara justo donde MindAR dice que está la obra completa.
-  function readCamera({ anchor, piece }) {
-    const image = takeSnapshot();
-    const f = (ar.controller.projectionTransform[0][0] * image.width) / ar.video.videoWidth;
+  // Lleva un punto de la obra (0 a 1, desde arriba a la izquierda) a una imagen de cámara de ese tamaño.
+  function cameraProjector({ anchor, piece }, width, height) {
+    const [fx, fy] = [0, 1].map((axis) => ar.controller.projectionTransform[axis][axis]);
+    const [scaleX, scaleY] = [(fx * width) / ar.video.videoWidth, (fy * height) / ar.video.videoHeight];
     const point = new THREE.Vector3();
-    const project = (u, v) => {
+    return (u, v) => {
       point.set(u - 0.5, (0.5 - v) * piece.aspect, 0).applyMatrix4(anchor.group.matrix);
-      return { x: image.width / 2 - (f * point.x) / point.z, y: image.height / 2 + (f * point.y) / point.z };
+      return { x: width / 2 - (scaleX * point.x) / point.z, y: height / 2 + (scaleY * point.y) / point.z };
     };
-    return sampleGrid(image, project, { skipGlare: true });
+  }
+
+  // Lee la cámara justo donde MindAR dice que está la obra completa.
+  function readCamera(track, image = takeSnapshot()) {
+    return sampleGrid(image, cameraProjector(track, image.width, image.height), { skipGlare: true });
+  }
+
+  // Busca si alguien se puso delante de los cuadros animados.
+  function checkCovers(now) {
+    if (now < nextCoverCheck || people.state === "unavailable") return;
+    nextCoverCheck = now + COVER_CHECK_MS;
+    const playing = tracks.filter((track) => track.isPlaying && ar.isTracking(track.anchor.targetIndex));
+    if (playing.length > 0) {
+      const image = takeSnapshot();
+      for (const track of playing) {
+        const camera = readCamera(track, image);
+        const light = matchLight(camera, track.artworkGrid);
+        if (light?.similarity > CLEAR_SIMILARITY || !track.light) track.light = light;
+        const { cells, isCovered } = detectCover(camera, track.artworkGrid, track.area, track.light);
+        if (!isCovered && now - track.coveredAt > COVER_HOLD_MS) track.cells = null;
+        if (!isCovered) continue;
+        track.coveredAt = now;
+        track.cells = cells;
+      }
+    }
+    covers = tracks
+      .filter((track) => track.isPlaying && track.cells)
+      .map((track) => ({ cells: track.cells, project: cameraProjector(track, 1, 1) }));
+  }
+
+  // MindAR ensancha la cámara para llenar la pantalla: qué parte de ella se alcanza a ver.
+  function fitPeople() {
+    const { clientWidth: width, clientHeight: height } = container;
+    const cover = Math.max(width / ar.video.videoWidth, height / ar.video.videoHeight);
+    people.setVisible(width / (ar.video.videoWidth * cover), height / (ar.video.videoHeight * cover));
+  }
+
+  // Toques sobre la animación. `type` es "start", "move" o "end"; x, y van en pixeles de la pantalla.
+  function touch(type, x, y) {
+    if (!ar?.controller) return;
+    const { left, top, width, height } = container.getBoundingClientRect();
+    const pointer = { x: x - left, y: y - top, radius: TOUCH_RADIUS, camera: ar.camera, width, height };
+    if (type === "start") {
+      touched = tracks.find((track) => track.isPlaying && track.effect.touch?.(type, pointer)) ?? null;
+      return;
+    }
+    touched?.effect.touch(type, pointer);
+    if (type === "end") touched = null;
   }
 
   // Antes de animar comprobamos que sea ese cuadro y medimos su recorte. MindAR puede confundir
@@ -187,6 +261,7 @@ export function createMagicEngine({ container, pieces, videos, onStep, onStatus,
 
     if (area && !track.isMeasured) {
       track.isMeasured = true;
+      track.area = area;
       track.effect.setArea(area);
     }
     if (track.isPlaying) return;
@@ -198,10 +273,26 @@ export function createMagicEngine({ container, pieces, videos, onStep, onStatus,
   function lose(track) {
     // Se vuelve a medir al reencontrarlo: puede ser la misma obra en otro tamaño. Mientras tanto
     // conserva el último borde, que casi siempre es el correcto.
-    Object.assign(track, { isPlaying: false, isMeasured: false, readings: [], waiting: 0 });
+    Object.assign(track, { isPlaying: false, isMeasured: false, readings: [], waiting: 0, cells: null });
     track.effect.object.visible = false;
     track.effect.pause();
     track.effect.reset();
+  }
+
+  // Enciende lo que las obras de una colección hacen juntas y lo apaga en cuanto falta alguna.
+  function updateGroups(now, seconds) {
+    const playing = tracks.filter((track) => track.isPlaying && track.effect.isReady());
+    const complete = collectionsTogether(collections, playing.map((track) => track.piece.id));
+    for (const group of groups) {
+      const { collection, bridge } = group;
+      const isMember = (track) => collection.piezas.includes(track.piece.id);
+      if (!complete.includes(collection)) group.since = null;
+      else group.since ??= now;
+      group.isOn = group.since !== null && now - group.since > TOGETHER_MS;
+      for (const track of tracks.filter(isMember)) track.effect.setConjunto?.(group.isOn);
+      const members = group.isOn ? playing.filter(isMember) : [];
+      bridge.update(seconds, members.map(({ anchor, piece }) => ({ matrix: anchor.group.matrix, aspect: piece.aspect })));
+    }
   }
 
   async function start() {
@@ -244,11 +335,20 @@ export function createMagicEngine({ container, pieces, videos, onStep, onStatus,
       const track = {
         piece, effect, anchor, artworkGrid, lookalikeGrids,
         readings: [], waiting: 0, isMeasured: false, isPlaying: false,
+        area: printedArea(piece), light: null, cells: null, coveredAt: 0,
       };
       anchor.onTargetUpdate = () => anchor.visible && measure(track);
       anchor.onTargetLost = () => lose(track);
       return track;
     });
+
+    groups = collections.map((collection) => {
+      const bridge = createBridgeEffect(collection.puente);
+      ar.scene.add(bridge.object);
+      return { collection, bridge, since: null, isOn: false };
+    });
+
+    ar.scene.add(people.object);
 
     onStep("permission");
     await ar._startVideo();
@@ -272,9 +372,14 @@ export function createMagicEngine({ container, pieces, videos, onStep, onStatus,
       const seconds = (now - lastTime) / 1000;
       lastTime = now;
       for (const { effect } of tracks) effect.update(seconds);
+      updateGroups(now, seconds);
+      checkCovers(now);
+      fitPeople();
+      people.update(now, seconds, ar.video, covers);
       checkLight(now);
       reportStatus(now);
       ar.renderer.render(ar.scene, ar.camera);
+      onFrame?.({ video: ar.video, overlay: ar.renderer.domElement });
     });
   }
 
@@ -287,7 +392,17 @@ export function createMagicEngine({ container, pieces, videos, onStep, onStatus,
     }
     ar?.dispose();
     for (const { effect } of tracks) effect.dispose();
+    for (const { bridge } of groups) bridge.dispose();
+    people.dispose();
   }
 
-  return { start, dispose };
+  return {
+    start,
+    dispose,
+    touch,
+    // Recibe cada imagen terminada, para grabarla. Con null deja de avisar.
+    setFrameListener: (listener) => { onFrame = listener; },
+    // Adelanta la descarga del detector de personas cuando se va a grabar.
+    preparePeople: () => people.load(),
+  };
 }

@@ -1,7 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { centeredFrame, describeCameraError, focalLength, isRevealing, mergeTargets, parsePrintSize, printedArea, readTarget, scanningMessage } from "../src/lib/magic/magic-rules.js";
+import {
+  centeredFrame,
+  collectionsTogether,
+  describeCameraError,
+  focalLength,
+  isRevealing,
+  mergeTargets,
+  nextSegmentation,
+  parsePrintSize,
+  printedArea,
+  readTarget,
+  recordingCrop,
+  scanningMessage,
+} from "../src/lib/magic/magic-rules.js";
 import { MAGIC_PIECES } from "../src/config/magic-registry.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
@@ -112,4 +125,26 @@ test("el permiso negado se explica según el teléfono", () => {
   const steps = (agent) => describeCameraError({ name: "NotAllowedError" }, agent).steps.join(" ");
   assert.match(steps("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0)"), /Ajustes/);
   assert.match(steps("Mozilla/5.0 (Linux; Android 16)"), /Permisos/);
+});
+
+test("una colección se cumple solo con el mínimo de cuadros a la vista", () => {
+  const collection = { piezas: ["a", "b", "c"], minimo: 2 };
+  assert.deepEqual(collectionsTogether([collection], ["a", "x"]), []);
+  assert.deepEqual(collectionsTogether([collection], ["c", "a"]), [collection]);
+});
+
+test("el video siempre sale en 9:16, sin salirse de la pantalla", () => {
+  for (const [width, height] of [[390, 844], [390, 664], [844, 390], [360, 640]]) {
+    const crop = recordingCrop({ width, height });
+    assert.ok(Math.abs(crop.width / crop.height - 9 / 16) < 1e-9);
+    assert.ok(crop.x >= -1e-9 && crop.y >= -1e-9 && crop.x + crop.width <= width + 1e-6 && crop.y + crop.height <= height + 1e-6);
+  }
+});
+
+test("si separar a la persona tarda demasiado varias veces, se quita; una sola vez, no", () => {
+  let pace = { slow: 0 };
+  for (let i = 0; i < 4; i++) pace = nextSegmentation(pace, 400);
+  assert.equal(pace.isTooSlow, false);
+  assert.equal(nextSegmentation(pace, 400).isTooSlow, true);
+  assert.equal(nextSegmentation(nextSegmentation(pace, 20), 400).isTooSlow, false);
 });
