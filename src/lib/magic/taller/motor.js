@@ -170,7 +170,7 @@ function pintarFondo(imagen, aspect, formas) {
         const t = (i - x + 0.5) / (fin - x), peso = !izquierda ? 1 : !derecha ? 0 : t * t * (3 - 2 * t), a = (y * ancho + i) * 4;
         const de = (y * ancho + (izquierda ? x - 1 - rebote(i - x, izquierda) : i)) * 4, a2 = (y * ancho + (derecha ? fin + rebote(fin - 1 - i, derecha) : i)) * 4;
         // Algo claro junto al hueco (una estrella, una ventana) no debe salir repetido: pesa más el lado oscuro.
-        const luz = (k) => data[k] + data[k + 1] + data[k + 2], sobra = Math.min(1, Math.abs(luz(de) - luz(a2)) / 200), gana = luz(de) < luz(a2) ? peso ** (1 + 5 * sobra) : 1 - (1 - peso) ** (1 + 5 * sobra);
+        const luz = (k) => data[k] + data[k + 1] + data[k + 2], sobra = Math.min(1, Math.abs(luz(de) - luz(a2)) / 200), filo = 1 + 5 * sobra + 14 * sobra ** 4, gana = luz(de) < luz(a2) ? peso ** filo : 1 - (1 - peso) ** filo;
         for (let c = 0; c < 3; c++) datos[a + c] = data[de + c] * (1 - gana) + data[a2 + c] * gana;
         datos[a + 3] = 255;
       }
@@ -279,10 +279,11 @@ const pintar = /* glsl */ `
   vec3 leer(vec2 p) {
     vec4 c = tomar(p);
     if (c.a < 0.5) c = tomar(propio);
-    if (hayFondo * hueco > 0.5) { vec4 detras = texture2D(fondo, p); c.rgb = mix(c.rgb, detras.rgb, detras.a); }
+    float grueso = 1.0; // el relieve de la figura que salió se va con ella
+    if (hayFondo * hueco > 0.5) { vec4 detras = texture2D(fondo, p); c.rgb = mix(c.rgb, detras.rgb, detras.a); grueso -= 0.85 * detras.a; }
     // La luz va aquí, y no al final, para que el relieve viaje con la pintura cuando fluye o gira.
     if (oleo > 0.0) {
-      vec2 baja = texture2D(pasta, p).rg * 2.0 - 1.0;
+      vec2 baja = (texture2D(pasta, p).rg * 2.0 - 1.0) * grueso;
       vec3 n = normalize(vec3(-baja * 1.6 * oleo, 1.0));
       vec3 luz = normalize(vec3(vec2(-0.55, 0.6) + vVista * vec2(1.6, 1.6 * aspect) + 0.18 * vec2(sin(time * 0.45), cos(time * 0.33)), 0.9));
       float mojado = pow(max(0.0, dot(n, normalize(luz + vec3(0.0, 0.0, 1.0)))), 40.0) - pow(max(0.0, normalize(luz + vec3(0.0, 0.0, 1.0)).z), 40.0);
@@ -357,7 +358,7 @@ const pintar = /* glsl */ `
     for (int i = 0; i < cuantas; i++) {
       int tipo = int(capaA[i].x);
       if ((tipo != 1 && tipo != 17 && (tipo < 11 || tipo > 13)) || detras(i)) continue;
-      float m = mascara(tipo == 1 ? p : r, i) * libre, fuerza = capaA[i].y, fase = capaA[i].z;
+      float m = mascara(tipo == 1 ? p - capaB[i].zw : r, i) * libre, fuerza = capaA[i].y, fase = capaA[i].z;
       if (m < 0.004) continue;
       if (tipo == 1) color *= 1.0 - 0.45 * m * min(1.0, fuerza * 4.0); // sombra de la figura que salió
       // Solo se enciende lo que ya es claro en la obra: la luz parece venir de ella.
@@ -512,7 +513,7 @@ const recorteFragment = /* glsl */ `
     // copia era casi todo el trabajo del cuadro, y en un teléfono se nota.
     if (vFrente < 0.99) { propio = vP; gl_FragColor = vec4(leer(vP) * (0.45 + 0.3 * vFrente), alfa * min(1.0, reveal * 2.0)); return; }
     // La sombra que esta capa deja en el cuadro no debe oscurecer a la propia figura.
-    vec3 color = pintarObra(vP) / max(0.3, 1.0 - 0.45 * m * orilla(vP) * min(1.0, capaA[i].y * 4.0));
+    vec3 color = pintarObra(vP) / max(0.3, 1.0 - 0.45 * mascara(vP - capaB[i].zw, i) * orilla(vP) * min(1.0, capaA[i].y * 4.0));
     color *= 1.0 + cuerpo * clamp(dot(vLado, vec2(-0.6, 0.5) + vVista), -0.5, 0.7);
     gl_FragColor = vec4(color, alfa * min(1.0, reveal * 2.0));
   }
@@ -842,6 +843,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const vuelta = (t / actual.duracion) * 2 * Math.PI, rumbo = (p.direccion * Math.PI) / 180, lleva = (0.5 - 0.5 * Math.cos(vuelta)) * (p.camina / 100) * 0.3 * sale;
         const paso = p.camina ? 0.03 * medirFormas(capa.formas).ry * Math.abs(Math.sin(vuelta) * Math.sin(vuelta * PASOS)) : 0;
         const mira = p.camina ? 1 - 2 * suave(0.47, 0.53, t / actual.duracion) + 2 * suave(0.97, 1, t / actual.duracion) : 1;
+        uniforms.capaB.value[i].z = Math.cos(rumbo) * lleva; // la sombra camina con ella
+        uniforms.capaB.value[i].w = (Math.sin(rumbo) * lleva) / uniforms.aspect.value;
         u.andar.value.set(Math.cos(rumbo) * lleva, Math.sin(rumbo) * lleva + paso, 1 - 1.6 * Math.sin(rumbo) * lleva, mira);
         u.pose.value.set(
           sale * (p.intensidad / 100) * 0.7 * (1 + 0.12 * Math.sin(fase)), vaiven * Math.sin(fase * 0.7), vaiven * Math.cos(fase), sale * (p.grosor / 100) * 0.12);
