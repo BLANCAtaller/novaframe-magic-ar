@@ -133,11 +133,11 @@ const BARCA_IZQUIERDA = [[0.03, 0.55], [0.08, 0.45], [0.16, 0.4], [0.255, 0.345]
 const cieloOla = contorno([0.68, 0.56], [0.66, 0.95], [1, 0.95], [1, 0.68], [0.9, 0.6]);
 
 export const GRAN_OLA = {
-  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "ola", volumen: 35, duracion: 15,
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "ola", volumen: 65, duracion: 15,
   capas: [
     capa("fuji-lejos", "plano", "Cielo y Fuji, al fondo", [contorno(...VALLE.slice(14), [0.75, 0.29], [0.94, 0.51], [1, 0.59], [1, 1], [0, 1], [0, 0.7], ...CRESTA)], { profundidad: -70, suave: 60 }),
     capa("ola-cerca", "plano", "La ola, al frente", [contorno(...VALLE, [0.45, 0.2], [0.38, 0], [0, 0])], { profundidad: 40, suave: 80 }),
-    capa("ola", "crecer", "La ola crece y rompe", [contorno([0.24, 0.36], [0.24, 0.99], [0.6, 0.99], [0.66, 0.75], [0.6, 0.36])], { intensidad: 60, giro: 60, sentido: "derecha", tocar: "agua", suave: 100 }),
+    capa("ola", "crecer", "La ola crece y rompe", [contorno([0.24, 0.36], [0.24, 0.99], [0.6, 0.99], [0.66, 0.75], [0.6, 0.36])], { intensidad: 78, giro: 80, sentido: "derecha", tocar: "agua", suave: 100 }),
     capa("garras", "ondular", "Las garras de espuma se curvan", [contorno(...GARRAS)], { intensidad: 22, velocidad: 34, suave: 80 }),
     capa("espuma", "ondular", "Hierve la espuma", [contorno([0, 0.6], [0.3, 0.64], [0.38, 0.55], [0.3, 0.5], [0.12, 0.45], [0, 0.4]), contorno([0.03, 0], [0.03, 0.24], [0.2, 0.28], [0.36, 0.36], [0.41, 0.27], [0.38, 0])], { intensidad: 16, velocidad: 30, suave: 80 }),
     capa("oleaje", "ondular", "El mar se mece", [contorno([0.45, 0], [0.42, 0.25], [0.5, 0.28], [0.6, 0.24], [0.75, 0.23], [1, 0.35], [1, 0])], { intensidad: 14, velocidad: 24, suave: 90 }),
@@ -147,12 +147,46 @@ export const GRAN_OLA = {
     capa("barca-3", "desplazar", "Barca bajo la ola", [contorno(...BARCA_IZQUIERDA)], { intensidad: 12, velocidad: 40, direccion: 80, suave: 100 }),
     capa("remeros", "desplazar", "Los remeros se agachan", [ovalo(0.77, 0.115, 0.07, 0.035), ovalo(0.86, 0.385, 0.05, 0.06), ovalo(0.21, 0.32, 0.025, 0.02)], { intensidad: 14, velocidad: 40, direccion: 90, suave: 100 }, { inicio: 7, fin: 10.2 }),
     // El cielo se cierra mientras la ola sube, un relámpago la alumbra al romper y luego aclara.
-    capa("tormenta", "anochecer", "Se cierra el cielo", [], { intensidad: 50, respeta: 0, suave: 60 }, { inicio: 3.2, fin: 9.4 }),
-    capa("relampago", "alumbrar", "Relámpago", [ovalo(0.7, 0.9, 0.05)], { intensidad: 32, velocidad: 100, alcance: 100, color: "#dfeaff", tocar: "nada", suave: 60 }, { inicio: 7.3, fin: 8 }),
-    capa("relampago-2", "alumbrar", "Segundo relámpago", [ovalo(0.5, 0.8, 0.05)], { intensidad: 42, velocidad: 100, alcance: 80, color: "#dfeaff", tocar: "nada", suave: 60 }, { inicio: 8.2, fin: 8.9 }),
+    capa("tormenta", "anochecer", "Se cierra el cielo", [], { intensidad: 74, respeta: 0, suave: 60 }, { inicio: 2.4, fin: 11.8 }),
+    // Primero caen rayos sobre el horizonte; al romper, saltan de la cresta hacia quien mira; uno más se aleja.
+    capa("rayos-cielo", "rayos", "Rayos sobre el mar", [ovalo(0.86, 0.93, 0.02), ovalo(0.68, 0.96, 0.02), ovalo(0.95, 0.86, 0.02)], { tamano: 50, alcance: 62, direccion: 262, color: "#9cc2ff" }, { inicio: 3.4, fin: 6.9 }),
+    capa("rayos-ola", "rayos", "Rayos que salen de la ola", [ovalo(0.44, 0.87, 0.02), ovalo(0.3, 0.9, 0.02), ovalo(0.56, 0.74, 0.02), ovalo(0.18, 0.8, 0.02), ovalo(0.5, 0.83, 0.02), ovalo(0.37, 0.92, 0.02)], { tamano: 72, alcance: 88, direccion: 82, color: "#8fb8ff" }, { inicio: 7.5, fin: 10.2 }),
+    capa("rayo-lejos", "rayos", "El último rayo", [ovalo(0.8, 0.95, 0.02)], { tamano: 36, alcance: 50, direccion: 275, color: "#b9d2ff" }, { inicio: 11, fin: 11.9 }),
+    capa("aguacero", "lluvia", "El aguacero", [], { cantidad: 190, tamano: 26, velocidad: 92, alcance: 70, color: "#c9dcea" }, { inicio: 2.9, fin: 11 }),
+    capa("golpe", "temblar", "Retumba el golpe", [], { intensidad: 16, velocidad: 90, suave: 0 }, { inicio: 7.7, fin: 8.7 }),
     capa("nubes", "recorrer", "Pasan las nubes", [cieloOla], { intensidad: 22, velocidad: 6, direccion: 0, suave: 100 }),
     capa("salpica", "gotas", "Rompe y salpica hacia ti", [contorno(...GARRAS)], { cantidad: 240, tamano: 10, velocidad: 45, alcance: 78, direccion: 40, color: "#f4efdb" }, { inicio: 7.5, fin: 11 }),
-    capa("salpica-cresta", "gotas", "La cresta estalla", [contorno([0.2, 0.8], [0.37, 0.93], [0.5, 0.84], [0.42, 0.74], [0.25, 0.7])], { cantidad: 240, tamano: 14, velocidad: 45, alcance: 100, direccion: 75, color: "#f4efdb" }, { inicio: 7.7, fin: 11.6 }),
+    capa("salpica-cresta", "gotas", "La cresta estalla", [contorno([0.2, 0.8], [0.37, 0.93], [0.5, 0.84], [0.42, 0.74], [0.25, 0.7])], { cantidad: 240, tamano: 17, velocidad: 45, alcance: 100, direccion: 75, color: "#f4efdb" }, { inicio: 7.7, fin: 11.6 }),
     capa("nieva", "caer", "La espuma nieva sobre el Fuji", [contorno([0.5, 0.6], [0.6, 0.75], [0.76, 0.72], [0.74, 0.5], [0.56, 0.45])], { cantidad: 90, tamano: 1, velocidad: 28, alcance: 34, color: "#f4efdb" }, { inicio: 8.2, fin: 14.4 }),
+  ],
+};
+
+// Astronauta Wormhole. Zonas medidas sobre la foto enderezada del cuadro impreso (900 x 1482 px): no hay original.
+// El brazo derecho se queda en el cuadro: la foto lo corta y afuera se vería como una tabla.
+const ASTRONAUTA = [[0.71, 0.618], [0.72, 0.655], [0.76, 0.682], [0.81, 0.687], [0.86, 0.672], [0.882, 0.64], [0.88, 0.615], [0.908, 0.6], [0.915, 0.56], [0.905, 0.52], [0.9, 0.482], [0.85, 0.445], [0.82, 0.39], [0.79, 0.34], [0.76, 0.3], [0.7, 0.25], [0.62, 0.2], [0.55, 0.22], [0.58, 0.3], [0.6, 0.362], [0.5, 0.325], [0.42, 0.302], [0.34, 0.32], [0.38, 0.37], [0.46, 0.42], [0.53, 0.45], [0.6, 0.5], [0.61, 0.545], [0.5, 0.51], [0.435, 0.49], [0.42, 0.46], [0.4, 0.435], [0.37, 0.44], [0.366, 0.465], [0.4, 0.5], [0.44, 0.54], [0.5, 0.57], [0.58, 0.61], [0.66, 0.618]];
+const ESTELAS = [[0, 0.48], [0.36, 0.46], [0.42, 0.42], [0.33, 0.32], [0.42, 0.29], [0.56, 0.33], [0.55, 0.2], [0.4, 0.12], [0.1, 0], [0, 0]];
+
+export const WORMHOLE = {
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "vacio", volumen: 60, duracion: 15,
+  capas: [
+    capa("fondo", "plano", "El túnel, muy al fondo", [ovalo(0.45, 0.64, 0.42, 0.26)], { profundidad: -95, suave: 100 }),
+    capa("estelas-cerca", "plano", "Las estelas, cerca", [contorno(...ESTELAS)], { profundidad: 35, suave: 90 }),
+    capa("corriente", "pincelada", "La luz corre por el túnel", [contorno([0, 0.5], [0.4, 0.5], [0.6, 0.62], [0.72, 0.7], [1, 0.7], [1, 1], [0, 1])], { intensidad: 62, velocidad: 42, sentido: "derecha", suave: 60 }),
+    capa("tunel", "remolino", "El agujero gira", [ovalo(0.44, 0.635, 0.3, 0.17)], { intensidad: 70, velocidad: 42, sentido: "derecha", suave: 90 }),
+    capa("estelas", "recorrer", "Las estelas pasan a toda velocidad", [contorno(...ESTELAS)], { intensidad: 45, velocidad: 52, direccion: 228, suave: 80 }),
+    capa("estelas-derecha", "recorrer", "Estelas del otro lado", [contorno([0.8, 0.36], [0.9, 0.47], [0.95, 0.42], [0.93, 0.33], [1, 0.3], [1, 0.2], [0.78, 0.26])], { intensidad: 40, velocidad: 52, direccion: 320, suave: 80 }),
+    // El agujero se abre: todo se oscurece, el centro alumbra al astronauta y la energía salta fuera del cuadro.
+    capa("oscuridad", "anochecer", "El espacio se apaga", [], { intensidad: 72, respeta: 35, suave: 60 }, { inicio: 4.4, fin: 13.4 }),
+    capa("nucleo-alumbra", "alumbrar", "El centro alumbra la escena", [ovalo(0.555, 0.64, 0.03)], { intensidad: 36, velocidad: 60, alcance: 34, color: "#b48cff", tocar: "luz", suave: 60 }, { inicio: 5, fin: 13.6 }),
+    capa("nucleo", "brillar", "El centro late", [ovalo(0.555, 0.64, 0.04)], { intensidad: 45, velocidad: 52, color: "#d9a8ff", orden: "juntas", halo: 90, tocar: "chispas", suave: 100 }),
+    capa("sol", "brillar", "La estrella naranja", [ovalo(0.108, 0.693, 0.035)], { intensidad: 60, velocidad: 40, color: "#ff9a3c", orden: "juntas", halo: 70, tocar: "chispas", suave: 100 }),
+    capa("astronauta", "salir", "El astronauta flota frente al cuadro", [contorno(...ASTRONAUTA)], { intensidad: 70, velocidad: 20, grosor: 8, giro: 26, llama: 0, cuerpo: 50, camina: 0, direccion: 0, suave: 8 }),
+    capa("polvo", "estrellas", "Polvo de estrellas", [], { cantidad: 90, tamano: 16, velocidad: 45, alcance: 85, color: "#d8e4ff" }),
+    capa("viaje", "fugaz", "Las estelas salen del cuadro", [ovalo(0.42, 0.4, 0.04, 0.03)], { cuantas: 5, tamano: 26, velocidad: 70, alcance: 80, direccion: 232, color: "#a9c4ff" }),
+    capa("espiral", "espiral", "El túnel sale hacia ti", [ovalo(0.45, 0.635, 0.3)], { densidad: 60, tamano: 24, velocidad: 36, alcance: 100, sentido: "derecha", color: null }, { inicio: 4.6, fin: 13.6 }),
+    capa("descargas", "rayos", "Energía del agujero", [ovalo(0.3, 0.72, 0.02), ovalo(0.55, 0.76, 0.02), ovalo(0.24, 0.58, 0.02), ovalo(0.45, 0.78, 0.02)], { tamano: 78, alcance: 85, direccion: 100, color: "#b79bff" }, { inicio: 6.6, fin: 9.8 }),
+    capa("estallido", "chispas", "Chispas del centro", [ovalo(0.52, 0.64, 0.12, 0.07)], { cantidad: 170, tamano: 34, velocidad: 50, alcance: 100, color: "#cdbcff" }, { inicio: 6.4, fin: 13 }),
+    capa("orbita", "ronda", "Luces en órbita alrededor del cuadro", [[0.3, 0.72], [0.24, 0.6], [0.36, 0.55], [0.55, 0.75], [0.62, 0.68], [0.42, 0.77], [0.108, 0.693]].map(([x, y]) => ovalo(x, y, 0.03)), { tamano: 34, alcance: 78, sentido: "derecha", color: "#c9b6ff" }, { inicio: 8.6, fin: 13.4 }),
+    capa("fugaz", "fugaz", "Meteoros", [ovalo(0.15, 0.95, 0.02)], { cuantas: 4, tamano: 30, velocidad: 50, alcance: 75, direccion: 325, color: "#cfe0ff" }, { inicio: 1.8, fin: 4.4 }),
   ],
 };

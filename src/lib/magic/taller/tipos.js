@@ -89,6 +89,7 @@ export const TIPOS = {
   farolillos: emisor(25, "Farolillos", "Faroles de papel que suben flotando y salen del cuadro; con horario, una sola vez", { cantidad: 40, tamano: 45, alcance: 70, color: "#ffb347" }),
   luciernagas: emisor(26, "Luciérnagas", "Luces chicas que vagan hacia ti y parpadean", { cantidad: 60, tamano: 18, velocidad: 25, color: "#ffd76a" }),
   guirnalda: { clase: "emisor", codigo: 27, nombre: "Guirnalda de luces", ayuda: "Focos colgados que salen del cuadro y se encienden uno por uno; cada par de figuras es un cable", params: { tamano: 40, alcance: 60, color: "#ffc861" } },
+  rayos: { clase: "emisor", codigo: 29, nombre: "Rayos", ayuda: "De cada figura sale un relámpago con ramas que cruza el marco hacia ti y alumbra la pintura; caen uno tras otro", params: { tamano: 45, alcance: 70, direccion: 90, color: "#a9c8ff" } },
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -106,7 +107,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café" } },
+  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };

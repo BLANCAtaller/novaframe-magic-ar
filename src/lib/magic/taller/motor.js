@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { crearMuro, geometriaSuelta, sueltaVertex, sueltaFragment, FILAS_PIEZAS } from "./piezas.js";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
-import { MAX_PINCELADAS, crearPinceladas, crearHalos, crearGuirnalda } from "./volumen.js";
+import { MAX_PINCELADAS, crearPinceladas, crearHalos, crearGuirnalda, crearRayos, MAX_RAYOS } from "./volumen.js";
 
 const SEGUNDOS_ENTRADA = 1.6;
 const SEGUNDOS_PIEZAS = 2.6;
@@ -26,6 +26,8 @@ const CON_ESTELA = ["astros", "ronda"]; // cada figura es una estrella con su es
 const TURNO_ASTRO = 0.55; // parte del tiempo que se reparte en salidas; el resto es lo que tarda cada caída
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
+const SEGUNDOS_RAYO = 0.8;
+const DESCARGAS = [[0, 1, 11], [0.13, 0.85, 9], [0.31, 0.75, 6]]; // cada rayo cae tres veces: cuándo, con qué brillo y qué tan rápido se apaga
 const PASOS = 9; // medios pasos de quien camina, por media vuelta
 const DESVANECE = 0.35; // segundos en que entra y sale una capa con horario
 
@@ -801,6 +803,16 @@ const spriteFragment = /* glsl */ `
 
 const APOYOS = { abajo: [0, -1], arriba: [0, 1], centro: [0, 0], izquierda: [-1, 0], derecha: [1, 0] };
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Los rayos de una capa en el segundo t: cuánto brilla cada uno, cuánto ha crecido y qué quiebre tiene.
+const rayosDe = (capa, t, duracion) => {
+  const n = Math.min(MAX_RAYOS, capa.formas.length), libre = Math.max(0, (capa.fin ?? duracion) - capa.inicio - SEGUNDOS_RAYO);
+  return Array.from({ length: n }, (_, k) => {
+    const s = t - capa.inicio - (libre * k) / Math.max(1, n - 1);
+    if (s < 0 || s > SEGUNDOS_RAYO) return { brillo: 0, crece: 0, forma: 0 };
+    const vez = DESCARGAS.filter(([cuando]) => s >= cuando).length - 1, [cuando, fuerza, apaga] = DESCARGAS[vez];
+    return { brillo: fuerza * Math.exp(-(s - cuando) * apaga) * 1.6 * (1 - suave(SEGUNDOS_RAYO - 0.15, SEGUNDOS_RAYO, s)), crece: vez ? 2 : Math.min(2, 0.15 + s * 16), forma: k * 31 + vez * 7 };
+  });
+};
 export const vecesPorSegundo = (velocidad) => 0.05 * 2 ** (velocidad / 20);
 
 export function crearEfecto({ piece, image, video, animacion }) {
@@ -903,6 +915,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
       return agregar(crearPinceladas({ material, comun, mirar, propios, espiral }));
     }
     if (codigo === TIPOS.guirnalda.codigo) return agregar(crearGuirnalda({ material, comun, mirar, propios }));
+    if (codigo === TIPOS.rayos.codigo) return agregar(crearRayos({ material, comun, propios }));
     const malla = agregar(codigo === TIPOS.bloques.codigo
       ? new THREE.Mesh(geometriaSuelta(semillas), material(sueltaVertex(comun, particulaComun), sueltaFragment, {}, propios))
       // Son translúcidas: si escribieran profundidad se recortarían unas a otras.
@@ -913,7 +926,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
   // Reparte los nacimientos dentro de la zona marcada, probando puntos al azar contra su máscara.
   const sembrar = (malla, formas, codigo) => {
     const atributo = malla.geometry.attributes.seed;
-    if (codigo === TIPOS.guirnalda.codigo) return malla.tender(formas.map((f) => medirFormas([f])));
+    if (codigo === TIPOS.guirnalda.codigo || codigo === TIPOS.rayos.codigo) return malla.tender(formas.map((f) => medirFormas([f])));
     if (codigo === TIPOS.astros.codigo || codigo === TIPOS.ronda.codigo) {
       const lista = astrosDe(formas);
       for (let i = 0; i < atributo.count; i++) { const a = lista[Math.floor(i / PUNTOS_ASTRO) % lista.length] ?? { x: -9, y: -9, turno: 0 }; // sin figuras no hay qué soltar
@@ -959,6 +972,12 @@ export function crearEfecto({ piece, image, video, animacion }) {
       for (const f of capa.formas) { const c = medirFormas([f]); luz(c.x, c.y, 0.05 + p.alcance * 0.006, (p.intensidad / 100) * 2.4 * presencia(capa, t) * tiembla, p.color); }
     }
     for (const { userData: { capa } } of emisores.values()) {
+      if (capa.tipo === "rayos") {
+        // Alumbra desde un poco afuera de su figura, hacia donde sale.
+        const rumbo = (capa.params.direccion * Math.PI) / 180;
+        rayosDe(capa, t, actual.duracion).forEach((r, k) => { const c = medirFormas([capa.formas[k]]); luz(c.x + 0.08 * Math.cos(rumbo), c.y + 0.08 * Math.sin(rumbo), 0.5, 1.7 * Math.min(1, r.brillo), capa.params.color); });
+        continue;
+      }
       if (!["astros", "ronda", "farolillos", "guirnalda"].includes(capa.tipo) || !capa.formas.length) continue;
       const fin = capa.fin ?? actual.duracion, largo = fin - capa.inicio, a = (t - capa.inicio) / largo, p = capa.params;
       if (capa.tipo === "astros") {
@@ -1038,6 +1057,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     for (const malla of emisores.values()) {
       const { capa } = malla.userData, u = malla.material.uniforms, fin = capa.fin ?? actual.duracion;
       u.fuerza.value = presencia(capa, t);
+      if (capa.tipo === "rayos") rayosDe(capa, t, actual.duracion).forEach((r, k) => { u.golpes.value[k].set(r.brillo * (capa.conjunto ? suave(0, 1, nivelConjunto) : 1) * uniforms.reveal.value, r.crece); u.origenes.value[k].z = r.forma; });
       if (capa.tipo === "espiral") {
         // Sube y baja despacio; con el corte rápido de las demás capas parecería un brinco.
         const largo = Math.min(2.2, (fin - capa.inicio) / 3), entera = capa.inicio <= 0 && fin >= actual.duracion;
@@ -1164,7 +1184,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
         if (JSON.stringify(malla.userData.capa?.formas) !== JSON.stringify(capa.formas)) sembrar(malla, capa.formas, codigo);
         malla.userData.capa = capa;
         if (capa.tipo === "guirnalda") ponerColor(malla.children[0].material.uniforms.tinte.value, p.color);
-        else malla.geometry.instanceCount = CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
+        else if (capa.tipo !== "rayos") malla.geometry.instanceCount = CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
         if (malla.children.length && capa.tipo !== "guirnalda") malla.children[0].visible = calidad === "plena";
         if (u.centro) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
         u.grupos.value = p.cuantas ?? 1;
@@ -1225,7 +1245,9 @@ export function crearEfecto({ piece, image, video, animacion }) {
       const antes = uniforms.time.value % actual.duracion, avisa = OLA.rompe * actual.duracion - AVISO_OLA;
       uniforms.time.value += segundos;
       if (antes < avisa && antes + segundos >= avisa && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("ola", AVISO_OLA, 0);
-      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      const nace = OLA.nace * actual.duracion;
+      if (antes < nace && antes + segundos >= nace && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("sube", 0, (OLA.rompe - OLA.nace) * actual.duracion);
+      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
       while (toques.length && uniforms.time.value - toques[0].nace > SEGUNDOS_TOQUE) toques.shift();
       nivelConjunto = Math.min(1, Math.max(0, nivelConjunto + (enConjunto ? 1 : -1) * (segundos / SEGUNDOS_CONJUNTO)));
       // El video se ve completo; al terminar los ladrillos se retiran y vuelve a armarse desde el cuadro

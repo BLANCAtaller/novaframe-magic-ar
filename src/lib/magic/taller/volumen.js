@@ -280,6 +280,69 @@ export function crearHalos({ material, comun, mirar, lugares, indice, cuerpo, ti
   return malla;
 }
 
+// Relámpagos: cada uno es una tira quebrada con ramas, que nace en su figura y sale del marco.
+export const MAX_RAYOS = 8;
+const RAMAS = 7; // la primera es el tronco
+const rayoVertex = (comun) => /* glsl */ `
+  ${comun}
+  uniform float alcance, tamano, rumbo;
+  uniform vec4 origenes[${MAX_RAYOS}]; // dónde nace, qué forma tiene ahora
+  uniform vec2 golpes[${MAX_RAYOS}]; // cuánto brilla, cuánto ha crecido
+  attribute vec2 tira; // de qué rayo, qué rama
+  varying vec2 vTira;
+  varying float vBrillo;
+  float azar(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+  // Quiebres rectos, no curvas: por eso se interpola en línea.
+  float quiebre(float x, float s) { float i = floor(x); return mix(azar(i + s), azar(i + 1.0 + s), fract(x)) - 0.5; }
+  vec3 tramo(vec3 a, float angulo, float largo, float fuera, float u, float s) {
+    vec2 d = vec2(cos(angulo), sin(angulo)), n = vec2(-d.y, d.x);
+    float sale = min(1.0, u * 7.0);
+    float lado = (quiebre(u * 4.0, s) * 0.42 + quiebre(u * 11.0, s + 40.0) * 0.17 + quiebre(u * 25.0, s + 90.0) * 0.06) * sale;
+    return a + vec3(d * u * largo + n * lado * largo, (fuera * u + quiebre(u * 6.0, s + 130.0) * 0.2 * sale) * largo);
+  }
+  vec3 camino(float u, int i, float rama) {
+    float s = origenes[i].z, angulo = rumbo + (azar(float(i) * 3.7 + 1.0) - 0.5) * 1.6, largo = alcance * (0.75 + 0.5 * azar(float(i) + 9.0));
+    vec3 a = enCuadro(origenes[i].xy) + vec3(0.0, 0.0, 0.03);
+    if (rama < 0.5) return tramo(a, angulo, largo, 0.55, u, s);
+    float donde = 0.12 + 0.72 * (rama - 0.5) / ${RAMAS - 1}.0, lado = mod(rama, 2.0) < 0.5 ? -1.0 : 1.0;
+    return tramo(tramo(a, angulo, largo, 0.55, donde, s), angulo + lado * (0.45 + 0.6 * azar(s + rama)), largo * (0.2 + 0.32 * azar(s + rama * 2.0)), 0.25 + 0.5 * azar(rama + s), u, s + rama * 17.0);
+  }
+  void main() {
+    int i = int(tira.x);
+    float u = uv.x, donde = tira.y < 0.5 ? 0.0 : 0.12 + 0.72 * (tira.y - 0.5) / ${RAMAS - 1}.0;
+    vTira = vec2(u, position.y * 2.0);
+    vBrillo = golpes[i].x * step(donde + u * (tira.y < 0.5 ? 1.0 : 0.3), golpes[i].y) * (tira.y < 0.5 ? 1.0 : 0.75);
+    vec4 aqui = modelViewMatrix * vec4(camino(u, i, tira.y), 1.0), sigue = modelViewMatrix * vec4(camino(u + 0.012, i, tira.y), 1.0);
+    vec2 va = normalize(sigue.xy - aqui.xy + 1e-6);
+    aqui.xy += vec2(-va.y, va.x) * position.y * 1.7 * tamano * (tira.y < 0.5 ? 1.0 - 0.45 * u : 0.55 * (1.0 - 0.8 * u)) * length(modelViewMatrix[0].xyz);
+    gl_Position = vBrillo > 0.01 ? projectionMatrix * aqui : vec4(2.0, 2.0, 2.0, 1.0);
+  }
+`;
+const rayoFragment = /* glsl */ `
+  uniform vec3 tinte;
+  varying vec2 vTira;
+  varying float vBrillo;
+  void main() {
+    float d = abs(vTira.y), nucleo = 1.0 - smoothstep(0.04, 0.1, d), halo = pow(max(0.0, 1.0 - d), 2.4) * 0.8;
+    float punta = 1.0 - smoothstep(0.85, 1.0, vTira.x);
+    gl_FragColor = vec4(mix(tinte, vec3(1.0), max(nucleo, halo * 0.5)), min(1.0, max(nucleo, halo) * vBrillo * punta));
+  }
+`;
+
+export function crearRayos({ material, comun, propios }) {
+  const n = MAX_RAYOS * RAMAS, tiras = Float32Array.from({ length: n * 2 }, (_, i) => (i % 2 ? Math.floor(i / 2) % RAMAS : Math.floor(i / 2 / RAMAS)));
+  const suyos = { ...propios, origenes: { value: Array.from({ length: MAX_RAYOS }, () => new THREE.Vector4()) }, golpes: { value: Array.from({ length: MAX_RAYOS }, () => new THREE.Vector2()) } };
+  // Mezcla normal y no aditiva: en la cámara, sobre una pared blanca, la aditiva no se vería. Sin prueba de
+  // profundidad, o la parte de la obra que sobresale taparía el nacimiento del rayo.
+  const malla = new THREE.Mesh(instanciada(new THREE.PlaneGeometry(1, 1, 60, 1), { tira: [tiras, 2] }), material(rayoVertex(comun), rayoFragment, { transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide }, suyos));
+  malla.renderOrder = 3;
+  malla.tender = (lugares) => {
+    lugares.slice(0, MAX_RAYOS).forEach((l, i) => { suyos.origenes.value[i].x = l.x; suyos.origenes.value[i].y = l.y; });
+    malla.geometry.instanceCount = Math.min(MAX_RAYOS, lugares.length) * RAMAS;
+  };
+  return malla;
+}
+
 export function crearGuirnalda({ material, comun, propios }) {
   const n = CABLES * FOCOS_CABLE, lugares = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) lugares.set([((i % FOCOS_CABLE) + 0.5) / FOCOS_CABLE, Math.floor(i / FOCOS_CABLE)], i * 2);

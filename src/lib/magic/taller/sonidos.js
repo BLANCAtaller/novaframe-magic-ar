@@ -220,20 +220,61 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
   TIPOS.cafe.golpe = (t) => { copa(t); copa(t + 0.08); tono(t, 1320, 1320, 0.04, 0.003, 0.6, true); };
   // La gran ola: mar bajito, y el golpe solo cuando el cuadro avisa que va a romper.
   const gota = (t, volumen) => { const hz = entre(500, 1500); tono(t, hz, hz * entre(1.3, 1.9), volumen * entre(0.3, 1), 0.006, entre(0.03, 0.09), true); };
+  // Tambor grande: golpe de madera, cuero que baja de tono y sala que resuena.
+  const tambor = (t, volumen) => { tono(t, 118, 46, volumen, 0.004, 0.55, true); tono(t, 62, 38, volumen * 0.7, 0.006, 0.9); soplo(t, 1100, 0.8, volumen * 0.22, 0.002, 0.05); };
+  // Trueno: el chasquido llega con la luz y luego rueda por el cielo.
+  const trueno = (t, cerca) => {
+    soplo(t, 3600, 0.5, 0.6 * cerca, 0.003, 0.09);
+    soplo(t + 0.05, 1500, 0.5, 0.6 * cerca, 0.004, 0.22);
+    tono(t + 0.03, 92, 30, 0.7 * cerca, 0.01, 1.1, true);
+    soplo(t + 0.1, 130, 0.5, 0.95 * cerca, 0.06, 2.6);
+    for (let i = 0; i < 5; i++) soplo(t + 0.45 + i * entre(0.28, 0.42), entre(90, 210), 0.7, entre(0.25, 0.55) * cerca, 0.09, entre(0.5, 1));
+  };
   TIPOS.ola = {
-    inicio: () => { fondo(360, 0.2, 0.09); fondo(1300, 0.03, 0.13); },
-    paso: () => entre(1.6, 3.4),
-    suceso: (t) => soplo(t, entre(400, 900), 0.8, entre(0.04, 0.1), 0.6, 1.2),
-    entrada: (t) => soplo(t, 300, 0.7, 0.16, 1.2, 2.2),
-    ola: (t) => {
-      soplo(t - 1.7, 170, 0.7, 0.55, 1.6, 1.4); // el agua que sube
-      soplo(t, 230, 0.5, 0.7, 0.05, 1.9);
-      soplo(t + 0.08, 2400, 0.4, 0.22, 0.12, 3.2); // la espuma que tarda en irse
-      for (let i = 0; i < 26; i++) gota(t + 0.4 + 2.6 * Math.random() ** 1.5, 0.05);
+    inicio: () => { fondo(360, 0.26, 0.09); fondo(1300, 0.05, 0.13); fondo(620, 0.09, 0.21); },
+    paso: () => entre(1.2, 2.6),
+    suceso: (t) => { soplo(t, entre(400, 900), 1.4, entre(0.08, 0.18), 0.7, 1.3); soplo(t + 0.4, 2300, 0.6, entre(0.02, 0.05), 0.5, 1.2); },
+    entrada: (t) => soplo(t, 300, 0.7, 0.2, 1.2, 2.2),
+    // Mientras la ola sube, los tambores se aprietan y crecen hasta que rompe.
+    sube: (t, dura) => {
+      for (let x = 0.12; x < 0.97; x += 0.125 - 0.085 * x) tambor(t + x * dura, 0.1 + 0.42 * x * x);
+      soplo(t + dura * 0.35, 260, 0.8, 0.5, dura * 0.6, 0.5);
+      soplo(t + dura * 0.5, 900, 1.2, 0.16, dura * 0.46, 0.5);
     },
-    golpe: (t) => { soplo(t, 900, 0.6, 0.4, 0.01, 0.4); soplo(t + 0.03, 3000, 0.6, 0.14, 0.02, 0.6); for (let i = 0; i < 12; i++) gota(t + entre(0.1, 0.9), 0.09); },
+    ola: (t) => {
+      soplo(t - 1.7, 170, 0.7, 0.7, 1.6, 1.4); // el agua que sube
+      tambor(t, 0.9);
+      tono(t, 70, 26, 0.85, 0.01, 2, true);
+      soplo(t, 230, 0.5, 1, 0.03, 2.4);
+      soplo(t + 0.05, 1100, 0.4, 0.4, 0.04, 1.6);
+      soplo(t + 0.12, 2400, 0.4, 0.3, 0.12, 3.6); // la espuma que tarda en irse
+      for (let i = 0; i < 26; i++) gota(t + 0.5 + 2.8 * Math.random() ** 1.5, 0.07);
+    },
+    rayos: (t, dura, cuantas = 1) => { for (let k = 0; k < cuantas; k++) trueno(t + ((dura - 0.8) * k) / Math.max(1, cuantas - 1), cuantas > 3 ? entre(0.6, 0.95) : entre(0.4, 0.6)); },
+    golpe: (t) => { soplo(t, 900, 0.6, 0.45, 0.01, 0.4); soplo(t + 0.03, 3000, 0.6, 0.16, 0.02, 0.6); for (let i = 0; i < 12; i++) gota(t + entre(0.1, 0.9), 0.1); },
   };
   TIPOS.mar.golpe = TIPOS.ola.golpe;
+  // Espacio profundo: un zumbido que se siente más de lo que se oye, y estelas que pasan de largo.
+  const nota = (t, hz, volumen, dura) => { tono(t, hz, hz * 1.003, volumen, dura * 0.4, dura * 0.6, true); tono(t, hz * 1.507, hz * 1.5, volumen * 0.5, dura * 0.5, dura * 0.5, true); };
+  const pasa = (t, volumen) => { const hz = entre(500, 1100); soplo(t, hz, 1.6, volumen, 0.5, 0.35); soplo(t + 0.35, hz * 0.6, 1.4, volumen * 0.8, 0.12, 1); };
+  TIPOS.vacio = {
+    inicio: () => { fondo(140, 0.5, 0.07); fondo(420, 0.09, 0.12); },
+    paso: () => entre(0.9, 2),
+    suceso: (t, n) => { if (n % 2) pasa(t, entre(0.08, 0.2)); else nota(t, alguno([110, 146.8, 164.8, 220]), 0.06, entre(3, 4.5)); if (n % 5 === 0) campana(t + 0.4, alguno(ESCALA) * 2, 0.03); },
+    entrada: (t) => { tono(t, 46, 92, 0.4, 1.2, 1.8, true); soplo(t, 500, 0.7, 0.2, 1.4, 1.8); },
+    // El agujero se abre: el tono sube con la espiral, un golpe hondo y luego un acorde que se queda.
+    espiral: (t, dura) => {
+      tono(t, 48, 190, 0.32, 1.7, 0.5, true);
+      soplo(t, 380, 0.8, 0.4, 1.8, 0.5);
+      soplo(t + 0.6, 1600, 1, 0.16, 1.3, 0.4);
+      tono(t + 2, 74, 27, 0.9, 0.01, 2.2, true);
+      soplo(t + 2, 200, 0.5, 0.8, 0.02, 2);
+      [110, 164.8, 220, 277.2].forEach((hz, i) => nota(t + 2.2 + i * 0.25, hz, 0.09, dura * 0.6));
+    },
+    rayos: (t, dura, cuantas = 1) => { for (let k = 0; k < cuantas; k++) { const x = t + ((dura - 0.6) * k) / Math.max(1, cuantas - 1); soplo(x, 3200, 0.8, 0.28, 0.003, 0.12); tono(x, 1400, 120, 0.1, 0.004, 0.4, true); soplo(x + 0.05, 180, 0.6, 0.4, 0.02, 0.9); } },
+    ronda: TIPOS.rio.ronda,
+    golpe: (t) => { tono(t, 180, 60, 0.4, 0.005, 0.7, true); campana(t, alguno(ESCALA) * 1.5, 0.1); soplo(t, 1200, 0.8, 0.14, 0.01, 0.5); },
+  };
   const sonido = TIPOS[tipo];
   if (!soloEntrada) sonido.inicio();
   let siguiente = null, cuenta = 0;
