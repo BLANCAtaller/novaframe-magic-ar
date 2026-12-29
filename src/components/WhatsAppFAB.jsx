@@ -44,21 +44,23 @@ export default function WhatsAppFAB() {
   if (isCartOpen) return null;
 
   return (
-    <a
-      href={`https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(firstMessage(pathname, t))}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={t('Preguntar por WhatsApp', 'Ask on WhatsApp')}
-      className={cn(
-        'group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-[#25d366] text-black shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.6)] transition-transform duration-200 motion-reduce:transition-none lg:right-6',
-        HAS_BOTTOM_BAR.test(pathname ?? '') && 'max-lg:hidden',
-        // En el carrito el único WhatsApp es el del pedido ya escrito; en la ficha y la pared taparía la compra.
-        /^\/(carrito|obra|arma-tu-pared)(\/|$)/.test(pathname ?? '') && 'hidden',
-        isTucked && 'max-lg:invisible max-lg:translate-y-24',
-      )}
-    >
-      <MessageCircle aria-hidden="true" size={28} />
-      <span aria-hidden="true" className="absolute -inset-1.5 rounded-full border border-dashed border-[#25d366] opacity-0 transition-opacity group-hover:opacity-100 motion-safe:group-hover:animate-[spin_12s_linear_infinite]" />
-    </a>
+    <aside aria-label={t('Ayuda por WhatsApp', 'WhatsApp help')}>
+      <a
+        href={`https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(firstMessage(pathname, t))}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('Preguntar por WhatsApp', 'Ask on WhatsApp')}
+        className={cn(
+          'group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-[#25d366] text-black shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.6)] transition-transform duration-200 motion-reduce:transition-none lg:right-6',
+          HAS_BOTTOM_BAR.test(pathname ?? '') && 'max-lg:hidden',
+          // En el carrito el único WhatsApp es el del pedido ya escrito; en la ficha y la pared taparía la compra.
+          /^\/(carrito|obra|arma-tu-pared)(\/|$)/.test(pathname ?? '') && 'hidden',
+          isTucked && 'max-lg:invisible max-lg:translate-y-24',
+        )}
+      >
+        <MessageCircle aria-hidden="true" size={28} />
+        <span aria-hidden="true" className="absolute -inset-1.5 rounded-full border border-dashed border-[#25d366] opacity-0 transition-opacity group-hover:opacity-100 motion-safe:group-hover:animate-[spin_12s_linear_infinite]" />
+      </a>
+    </aside>
   );
 }

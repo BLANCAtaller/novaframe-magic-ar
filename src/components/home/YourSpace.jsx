@@ -75,7 +75,7 @@ export default function YourSpace() {
             );
           })}
         </div>
-        <Link href="/arma-tu-pared/" className={cn(primaryButton, 'shrink-0')}>{t('Arma tu pared', 'Build your wall')}</Link>
+        <Link href={`/arma-tu-pared/?obras=${items.map((i) => `${i.piece.slug}:${i.size}`).join(',')}`} className={cn(primaryButton, 'shrink-0')}>{t('Arma tu pared', 'Build your wall')}</Link>
       </div>
     </section>
   );
