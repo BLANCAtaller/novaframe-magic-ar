@@ -162,7 +162,7 @@ test("la animación aprobada de La noche estrellada llega completa al motor", ()
   // El motor descarta lo que no conoce sin avisar; así se nota si su copia se queda atrás del taller.
   const { animation } = CLASSIC_PIECES.find(({ id }) => id === "noche-estrellada");
   const own = animation.capas.filter(({ conjunto }) => !conjunto).map(({ tipo }) => tipo);
-  assert.deepEqual(own, ["plano", "plano", "plano", "pincelada", "remolino", "remolino", "brillar", "brillar", "brillar", "salir", "pinceladas", "fugaz"]);
+  assert.deepEqual(own, ["plano", "plano", "plano", "ondular", "pincelada", "remolino", "remolino", "brillar", "brillar", "brillar", "salir", "pinceladas", "espiral", "humo", "fugaz"]);
   assert.equal(animation.entrada, "pintar");
   assert.equal(animation.sonido, "noche");
 });

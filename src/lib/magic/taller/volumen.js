@@ -25,6 +25,7 @@ const pinceladaVertex = (comun, mirar) => /* glsl */ `
   uniform vec3 tinte;
   uniform sampler2D map, trazos, fondo;
   uniform float hayFondo;
+  uniform vec2 rafaga; // por dónde va la ráfaga desde el centro del remolino, y su fuerza
   varying vec2 vPunto;
   varying vec3 vColor;
   varying float vAzar;
@@ -60,13 +61,19 @@ const pinceladaVertex = (comun, mirar) => /* glsl */ `
       crece = max(crece, smoothstep(0.4, 0.3, falta) * smoothstep(-0.12, 0.02, falta)) * smoothstep(0.45, 0.35, falta);
     }
 
+    // La ráfaga pasa como anillo: levanta de golpe los trazos que toca y luego se posan.
+    float cerca = (length((inicio - entrada.yz) * vec2(1.0, aspect)) - rafaga.x) * 6.0, soplo = rafaga.y * exp(-cerca * cerca);
+    alto += soplo * (0.06 + 0.34 * azar);
+    p += (inicio - entrada.yz) * soplo * 0.3;
+    crece = max(crece, soplo * fuerza);
+
     vec3 lugar = enCuadro(p - asomo(inicio));
     vec2 costado = vec2(-va.y, va.x);
     float punta = pow(max(0.0, sin(3.14159 * (0.06 + 0.88 * uv.x))), 0.45);
     lugar.xy += costado * (uv.y - 0.5) * tamano * (0.55 + 0.6 * azar) * punta * crece;
     // Se curva como una hoja: los extremos quedan más cerca del cuadro que el centro.
     lugar.z += altura(inicio) + alto * (0.75 + 0.25 * sin(3.14159 * uv.x));
-    if (sombra > 0.5) { lugar.xy += vec2(0.3, -0.45) * alto; lugar.z = altura(inicio) + 0.003; }
+    if (sombra > 0.0) { lugar.xy += vec2(0.3, -0.45) * alto; lugar.z = altura(inicio) + 0.003; }
     if (crece < 0.02 || min(min(inicio.x - area.x, area.x + area.z - inicio.x), min(inicio.y - area.y, area.y + area.w - inicio.y)) < 0.0) lugar = vec3(0.0, 0.0, -9.0);
 
     vec4 c = texture2D(map, frame.xy + clamp(inicio, 0.0, 1.0) * frame.zw);
@@ -81,8 +88,49 @@ const pinceladaVertex = (comun, mirar) => /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(lugar, 1.0);
   }
 `;
+// Trazos que giran en brazos de espiral y suben hacia la persona, más mientras más al centro.
+const espiralVertex = (comun, mirar) => /* glsl */ `
+  ${comun}
+  ${mirar}
+  ${asomo}
+  attribute vec4 seed;
+  uniform float fuerza, alcance, ritmo, tamano, propio, sombra, sentido;
+  uniform vec4 centro; // centro x, centro y, radio
+  uniform vec3 tinte;
+  uniform sampler2D map;
+  varying vec2 vPunto;
+  varying vec3 vColor;
+  varying float vAzar;
+
+  // Punto del brazo a cierta distancia del centro (0 a 1), en medidas de la obra.
+  vec3 brazo(float s, float cual, float sube) {
+    float a = sentido * (cual * 2.0944 + 3.2 * log(s + 0.12) - time * ritmo * 9.0);
+    return vec3(vec2(cos(a), sin(a)) * s * centro.z, alcance * 0.75 * sube * pow(1.0 - s, 1.4));
+  }
+  void main() {
+    mirar();
+    float azar = fract(seed.w * 13.7), viaje = fract(seed.z - time * ritmo * 0.7), cual = floor(seed.w * 3.0) + (azar - 0.5) * 0.55;
+    float largo = 0.1 + 0.1 * azar, s = 0.03 + 0.97 * viaje, aqui = s + (uv.x - 0.5) * largo * (0.3 + s);
+    vec3 a = brazo(max(0.0, aqui), cual, fuerza), b = brazo(max(0.0, aqui) + 0.01, cual, fuerza);
+    vec2 va = normalize(b.xy - a.xy);
+    float crece = fuerza * smoothstep(0.0, 0.1, viaje) * smoothstep(1.0, 0.8, viaje);
+    float punta = pow(max(0.0, sin(3.14159 * (0.06 + 0.88 * uv.x))), 0.45);
+    vec2 medio = centro.xy + brazo(s, cual, 0.0).xy / vec2(1.0, aspect);
+    vec3 lugar = enCuadro(centro.xy - asomo(centro.xy)) + a;
+    lugar.xy += vec2(-va.y, va.x) * (uv.y - 0.5) * tamano * (0.5 + 0.6 * azar) * punta * crece;
+    lugar.z += 0.008 + 0.05 * azar * fuerza;
+    if (sombra > 0.0) { lugar.xy += vec2(0.3, -0.45) * lugar.z; lugar.z = 0.003; }
+    if (crece < 0.02) lugar = vec3(0.0, 0.0, -9.0);
+    vec3 c = texture2D(map, frame.xy + clamp(medio, 0.0, 1.0) * frame.zw).rgb;
+    float brillo = pow(abs(dot(vec2(-va.y, va.x), normalize(vec2(-0.5, 0.75) + vVista * 1.4))), 6.0);
+    vColor = (propio > 0.5 ? tinte : c) * (0.95 + 0.35 * azar) + 0.25 * brillo * (0.3 + c);
+    vPunto = uv;
+    vAzar = seed.w;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(lugar, 1.0);
+  }
+`;
 const pinceladaFragment = /* glsl */ `
-  uniform float sombra;
+  uniform float sombra; // 0 es el trazo; más de 0, su sombra y qué tan oscura
   varying vec2 vPunto;
   varying vec3 vColor;
   varying float vAzar;
@@ -91,7 +139,7 @@ const pinceladaFragment = /* glsl */ `
     float surco = sin(vPunto.y * 21.0 + vAzar * 40.0) * 0.5 + 0.5, fino = sin(vPunto.y * 47.0 + vAzar * 91.0) * 0.5 + 0.5;
     float extremo = min(vPunto.x, 1.0 - vPunto.x), orilla = min(vPunto.y, 1.0 - vPunto.y);
     if (extremo < 0.13 * surco * fino || orilla < 0.05 * fino) discard;
-    if (sombra > 0.5) { gl_FragColor = vec4(0.0, 0.01, 0.03, 0.2 * smoothstep(0.0, 0.3, orilla)); return; }
+    if (sombra > 0.0) { gl_FragColor = vec4(0.0, 0.01, 0.03, sombra * smoothstep(0.0, 0.3, orilla)); return; }
     gl_FragColor = vec4(vColor * (0.84 + 0.2 * surco + 0.1 * fino) * (0.8 + 0.4 * vPunto.y), 1.0);
   }
 `;
@@ -150,15 +198,15 @@ const instanciada = (base, atributos) => {
   return geometria;
 };
 
-export function crearPinceladas({ material, comun, mirar, propios }) {
+export function crearPinceladas({ material, comun, mirar, propios, espiral }) {
   const semillas = new Float32Array(MAX_PINCELADAS * 4).map(() => Math.random());
   for (let i = 0; i < MAX_PINCELADAS; i++) semillas[i * 4 + 2] = (i * 0.61803) % 1;
   const geometria = instanciada(new THREE.PlaneGeometry(1, 1, TRAMOS, 1), { seed: [semillas, 4] });
   // PlaneGeometry pone uv.y=1 arriba; aquí x va a lo largo del trazo.
-  const vertice = pinceladaVertex(comun, mirar);
+  const vertice = (espiral ? espiralVertex : pinceladaVertex)(comun, mirar);
   const malla = new THREE.Mesh(geometria, material(vertice, pinceladaFragment, { side: THREE.DoubleSide }, { ...propios, sombra: { value: 0 } }));
   // Su sombra sobre el cuadro es lo que hace ver que flotan.
-  const sombra = new THREE.Mesh(geometria, material(vertice, pinceladaFragment, { side: THREE.DoubleSide, transparent: true, depthWrite: false }, { ...propios, sombra: { value: 1 } }));
+  const sombra = new THREE.Mesh(geometria, material(vertice, pinceladaFragment, { side: THREE.DoubleSide, transparent: true, depthWrite: false }, { ...propios, sombra: { value: espiral ? 0.07 : 0.2 } }));
   sombra.frustumCulled = false;
   sombra.renderOrder = 1;
   malla.add(sombra);

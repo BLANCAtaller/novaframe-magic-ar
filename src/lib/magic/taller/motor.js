@@ -419,7 +419,13 @@ const lisaFragment = /* glsl */ `
   ${pintar}
   varying vec2 vP;
   varying float vLuz;
-  void main() { gl_FragColor = vec4(conTela(pintarObra(vP), vP) * vLuz, smoothstep(0.0, entrada.x > 0.5 ? 0.08 : 0.4, reveal) * tomar(vP).a); }
+  uniform vec2 rafaga;
+  void main() {
+    // Por donde pasa la ráfaga la pintura se aclara un momento.
+    float cerca = (length((vP - entrada.yz) * vec2(1.0, aspect)) - rafaga.x) * 6.0;
+    float paso = 1.0 + 0.3 * rafaga.y * exp(-cerca * cerca);
+    gl_FragColor = vec4(conTela(pintarObra(vP), vP) * vLuz * paso, smoothstep(0.0, entrada.x > 0.5 ? 0.08 : 0.4, reveal) * tomar(vP).a);
+  }
 `;
 
 const bloquesVertex = /* glsl */ `
@@ -732,6 +738,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     trazos: { value: null },
     fondo: { value: null },
     pasta: { value: null },
+    rafaga: { value: new THREE.Vector2(0, 0) },
     oleo: { value: 0 },
     hayFondo: { value: 0 },
     hueco: { value: 1 },
@@ -806,7 +813,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
     for (let i = 0; i < MAX_PARTICULAS; i++) semillas[i * 4 + 2] = (i * 0.61803) % 1;
     const propios = Object.fromEntries(["fuerza", "alcance", "ritmo", "tamano", "propio", "rumbo", "avance", "grupos"].map((n) => [n, { value: 0 }]));
     Object.assign(propios, { clase: { value: codigo }, tinte: { value: new THREE.Vector3(1, 1, 1) } });
-    if (codigo === TIPOS.pinceladas.codigo) return agregar(crearPinceladas({ material, comun, mirar, propios }));
+    if (codigo === TIPOS.pinceladas.codigo || codigo === TIPOS.espiral.codigo) {
+      const espiral = codigo === TIPOS.espiral.codigo;
+      if (espiral) Object.assign(propios, { centro: { value: new THREE.Vector4() }, sentido: { value: 1 } });
+      return agregar(crearPinceladas({ material, comun, mirar, propios, espiral }));
+    }
     const malla = agregar(codigo === TIPOS.bloques.codigo
       ? new THREE.Mesh(instanciar(new THREE.BoxGeometry(1, 1, 1), "seed", semillas, 4), material(cubosVertex, cubosFragment, {}, propios))
       // Son translúcidas: si escribieran profundidad se recortarían unas a otras.
@@ -846,6 +857,9 @@ export function crearEfecto({ piece, image, video, animacion }) {
   // Todo lo que depende del tiempo se calcula aquí, una vez por cuadro, y no en cada punto.
   const mover = () => {
     const total = uniforms.time.value, t = total % actual.duracion;
+    // Una ráfaga por ciclo, en su segunda mitad: nace en el remolino y sale por las orillas.
+    const soplo = Math.min(1, Math.max(0, (t / actual.duracion - 0.58) / 0.24)), viento = (actual.rafaga / 100) * Math.sin(Math.PI * soplo) * suave(0.9, 1, uniforms.reveal.value);
+    uniforms.rafaga.value.set(soplo * uniforms.entrada.value.w * 1.05, viento);
     zonas.forEach((capa, i) => {
       const { codigo } = TIPOS[capa.tipo], p = capa.params, hz = vecesPorSegundo(p.velocidad ?? 0), esta = presencia(capa, t);
       let fase = total * hz * 2 * Math.PI, fuerza = ((p.intensidad ?? 100) / 100) * esta;
@@ -867,7 +881,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const sale = suave(0, 1, esta) * suave(0.3, 1, uniforms.reveal.value), vaiven = (p.giro / 100) * 0.45 * sale;
         const u = recortes.get(capa.id).material.uniforms;
         u.cuerpo.value = (p.cuerpo / 100) * sale;
-        u.arder.value.set((p.llama / 100) * 0.55 * medirFormas(capa.formas).rx * sale, fase);
+        u.arder.value.set((p.llama / 100) * 0.55 * (1 + 1.3 * viento) * medirFormas(capa.formas).rx * sale, fase);
         u.pose.value.set(
           sale * (p.intensidad / 100) * 0.7 * (1 + 0.12 * Math.sin(fase)), vaiven * Math.sin(fase * 0.7), vaiven * Math.cos(fase), sale * (p.grosor / 100) * 0.12);
       }
@@ -875,6 +889,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
     for (const malla of emisores.values()) {
       const { capa } = malla.userData, u = malla.material.uniforms, fin = capa.fin ?? actual.duracion;
       u.fuerza.value = presencia(capa, t);
+      if (capa.tipo === "espiral") {
+        // Sube y baja despacio; con el corte rápido de las demás capas parecería un brinco.
+        const largo = Math.min(2.2, (fin - capa.inicio) / 3), entera = capa.inicio <= 0 && fin >= actual.duracion;
+        u.fuerza.value = (entera ? 1 : suave(capa.inicio, capa.inicio + largo, t) * (1 - suave(fin - largo, fin, t))) * (capa.conjunto ? suave(0, 1, nivelConjunto) : 1) * suave(0.85, 1, uniforms.reveal.value);
+      }
       if (capa.tipo !== "fugaz") continue;
       // Con horario cruza una vez en ese rato; sin él, cada tanto y deja descansar el cielo.
       const suelta = capa.inicio <= 0 && fin >= actual.duracion;
@@ -988,8 +1007,9 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const malla = emisores.get(capa.id), u = malla.material.uniforms;
         if (JSON.stringify(malla.userData.capa?.formas) !== JSON.stringify(capa.formas)) sembrar(malla, capa.formas, codigo);
         malla.userData.capa = capa;
-        malla.geometry.instanceCount = capa.tipo === "pinceladas" ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
+        malla.geometry.instanceCount = p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
         if (malla.children.length) malla.children[0].visible = calidad === "plena";
+        if (u.centro) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
         u.grupos.value = p.cuantas ?? 1;
         u.alcance.value = p.alcance / 100;
         u.ritmo.value = 0.04 * 2 ** (p.velocidad / 22);

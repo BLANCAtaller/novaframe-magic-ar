@@ -77,6 +77,7 @@ export const TIPOS = {
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
+  espiral: { clase: "emisor", codigo: 18, nombre: "Espiral", ayuda: "Los trazos giran en espiral y suben hacia ti; con horario sube y regresa", params: { densidad: 30, tamano: 26, velocidad: 25, alcance: 50, sentido: "derecha", color: null } },
   // Solo en colecciones: necesita otro cuadro al cual llegar.
   viajar: { ...emisor(13, "Luces viajeras", "Cruzan de un cuadro a otro", { cantidad: 140, tamano: 25, velocidad: 35, color: "#ffe9a3" }), soloJuntas: true },
   bloques: emisor(10, "Bloques", "Cubos que salen y regresan", { velocidad: 35, color: null }),
@@ -89,12 +90,13 @@ export const OBRA = {
   relieve: { nombre: "Relieve" },
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
+  rafaga: { nombre: "Ráfaga de viento" },
   sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes", noche: "Noche" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };
 
-export const QUIETA = { entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, sonido: "ninguno", volumen: 60, duracion: 8, capas: [] };
+export const QUIETA = { entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "ninguno", volumen: 60, duracion: 8, capas: [] };
 
 export const nuevoId = () => Math.random().toString(36).slice(2, 9);
 export const crearCapa = (tipo, formas = []) => ({ id: nuevoId(), tipo, nombre: TIPOS[tipo].nombre, formas, params: { ...TIPOS[tipo].params }, inicio: 0, fin: null, visible: true });
