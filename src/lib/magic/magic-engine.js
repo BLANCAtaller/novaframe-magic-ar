@@ -47,9 +47,18 @@ const TOUCH_RADIUS = 32;
 
 function createLayersEffect({ piece, image }) {
   const effect = crearEfecto({ piece, image, animacion: piece.animation });
-  // Las figuras que salen del cuadro (1 en el taller) van antes de la capa de personas (0.5): quien se
-  // pone delante debe taparlas. Las partículas (2 o más) sí le pasan por delante.
-  for (const mesh of effect.object.children) if (mesh.renderOrder === 1) mesh.renderOrder = 0.25;
+  // Quien se pone delante (capa 0.5) debe tapar las figuras que salen del cuadro y los halos: si no, los
+  // halos le manchan la cara. Las partículas sí le pasan por delante.
+  const sendBehindPeople = () => {
+    for (const mesh of effect.object.children) {
+      if (mesh.renderOrder === 1) mesh.renderOrder = 0.25;
+      else if (mesh.geometry.hasAttribute("lugarHalo")) mesh.renderOrder = 0.3;
+    }
+  };
+  // Al ajustarse a la medida del cuadro, el motor vuelve a crear los halos.
+  const { setArea } = effect;
+  effect.setArea = (area) => { setArea(area); sendBehindPeople(); };
+  sendBehindPeople();
   return effect;
 }
 const EFFECTS = { bricks: createBrickEffect, fade: createFadeEffect, bath: createBathEffect, layers: createLayersEffect };
