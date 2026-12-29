@@ -11,8 +11,8 @@
 // sin formas, la capa ocupa toda la obra. `fin` null significa hasta el final. `conjunto: true` es una
 // capa que solo aparece cuando la obra se ve junto a otras de su colección (ver collections.js).
 
-export const MAX_ZONAS = 16;
-export const MAX_EMISORES = 6;
+export const MAX_ZONAS = 20;
+export const MAX_EMISORES = 10;
 export const MAX_PARTICULAS = 240;
 
 export const PARAMS = {
@@ -32,11 +32,13 @@ export const PARAMS = {
   cuerpo: { nombre: "Forma redonda" },
   camina: { nombre: "Camina y regresa" },
   halo: { nombre: "Anillos en el aire" },
+  respeta: { nombre: "Respeta lo encendido" },
+  horizonte: { nombre: "Altura del horizonte" },
   densidad: { nombre: "Cuántas pinceladas", min: 5 },
   profundidad: { nombre: "Lejos o cerca", min: -100, max: 100 },
   cuantas: { nombre: "Cuántas", min: 1, max: 5 },
   orden: { nombre: "Cómo laten sus zonas", opciones: { juntas: "Juntas", destiempo: "A destiempo", una: "Una a una" } },
-  tocar: { nombre: "Al tocarla", opciones: { nada: "Nada", chispas: "Estalla en chispas" } },
+  tocar: { nombre: "Al tocarla", opciones: { nada: "Nada", chispas: "Estalla en chispas", agua: "Salpica agua", onda: "Hace ondas de luz", luz: "Se enciende ahí" } },
 };
 
 // Familias: dan color a la línea de tiempo y a los efectos.
@@ -63,8 +65,12 @@ export const TIPOS = {
   pincelada: zona(14, "Seguir la pincelada", "La pintura fluye por donde van sus trazos", { intensidad: 55, velocidad: 35, sentido: "derecha", suave: 50 }),
 
   remolino: zona(15, "Remolino", "Gira despacio sobre su centro, más rápido adentro", { intensidad: 50, velocidad: 30, sentido: "derecha", suave: 70 }),
-  reflejar: zona(17, "Reflejos en el agua", "Las luces se quiebran y brillan sobre las olas", { intensidad: 55, velocidad: 35, color: "#ffd27a", suave: 40 }),
+  reflejar: zona(17, "Reflejos en el agua", "Las luces se quiebran y brillan sobre las olas", { intensidad: 55, velocidad: 35, color: "#ffd27a", tocar: "nada", suave: 40 }),
+  anochecer: zona(22, "Anochecer", "La zona se oscurece y solo queda lo encendido", { intensidad: 60, respeta: 70, suave: 60 }),
+  alumbrar: zona(23, "Luz que alumbra", "Una lámpara de verdad: ilumina la pintura a su alrededor y marca sus relieves", { intensidad: 60, velocidad: 45, alcance: 40, color: "#ffc65c", tocar: "nada", suave: 60 }),
   plano: zona(16, "Profundidad", "Al mirar de lado, la zona queda más lejos o más cerca", { profundidad: -50, suave: 50 }),
+
+  crecer: zona(19, "Ola que crece y rompe", "Empieza en calma, se levanta, se inclina al romper y regresa; una vez por ciclo", { intensidad: 60, giro: 50, sentido: "derecha", tocar: "agua", suave: 80 }),
 
   burbujas: emisor(1, "Burbujas", "Suben y revientan", { velocidad: 40 }),
   chispas: emisor(2, "Chispas", "Salen hacia ti con el color de la obra", { color: null }),
@@ -76,6 +82,13 @@ export const TIPOS = {
   corazones: emisor(8, "Corazones", "Suben flotando", { cantidad: 30, color: "#ff3b5c" }),
   estrellas: emisor(9, "Estrellas", "Aparecen y titilan", { cantidad: 50, color: "#ffe9a3" }),
   salpicar: emisor(11, "Salpicar", "Sale disparado y cae: espuma, gotas o brasas", { cantidad: 90, tamano: 25, direccion: 90, color: "#ffffff" }),
+  gotas: emisor(20, "Gotas de grabado", "Puntos con contorno de tinta que saltan hacia ti; con horario, un solo golpe", { cantidad: 120, tamano: 22, direccion: 90, color: "#f4efdb" }),
+  caer: emisor(21, "Espuma que cae", "Puntos con contorno de tinta que bajan despacio desde la zona", { cantidad: 60, tamano: 14, velocidad: 25, color: "#f4efdb" }),
+  astros: { clase: "emisor", codigo: 24, nombre: "Estrellas que caen", ayuda: "Cada figura se desprende y cae hacia su reflejo; al tocar el agua hace ondas de luz", params: { tamano: 45, alcance: 60, horizonte: 50, color: "#f4f3a0" } },
+  ronda: { clase: "emisor", codigo: 28, nombre: "Ronda de estrellas", ayuda: "Cada figura se desprende, da vueltas por fuera del cuadro con su estela y regresa a su lugar", params: { tamano: 40, alcance: 60, sentido: "derecha", color: "#fff0a0" } },
+  farolillos: emisor(25, "Farolillos", "Faroles de papel que suben flotando y salen del cuadro; con horario, una sola vez", { cantidad: 40, tamano: 45, alcance: 70, color: "#ffb347" }),
+  luciernagas: emisor(26, "Luciérnagas", "Luces chicas que vagan hacia ti y parpadean", { cantidad: 60, tamano: 18, velocidad: 25, color: "#ffd76a" }),
+  guirnalda: { clase: "emisor", codigo: 27, nombre: "Guirnalda de luces", ayuda: "Focos colgados que salen del cuadro y se encienden uno por uno; cada par de figuras es un cable", params: { tamano: 40, alcance: 60, color: "#ffc861" } },
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -93,7 +106,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café" } },
+  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };

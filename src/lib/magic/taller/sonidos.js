@@ -165,6 +165,21 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
     },
     entrada: (t) => { soplo(t, 420, 0.7, 0.22, 0.9, 2); soplo(t + 0.7, 1300, 0.7, 0.07, 0.5, 1.8); },
   };
+  // Cada estrella silba al caer y suena como campana mojada al tocar el agua; luego suben los faroles.
+  TIPOS.rio.astros = (t, dura, cuantas = 12) => {
+    soplo(t, 240, 0.6, 0.25, 0.8, 2.4);
+    for (let k = 0; k < Math.min(12, cuantas); k++) {
+      const cae = t + dura * (0.45 + (0.55 * k) / cuantas), hz = ESCALA[(k * 3) % 8];
+      tono(cae - 0.55, hz * 3, hz * 1.2, 0.02, 0.3, 0.25, true);
+      campana(cae, hz, 0.13);
+      tono(cae + 0.02, 300, 520, 0.12, 0.01, 0.16, true);
+      soplo(cae, 1700, 0.8, 0.09, 0.01, 0.5);
+    }
+  };
+  // Las estrellas dan vueltas: campanitas que suben y bajan con ellas.
+  TIPOS.rio.ronda = (t, dura) => { soplo(t, 500, 0.6, 0.16, 1, dura * 0.7); for (let k = 0; k < 18; k++) campana(t + 0.4 + (k / 18) * (dura - 1), 2 * ESCALA[Math.round(3.5 + 3.5 * Math.sin(k * 0.8))], 0.05); };
+  TIPOS.rio.farolillos = (t) => [[261.6, 329.6, 392], [220, 329.6, 440], [349.2, 440, 523.3], [392, 493.9, 587.3]].forEach((acorde, i) => acorde.forEach((hz) => { tono(t + i * 1.3, hz, hz, 0.05, 0.7, 1.4, true); tono(t + i * 1.3, hz * 2.003, hz * 2.003, 0.018, 0.9, 1.1, true); }));
+  TIPOS.rio.golpe = (t) => { campana(t, alguno(ESCALA), 0.14); tono(t + 0.02, 280, 540, 0.14, 0.01, 0.16, true); soplo(t, 1500, 0.8, 0.12, 0.01, 0.5); };
   // Terraza de café: voces que no se entienden (ruido con forma de sílabas), copas y platos.
   const voz = (t) => {
     const grave = entre(280, 520), lejos = entre(0.3, 1);
@@ -177,13 +192,57 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
     suceso: (t, n) => { voz(t); if (Math.random() < 0.16) { copa(t); if (Math.random() < 0.5) copa(t + 0.09); } if (n % 17 === 0) soplo(t, 3200, 4, 0.06, 0.002, 0.05); },
     entrada: (t) => { copa(t + 0.2); copa(t + 0.32); soplo(t, 420, 0.8, 0.14, 1, 1.6); },
   };
+  TIPOS.cafe.ronda = TIPOS.rio.ronda;
+  // Al encenderse la guirnalda, un acordeón toca un vals corto, compuesto para esta obra.
+  const acordeon = (t, hz, dura, volumen) => {
+    const g = ctx.createGain(), filtro = ctx.createBiquadFilter();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volumen, t + 0.04);
+    g.gain.setValueAtTime(volumen, t + dura * 0.75);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    filtro.type = "lowpass";
+    filtro.frequency.value = 2100;
+    filtro.connect(g).connect(salida);
+    g.connect(eco);
+    for (const desafina of [-7, 6]) { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz; o.detune.value = desafina; o.connect(filtro); o.start(t); o.stop(t + dura + 0.02); }
+  };
+  TIPOS.cafe.guirnalda = (t, dura) => {
+    for (let i = 0; i < 15; i++) tono(t + i * 0.13, 1400 + 60 * i, 1400 + 60 * i, 0.02, 0.003, 0.25, true);
+    const pulso = (dura - 0.8) / 21, la = 440, nota = (n) => la * 2 ** (n / 12);
+    const bajos = [-24, -17, -24, -19, -17, -24, -24], melodia = [[0, 3, 7], [8, 7, 4], [3, 7, 12], [10, 8, 5], [7, 4, 2], [3, 2, -1], [0]];
+    melodia.forEach((compas, c) => {
+      const cuando = t + 0.5 + c * 3 * pulso;
+      acordeon(cuando, nota(bajos[c]), pulso * 0.9, 0.09);
+      if (c < 6) for (const k of [1, 2]) for (const n of [12, 15, 19]) acordeon(cuando + k * pulso, nota(bajos[c] + n), pulso * 0.45, 0.018);
+      compas.forEach((n, k) => acordeon(cuando + k * pulso, nota(n), compas.length === 1 ? pulso * 2.6 : pulso * 0.95, 0.055));
+    });
+  };
+  TIPOS.cafe.golpe = (t) => { copa(t); copa(t + 0.08); tono(t, 1320, 1320, 0.04, 0.003, 0.6, true); };
+  // La gran ola: mar bajito, y el golpe solo cuando el cuadro avisa que va a romper.
+  const gota = (t, volumen) => { const hz = entre(500, 1500); tono(t, hz, hz * entre(1.3, 1.9), volumen * entre(0.3, 1), 0.006, entre(0.03, 0.09), true); };
+  TIPOS.ola = {
+    inicio: () => { fondo(360, 0.2, 0.09); fondo(1300, 0.03, 0.13); },
+    paso: () => entre(1.6, 3.4),
+    suceso: (t) => soplo(t, entre(400, 900), 0.8, entre(0.04, 0.1), 0.6, 1.2),
+    entrada: (t) => soplo(t, 300, 0.7, 0.16, 1.2, 2.2),
+    ola: (t) => {
+      soplo(t - 1.7, 170, 0.7, 0.55, 1.6, 1.4); // el agua que sube
+      soplo(t, 230, 0.5, 0.7, 0.05, 1.9);
+      soplo(t + 0.08, 2400, 0.4, 0.22, 0.12, 3.2); // la espuma que tarda en irse
+      for (let i = 0; i < 26; i++) gota(t + 0.4 + 2.6 * Math.random() ** 1.5, 0.05);
+    },
+    golpe: (t) => { soplo(t, 900, 0.6, 0.4, 0.01, 0.4); soplo(t + 0.03, 3000, 0.6, 0.14, 0.02, 0.6); for (let i = 0; i < 12; i++) gota(t + entre(0.1, 0.9), 0.09); },
+  };
+  TIPOS.mar.golpe = TIPOS.ola.golpe;
   const sonido = TIPOS[tipo];
   if (!soloEntrada) sonido.inicio();
   let siguiente = null, cuenta = 0;
 
   return {
     entrada: (t) => sonido.entrada(t),
-    golpe(t) { const i = Math.floor(entre(2, 6)); [0, 1, 2].forEach((k) => campana(t + k * 0.07, ESCALA[i + k] * 1.5 ** (k % 2), 0.13 - k * 0.03)); },
+    // Un momento fuerte del cuadro: cuándo ocurre, cuánto dura y cuántas figuras lo hacen.
+    momento(nombre, t, dura, cuantas) { if (!soloEntrada) sonido[nombre]?.(t, dura, cuantas); },
+    golpe(t) { if (sonido.golpe) return sonido.golpe(t); const i = Math.floor(entre(2, 6)); [0, 1, 2].forEach((k) => campana(t + k * 0.07, ESCALA[i + k] * 1.5 ** (k % 2), 0.13 - k * 0.03)); },
     programar(desde, hasta) {
       if (soloEntrada) return;
       // Tras una pausa larga no se recuperan los sucesos perdidos: sonarían todos juntos.
@@ -248,6 +307,7 @@ export function crearSonido() {
       acomodar();
     },
     entrada() { if (actual) actual.entrada(ctx.currentTime + 0.05); },
+    momento(nombre, faltan, dura, cuantas) { if (actual && ctx.state === "running") actual.momento(nombre, ctx.currentTime + 0.02 + faltan, dura, cuantas); },
     golpe() { if (actual) actual.golpe(ctx.currentTime + 0.01); },
     andar(si) { andando = si; acomodar(); },
     esconder(si) { escondido = si; acomodar(); },

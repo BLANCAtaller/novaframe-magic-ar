@@ -46,6 +46,8 @@ const PLAYA = [[0, 0.09], [0.1, 0.1], [0.2, 0.12], [0.3, 0.155], [0.4, 0.2], [0.
 const MASTILES = [[0.452, 0.302], [0.452, 0.45], [0.47, 0.45], [0.47, 0.302], [0.494, 0.302], [0.494, 0.485], [0.512, 0.485], [0.512, 0.302], [0.6, 0.302], [0.6, 0.49], [0.618, 0.49], [0.618, 0.302]];
 const cieloRodano = (cuanto) => contorno(...subir(AZOTEAS, cuanto), [1, 1], [0, 1]);
 
+const ASTROS_RODANO = [ovalo(0.55, 0.832, 0.05), ovalo(0.385, 0.88, 0.042), ovalo(0.258, 0.835, 0.044), ovalo(0.476, 0.865, 0.038), ovalo(0.679, 0.877, 0.04), ovalo(0.692, 0.797, 0.046), ovalo(0.622, 0.772, 0.042), ovalo(0.05, 0.816, 0.04), ovalo(0.918, 0.804, 0.036), ovalo(0.863, 0.702, 0.038), ovalo(0.408, 0.658, 0.022), ovalo(0.982, 0.775, 0.036)];
+
 export const RODANO = {
   entrada: "pintar", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 60, movimiento: 0, rafaga: 60, sonido: "rio", volumen: 35, duracion: 15,
   capas: [
@@ -53,7 +55,10 @@ export const RODANO = {
     capa("agua", "plano", "Río y ciudad, a media distancia", [contorno(...PLAYA, ...alReves(AZOTEAS))], { profundidad: -20, suave: 60 }),
     capa("cerca", "plano", "Playa, cerca", [contorno([0, 0], [1, 0], ...alReves(PLAYA))], { profundidad: 25, suave: 40 }),
     capa("viento", "pincelada", "Viento del cielo", [cieloRodano(0.03)], { intensidad: 40, velocidad: 20, suave: 70 }),
-    capa("rio", "reflejar", "Las luces ondulan en el río", [contorno(...PLAYA.slice(0, 7), ...MASTILES, ...PLAYA.slice(9), ...alReves(RIBERA))], { intensidad: 50, velocidad: 32, color: "#ffd257", suave: 8 }),
+    // A la mitad del ciclo se hace de noche cerrada, las estrellas grandes caen a su reflejo y del río suben faroles.
+    capa("noche", "anochecer", "Cae la noche", [], { intensidad: 78, respeta: 55, suave: 60 }, { inicio: 6.4, fin: 13.6 }),
+    capa("vacias", "anochecer", "Las estrellas ya no están", ASTROS_RODANO, { intensidad: 80, respeta: 0, suave: 100 }, { inicio: 7.2, fin: 13.4 }),
+    capa("rio", "reflejar", "Las luces ondulan en el río", [contorno(...PLAYA.slice(0, 7), ...MASTILES, ...PLAYA.slice(9), ...alReves(RIBERA))], { intensidad: 50, velocidad: 32, color: "#ffd257", tocar: "onda", suave: 8 }),
     capa("estrellas", "brillar", "Halos de las estrellas", [
       ovalo(0.55, 0.832, 0.05), ovalo(0.385, 0.88, 0.042), ovalo(0.258, 0.835, 0.044), ovalo(0.476, 0.865, 0.038), ovalo(0.679, 0.877, 0.04), ovalo(0.692, 0.797, 0.046), ovalo(0.622, 0.772, 0.042), ovalo(0.05, 0.816, 0.04),
       ovalo(0.918, 0.804, 0.036), ovalo(0.982, 0.775, 0.036), ovalo(0.863, 0.702, 0.038), ovalo(0.371, 0.98, 0.03), ovalo(0.539, 0.985, 0.03), ovalo(0.684, 0.985, 0.032), ovalo(0.92, 0.895, 0.022), ovalo(0.408, 0.658, 0.022),
@@ -62,9 +67,14 @@ export const RODANO = {
     capa("faroles", "brillar", "Faroles de la orilla", [[0.172, 0.565], [0.268, 0.565], [0.375, 0.564], [0.452, 0.566], [0.553, 0.558], [0.571, 0.556], [0.632, 0.55], [0.66, 0.545], [0.687, 0.547], [0.725, 0.548], [0.802, 0.538], [0.887, 0.538], [0.93, 0.538], [0.972, 0.538]].map(([x, y]) => ovalo(x, y, 0.014)), { intensidad: 60, velocidad: 40, color: "#ffb03a", orden: "destiempo", halo: 45, tocar: "chispas", suave: 80 }),
     capa("pareja", "salir", "La pareja pasea", [
       contorno([0.712, 0], [0.715, 0.014], [0.722, 0.03], [0.722, 0.09], [0.718, 0.12], [0.72, 0.145], [0.728, 0.168], [0.736, 0.178], [0.731, 0.188], [0.736, 0.2], [0.75, 0.202], [0.76, 0.188], [0.756, 0.178], [0.768, 0.17], [0.77, 0.182], [0.78, 0.19], [0.79, 0.186], [0.793, 0.17], [0.812, 0.152], [0.817, 0.125], [0.811, 0.11], [0.814, 0.075], [0.813, 0.03], [0.808, 0]),
-    ], { camina: 45, direccion: 160, intensidad: 9, velocidad: 20, grosor: 10, giro: 0, llama: 0, cuerpo: 45, suave: 10 }),
-    capa("trazos-vivos", "pinceladas", "Pinceladas del cielo", [cieloRodano(0.045)], { densidad: 20, tamano: 14, velocidad: 7, alcance: 24, color: null }),
-    capa("fugaz", "fugaz", "Estrella fugaz", [ovalo(0.2, 0.95, 0.02)], { cuantas: 3, tamano: 28, velocidad: 40, alcance: 45, direccion: 338, color: "#fff1c4" }, { inicio: 7.6, fin: 10 }),
+    ], { camina: 45, direccion: 160, intensidad: 30, velocidad: 20, grosor: 10, giro: 0, llama: 0, cuerpo: 45, suave: 10 }),
+    capa("trazos-vivos", "pinceladas", "Pinceladas del cielo", [cieloRodano(0.045)], { densidad: 24, tamano: 16, velocidad: 9, alcance: 46, color: null }),
+    // Primero giran fuera del cuadro; al volver a su lugar, caen.
+    capa("ronda", "ronda", "Las estrellas salen a girar", ASTROS_RODANO, { tamano: 40, alcance: 75, sentido: "izquierda", color: "#f2f08c" }, { inicio: 2.4, fin: 7 }),
+    capa("salta-agua", "salpicar", "El río salpica", [contorno([0.1, 0.42], [0.95, 0.42], [0.95, 0.5], [0.1, 0.5])], { cantidad: 130, tamano: 13, velocidad: 42, alcance: 70, direccion: 90, color: "#a9dcf2" }, { inicio: 8.2, fin: 11.4 }),
+    capa("caen", "astros", "Las estrellas caen al río", ASTROS_RODANO, { tamano: 46, alcance: 52, horizonte: 53, color: "#f2f08c" }, { inicio: 6.8, fin: 10.4 }),
+    capa("faroles-suben", "farolillos", "Del río suben faroles", [contorno([0.1, 0.36], [0.35, 0.3], [0.5, 0.3], [0.72, 0.3], [0.95, 0.28], [0.95, 0.46], [0.3, 0.46], [0.1, 0.42])], { cantidad: 58, tamano: 66, alcance: 100, color: "#ffa73a" }, { inicio: 8.6, fin: 14.8 }),
+    capa("fugaz", "fugaz", "Estrella fugaz", [ovalo(0.2, 0.95, 0.02)], { cuantas: 3, tamano: 28, velocidad: 40, alcance: 45, direccion: 338, color: "#fff1c4" }, { inicio: 3.6, fin: 6 }),
   ],
 };
 
@@ -80,18 +90,69 @@ export const TERRAZA = {
     capa("calle", "plano", "La calle, a media distancia", [contorno([0.5, 0.4], [0.525, 0.5], ...TEJADOS.slice(7), [1, 1], [1, 0.4])], { profundidad: -30, suave: 45 }),
     capa("piso", "plano", "Mesas y empedrado, cerca", [contorno([0, 0], [1, 0], [1, 0.33], [0.6, 0.3], [0.13, 0.25], [0, 0.25])], { profundidad: 20, suave: 100 }),
     capa("viento", "pincelada", "Viento del cielo", [cieloTerraza], { intensidad: 35, velocidad: 20, suave: 60 }),
-    capa("arbol", "ondular", "El árbol se mece", [contorno([0.755, 0.69], [0.785, 0.73], [0.85, 0.78], [0.87, 0.86], [0.95, 0.91], [1, 0.92], [1, 0.6], [0.86, 0.605], [0.83, 0.66])], { intensidad: 28, velocidad: 24, suave: 60 }),
-    capa("toldo", "ondular", "El toldo se mueve con el aire", [contorno(...TOLDO)], { intensidad: 8, velocidad: 18, suave: 60 }),
+    capa("arbol", "ondular", "El árbol se mece", [contorno([0.755, 0.69], [0.785, 0.73], [0.85, 0.78], [0.87, 0.86], [0.95, 0.91], [1, 0.92], [1, 0.6], [0.86, 0.605], [0.83, 0.66])], { intensidad: 48, velocidad: 28, suave: 60 }),
+    capa("toldo", "ondular", "El toldo se mueve con el aire", [contorno(...TOLDO)], { intensidad: 18, velocidad: 24, suave: 60 }),
+    capa("lampara-mece", "mecer", "La lámpara se balancea", [ovalo(0.379, 0.525, 0.032, 0.036)], { intensidad: 60, velocidad: 38, apoyo: "arriba", suave: 60 }),
+    capa("clientes", "mecer", "La gente platica", [ovalo(0.32, 0.375, 0.06, 0.03), ovalo(0.47, 0.375, 0.05, 0.035)], { intensidad: 12, velocidad: 40, apoyo: "abajo", suave: 60 }),
+    // Se va la luz de la calle, vuelve la lámpara y con ella una guirnalda que sale del cuadro y cruza al otro lado.
+    capa("apagon", "anochecer", "Se apaga la calle", [], { intensidad: 88, respeta: 0, suave: 60 }, { inicio: 6.3, fin: 14.3 }),
+    capa("lampara-alumbra", "alumbrar", "La lámpara alumbra la calle", [ovalo(0.379, 0.523, 0.03)], { intensidad: 52, velocidad: 45, alcance: 42, color: "#ffc04a", tocar: "nada", suave: 60 }, { inicio: 7.5, fin: 14.5 }),
+    capa("calle-toque", "alumbrar", "Donde tocas se enciende", [contorno([0, 0], [1, 0], [1, 0.62], [0.55, 0.66], [0.15, 0.86], [0, 0.6])], { intensidad: 0, velocidad: 45, alcance: 20, color: "#ffc861", tocar: "luz", suave: 20 }),
     capa("luz-toldo", "brillar", "La luz llena el toldo", [contorno(...TOLDO)], { intensidad: 14, velocidad: 30, color: "#ffc94a", orden: "juntas", halo: 0, tocar: "nada", suave: 100 }),
     capa("lampara", "brillar", "La lámpara parpadea", [ovalo(0.379, 0.523, 0.026, 0.036)], { intensidad: 60, velocidad: 55, color: "#ffd84a", orden: "juntas", halo: 80, tocar: "chispas", suave: 100 }),
     capa("estrellas", "brillar", "Halos de las estrellas", [
       ovalo(0.725, 0.974, 0.024), ovalo(0.634, 0.81, 0.024), ovalo(0.543, 0.759, 0.024), ovalo(0.507, 0.929, 0.018), ovalo(0.692, 0.887, 0.016), ovalo(0.6, 0.986, 0.014), ovalo(0.57, 0.87, 0.012), ovalo(0.592, 0.73, 0.014), ovalo(0.687, 0.774, 0.014), ovalo(0.806, 0.919, 0.016), ovalo(0.389, 0.959, 0.012), ovalo(0.443, 0.962, 0.012), ovalo(0.597, 0.68, 0.016), ovalo(0.717, 0.834, 0.01), ovalo(0.757, 0.838, 0.01), ovalo(0.577, 0.91, 0.009), ovalo(0.653, 0.927, 0.009),
     ], { intensidad: 45, velocidad: 38, color: "#fff0a0", orden: "destiempo", halo: 60, tocar: "chispas", suave: 100 }),
     capa("ventanas", "brillar", "Ventanas de la calle", [[0.796, 0.768], [0.82, 0.772], [0.708, 0.617], [0.728, 0.613], [0.769, 0.638], [0.818, 0.624], [0.854, 0.638], [0.682, 0.488]].map(([x, y]) => ovalo(x, y, 0.009, 0.02)), { intensidad: 65, velocidad: 45, color: "#ff9a2e", orden: "una", halo: 0, tocar: "nada", suave: 60 }),
+    capa("mesero", "salir", "El mesero va y viene", [contorno([0.402, 0.345], [0.4, 0.39], [0.392, 0.397], [0.402, 0.41], [0.404, 0.436], [0.411, 0.443], [0.421, 0.44], [0.424, 0.425], [0.433, 0.41], [0.43, 0.39], [0.424, 0.385], [0.42, 0.345])], { camina: 34, direccion: 345, intensidad: 12, velocidad: 20, grosor: 8, giro: 0, llama: 0, cuerpo: 40, suave: 10 }),
     capa("mujer", "salir", "La mujer de rojo se aleja", [contorno([0.661, 0.4], [0.66, 0.44], [0.656, 0.443], [0.662, 0.456], [0.663, 0.465], [0.672, 0.466], [0.68, 0.452], [0.683, 0.43], [0.691, 0.41], [0.693, 0.393], [0.67, 0.392])], { camina: 26, direccion: 165, intensidad: 4, velocidad: 20, grosor: 6, giro: 0, llama: 0, cuerpo: 30, suave: 10 }),
     capa("pareja", "salir", "La pareja cruza la plaza", [contorno([0.708, 0.362], [0.706, 0.4], [0.709, 0.44], [0.713, 0.456], [0.73, 0.455], [0.74, 0.43], [0.744, 0.456], [0.757, 0.458], [0.768, 0.442], [0.778, 0.425], [0.777, 0.4], [0.774, 0.38], [0.786, 0.364], [0.76, 0.355], [0.744, 0.356], [0.738, 0.37], [0.72, 0.36])], { camina: 38, direccion: 300, intensidad: 8, velocidad: 20, grosor: 8, giro: 0, llama: 0, cuerpo: 40, suave: 10 }),
     capa("hombre", "salir", "El hombre de amarillo pasea", [contorno([0.63, 0.339], [0.625, 0.345], [0.617, 0.38], [0.618, 0.4], [0.627, 0.408], [0.632, 0.418], [0.64, 0.414], [0.655, 0.4], [0.661, 0.392], [0.656, 0.38], [0.655, 0.34])], { camina: 26, direccion: 8, intensidad: 6, velocidad: 20, grosor: 8, giro: 0, llama: 0, cuerpo: 40, suave: 10 }),
-    capa("trazos-vivos", "pinceladas", "Pinceladas del cielo", [cieloTerraza], { densidad: 14, tamano: 11, velocidad: 7, alcance: 22, color: null }),
-    capa("fugaz", "fugaz", "Estrella fugaz", [ovalo(0.38, 0.97, 0.02)], { cuantas: 2, tamano: 18, velocidad: 40, alcance: 24, direccion: 325, color: "#fff1c4" }, { inicio: 7.6, fin: 10 }),
+    capa("trazos-vivos", "pinceladas", "Pinceladas del cielo", [cieloTerraza], { densidad: 14, tamano: 13, velocidad: 9, alcance: 40, color: null }),
+    // Las estrellas grandes salen a dar vueltas fuera del cuadro antes de que se apague la calle y regresan ya encendida.
+    capa("ronda", "ronda", "Las estrellas salen a girar", [ovalo(0.725, 0.974, 0.024), ovalo(0.634, 0.81, 0.024), ovalo(0.543, 0.759, 0.024), ovalo(0.507, 0.929, 0.018), ovalo(0.692, 0.887, 0.016), ovalo(0.592, 0.73, 0.014), ovalo(0.806, 0.919, 0.016), ovalo(0.597, 0.68, 0.016), ovalo(0.389, 0.959, 0.012), ovalo(0.57, 0.87, 0.012)], { tamano: 40, alcance: 70, sentido: "derecha", color: "#fff0a0" }, { inicio: 2.8, fin: 9.4 }),
+    capa("titilan", "estrellas", "El cielo titila", [cieloTerraza], { cantidad: 60, tamano: 24, velocidad: 42, alcance: 45, color: "#fff3b8" }),
+    capa("hojas", "petalos", "Hojas del árbol al viento", [contorno([0.5, 0.05], [1, 0.05], [1, 0.9], [0.8, 0.85])], { cantidad: 60, tamano: 9, velocidad: 34, alcance: 60, color: "#a9b545" }),
+    capa("vapor", "humo", "Café caliente en las mesas", [ovalo(0.435, 0.27, 0.03, 0.004), ovalo(0.68, 0.312, 0.03, 0.004), ovalo(0.24, 0.268, 0.02, 0.004), ovalo(0.335, 0.357, 0.02, 0.004)], { cantidad: 26, tamano: 20, velocidad: 36, alcance: 20, color: "#f2e6cf" }),
+    capa("fiesta", "cohetes", "Chispas de fiesta sobre la calle", [contorno([0.45, 0.78], [0.9, 0.78], [0.9, 0.98], [0.45, 0.98])], { cantidad: 240, tamano: 36, velocidad: 44, alcance: 100, color: "#ffd873" }, { inicio: 10.4, fin: 14.6 }),
+    capa("guirnalda", "guirnalda", "Guirnalda de luces", [ovalo(0.35, 0.755, 0.01), ovalo(0.86, 0.8, 0.01), ovalo(0.55, 0.66, 0.01), ovalo(0.99, 0.6, 0.01), ovalo(0.16, 0.86, 0.01), ovalo(0.8, 0.93, 0.01)], { tamano: 74, alcance: 75, color: "#ffc04a" }, { inicio: 7.8, fin: 14.6 }),
+    capa("luciernagas", "luciernagas", "Luces que salen del café", [contorno([0.15, 0.25], [0.6, 0.25], [0.95, 0.35], [0.9, 0.5], [0.5, 0.55], [0.2, 0.5])], { cantidad: 70, tamano: 18, velocidad: 30, alcance: 75, color: "#ffd76a" }, { inicio: 8, fin: 14.6 }),
+    capa("espiral", "espiral", "El cielo gira", [ovalo(0.62, 0.86, 0.13)], { densidad: 20, tamano: 21, velocidad: 25, alcance: 45, sentido: "derecha", color: null }, { inicio: 8.4, fin: 14 }),
+    capa("fugaz", "fugaz", "Estrella fugaz", [ovalo(0.38, 0.97, 0.02)], { cuantas: 2, tamano: 18, velocidad: 40, alcance: 24, direccion: 325, color: "#fff1c4" }, { inicio: 3.4, fin: 5.8 }),
+  ],
+};
+
+// La gran ola de Kanagawa. Zonas medidas sobre la copia de Wikimedia (dominio público) sin el margen de
+// papel: 8168 x 5554 px desde (28, 42) de la copia de 8242 x 5640.
+const CRESTA = [[0.095, 0.665], [0.15, 0.77], [0.22, 0.855], [0.29, 0.91], [0.37, 0.935], [0.42, 0.915], [0.46, 0.89], [0.515, 0.84], [0.52, 0.79], [0.575, 0.76], [0.612, 0.68]];
+const GARRAS = [[0.44, 0.7], [0.4, 0.78], [0.38, 0.88], [0.42, 0.915], [0.46, 0.89], [0.515, 0.84], [0.52, 0.79], [0.575, 0.76], [0.612, 0.68], [0.6, 0.61], [0.57, 0.57], [0.53, 0.59], [0.49, 0.61]];
+const VALLE = [[0, 0.61], [0.05, 0.62], ...CRESTA, [0.57, 0.57], [0.49, 0.61], [0.42, 0.65], [0.405, 0.55], [0.43, 0.43], [0.48, 0.335], [0.53, 0.28], [0.58, 0.28]];
+const BARCA_CERCA = [[0.41, 0.26], [0.44, 0.215], [0.48, 0.18], [0.59, 0.13], [0.7, 0.115], [0.79, 0.145], [0.84, 0.14], [0.77, 0.075], [0.7, 0.048], [0.62, 0.042], [0.55, 0.05], [0.49, 0.09], [0.44, 0.16]];
+const BARCA_LEJOS = [[0.56, 0.32], [0.62, 0.285], [0.73, 0.295], [0.8, 0.33], [0.82, 0.39], [0.89, 0.47], [0.935, 0.49], [0.91, 0.42], [0.85, 0.335], [0.77, 0.27], [0.7, 0.24], [0.64, 0.24]];
+const BARCA_IZQUIERDA = [[0.03, 0.55], [0.08, 0.45], [0.16, 0.4], [0.255, 0.345], [0.2, 0.29], [0.13, 0.3], [0.09, 0.37], [0.05, 0.46]];
+const cieloOla = contorno([0.68, 0.56], [0.66, 0.95], [1, 0.95], [1, 0.68], [0.9, 0.6]);
+
+export const GRAN_OLA = {
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "ola", volumen: 35, duracion: 15,
+  capas: [
+    capa("fuji-lejos", "plano", "Cielo y Fuji, al fondo", [contorno(...VALLE.slice(14), [0.75, 0.29], [0.94, 0.51], [1, 0.59], [1, 1], [0, 1], [0, 0.7], ...CRESTA)], { profundidad: -70, suave: 60 }),
+    capa("ola-cerca", "plano", "La ola, al frente", [contorno(...VALLE, [0.45, 0.2], [0.38, 0], [0, 0])], { profundidad: 40, suave: 80 }),
+    capa("ola", "crecer", "La ola crece y rompe", [contorno([0.24, 0.36], [0.24, 0.99], [0.6, 0.99], [0.66, 0.75], [0.6, 0.36])], { intensidad: 60, giro: 60, sentido: "derecha", tocar: "agua", suave: 100 }),
+    capa("garras", "ondular", "Las garras de espuma se curvan", [contorno(...GARRAS)], { intensidad: 22, velocidad: 34, suave: 80 }),
+    capa("espuma", "ondular", "Hierve la espuma", [contorno([0, 0.6], [0.3, 0.64], [0.38, 0.55], [0.3, 0.5], [0.12, 0.45], [0, 0.4]), contorno([0.03, 0], [0.03, 0.24], [0.2, 0.28], [0.36, 0.36], [0.41, 0.27], [0.38, 0])], { intensidad: 16, velocidad: 30, suave: 80 }),
+    capa("oleaje", "ondular", "El mar se mece", [contorno([0.45, 0], [0.42, 0.25], [0.5, 0.28], [0.6, 0.24], [0.75, 0.23], [1, 0.35], [1, 0])], { intensidad: 14, velocidad: 24, suave: 90 }),
+    // Las barcas dan 3 y 2 vueltas exactas por ciclo, para que no brinquen al repetir.
+    capa("barca-1", "desplazar", "Barca de enfrente", [contorno(...BARCA_CERCA)], { intensidad: 14, velocidad: 40, direccion: 90, suave: 100 }),
+    capa("barca-2", "desplazar", "Barca junto al Fuji", [contorno(...BARCA_LEJOS)], { intensidad: 10, velocidad: 28.3, direccion: 100, suave: 100 }),
+    capa("barca-3", "desplazar", "Barca bajo la ola", [contorno(...BARCA_IZQUIERDA)], { intensidad: 12, velocidad: 40, direccion: 80, suave: 100 }),
+    capa("remeros", "desplazar", "Los remeros se agachan", [ovalo(0.77, 0.115, 0.07, 0.035), ovalo(0.86, 0.385, 0.05, 0.06), ovalo(0.21, 0.32, 0.025, 0.02)], { intensidad: 14, velocidad: 40, direccion: 90, suave: 100 }, { inicio: 7, fin: 10.2 }),
+    // El cielo se cierra mientras la ola sube, un relámpago la alumbra al romper y luego aclara.
+    capa("tormenta", "anochecer", "Se cierra el cielo", [], { intensidad: 50, respeta: 0, suave: 60 }, { inicio: 3.2, fin: 9.4 }),
+    capa("relampago", "alumbrar", "Relámpago", [ovalo(0.7, 0.9, 0.05)], { intensidad: 32, velocidad: 100, alcance: 100, color: "#dfeaff", tocar: "nada", suave: 60 }, { inicio: 7.3, fin: 8 }),
+    capa("relampago-2", "alumbrar", "Segundo relámpago", [ovalo(0.5, 0.8, 0.05)], { intensidad: 42, velocidad: 100, alcance: 80, color: "#dfeaff", tocar: "nada", suave: 60 }, { inicio: 8.2, fin: 8.9 }),
+    capa("nubes", "recorrer", "Pasan las nubes", [cieloOla], { intensidad: 22, velocidad: 6, direccion: 0, suave: 100 }),
+    capa("salpica", "gotas", "Rompe y salpica hacia ti", [contorno(...GARRAS)], { cantidad: 240, tamano: 10, velocidad: 45, alcance: 78, direccion: 40, color: "#f4efdb" }, { inicio: 7.5, fin: 11 }),
+    capa("salpica-cresta", "gotas", "La cresta estalla", [contorno([0.2, 0.8], [0.37, 0.93], [0.5, 0.84], [0.42, 0.74], [0.25, 0.7])], { cantidad: 240, tamano: 14, velocidad: 45, alcance: 100, direccion: 75, color: "#f4efdb" }, { inicio: 7.7, fin: 11.6 }),
+    capa("nieva", "caer", "La espuma nieva sobre el Fuji", [contorno([0.5, 0.6], [0.6, 0.75], [0.76, 0.72], [0.74, 0.5], [0.56, 0.45])], { cantidad: 90, tamano: 1, velocidad: 28, alcance: 34, color: "#f4efdb" }, { inicio: 8.2, fin: 14.4 }),
   ],
 };

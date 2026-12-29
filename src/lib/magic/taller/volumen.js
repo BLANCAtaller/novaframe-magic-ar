@@ -190,6 +190,64 @@ const haloFragment = /* glsl */ `
   }
 `;
 
+// Focos colgados de cables que salen del cuadro y vuelven a entrar.
+const CABLES = 4, FOCOS_CABLE = 15;
+const cable = /* glsl */ `
+  uniform float avance, alcance, tamano;
+  uniform vec3 tinte;
+  uniform vec4 cabos[${CABLES}]; // de dónde a dónde va cada uno
+  // Punto del cable (0 a 1).
+  vec3 colgar(float u, float cual) {
+    vec4 c = cabos[int(cual)];
+    vec3 a = enCuadro(c.xy), b = enCuadro(c.zw);
+    float s = u, panza = 4.0 * s * (1.0 - s), aire = sin(time * 0.9 + cual * 2.1) * 0.5 + 0.3 * sin(time * 1.7 + cual + s * 4.0);
+    vec3 p = mix(a, b, s);
+    p.y -= panza * (0.07 + 0.02 * cual + 0.012 * aire);
+    p.z += 0.02 + panza * alcance * (0.35 + 0.14 * cual) + 0.02 * aire * panza;
+    return p;
+  }
+`;
+const focoVertex = (comun) => /* glsl */ `
+  ${comun}
+  ${cable}
+  attribute vec2 lugarFoco; // en qué parte del cable, y en cuál
+  varying vec2 vPunto;
+  varying float vPrende;
+  void main() {
+    vec3 p = colgar(lugarFoco.x, lugarFoco.y);
+    float n = fract(sin(dot(lugarFoco, vec2(12.9, 78.2))) * 43758.5);
+    vPrende = smoothstep(lugarFoco.x, min(1.0, lugarFoco.x + 0.12), avance) * (0.88 + 0.12 * sin(time * (2.0 + 3.0 * n) + n * 40.0));
+    p.y -= tamano * 0.35;
+    vPunto = position.xy * 2.0;
+    vec4 vista = modelViewMatrix * vec4(p, 1.0);
+    vista.xy += position.xy * 2.0 * tamano * smoothstep(lugarFoco.x - 0.03, lugarFoco.x + 0.05, avance) * length(modelViewMatrix[0].xyz);
+    gl_Position = projectionMatrix * vista;
+  }
+`;
+const focoFragment = /* glsl */ `
+  uniform vec3 tinte;
+  varying vec2 vPunto;
+  varying float vPrende;
+  void main() {
+    float r = length(vPunto), vidrio = smoothstep(0.2, 0.15, length(vPunto * vec2(1.15, 0.9)));
+    float brillo = pow(max(0.0, 1.0 - r), 1.9) * 0.85 * vPrende;
+    vec3 color = mix(tinte, mix(tinte * 0.35, vec3(1.0, 0.97, 0.82), vPrende), vidrio);
+    float alfa = max(vidrio, brillo);
+    if (alfa < 0.01) discard;
+    gl_FragColor = vec4(color, alfa);
+  }
+`;
+const hiloVertex = (comun) => /* glsl */ `
+  ${comun}
+  ${cable}
+  attribute float cualCable;
+  void main() {
+    vec3 p = colgar(uv.x * avance, cualCable);
+    p.y += (uv.y - 0.5) * 0.0035 * step(0.02, avance);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }
+`;
+
 const instanciada = (base, atributos) => {
   const geometria = new THREE.InstancedBufferGeometry();
   geometria.index = base.index;
@@ -220,4 +278,23 @@ export function crearHalos({ material, comun, mirar, lugares, indice, cuerpo, ti
     material(haloVertex(comun, mirar), haloFragment, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, { indice: { value: indice }, cuerpo: { value: cuerpo }, tinte: { value: tinte } }));
   malla.renderOrder = 2;
   return malla;
+}
+
+export function crearGuirnalda({ material, comun, propios }) {
+  const n = CABLES * FOCOS_CABLE, lugares = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) lugares.set([((i % FOCOS_CABLE) + 0.5) / FOCOS_CABLE, Math.floor(i / FOCOS_CABLE)], i * 2);
+  const suyos = { ...propios, cabos: { value: Array.from({ length: CABLES }, () => new THREE.Vector4()) } };
+  const focos = new THREE.Mesh(instanciada(new THREE.PlaneGeometry(1, 1), { lugarFoco: [lugares, 2] }), material(focoVertex(comun), focoFragment, { transparent: true, depthWrite: false }, suyos));
+  const hilo = new THREE.Mesh(instanciada(new THREE.PlaneGeometry(1, 1, 40, 1), { cualCable: [Float32Array.from({ length: CABLES }, (_, i) => i), 1] }), material(hiloVertex(comun), "void main() { gl_FragColor = vec4(0.05, 0.04, 0.05, 1.0); }", { side: THREE.DoubleSide }, suyos));
+  hilo.frustumCulled = false;
+  focos.renderOrder = 3;
+  focos.add(hilo);
+  // Cada par de figuras es un cable.
+  focos.tender = (puntas) => {
+    const cables = Math.min(CABLES, Math.floor(puntas.length / 2));
+    for (let i = 0; i < cables; i++) suyos.cabos.value[i].set(puntas[2 * i].x, puntas[2 * i].y, puntas[2 * i + 1].x, puntas[2 * i + 1].y);
+    focos.geometry.instanceCount = cables * FOCOS_CABLE;
+    hilo.geometry.instanceCount = cables;
+  };
+  return focos;
 }
