@@ -1,5 +1,4 @@
-import { DEPOSIT_SIZES } from '../config/store.js';
-import { detailLines, lineKey, sanitizeLines } from './cart.js';
+import { lineKey, sanitizeLines } from './cart.js';
 import { toWhatsAppNumber } from './phone.js';
 
 /** Lógica del pedido sin pantalla, para poder probarla sola (tests/pedido.test.mjs). */
@@ -87,11 +86,6 @@ export function parseOrder(raw) {
   if (!lines.length) return null;
   return { folio: saved.folio, lines, customer: c, saved: saved.saved === 'failed' ? 'failed' : 'sent' };
 }
-
-/** 50% solo de las piezas grandes, que son las que lo piden en la lista de precios. */
-export const depositAmount = (lines) => detailLines(lines)
-  .filter((l) => DEPOSIT_SIZES.includes(l.size))
-  .reduce((sum, l) => sum + l.total, 0) / 2;
 
 export function whatsappUrl(number, text) {
   // Un emoji cortado a la mitad hace fallar encodeURIComponent; se repara antes.

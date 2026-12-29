@@ -40,7 +40,12 @@ export default function Ficha({ slug }) {
     `Hola, me interesa el cuadro "${piece.name}" (${label}, $${formatNumber(price)}). Tengo una duda: `,
     `Hi, I'm interested in "${piece.name}" (${label}, $${formatNumber(price)} MXN). I have a question: `,
   );
-  const chooseSize = (next) => { setSize(next); setView('espacio'); };
+  const chooseSize = (next) => {
+    setSize(next);
+    // En computadora la sala está a un lado y se ve el cambio. En teléfono quedó arriba,
+    // fuera de vista: cambiarla solo movería la página bajo el dedo.
+    if (window.matchMedia('(min-width: 1024px)').matches) setView('espacio');
+  };
 
   const steps = [
     t('Agregas la obra al carrito y dejas tu nombre y teléfono.', 'Add the artwork to your cart and leave your name and phone.'),
@@ -84,8 +89,11 @@ export default function Ficha({ slug }) {
 
             {isOrder && (
               <div className="mt-8">
-                <h2 className="mb-3 text-xl font-black tracking-tight">{t('Elige la medida', 'Choose a size')}</h2>
-                <SizePicker piece={piece} value={size} onChange={chooseSize} />
+                {/* Con la sala abierta en teléfono, el selector ya está junto a ella */}
+                <div className={cn(view === 'espacio' && 'max-lg:hidden')}>
+                  <h2 className="mb-3 text-xl font-black tracking-tight">{t('Elige la medida', 'Choose a size')}</h2>
+                  <SizePicker piece={piece} value={size} onChange={chooseSize} />
+                </div>
                 {DEPOSIT_SIZES.includes(size) && (
                   <p className="mt-3 text-base text-white/80">{t('En esta medida se pide 50% de anticipo.', 'This size requires a 50% deposit.')}</p>
                 )}
@@ -151,10 +159,10 @@ export default function Ficha({ slug }) {
       {/* sticky y no fixed: al terminar la ficha se queda en su lugar y no tapa el pie */}
       <div className="sticky bottom-0 z-30 flex items-center justify-between gap-3 border-t border-white/20 bg-black/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         <p className="min-w-0 leading-tight">
-          <span className="block text-2xl font-black tracking-tighter tabular-nums">${formatNumber(total)} <span className="text-sm font-bold tracking-normal text-white/75">MXN</span></span>
+          <span className="block whitespace-nowrap text-2xl font-black tracking-tighter tabular-nums">${formatNumber(total)} <span className="text-sm font-bold tracking-normal text-white/75">MXN</span></span>
           <span className="block whitespace-nowrap text-sm text-white/80">{quantity > 1 && `${quantity} × `}{label}</span>
         </p>
-        <AddToCartButton slug={slug} size={size} quantity={quantity} className="shrink-0 px-5" />
+        <AddToCartButton slug={slug} size={size} quantity={quantity} className="shrink-0 gap-2 px-4" />
       </div>
     </article>
   );

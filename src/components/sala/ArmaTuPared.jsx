@@ -147,7 +147,8 @@ export default function ArmaTuPared() {
 
   const n = wall.length;
   let buyLabel = n === 1 ? t('Agregar al carrito', 'Add to cart') : t(`Agregar las ${n} al carrito`, `Add all ${n} to cart`);
-  if (n > 0 && missing.length === 0) buyLabel = t('Ver en tu carrito', 'See it in your cart');
+  if (n === 0) buyLabel = t('Elige una obra', 'Choose an artwork');
+  else if (missing.length === 0) buyLabel = t('Ver en tu carrito', 'See it in your cart');
   else if (missing.length < n) buyLabel = missing.length === 1 ? t('Agregar la que falta', 'Add the missing one') : t(`Agregar las ${missing.length} que faltan`, `Add the ${missing.length} missing`);
 
   const buyButton = (className) => (
@@ -179,7 +180,7 @@ export default function ArmaTuPared() {
               className="aspect-auto h-[min(112vw,44svh)] min-h-[320px] sm:aspect-auto sm:h-[min(66vw,52svh)] lg:min-h-[420px]"
             >
               {n === 0 && (
-                <p className="pointer-events-none absolute inset-x-0 top-[34%] text-center text-xl font-black text-white [text-shadow:0_2px_12px_#000]">
+                <p className="pointer-events-none absolute inset-x-6 top-[30%] text-balance text-center text-xl font-black text-white [text-shadow:0_2px_12px_#000]">
                   {t('Tu pared está libre. Toca una obra.', 'Your wall is empty. Tap an artwork.')}
                 </p>
               )}
@@ -211,8 +212,8 @@ export default function ArmaTuPared() {
                 <li key={w.slug} className={cn('py-3', i === selected && 'shadow-[inset_3px_0_0_#00ffff]')}>
                   <div className="flex items-center gap-3 pl-3">
                     <div className="min-w-0 flex-1">
-                      <Link href={`/obra/${w.slug}/`} className={cn('block text-lg font-black leading-tight tracking-tight underline-offset-4 hover:underline', FOCUS)}>{w.piece.name}</Link>
-                      <p className="mt-1 text-base text-white/80">{sizeLabel(w.piece, w.size)}, ${formatNumber(priceOf(w.piece, w.size))}</p>
+                      <Link href={`/obra/${w.slug}/`} className={cn('flex min-h-11 items-center text-lg font-black leading-tight tracking-tight underline-offset-4 hover:underline', FOCUS)}>{w.piece.name}</Link>
+                      <p className="text-base text-white/80">{sizeLabel(w.piece, w.size)}, ${formatNumber(priceOf(w.piece, w.size))}</p>
                     </div>
                     <div className="flex">
                       <button type="button" disabled={i === 0} onClick={() => move(i, i - 1)} className={ICON} aria-label={t(`Mover ${w.piece.name} a la izquierda`, `Move ${w.piece.name} left`)}><ArrowLeft size={20} aria-hidden="true" /></button>

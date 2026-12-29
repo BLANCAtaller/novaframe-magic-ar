@@ -8,8 +8,7 @@ import { useCart } from '@/contexts/CartContext';
 import { DELIVERY } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { cn, formatNumber } from '@/lib/utils';
-import { needsDeposit } from '@/lib/cart';
-import { depositAmount } from '@/lib/pedido';
+import { depositAmount, needsDeposit } from '@/lib/cart';
 import CartLines, { FOCUS } from './CartLines';
 import { takeFlight } from './flight';
 

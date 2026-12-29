@@ -18,6 +18,17 @@ const Sala3D = dynamic(() => import('./Sala3D'), {
   ),
 });
 
+/** Se pregunta antes de bajar three: sin WebGL, el lienzo se queda en negro y no avisa. */
+function hasWebGL() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
 const MAX_TILT = { x: 5, y: 11 };
 
 // De puntos de foto a CSS. `--s` es el lado de la foto ya en pantalla, así toda la sala
@@ -120,16 +131,16 @@ function Measures({ row, room }) {
   const w = row.width * k;
   const h = row.height * k;
   const line = 'absolute border-neon-blue/80';
-  const text = 'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded bg-black/85 px-1.5 text-sm font-bold leading-5 tabular-nums text-neon-blue';
+  const text = 'absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/85 px-1.5 text-sm font-bold leading-5 tabular-nums text-neon-blue';
   return (
     <div aria-hidden="true" className="absolute" style={{ width: u(w), height: u(h), left: u(-w / 2), top: u(-h / 2) }}>
       <div className={cn(line, 'left-0 w-full border-x')} style={{ top: u(-30), height: u(14) }}>
         <div className="absolute top-1/2 h-px w-full bg-neon-blue/80" />
-        <span className={text}>{Math.round(row.width)} cm</span>
+        <span className={cn(text, 'bottom-full')}>{Math.round(row.width)} cm</span>
       </div>
-      <div className={cn(line, 'top-0 h-full border-y')} style={{ left: `calc(100% + ${u(18)})`, width: u(14) }}>
+      <div className={cn(line, 'top-0 h-full border-y')} style={{ left: 'calc(100% + 24px)', width: u(14) }}>
         <div className="absolute left-1/2 h-full w-px bg-neon-blue/80" />
-        <span className={text}>{row.height} cm</span>
+        <span className={cn(text, 'top-1/2 -translate-y-1/2')}>{row.height} cm</span>
       </div>
     </div>
   );
@@ -329,7 +340,7 @@ export default function SalaPreview({
       {allow3d && items.length > 0 && mode === 'photo' && (
         <button
           type="button"
-          onClick={() => setMode('3d')}
+          onClick={() => setMode(hasWebGL() ? '3d' : 'failed')}
           className="absolute bottom-3 right-3 z-10 flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-black/75 px-4 text-base font-bold text-white transition-colors hover:border-neon-blue hover:text-neon-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue"
         >
           <Box size={18} aria-hidden="true" />

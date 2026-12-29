@@ -5,9 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DELIVERY } from '@/config/store';
 import { useCart } from '@/contexts/CartContext';
 import { useLang, useT } from '@/contexts/LanguageContext';
-import { needsDeposit, newFolio, orderMessage } from '@/lib/cart';
+import { depositAmount, needsDeposit, newFolio, orderMessage } from '@/lib/cart';
 import {
-  CUSTOMER_KEY, EMPTY_CUSTOMER, LIMITS, depositAmount, orderSignature, parseCustomer,
+  CUSTOMER_KEY, EMPTY_CUSTOMER, LIMITS, orderSignature, parseCustomer,
   toOrderCustomer, validateCustomer, whatsappUrl, zoneField,
 } from '@/lib/pedido';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';

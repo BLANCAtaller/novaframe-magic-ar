@@ -29,7 +29,7 @@ export function PieceThumb({ piece, className = '', ...rest }) {
           className="relative max-h-full w-auto max-w-full object-contain"
         />
       ) : (
-        <span className="relative flex h-full w-full items-center justify-center border border-dashed border-neon-blue/60 bg-black/70 text-neon-blue">
+        <span className={cn('relative flex w-full items-center justify-center border border-dashed border-neon-blue/60 bg-black/70 text-neon-blue', piece.landscape ? 'aspect-[4/3]' : 'h-full')}>
           <ImagePlus size={26} aria-hidden="true" />
         </span>
       )}

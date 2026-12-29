@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderMessage } from '../src/lib/cart.js';
+import { depositAmount, orderMessage } from '../src/lib/cart.js';
 import {
-  EMPTY_CUSTOMER, depositAmount, orderSignature, parseCustomer, parseOrder, phoneDigits,
+  EMPTY_CUSTOMER, orderSignature, parseCustomer, parseOrder, phoneDigits,
   sameLines, toOrderCustomer, validateCustomer, whatsappUrl,
 } from '../src/lib/pedido.js';
 
@@ -65,6 +65,7 @@ test('una foto acostada y una vertical son pedidos distintos, y el mensaje dice 
   const saved = parseOrder(JSON.stringify({ folio: 'NF-1', lines: acostada, customer: c }));
   assert.match(orderMessage({ ...saved }), /120 × 90 cm/);
   assert.equal(depositAmount(acostada), 745);
+  assert.match(orderMessage({ lines: acostada, customer: toOrderCustomer(customer), folio: 'NF-1' }), /Anticipo del 50% de las piezas grandes: \$745/);
 });
 
 test('el anticipo es la mitad de las piezas grandes, no de todo el carrito', () => {

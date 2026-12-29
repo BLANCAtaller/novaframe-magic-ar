@@ -41,6 +41,11 @@ export const cartTotal = (lines) => detailLines(lines).reduce((sum, l) => sum + 
 export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity, 0);
 export const needsDeposit = (lines) => lines.some((l) => DEPOSIT_SIZES.includes(l.size));
 
+/** 50% solo de las piezas grandes, que son las que lo piden en la lista de precios. */
+export const depositAmount = (lines) => detailLines(lines)
+  .filter((l) => DEPOSIT_SIZES.includes(l.size))
+  .reduce((sum, l) => sum + l.total, 0) / 2;
+
 const money = (n) => `$${new Intl.NumberFormat('es-MX').format(n)}`;
 
 /** Mensaje que recibe Jesus. Siempre en español y sin datos internos. */
@@ -57,6 +62,7 @@ export function orderMessage({ lines, customer, folio }) {
     ...rows,
     '',
     `*Total: ${money(cartTotal(lines))}*${customer.delivery === 'shipping' ? ' + envío por cotizar' : ''}`,
+    ...(needsDeposit(lines) ? [`Anticipo del 50% de las piezas grandes: ${money(depositAmount(lines))}`] : []),
     '',
     `Nombre: ${customer.name.trim()}`,
     `Teléfono: ${customer.phone.trim()}`,

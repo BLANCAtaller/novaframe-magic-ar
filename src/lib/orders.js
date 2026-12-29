@@ -1,3 +1,4 @@
+import { sizeLabel } from '@/data/catalog';
 import { cartTotal, detailLines } from './cart';
 
 /**
@@ -22,7 +23,7 @@ export async function saveOrder({ lines, customer, folio }) {
       delivery: customer.delivery,
       notes: customer.notes?.trim() || '',
       items: detailLines(lines).map((l) => ({
-        name: l.piece.name, size: l.size, quantity: l.quantity, price: l.total, imageUrl: l.piece.thumb ?? '',
+        name: l.piece.name, size: sizeLabel(l.piece, l.size), quantity: l.quantity, price: l.total, imageUrl: l.piece.thumb ?? '',
       })),
       totalInvestment: cartTotal(lines),
       createdAt: serverTimestamp(),
