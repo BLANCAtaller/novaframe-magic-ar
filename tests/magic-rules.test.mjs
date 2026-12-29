@@ -18,6 +18,7 @@ import {
 import { MAGIC_PIECES } from "../src/config/magic-registry.js";
 import { groupLayers } from "../src/config/collections.js";
 import { CLASSIC_PIECES } from "../src/config/classic-pieces.js";
+import { NOCHE_ESTRELLADA, RODANO, TERRAZA } from "../src/lib/magic/taller/aprobadas.js";
 
 test("cada causa de fallo de cámara da una instrucción distinta", () => {
   const causes = ["NotAllowedError", "NotFoundError", "NotReadableError", "UnsupportedBrowser", "CameraEnded"];
@@ -147,13 +148,17 @@ test("las capas de una colección llegan a sus obras, y las que nombran una obra
   assert.deepEqual(groupLayers("c", collections), []);
 });
 
-test("la animación aprobada de La noche estrellada llega completa al motor", () => {
+test("las animaciones aprobadas llegan completas al motor", () => {
   // El motor descarta lo que no conoce sin avisar; así se nota si su copia se queda atrás del taller.
-  const { animation } = CLASSIC_PIECES.find(({ id }) => id === "noche-estrellada");
-  const own = animation.capas.filter(({ conjunto }) => !conjunto).map(({ tipo }) => tipo);
-  assert.deepEqual(own, ["plano", "plano", "plano", "ondular", "pincelada", "remolino", "remolino", "brillar", "brillar", "brillar", "salir", "pinceladas", "espiral", "humo", "fugaz"]);
-  assert.equal(animation.entrada, "pintar");
-  assert.equal(animation.sonido, "noche");
+  const approved = { "noche-estrellada": NOCHE_ESTRELLADA, "noche-rodano": RODANO, "terraza-cafe": TERRAZA };
+  assert.deepEqual(CLASSIC_PIECES.map(({ id }) => id), Object.keys(approved));
+  for (const { id, animation } of CLASSIC_PIECES) {
+    const { capas, ...settings } = approved[id];
+    const own = animation.capas.filter(({ conjunto }) => !conjunto);
+    assert.deepEqual(own.map(({ tipo }) => tipo), capas.map(({ tipo }) => tipo));
+    own.forEach((capa, i) => assert.deepEqual({ ...capa.params, ...capas[i].params }, capa.params, `${id}: ${capa.id}`));
+    for (const [name, value] of Object.entries(settings)) assert.equal(animation[name], value, `${id}: ${name}`);
+  }
 });
 
 test("la nitidez baja por pasos solo si el teléfono va lento de forma sostenida", () => {

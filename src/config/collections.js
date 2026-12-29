@@ -11,7 +11,7 @@
 //   estrella que pasa una vez por ciclo: { tipo, cuantas, tamano, direccion, color, inicio, fin }.
 export const COLLECTIONS = [
   {
-    // Copia de la del taller. Se activa cuando haya en el AR al menos dos de estas obras.
+    // Copia de la del taller, con los tiempos ajustados allá a mano.
     id: "van-gogh-noche",
     nombre: "Noches de Van Gogh",
     obras: [
@@ -25,28 +25,7 @@ export const COLLECTIONS = [
       sonido: "noche",
       volumen: 35,
       capas: [],
-      puente: { tipo: "fugaz", cuantas: 1, tamano: 22, velocidad: 40, alcance: 62, direccion: 352, color: "#fff1c4", inicio: 10, fin: 13 },
-    },
-  },
-  {
-    // Provisional: las tres son de autores distintos y sirven para probar la idea.
-    id: "arte-clasico",
-    nombre: "Arte clásico",
-    obras: [
-      "la-noche-estrellada-vincent-van-gogh",
-      "la-gran-ola-de-kanagawa-katsushika-hokusai",
-      "nocturno-en-negro-y-oro-el-cohete-que-cae-james-mcneill-whistler",
-    ],
-    minimo: 2,
-    animacion: {
-      duracion: 12,
-      sonido: "magia",
-      volumen: 60,
-      capas: [
-        { id: "junta-luz", tipo: "destellar", params: { intensidad: 45, velocidad: 45, color: "#ffd98a" } },
-        { id: "junta-estrellas", tipo: "estrellas", params: { cantidad: 45, tamano: 30, alcance: 45, color: "#ffe2a0" } },
-      ],
-      puente: { cantidad: 140, tamano: 30, velocidad: 45, alcance: 45, color: "#ffd98a" },
+      puente: { tipo: "fugaz", cuantas: 1, tamano: 22, velocidad: 40, alcance: 62, direccion: 352, color: "#fff1c4", inicio: 1.9, fin: 14.8 },
     },
   },
 ];

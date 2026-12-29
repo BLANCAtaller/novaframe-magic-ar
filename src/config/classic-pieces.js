@@ -3,7 +3,7 @@
 //
 // `animation` usa el formato del taller de efectos (src/lib/magic/taller/tipos.js): las zonas van en
 // fracciones de la obra, de 0 a 1 desde abajo a la izquierda.
-import { NOCHE_ESTRELLADA } from "../lib/magic/taller/aprobadas.js";
+import { NOCHE_ESTRELLADA, RODANO, TERRAZA } from "../lib/magic/taller/aprobadas.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { groupLayers } from "./collections.js";
 
@@ -37,6 +37,31 @@ export const CLASSIC_PIECES = [
     print: { width: 80, height: 60 },
     animation: NOCHE_ESTRELLADA,
   }),
+  classic({
+    id: "noche-rodano",
+    obra: "noche-estrellada-sobre-el-rodano-vincent-van-gogh",
+    name: "Noche estrellada sobre el Ródano",
+    intro: "Vincent van Gogh, 1888. Interpretación animada de NovaFrame.",
+    hint: "Toca una estrella o un farol.",
+    aspect: 1163 / 1500,
+    print: { width: 80, height: 60 },
+    animation: RODANO,
+  }),
+  classic({
+    id: "terraza-cafe",
+    obra: "terraza-de-cafe-por-la-noche-vincent-van-gogh",
+    name: "Terraza de café por la noche",
+    intro: "Vincent van Gogh, 1888. Interpretación animada de NovaFrame.",
+    hint: "Toca una estrella o la lámpara.",
+    aspect: 1500 / 1196,
+    print: { width: 60, height: 80 },
+    animation: TERRAZA,
+  }),
+];
+
+// Dibujos de ensayo, en espera de la pintura real y su animación del taller. No se cargan: cada obra de
+// más hace más lento el arranque en el teléfono.
+export const DRAFT_PIECES = [
   classic({
     id: "gran-ola",
     obra: "la-gran-ola-de-kanagawa-katsushika-hokusai",
