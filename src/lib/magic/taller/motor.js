@@ -1061,7 +1061,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (!andando || !efecto.isReady()) return;
       uniforms.time.value += segundos;
       nivelConjunto = Math.min(1, Math.max(0, nivelConjunto + (enConjunto ? 1 : -1) * (segundos / SEGUNDOS_CONJUNTO)));
-      uniforms.reveal.value = Math.min(1, uniforms.reveal.value + segundos / (actual.entrada === "pintar" ? SEGUNDOS_PINTAR : SEGUNDOS_ENTRADA));
+      // El video se ve completo; al terminar los ladrillos se retiran y vuelve a armarse desde el cuadro
+      // impreso. Con `loop` saltaría de golpe del último cuadro al primero.
+      const retira = Boolean(video && !video.loop && video.ended);
+      if (retira && uniforms.reveal.value === 0) { video.currentTime = 0; video.play().catch(() => {}); }
+      uniforms.reveal.value = THREE.MathUtils.clamp(uniforms.reveal.value + (retira ? -segundos : segundos) / (actual.entrada === "pintar" ? SEGUNDOS_PINTAR : SEGUNDOS_ENTRADA), 0, 1);
       for (const malla of [...estallidos]) { const u = malla.material.uniforms; u.avance.value += segundos / SEGUNDOS_CHISPAS; if (u.avance.value >= 1) { tirar(malla); estallidos.splice(estallidos.indexOf(malla), 1); } }
       mover();
     },

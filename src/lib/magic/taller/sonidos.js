@@ -14,7 +14,8 @@ function crearRuido(ctx, segundos, forma) {
 }
 
 // Arma los nodos de un tipo de sonido. `programar(desde, hasta)` agrega los sucesos de ese tramo.
-export function montarSonido(ctx, destino, tipo) {
+// Con `soloEntrada` calla el fondo y los sucesos: el resto lo pone la pista de un video.
+export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
   const salida = ctx.createGain();
   salida.connect(destino);
   const eco = ctx.createConvolver();
@@ -154,13 +155,14 @@ export function montarSonido(ctx, destino, tipo) {
     entrada: (t) => soplo(t, 420, 1, 0.2, 1.2, 2.4),
   };
   const sonido = TIPOS[tipo];
-  sonido.inicio();
+  if (!soloEntrada) sonido.inicio();
   let siguiente = null, cuenta = 0;
 
   return {
     entrada: (t) => sonido.entrada(t),
     golpe(t) { const i = Math.floor(entre(2, 6)); [0, 1, 2].forEach((k) => campana(t + k * 0.07, ESCALA[i + k] * 1.5 ** (k % 2), 0.13 - k * 0.03)); },
     programar(desde, hasta) {
+      if (soloEntrada) return;
       // Tras una pausa larga no se recuperan los sucesos perdidos: sonarían todos juntos.
       if (siguiente === null || siguiente < desde) siguiente = desde;
       for (; siguiente < hasta; siguiente += sonido.paso()) sonido.suceso(siguiente, cuenta++);
@@ -176,9 +178,12 @@ export function montarSonido(ctx, destino, tipo) {
 
 // Reproductor en vivo. Nace apagado: el navegador solo deja sonar después de un toque de la persona.
 export function crearSonido() {
+  let video = null, grabacion = null;
   let ctx, maestro, tope, actual, tipo = "ninguno", volumen = 0.5, encendido = false, andando = true, escondido = false;
 
   const acomodar = () => {
+    // El video suena por su cuenta: pasarlo por Web Audio lo deja mudo o detenido en algunos iPhone.
+    if (video) { video.muted = !encendido || tipo === "ninguno"; video.volume = volumen; }
     if (!ctx) return;
     maestro.gain.setTargetAtTime(volumen, ctx.currentTime, 0.05);
     const toca = encendido && andando && !escondido;
@@ -186,7 +191,7 @@ export function crearSonido() {
   };
   const cambiar = () => {
     actual?.parar();
-    actual = ctx && encendido && tipo !== "ninguno" ? montarSonido(ctx, maestro, tipo) : null;
+    actual = ctx && encendido && tipo !== "ninguno" ? montarSonido(ctx, maestro, tipo, { soloEntrada: Boolean(video) }) : null;
   };
   setInterval(() => { if (actual && ctx.state === "running") actual.programar(ctx.currentTime + 0.05, ctx.currentTime + 0.6); }, 200);
 
@@ -211,16 +216,37 @@ export function crearSonido() {
       if (otro) cambiar();
       acomodar();
     },
+    // Video con su propio sonido; null cuando la obra se ve desde su imagen.
+    setVideo(elemento) {
+      if (elemento === video) return;
+      if (video) video.muted = true;
+      video = elemento;
+      cambiar();
+      acomodar();
+    },
     entrada() { if (actual) actual.entrada(ctx.currentTime + 0.05); },
     golpe() { if (actual) actual.golpe(ctx.currentTime + 0.01); },
     andar(si) { andando = si; acomodar(); },
     esconder(si) { escondido = si; acomodar(); },
     // Pista para grabar el video; null si el sonido está apagado.
-    pista() {
+    async pista() {
       if (!actual) return null;
       const salida = ctx.createMediaStreamDestination();
       tope.connect(salida);
+      grabacion = null;
+      // Un video sin pista de audio no se puede leer; se graba con lo demás.
+      if (video) grabacion = await fetch(video.src).then((r) => r.arrayBuffer()).then((datos) => ctx.decodeAudioData(datos)).then((pista) => ({ pista, salida }), () => null);
       return salida.stream.getAudioTracks()[0];
+    },
+    // Al empezar a grabar: la pista del video corre junto con la imagen.
+    arrancarPista() {
+      if (!grabacion) return;
+      const fuente = ctx.createBufferSource(), nivel = ctx.createGain();
+      fuente.buffer = grabacion.pista;
+      nivel.gain.value = volumen;
+      fuente.connect(nivel).connect(grabacion.salida);
+      fuente.start();
+      grabacion = null;
     },
   };
 }
