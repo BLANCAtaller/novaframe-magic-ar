@@ -64,12 +64,12 @@ test('una foto acostada y una vertical son pedidos distintos, y el mensaje dice 
   assert.equal(sameLines(vertical, acostada), false);
   const saved = parseOrder(JSON.stringify({ folio: 'NF-1', lines: acostada, customer: c }));
   assert.match(orderMessage({ ...saved }), /120 × 90 cm/);
-  assert.equal(depositAmount(acostada), 745);
-  assert.match(orderMessage({ lines: acostada, customer: toOrderCustomer(customer), folio: 'NF-1' }), /Anticipo del 50% de las piezas grandes: \$745/);
+  assert.equal(depositAmount(acostada), 895);
+  assert.match(orderMessage({ lines: acostada, customer: toOrderCustomer(customer), folio: 'NF-1' }), /Anticipo del 50% de las piezas grandes: \$895/);
 });
 
 test('el anticipo es la mitad de las piezas grandes, no de todo el carrito', () => {
-  assert.equal(depositAmount([...matias, { slug: 'tu-foto', size: '90x120cm', quantity: 1 }]), 745);
+  assert.equal(depositAmount([...matias, { slug: 'tu-foto', size: '90x120cm', quantity: 1 }]), 895);
   assert.equal(depositAmount(matias), 0);
 });
 

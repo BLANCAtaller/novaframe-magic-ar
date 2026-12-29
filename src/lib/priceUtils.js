@@ -12,7 +12,7 @@ export function calculateArtifactPrice(product, config = {}) {
   if (!product) return 0;
 
   // Las piezas ya impresas tienen precio cerrado. Sin esto se les sumaba el cargo
-  // por medida del catálogo: una de 60x80 pasaba de $690 a $990 al abrirla.
+  // por medida del catálogo: una de 60x80 subía $300 al abrirla.
   if (product.inStock) return product.price;
   
   const basePrice = product.price || 185;

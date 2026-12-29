@@ -31,12 +31,12 @@ test('una pieza única no se puede pedir dos veces', () => {
   const line = { slug: 'geisha-pop-art', size: '42x82cm' };
   const lines = addLine(addLine([], line), line);
   assert.deepEqual(lines, [{ ...line, quantity: 1 }]);
-  assert.equal(cartTotal(lines), 549);
+  assert.equal(cartTotal(lines), 649);
 });
 
 test('sobre pedido sí acumula cantidad', () => {
   const line = { slug: 'matias-bubble-bath', size: '30x36cm' };
-  assert.equal(cartTotal(addLine(addLine([], line), line)), 598);
+  assert.equal(cartTotal(addLine(addLine([], line), line)), 798);
 });
 
 test('un carrito viejo o dañado no rompe ni cobra precios anteriores', () => {
@@ -44,7 +44,7 @@ test('un carrito viejo o dañado no rompe ni cobra precios anteriores', () => {
     [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'geisha-pop-art', size: '100x140cm', quantity: 1 }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 'NaN' }]]) {
     assert.deepEqual(sanitizeLines(bad), []);
   }
-  assert.equal(cartTotal([{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1, price: 1 }]), 549);
+  assert.equal(cartTotal([{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1, price: 1 }]), 649);
 });
 
 test('las piezas horizontales se miden acostadas', () => {
@@ -65,7 +65,7 @@ test('el mensaje del pedido lleva pieza, medida, total y entrega', () => {
     customer: { name: ' Ana ', phone: '6141234567', delivery: 'shipping', zone: 'Delicias' },
     folio: 'NF-ABCDE',
   });
-  for (const text of ['Geisha Pop Art', '42 × 82 cm', '$2,039', 'envío por cotizar', 'Nombre: Ana', 'Delicias', 'NF-ABCDE', 'mando mi foto']) {
+  for (const text of ['Geisha Pop Art', '42 × 82 cm', '$2,439', 'envío por cotizar', 'Nombre: Ana', 'Delicias', 'NF-ABCDE', 'mando mi foto']) {
     assert.ok(message.includes(text), text);
   }
   assert.ok(!message.includes('admin'));

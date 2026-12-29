@@ -18,6 +18,10 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - La obra viaja de su tarjeta a la ficha (`obras/vuelo.js`, View Transitions); si el navegador no puede, el enlace abre normal.
 - 53 pruebas pasan; compra completa y auditoría de 10 páginas repetidas en tres tamaños, sin errores.
 
+## Ciclo 4 (29-dic-2026)
+- Precios de la Lista aprobada el 28-dic-2026: cambiaron los 16.
+- Piezas, medidas, precio y existencia salen de `src/data/catalogo-publico.js`, que genera `scripts/actualizar-catalogo.mjs` desde un JSON con solo datos públicos. Si trae otro campo, no actualiza nada.
+
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 

@@ -1,3 +1,5 @@
+import { PUBLIC_CATALOG } from '../data/catalogo-publico.js';
+
 /**
  * Decisiones de venta en un solo lugar.
  *
@@ -17,7 +19,8 @@ export const VISIBLE_STOCK = [
   'estatua-bubblegum',
 ];
 
-/** PROVISIONAL: qué se promete de entrega. No agregar plazos que no estén confirmados. */
+/** La entrega gratis en Chihuahua está en la Lista de Precios. PROVISIONAL: cotizar por
+ *  WhatsApp el envío a otra ciudad. No agregar plazos que no estén confirmados. */
 export const DELIVERY = {
   pickupCity: 'Chihuahua',
   home: {
@@ -32,25 +35,8 @@ export const DELIVERY = {
   },
 };
 
-/** Lista de Precios de Notion (la oficial). No cambiar sin el sí de Jesus. */
-export const PRICE_LIST = {
-  '30x36cm': 299,
-  '30x40cm': 350,
-  '34x56cm': 399,
-  '42x52cm': 420,
-  '40x60cm': 450,
-  '50x50cm': 450,
-  '53x56cm': 499,
-  '42x82cm': 549,
-  '50x70cm': 560,
-  '50x80cm': 599,
-  '60x80cm': 690,
-  '60x90cm': 750,
-  '70x90cm': 849,
-  '80x100cm': 1050,
-  '90x120cm': 1490,
-  '100x140cm': 1790,
-};
+/** Lista de Precios vigente (la aprobada el 28-dic-2026). No cambiar sin el sí de Jesus. */
+export const PRICE_LIST = PUBLIC_CATALOG.prices;
 
 /** Desde esta medida se pide 50% de anticipo, según la misma lista. */
 export const DEPOSIT_SIZES = ['90x120cm', '100x140cm'];
