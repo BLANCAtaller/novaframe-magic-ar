@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { orderMessage } from '../src/lib/cart.js';
 import {
   EMPTY_CUSTOMER, depositAmount, orderSignature, parseCustomer, parseOrder, phoneDigits,
   sameLines, toOrderCustomer, validateCustomer, whatsappUrl,
@@ -53,6 +54,17 @@ test('la firma cambia solo cuando cambia el pedido', () => {
   assert.notEqual(orderSignature(matias, c), orderSignature([{ ...matias[0], quantity: 3 }], c));
   assert.notEqual(orderSignature(matias, c), orderSignature(matias, { ...c, notes: 'x' }));
   assert.equal(sameLines(matias, lines), false);
+});
+
+test('una foto acostada y una vertical son pedidos distintos, y el mensaje dice la medida girada', () => {
+  const c = toOrderCustomer(customer);
+  const vertical = [{ slug: 'tu-foto', size: '90x120cm', quantity: 1 }];
+  const acostada = [{ ...vertical[0], landscape: true }];
+  assert.notEqual(orderSignature(vertical, c), orderSignature(acostada, c));
+  assert.equal(sameLines(vertical, acostada), false);
+  const saved = parseOrder(JSON.stringify({ folio: 'NF-1', lines: acostada, customer: c }));
+  assert.match(orderMessage({ ...saved }), /120 × 90 cm/);
+  assert.equal(depositAmount(acostada), 745);
 });
 
 test('el anticipo es la mitad de las piezas grandes, no de todo el carrito', () => {

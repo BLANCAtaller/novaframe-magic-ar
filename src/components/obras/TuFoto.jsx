@@ -272,7 +272,7 @@ export default function TuFoto() {
                 {t(`En esta medida se pide 50% de anticipo: $${formatNumber(price / 2)} MXN.`, `This size requires a 50% deposit: $${formatNumber(price / 2)} MXN.`)}
               </p>
             )}
-            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} className="w-full" /></div>
+            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} className="w-full" /></div>
 
             <h2 className="mt-8 text-xl font-black tracking-tight">{t('Cómo nos mandas la foto', 'How to send us the photo')}</h2>
             <p className="mt-2 text-base leading-relaxed text-white/80">

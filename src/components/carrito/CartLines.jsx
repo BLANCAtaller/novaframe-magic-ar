@@ -121,7 +121,7 @@ export default function CartLines({ onNavigate }) {
           <button
             ref={undoRef}
             type="button"
-            onClick={() => { add({ slug: removed.slug, size: removed.size, quantity: removed.quantity }); setRemoved(null); }}
+            onClick={() => { add({ slug: removed.slug, size: removed.size, quantity: removed.quantity, landscape: removed.landscape }); setRemoved(null); }}
             className={cn('min-h-11 px-2 font-bold text-neon-blue underline underline-offset-4', FOCUS)}
           >
             {t('Deshacer', 'Undo')}

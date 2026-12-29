@@ -1,5 +1,5 @@
 import { DEPOSIT_SIZES } from '../config/store.js';
-import { detailLines, sanitizeLines } from './cart.js';
+import { detailLines, lineKey, sanitizeLines } from './cart.js';
 import { toWhatsAppNumber } from './phone.js';
 
 /** Lógica del pedido sin pantalla, para poder probarla sola (tests/pedido.test.mjs). */
@@ -68,12 +68,12 @@ export function parseCustomer(raw) {
 
 /** Mismo contenido, misma firma: así reabrir WhatsApp conserva el folio y cambiar algo da otro. */
 export const orderSignature = (lines, orderCustomer) => JSON.stringify([
-  sanitizeLines(lines).map((l) => [l.slug, l.size, l.quantity]),
+  sanitizeLines(lines).map((l) => [lineKey(l), l.quantity]),
   ['name', 'phone', 'delivery', 'zone', 'notes'].map((k) => orderCustomer[k]),
 ]);
 
 export const sameLines = (a, b) => {
-  const key = (lines) => sanitizeLines(lines).map((l) => `${l.slug}|${l.size}|${l.quantity}`).sort().join();
+  const key = (lines) => sanitizeLines(lines).map((l) => `${lineKey(l)}|${l.quantity}`).sort().join();
   return key(a) === key(b);
 };
 

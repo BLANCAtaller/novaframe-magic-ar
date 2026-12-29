@@ -8,6 +8,8 @@ import { useCart } from '@/contexts/CartContext';
 import { DELIVERY } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { cn, formatNumber } from '@/lib/utils';
+import { needsDeposit } from '@/lib/cart';
+import { depositAmount } from '@/lib/pedido';
 import CartLines, { FOCUS } from './CartLines';
 import { takeFlight } from './flight';
 
@@ -49,7 +51,7 @@ export default function CartDrawer() {
   const t = useT();
   const lang = useLang().lang === 'EN' ? 'en' : 'es';
   const pathname = usePathname();
-  const { items, count, total, isOpen, close } = useCart();
+  const { items, lines, count, total, isOpen, close } = useCart();
   const dialogRef = useRef(null);
   const panelRef = useRef(null);
   const titleRef = useRef(null);
@@ -159,6 +161,11 @@ export default function CartDrawer() {
               <p className="mt-1 text-sm text-white/75">
                 {DELIVERY.home[lang].title}: {DELIVERY.home[lang].note.toLowerCase()}. {DELIVERY.shipping[lang].title}: {t('se cotiza aparte', 'quoted separately')}.
               </p>
+              {needsDeposit(lines) && (
+                <p className="mt-2 text-base font-bold">
+                  {t('Las piezas grandes se piden con 50% de anticipo', 'Large pieces need a 50% deposit')}: ${formatNumber(depositAmount(lines))} MXN
+                </p>
+              )}
               <Link
                 href="/carrito/"
                 onClick={close}

@@ -25,7 +25,7 @@ export default function LivingArt() {
   if (!piece) return null;
 
   return (
-    <section aria-labelledby="titulo-ar" className={cn(s.section, 'relative overflow-hidden py-16 sm:py-24')} style={{ '--accent': piece.accent }}>
+    <section aria-labelledby="titulo-ar" className={cn(s.section, 'relative overflow-x-clip py-16 sm:py-24')} style={{ '--accent': piece.accent }}>
       <div className={cn(container, 'grid items-center gap-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14')}>
         <div ref={artRef} className={cn(s.scene, !inView && s.paused)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

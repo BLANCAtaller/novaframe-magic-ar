@@ -198,7 +198,7 @@
   .stage { margin: 12px 0 0; perspective: 1500px; }
   .lead { max-width: 30rem; font-size: 1.25rem; }
   .actions { grid-template-columns: max-content max-content; gap: 14px; }
-  .caption { max-width: 24rem; width: 100%; margin: 0 auto; }
+  .caption { max-width: 20rem; width: 100%; margin: 0 auto; }
   .picker { align-self: center; }
   .canvas, .slices { --fit: 78cqw; }
   .slot0 { transform: translate3d(calc(41cqw + var(--x) * -30px), calc(-7cqh + var(--y) * -14px - var(--scroll) * 14cqh), -300px) rotateY(-24deg); }

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
 import { findPiece, priceOf } from '@/data/catalog';
-import { lineKey } from '@/lib/cart';
+import { addLine, lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
 import { setFlight } from './flight';
 
@@ -27,7 +27,7 @@ export default function AddToCartButton({ slug, size, quantity = 1, landscape = 
 
   const handleClick = (event) => {
     if (!alreadyIn) {
-      const line = { slug: piece.slug, size: finalSize, quantity, landscape };
+      const [line] = addLine([], { slug: piece.slug, size: finalSize, quantity, landscape });
       const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
       setFlight({ key: lineKey(line), x: left + width / 2, y: top + height / 2 });
       add(line);
