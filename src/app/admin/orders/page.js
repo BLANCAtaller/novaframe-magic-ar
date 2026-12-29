@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { toWhatsAppNumber } from '@/lib/phone';
 
 /* ─── STATUS CONFIG ─── */
 const STATUS_CONFIG = {
@@ -166,7 +167,7 @@ function AdminOrderContent() {
         const msg = encodeURIComponent(
           `🔔 *ACTUALIZACIÓN DE ORDEN - NOVAFRAME*\n\nHola ${order.clientName},\nTu orden #${order.id.slice(0,8).toUpperCase()} ha sido actualizada.\n\n📦 Estado actual: *${statusLabel}*\n💰 Total: $${order.totalInvestment}\n\n_Gracias por confiar en NovaFrame._`
         );
-        window.open(`https://wa.me/${order.clientPhone}?text=${msg}`, '_blank');
+        window.open(`https://wa.me/${toWhatsAppNumber(order.clientPhone)}?text=${msg}`, '_blank');
       }
     } catch (err) {
       console.error("Error updating status:", err);
@@ -185,7 +186,7 @@ function AdminOrderContent() {
     const msg = encodeURIComponent(
       `Hola ${order.clientName}, tu orden de NovaFrame #${order.id.slice(0,8).toUpperCase()} ha sido actualizada.\n\nEstado actual: ${STATUS_CONFIG[order.status]?.label}\nTotal: $${order.totalInvestment}\n\nGracias por tu preferencia.`
     );
-    window.open(`https://wa.me/${order.clientPhone}?text=${msg}`, '_blank');
+    window.open(`https://wa.me/${toWhatsAppNumber(order.clientPhone)}?text=${msg}`, '_blank');
   };
 
   if (loading) {

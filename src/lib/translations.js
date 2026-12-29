@@ -4,9 +4,25 @@ const translations = {
     nav: [
       { name: 'Inicio', href: '/' },
       { name: 'Catálogo', href: '/marketplace' },
+      { name: 'Stock', href: '/stock' },
       { name: 'Laboratorio', href: '/laboratorio' },
+      { name: 'AR', href: '/ar-viewer' },
       { name: 'Soporte', href: '/support' },
     ],
+
+    // === STOCK PAGE ===
+    stock: {
+      heroTitle: 'DESPLIEGUE INMEDIATO',
+      heroSubtitle: 'Inventario Físico // Entrega 24-48h',
+      heroDesc: 'Accede a la cuadros listos para envío inmediato. Piezas únicas disponibles sin tiempos de espera de producción.',
+      statusBadge: 'INVENTARIO: EN LÍNEA',
+      readyLabel: 'LISTO PARA ENVÍO',
+      stockLabel: 'UNIDADES EN RESERVA',
+      buyNow: 'ADQUIRIR AHORA',
+      emptyState: 'Sincronizando nuevas unidades...',
+      filterAll: 'TODOS LOS CUADROS',
+      backToCatalog: 'VOLVER AL CATÁLOGO COMPLETO'
+    },
 
     // === HERO ===
     hero: {
@@ -14,14 +30,14 @@ const translations = {
       arBadge: 'AR_AUGMENTED_REALITY_SYSTEM',
       titleLine1: 'EL ARTE ES',
       titleLine2: 'MUTACIÓN',
-      description: 'Llevamos tus cuadros a una nueva dimensión. Combinamos la textura del canvas con la potencia de la',
+      description: 'Llevamos tus cuadros a una nueva dimensión. Combinamos la textura de la lona premium con la potencia de la',
       arLabel: 'Realidad Aumentada',
       descriptionEnd: '. Escanea tu pieza física para liberar una experiencia digital envolvente y mutante.',
       systemStatus: '[ SISTEMA_AR: ACTIVO ] // [ ESCANEO_AUMENTADO: 100% ] // [ CAPA_DIGITAL: VIRTUAL_LAYER ]',
       ctaPrimary: 'ACCEDER AL ARCHIVO',
       ctaSecondary: 'DISEÑOS PERSONALIZADOS',
       metrics: [
-        { val: '1.8K', label: 'Unidades Desplegadas' },
+        { val: '1.8K', label: 'Cuadros Vendidos' },
         { val: '3.2M', label: 'Píxeles Pack Ambas' },
         { val: '72h', label: 'Protocolo de Envío' }
       ],
@@ -40,13 +56,14 @@ const translations = {
 
     // === FOOTER ===
     footer: {
-      tagline: 'Laboratorio de síntesis visual centrado en la creación de artefactos artísticos sobre lienzo premium y alta fidelidad tecnológica.',
+      tagline: 'Arte en lona HD premium. Cuadros personalizados con tecnología de impresión de alta fidelidad, envíos a todo México.',
       systemsTitle: 'Sistemas Centrales',
       systemLinks: [
         { name: 'Más Vendidos', href: '/top-deployments' },
-        { name: 'Todos los Artefactos', href: '/top-deployments#all-artifacts' },
+        { name: 'Todos los Cuadros', href: '/top-deployments#all-artifacts' },
         { name: 'Laboratorio de Arte', href: '/top-deployments#preview-system' },
-        { name: 'Hub de Operaciones', href: '/deployment-hub' }
+        { name: 'Realidad Aumentada', href: '/ar-viewer' },
+        { name: 'Mi Carrito', href: '/deployment-hub' }
       ],
       protocolsTitle: 'Protocolos',
       protocolLinks: [
@@ -72,7 +89,7 @@ const translations = {
         },
         {
           id: 'security', idFull: 'NVF-PR-02', title: 'Calidad', iconType: 'shield',
-          description: 'Usamos materiales de alta calidad y bastidores de madera sólida. Nuestros lienzos están hechos para durar y mantener sus colores vibrantes por años.',
+          description: 'Usamos materiales de alta calidad y bastidores de madera sólida. Nuestras lonas están hechas para durar y mantener sus colores vibrantes por años.',
           status: 'INTG_VERIFIED', latency: '5ms'
         },
         {
@@ -91,7 +108,7 @@ const translations = {
       ],
       reviews: [
         { quote: "La neta me daba miedo pedir un cuadro tan grande por internet, pero llegó súper bien protegido. El bastidor está macizo y los colores resaltan bien chulo en mi sala.", user: "Ximena Cárdenas", sector: "Polanco, CDMX", rating: 5 },
-        { quote: "Pedí un Canvas Premium de mis fotos de la boda y quedó de lujo. Se nota que no es cualquier impresión, la textura de la tela le da un toque muy elegante.", user: "Gerardo Villarreal", sector: "San Pedro Garza García, NL", rating: 4 },
+        { quote: "Pedí un Lona Premium de mis fotos de la boda y quedó de lujo. Se nota que no es cualquier impresión, la textura de la tela le da un toque muy elegante.", user: "Gerardo Villarreal", sector: "San Pedro Garza García, NL", rating: 4 },
         { quote: "El servicio por WhatsApp fue de 10, me ayudaron a elegir el tamaño ideal para mi oficina. El envío a Zapopan fue más rápido de lo que esperaba. Recomendados.", user: "Daniela Ochoa", sector: "Zapopan, Jalisco", rating: 5 },
         { quote: "Es la tercera vez que les compro y nunca fallan. La calidad del montaje es impecable, se ve que le meten detalle a cada pieza. Una chulada de trabajo.", user: "Mateo Iturbide", sector: "Querétaro, Qro.", rating: 4 },
         { quote: "Buscaba algo diferente para mi recámara y el tríptico que armé en el laboratorio quedó increíble. La fidelidad de los colores es otro nivel. ¡Gracias!", user: "Renata Espinoza", sector: "Mérida, Yucatán", rating: 5 }
@@ -104,7 +121,7 @@ const translations = {
       ],
       trustStats: [
         { value: "1,640", suffix: "+", label: "Clientes Felices", target: 1640 },
-        { value: "1,800", suffix: "+", label: "Unidades Desplegadas", target: 1800 },
+        { value: "1,800", suffix: "+", label: "Cuadros Vendidos", target: 1800 },
         { value: "3.2", suffix: "M", label: "Píxeles Pack Ambas", target: 3.2 },
         { value: "72", suffix: "h", label: "Protocolo de Envío", target: 72 }
       ],
@@ -182,8 +199,8 @@ const translations = {
       locationLabel: 'UBICACIÓN_CENTRAL',
       location: 'CHIHUAHUA, MÉXICO',
       address: 'Infonavit Nacional, 31120',
-      description: 'Experimenta la calidad de los lienzos antirreflejantes y observa nuestros sistemas de marcos físicos en un entorno de exhibición profesional.',
-      features: ['Lienzos Pro', 'Marcos Sólidos', 'Asesoría VIP', 'Showroom'],
+      description: 'Experimenta la calidad de las lonas premium antirreflejantes y observa nuestros sistemas de marcos físicos en un entorno de exhibición profesional.',
+      features: ['Lona Premium', 'Marcos Sólidos', 'Asesoría VIP', 'Showroom'],
       cta: 'CONTACTAR ASESOR'
     },
 
@@ -221,7 +238,7 @@ const translations = {
         highFidelity: 'alta fidelidad',
         steps: [
           { title: "CARGAR ARTE", desc: "Sube tu archivo (PNG, JPG o TIFF) directo al procesador." },
-          { title: "SINCRONIZAR 3D", desc: "El sistema mapea tu obra en tiempo real sobre el lienzo.", done: "Mapeo completado con éxito." },
+          { title: "SINCRONIZAR 3D", desc: "El sistema mapea tu obra en tiempo real sobre la lona.", done: "Mapeo completado con éxito." },
           { title: "AMBIENTE REAL", desc: "Mira cómo interactúa la luz con tu arte en una sala 3D." }
         ],
         terminal: {
@@ -243,11 +260,11 @@ const translations = {
           },
           cta: {
             processing: 'PROCESANDO MATRIZ',
-            locked: 'BLOQUEADO // ESPERANDO NODO',
+            locked: 'PRÓXIMAMENTE',
             done: 'VINCULACIÓN 3D COMPLETA',
-            sync: 'SINCRONIZAR ARTEFACTO',
-            deploy: 'FINALIZAR DESPLIEGUE',
-            artifactName: 'OBRA_LABORATORIO'
+            sync: 'AGREGAR AL CARRITO',
+            deploy: 'CONFIRMAR PEDIDO',
+            artifactName: 'MI_CUADRO'
           }
         }
       },
@@ -273,14 +290,14 @@ const translations = {
         standardFormat: 'Formato Estándar (Medium/Small)',
         standardDesc: 'Para cuadros de 60x45cm, 45x30cm y 30x30cm. Empleamos un marco estilizado con 1.7cm de profundidad y 1.7cm de perfil frontal.',
         configCustom: 'CONFIGURACIÓN CUSTOM',
-        configDesc: 'Los perfiles se adaptan automáticamente en el Deployment Hub.'
+        configDesc: 'Los perfiles se adaptan automáticamente en el Mi Carrito.'
       },
       holography: {
          badge: 'Módulo de Holografía',
          collage: { title: 'Desfragmentación Espacial', desc: 'Un motor de diseño que rompe tu imagen en fragmentos armónicos, suspendidos en múltiples capas de profundidad para crear una narrativa visual tridimensional.' },
          audio: { title: 'Resonancia Orbital', desc: 'Ondas acústicas invisibles que orbitan tu pieza. Al escanear el cuadro, la frecuencia exacta de tu recuerdo se decodifica y reproduce en el espacio físico.' },
          ar: { title: 'Mapeo Holográfico', desc: 'Proyección volumétrica que trasciende el marco físico. Una matriz de datos cobra vida frente a tus ojos, fusionando la realidad física con la digital.' },
-         aura: { title: 'Refracción Ambiental', desc: 'Un núcleo lumínico inteligente en el reverso del lienzo que emite un halo atmosférico, controlando el "mood" de tu entorno físico en tiempo real.' },
+         aura: { title: 'Refracción Ambiental', desc: 'Un núcleo lumínico inteligente en el reverso de la lona que emite un halo atmosférico, controlando el "mood" de tu entorno físico en tiempo real.' },
          layers: {
            physical: 'Cuadro Físico',
            virtual: 'Diseño Virtual AR',
@@ -295,9 +312,25 @@ const translations = {
     nav: [
       { name: 'Home', href: '/' },
       { name: 'Catalog', href: '/marketplace' },
+      { name: 'Stock', href: '/stock' },
       { name: 'Laboratory', href: '/laboratorio' },
+      { name: 'AR', href: '/ar-viewer' },
       { name: 'Support', href: '/support' },
     ],
+
+    // === STOCK PAGE ===
+    stock: {
+      heroTitle: 'IMMEDIATE DEPLOYMENT',
+      heroSubtitle: 'Physical Inventory // 24-48h Delivery',
+      heroDesc: 'Access the collection of ready-to-ship artwork. Unique pieces available with no production wait times.',
+      statusBadge: 'INVENTORY_NODE: ONLINE',
+      readyLabel: 'READY TO SHIP',
+      stockLabel: 'UNITS IN RESERVE',
+      buyNow: 'ACQUIRE NOW',
+      emptyState: 'Syncing new units...',
+      filterAll: 'ALL ARTIFACTS',
+      backToCatalog: 'BACK TO FULL CATALOG'
+    },
 
     // === HERO ===
     hero: {
@@ -305,14 +338,14 @@ const translations = {
       arBadge: 'AR_AUGMENTED_REALITY_SYSTEM',
       titleLine1: 'ART IS',
       titleLine2: 'MUTATION',
-      description: 'We take your artwork to a new dimension. We combine the texture of canvas with the power of',
+      description: 'We take your artwork to a new dimension. We combine the texture of premium lona with the power of',
       arLabel: 'Augmented Reality',
       descriptionEnd: '. Scan your physical piece to unlock an immersive, ever-evolving digital experience.',
       systemStatus: '[ AR_SYSTEM: ACTIVE ] // [ AUGMENTED_SCAN: 100% ] // [ DIGITAL_LAYER: VIRTUAL_LAYER ]',
       ctaPrimary: 'ACCESS THE ARCHIVE',
       ctaSecondary: 'CUSTOM DESIGNS',
       metrics: [
-        { val: '1.8K', label: 'Units Deployed' },
+        { val: '1.8K', label: 'Artworks Sold' },
         { val: '3.2M', label: 'Pixel Pack Both' },
         { val: '72h', label: 'Shipping Protocol' }
       ],
@@ -331,14 +364,15 @@ const translations = {
 
     // === FOOTER ===
     footer: {
-      tagline: 'Visual synthesis laboratory focused on creating artistic artifacts on premium canvas and high-fidelity technology.',
+      tagline: 'Premium HD canvas art. Custom artworks with high-fidelity printing technology, shipped across Mexico.',
       systemsTitle: 'Core Systems',
       systemsTitle: 'Core Systems',
       systemLinks: [
         { name: 'Best Sellers', href: '/top-deployments' },
-        { name: 'All Artifacts', href: '/top-deployments#all-artifacts' },
+        { name: 'All Artworks', href: '/top-deployments#all-artifacts' },
         { name: 'Art Laboratory', href: '/top-deployments#preview-system' },
-        { name: 'Operations Hub', href: '/deployment-hub' }
+        { name: 'Augmented Reality', href: '/ar-viewer' },
+        { name: 'My Cart', href: '/deployment-hub' }
       ],
       protocolsTitle: 'Protocols',
       protocolLinks: [
@@ -359,17 +393,17 @@ const translations = {
       pillars: [
         {
           id: 'shipping', idFull: 'NVF-PR-01', title: 'Logistics', iconType: 'globe',
-          description: 'We ship your art anywhere in Mexico. We take care of every packaging detail so your canvas arrives perfect and on time.',
+          description: 'We ship your art anywhere in Mexico. We take care of every packaging detail so your lona arrives perfect and on time.',
           status: 'SYS_LINK_OK', latency: '12ms'
         },
         {
           id: 'security', idFull: 'NVF-PR-02', title: 'Quality', iconType: 'shield',
-          description: 'We use high-quality materials and solid wood stretcher bars. Our canvases are built to last and keep their vibrant colors for years.',
+          description: 'We use high-quality materials and solid wood stretcher bars. Our lonas are built to last and keep their vibrant colors for years.',
           status: 'INTG_VERIFIED', latency: '5ms'
         },
         {
           id: 'custom', idFull: 'NVF-PR-03', title: 'Customization', iconType: 'zap',
-          description: 'Design your ideal canvas in our Art Laboratory. Preview the final result in your space before we manufacture it for you.',
+          description: 'Design your ideal lona in our Art Laboratory. Preview the final result in your space before we manufacture it for you.',
           status: 'SYNC_ACTIVE', latency: '54ms'
         }
       ],
@@ -377,13 +411,13 @@ const translations = {
       faqSubtitle: 'Tactical Information Archive',
       faqs: [
         { question: "How do I track my order?", answer: "We'll send you a tracking code via email as soon as your package is dispatched so you can follow it all the way home." },
-        { question: "What does the warranty cover?", answer: "We guarantee material quality and color fidelity. If your canvas has any manufacturing defect, we'll resolve it immediately." },
-        { question: "Can I change the design after purchase?", answer: "Once the canvas enters the printing phase, changes can't be made. We recommend reviewing your design carefully in the previewer before confirming." },
+        { question: "What does the warranty cover?", answer: "We guarantee material quality and color fidelity. If your lona has any manufacturing defect, we'll resolve it immediately." },
+        { question: "Can I change the design after purchase?", answer: "Once the lona enters the printing phase, changes can't be made. We recommend reviewing your design carefully in the previewer before confirming." },
         { question: "Do you ship nationwide?", answer: "Yes, we ship across the entire country. We take extra care with packaging to prevent any damage during transit, regardless of the distance." }
       ],
       reviews: [
-        { quote: "I was honestly nervous ordering such a large canvas online, but it arrived perfectly protected. The frame is solid and the colors pop beautifully in my living room.", user: "Ximena Cárdenas", sector: "Polanco, CDMX", rating: 5 },
-        { quote: "I ordered a Canvas Premium of my wedding photos and it turned out amazing. You can tell it's not just any print — the fabric texture adds such an elegant touch.", user: "Gerardo Villarreal", sector: "San Pedro Garza García, NL", rating: 4 },
+        { quote: "I was honestly nervous ordering such a large lona online, but it arrived perfectly protected. The frame is solid and the colors pop beautifully in my living room.", user: "Ximena Cárdenas", sector: "Polanco, CDMX", rating: 5 },
+        { quote: "I ordered a Lona Premium of my wedding photos and it turned out amazing. You can tell it's not just any print — the fabric texture adds such an elegant touch.", user: "Gerardo Villarreal", sector: "San Pedro Garza García, NL", rating: 4 },
         { quote: "Their WhatsApp support was a 10/10. They helped me choose the perfect size for my office. Shipping to Zapopan was faster than expected. Highly recommended.", user: "Daniela Ochoa", sector: "Zapopan, Jalisco", rating: 5 },
         { quote: "Third time ordering and they never disappoint. The mounting quality is impeccable — you can tell they put real attention into every piece. Amazing work.", user: "Mateo Iturbide", sector: "Querétaro, Qro.", rating: 4 },
         { quote: "I was looking for something different for my bedroom and the triptych I designed in the lab turned out incredible. The color accuracy is on another level. Thank you!", user: "Renata Espinoza", sector: "Mérida, Yucatán", rating: 5 }
@@ -396,7 +430,7 @@ const translations = {
       ],
       trustStats: [
         { value: "1,640", suffix: "+", label: "Happy Customers", target: 1640 },
-        { value: "1,800", suffix: "+", label: "Units Deployed", target: 1800 },
+        { value: "1,800", suffix: "+", label: "Artworks Sold", target: 1800 },
         { value: "3.2", suffix: "M", label: "Pixel Pack Both", target: 3.2 },
         { value: "72", suffix: "h", label: "Shipping Protocol", target: 72 }
       ],
@@ -474,8 +508,8 @@ const translations = {
       locationLabel: 'CENTRAL_LOCATION',
       location: 'CHIHUAHUA, MEXICO',
       address: 'Infonavit Nacional, 31120',
-      description: 'Experience the quality of anti-glare canvases and see our physical frame systems in a professional exhibition setting.',
-      features: ['Pro Canvases', 'Solid Frames', 'VIP Advisory', 'Showroom'],
+      description: 'Experience the quality of anti-glare premium lonas and see our physical frame systems in a professional exhibition setting.',
+      features: ['Lona Premium', 'Solid Frames', 'VIP Advisory', 'Showroom'],
       cta: 'CONTACT ADVISOR'
     },
 
@@ -513,7 +547,7 @@ const translations = {
         highFidelity: 'high fidelity',
         steps: [
           { title: "UPLOAD ART", desc: "Upload your file (PNG, JPG, or TIFF) directly to the processor." },
-          { title: "SYNC 3D", desc: "The system maps your work in real-time onto the canvas.", done: "Mapping completed successfully." },
+          { title: "SYNC 3D", desc: "The system maps your work in real-time onto the lona.", done: "Mapping completed successfully." },
           { title: "REAL ENVIRONMENT", desc: "See how light interacts with your art in a 3D room." }
         ],
         terminal: {
@@ -538,8 +572,8 @@ const translations = {
             locked: 'LOCKED // AWAITING NODE',
             done: '3D LINK COMPLETE',
             sync: 'SYNCHRONIZE ARTIFACT',
-            deploy: 'FINALIZE DEPLOYMENT',
-            artifactName: 'LAB_WORK'
+            deploy: 'CONFIRM ORDER',
+            artifactName: 'MY_ARTWORK'
           }
         }
       },
@@ -565,13 +599,13 @@ const translations = {
         standardFormat: 'Standard Format (Medium/Small)',
         standardDesc: 'For 60x45cm, 45x30cm and 30x30cm pieces. We use a stylized frame with 1.7cm depth and 1.7cm front profile.',
         configCustom: 'CUSTOM CONFIGURATION',
-        configDesc: 'Profiles adapt automatically in the Deployment Hub.',
+        configDesc: 'Profiles adapt automatically in the Mi Carrito.',
         holography: {
           badge: 'Holography Module',
           collage: { title: 'Spatial Defragmentation', desc: 'A design engine that breaks your image into harmonic fragments, suspended in multiple layers of depth to create a three-dimensional visual narrative.' },
           audio: { title: 'Orbital Resonance', desc: 'Invisible acoustic waves that orbit your piece. By scanning the frame, the exact frequency of your memory is decoded and reproduced in physical space.' },
           ar: { title: 'Holographic Mapping', desc: 'Volumetric projection that transcends the physical frame. A data matrix comes to life before your eyes, merging physical and digital reality.' },
-          aura: { title: 'Ambient Refraction', desc: 'A smart light core on the back of the canvas that emits an atmospheric halo, controlling the mood of your physical environment in real-time.' },
+          aura: { title: 'Ambient Refraction', desc: 'A smart light core on the back of the lona that emits an atmospheric halo, controlling the mood of your physical environment in real-time.' },
           layers: {
             physical: 'Physical Frame',
             virtual: 'Virtual AR Design',

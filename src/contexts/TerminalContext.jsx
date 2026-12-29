@@ -11,11 +11,11 @@ export function TerminalProvider({ children }) {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isSynthesisOpen, setIsSynthesisOpen] = useState(false);
 
-  const openProduct = (product) => {
+  const openProduct = (product, mode = 'catalog') => {
     if (!product) return;
     setSelectedProduct(product);
-    // Navigate to the standalone configurator page with slug for persistence
-    router.push(`/laboratorio/configurar?slug=${product.slug || product.id}`);
+    // Navigate to the standalone configurator page with slug and mode for persistence
+    router.push(`/laboratorio/configurar?slug=${product.slug || product.id}&mode=${mode}`);
   };
 
   const openSynthesis = () => setIsSynthesisOpen(true);

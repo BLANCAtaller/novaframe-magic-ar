@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono, Prata } from "next/font/google";
+import { Geist, Geist_Mono, Prata, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,6 +17,16 @@ const prata = Prata({
   subsets: ["latin"],
 });
 
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+});
+
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin"],
+});
+
 import { TerminalProvider } from "@/contexts/TerminalContext";
 import { DeploymentProvider } from "@/contexts/DeploymentContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -29,12 +39,12 @@ import WhatsAppFAB from "@/components/WhatsAppFAB";
 
 export const metadata = {
   title: {
-    default: "NovaFrame — Cuadros Premium en Canvas y Lona HD",
+    default: "NovaFrame — Cuadros Premium en Lona HD",
     template: "%s — NovaFrame",
   },
   description:
-    "Cuadros decorativos premium impresos en lona HD y canvas de alta fidelidad. Diseños únicos con tecnología de impresión avanzada. Envíos a todo México.",
-  keywords: ["cuadros", "canvas", "lona HD", "arte decorativo", "cuadros personalizados", "decoración", "México", "NovaFrame"],
+    "Cuadros decorativos premium impresos en lona HD de alta fidelidad. Diseños únicos con tecnología de impresión avanzada. Envíos a todo México.",
+  keywords: ["cuadros", "lona HD", "acabado premium", "arte decorativo", "cuadros personalizados", "decoración", "México", "NovaFrame"],
   authors: [{ name: "NovaFrame" }],
   creator: "NovaFrame",
   openGraph: {
@@ -42,8 +52,8 @@ export const metadata = {
     locale: "es_MX",
     url: "https://novaframe.pages.dev",
     siteName: "NovaFrame",
-    title: "NovaFrame — Cuadros Premium en Canvas y Lona HD",
-    description: "Cuadros decorativos premium impresos en lona HD y canvas de alta fidelidad. Diseños únicos con envío a todo México.",
+    title: "NovaFrame — Cuadros Premium en Lona HD",
+    description: "Cuadros decorativos premium impresos en lona HD de alta fidelidad. Diseños únicos con envío a todo México.",
     images: [
       {
         url: "/images/branding/logo_v3.webp",
@@ -56,7 +66,7 @@ export const metadata = {
   twitter: {
     card: "summary_large_image",
     title: "NovaFrame — Cuadros Premium",
-    description: "Arte decorativo de alta fidelidad impreso en canvas y lona HD.",
+    description: "Arte decorativo de alta fidelidad impreso en lona premium.",
     images: ["/images/branding/logo_v3.webp"],
   },
   icons: {
@@ -80,7 +90,7 @@ export default function RootLayout({ children }) {
       lang="es"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${geistSans.variable} ${geistMono.variable} ${prata.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${prata.variable} ${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
       <head>
         <meta name="theme-color" content="#000000" />

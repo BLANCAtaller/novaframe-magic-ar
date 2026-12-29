@@ -27,13 +27,13 @@ export default function FeaturesShowcase() {
   }, []);
 
 
-  const FEATURES = [
+  const FEATURES = React.useMemo(() => [
     {
       id: 'collage',
       icon: Sparkles,
       label: 'Collage',
-      title: t.holography.collage.title,
-      desc: t.holography.collage.desc,
+      title: t?.holography?.collage?.title || 'Collage',
+      desc: t?.holography?.collage?.desc || '',
       color: 'text-pink-400',
       accent: '#f472b6'
     },
@@ -41,8 +41,8 @@ export default function FeaturesShowcase() {
       id: 'audio',
       icon: Music,
       label: 'Audio',
-      title: t.holography.audio.title,
-      desc: t.holography.audio.desc,
+      title: t?.holography?.audio?.title || 'Audio',
+      desc: t?.holography?.audio?.desc || '',
       color: 'text-amber-400',
       accent: '#fbbf24'
     },
@@ -50,8 +50,8 @@ export default function FeaturesShowcase() {
       id: 'ar',
       icon: Smartphone,
       label: 'AR Video',
-      title: t.holography.ar.title,
-      desc: t.holography.ar.desc,
+      title: t?.holography?.ar?.title || 'AR Video',
+      desc: t?.holography?.ar?.desc || '',
       color: 'text-purple-400',
       accent: '#a855f7'
     },
@@ -59,12 +59,12 @@ export default function FeaturesShowcase() {
       id: 'light',
       icon: Zap,
       label: 'Aura',
-      title: t.holography.aura.title,
-      desc: t.holography.aura.desc,
+      title: t?.holography?.aura?.title || 'Aura',
+      desc: t?.holography?.aura?.desc || '',
       color: 'text-blue-400',
       accent: '#3b82f6'
     }
-  ];
+  ], [t]);
   const containerRef = useRef(null);
 
   // MOUSE PARALLAX LOGIC
@@ -93,7 +93,9 @@ export default function FeaturesShowcase() {
     mouseY.set(0.5);
   };
 
-  const currentFeature = FEATURES.find(f => f.id === activeTab);
+  const currentFeature = React.useMemo(() => {
+    return FEATURES.find(f => f.id === activeTab) || FEATURES[0];
+  }, [activeTab, FEATURES]);
 
   return (
     <div 
@@ -109,11 +111,25 @@ export default function FeaturesShowcase() {
          <div className="absolute inset-0 bg-gradient-to-b from-[#020202] via-transparent to-[#020202]" />
       </div>
 
-      {/* Header text */}
-      <div className="relative z-10 text-center mt-10">
-         <h2 className="text-[10px] font-mono text-zinc-500 tracking-[0.4em] uppercase mb-4">{t.holography.badge}</h2>
-         <div className="h-[1px] w-24 bg-gradient-to-r from-transparent via-zinc-600 to-transparent mx-auto" />
-      </div>
+      {/* Header text with motion effect */}
+      <motion.div 
+        initial={{ opacity: 0, y: -20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8 }}
+        className="relative z-10 text-center mt-10 mb-8"
+      >
+         <motion.h2 
+           animate={{ 
+             textShadow: ["0 0 10px rgba(255,255,255,0.2)", "0 0 20px rgba(255,255,255,0.4)", "0 0 10px rgba(255,255,255,0.2)"],
+             y: [0, -5, 0]
+           }}
+           transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+           className="text-[12px] font-mono text-zinc-400 tracking-[0.5em] uppercase mb-4 px-4"
+         >
+           {t.holography.badge}
+         </motion.h2>
+         <div className="h-[1px] w-32 bg-gradient-to-r from-transparent via-neon-cyan/50 to-transparent mx-auto" />
+      </motion.div>
 
       {/* The 3D Stage */}
       <div className="relative w-full flex-1 flex items-center justify-center perspective-[2000px] z-10">
@@ -138,14 +154,14 @@ export default function FeaturesShowcase() {
         >
           <motion.div
             custom={isMobile}
-            variants={canvasVariants}
+            variants={artifactVariants}
             initial="hidden"
             whileInView={activeTab}
             viewport={{ once: false, amount: 0.1 }}
-            className="relative w-64 h-[360px] sm:w-80 sm:h-[450px]"
+            className="relative w-64 h-[400px] sm:w-80 sm:h-[500px]"
             style={{ transformStyle: 'preserve-3d' }}
           >
-          {/* 1. THE BASE CANVAS (Physical Frame) */}
+          {/* 1. THE BASE ARTIFACT (Physical Frame) */}
           <div 
             className="absolute inset-0 bg-zinc-900 border border-zinc-700 shadow-2xl rounded-md flex items-center justify-center overflow-hidden transition-transform duration-700"
             style={{ transform: (activeTab === 'ar' && !isMobile) ? 'translateX(250px)' : 'none' }}
@@ -168,7 +184,7 @@ export default function FeaturesShowcase() {
              </div>
           </div>
 
-          {/* 2. FEATURE HOLOGRAPHICS (Spawned around/in front of the canvas) */}
+          {/* 2. FEATURE HOLOGRAPHICS (Spawned around/in front of the artifact) */}
           <AnimatePresence>
 
             {/* --- COLLAGE EFFECTS --- */}
@@ -200,7 +216,10 @@ export default function FeaturesShowcase() {
                       }}
                       className="absolute top-1/4 left-1/4 w-1/2 h-1/2 bg-white/5 backdrop-blur-md border border-pink-500/30 rounded-sm shadow-[0_0_20px_rgba(244,114,182,0.15)] overflow-hidden"
                     >
-                      <div className="absolute inset-0 opacity-80 bg-[url('https://images.unsplash.com/photo-1552168324-d612d77725e3?q=80&w=200&auto=format&fit=crop')] bg-cover bg-center mix-blend-screen" />
+                      <div 
+                        className="absolute inset-0 opacity-80 bg-cover bg-center mix-blend-screen" 
+                        style={{ backgroundImage: "url('https://images.unsplash.com/photo-1552168324-d612d77725e3?q=80&w=200&auto=format&fit=crop')" }}
+                      />
                     </motion.div>
                  ))}
                  {/* Connecting lines */}
@@ -255,7 +274,7 @@ export default function FeaturesShowcase() {
               <div 
                 onClick={() => {
                   const product = SAMPLE_PRODUCTS.find(p => p.slug === 'alice-wonderland-street');
-                  if (product) openProduct(product);
+                  if (product) openProduct(product, 'catalog');
                 }}
                 className="absolute inset-0 cursor-pointer group block"
                 style={{ transformStyle: 'preserve-3d' }}
@@ -266,8 +285,8 @@ export default function FeaturesShowcase() {
                   className="absolute inset-0"
                   style={{ transformStyle: 'preserve-3d' }}
                 >
-                  {/* Etiqueta interactiva para indicar que se puede tocar */}
-                  <div className="absolute top-8 left-1/2 -translate-x-1/2 bg-cyan-500/20 text-cyan-300 px-6 py-3 rounded-full border border-cyan-500/50 text-[11px] uppercase tracking-[0.3em] font-black backdrop-blur-xl z-50 shadow-[0_0_40px_rgba(6,182,212,0.4)] opacity-80 group-hover:opacity-100 transition-all group-hover:scale-110">
+                  {/* Etiqueta interactiva - Más visible */}
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-cyan-500 text-black px-6 py-3 rounded-full border border-cyan-400 text-[11px] uppercase tracking-[0.3em] font-black z-50 shadow-[0_0_50px_rgba(6,182,212,0.6)] group-hover:scale-110 transition-all cursor-pointer">
                      PROBAR_EXPERIENCIA_AR_→
                   </div>
 
@@ -471,10 +490,10 @@ export default function FeaturesShowcase() {
                    }}
                    transition={{ duration: 7, repeat: Infinity, ease: "linear" }}
                    className="absolute -inset-10 blur-[80px] rounded-sm"
-                   style={{ transform: 'translateZ(-60px)' }} // Render behind the canvas!
+                   style={{ transform: 'translateZ(-60px)' }} // Render behind the artifact!
                  />
                  
-                 {/* Canvas surface reflection */}
+                 {/* Artifact surface reflection */}
                  <motion.div 
                    animate={{ opacity: [0.1, 0.3, 0.1] }}
                    transition={{ duration: 3, repeat: Infinity }}
@@ -562,10 +581,26 @@ export default function FeaturesShowcase() {
                  <h3 className="text-3xl md:text-5xl font-black tracking-tight mb-6 bg-clip-text text-transparent bg-gradient-to-br from-white to-zinc-500">
                    {currentFeature.title}
                  </h3>
-                 <p className="text-[14px] md:text-[15px] font-mono text-zinc-400 leading-[1.8] tracking-wide">
-                   {currentFeature.desc}
-                 </p>
-              </motion.div>
+                  <p className="text-[14px] md:text-[15px] font-mono text-zinc-400 leading-[1.8] tracking-wide mb-8">
+                    {currentFeature.desc}
+                  </p>
+
+                  {/* Product Metadata: Size, Price, Stock */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 pt-8 border-t border-white/5">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest">Dimensión</span>
+                      <span className="text-white font-bold tracking-tight">50x70cm</span>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest">Inversión</span>
+                      <span className="text-cyan-400 font-black tracking-tight">$3,200 MXN</span>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest">Disponibilidad</span>
+                      <span className="text-zinc-300 font-bold tracking-tight">10 UNIDADES</span>
+                    </div>
+                  </div>
+               </motion.div>
            </AnimatePresence>
         </div>
 
@@ -575,7 +610,7 @@ export default function FeaturesShowcase() {
 }
 
 // Variants for the main 3D object to rotate in space
-const canvasVariants = {
+const artifactVariants = {
   hidden: (isMobile) => ({
     opacity: 0,
     scale: 0.5,

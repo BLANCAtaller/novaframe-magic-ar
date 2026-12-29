@@ -5,7 +5,7 @@ import { motion, AnimatePresence, useScroll, useVelocity, useTransform, useMotio
 import { Heart, ShoppingCart, User, Menu, X, Trash2, ChevronRight, Check, Globe } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useDeployment } from '@/contexts/DeploymentContext';
 import { useLang } from '@/contexts/LanguageContext';
@@ -19,6 +19,7 @@ const NavbarClient = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { deploymentCount } = useDeployment();
   const router = useRouter();
+  const pathname = usePathname();
   
   // High-performance scroll hooks
   const { scrollY, scrollYProgress } = useScroll();
@@ -37,17 +38,21 @@ const NavbarClient = () => {
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
-      // Cerrar menú móvil al hacer scroll
       if (isMenuOpen) setIsMenuOpen(false);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [isMenuOpen]);
 
+  useEffect(() => {
+    const active = currentNav.find(item => item.href === pathname);
+    if (active) setActiveItem(active.name);
+  }, [pathname, currentNav]);
+
   return (
     <motion.nav 
       className={cn(
-        "fixed top-0 left-0 right-0 z-50 transition-all duration-300 px-6 py-4 border-b",
+        "fixed top-0 left-0 right-0 z-50 transition-all duration-300 px-4 sm:px-6 py-4 border-b",
         isScrolled ? "py-2 bg-black border-neon-cyan/20 shadow-[0_0_30px_rgba(0,255,255,0.1)]" : "py-4 bg-black border-transparent"
       )}
     >

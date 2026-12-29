@@ -22,8 +22,10 @@ export default function AdminLogin({ onLoginSuccess }) {
       await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      // Validate if it's the admin email
-      if (userCredential.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+      // Validate custom claims
+      const idTokenResult = await userCredential.user.getIdTokenResult(true);
+      
+      if (idTokenResult.claims.admin === true || userCredential.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
         if (onLoginSuccess) onLoginSuccess(userCredential.user);
       } else {
         setError('ACCESO DENEGADO: Credenciales no autorizadas en el Nexus.');

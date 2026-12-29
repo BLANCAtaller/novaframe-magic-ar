@@ -26,6 +26,9 @@ export default function CompileView() {
         const exportedBuffer = await compiler.exportData();
         const response = await fetch('/api/save-mind', {
           method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.NEXT_PUBLIC_ADMIN_API_KEY}`
+          },
           body: exportedBuffer,
         });
         const result = await response.json();

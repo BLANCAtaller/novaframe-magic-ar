@@ -138,12 +138,12 @@ export default function CollectionShowcase({ onOpenProduct }) {
     .slice(0, 3);
 
   return (
-    <section className="py-32 bg-black relative overflow-hidden" style={{ perspective: "1500px" }}>
+    <section className="py-16 sm:py-32 bg-black relative overflow-hidden" style={{ perspective: "1500px" }}>
       {/* Dynamic Background */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-[800px] bg-gradient-radial from-neon-pink/10 via-transparent to-transparent opacity-30 blur-[120px]" />
-      
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        <div className="flex flex-col md:flex-row items-center md:items-end justify-between mb-24 gap-12 md:gap-8 text-center md:text-left">
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
+        <div className="flex flex-col md:flex-row items-center md:items-end justify-between mb-12 sm:mb-24 gap-6 sm:gap-12 md:gap-8 text-center md:text-left">
           <div className="flex flex-col items-center md:items-start">
             <div className="flex items-center gap-3 mb-6">
               <Sparkles className="text-neon-yellow" size={16} />
@@ -178,7 +178,7 @@ export default function CollectionShowcase({ onOpenProduct }) {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-12 max-w-7xl mx-auto">
           {featured.map((product, idx) => (
             <MagneticCard key={product.id} product={product} idx={idx} onOpenProduct={onOpenProduct} />
           ))}

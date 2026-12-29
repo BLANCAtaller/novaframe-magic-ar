@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform, useScroll, useVelocity, useMotionTemplate } from 'framer-motion';
-import { ChevronRight, ArrowRight, Sparkles, Zap, Shield, Globe, Database, Terminal } from 'lucide-react';
+import { ChevronRight, Sparkles, Zap, Shield, Globe, Database, Terminal } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useTerminal } from '@/contexts/TerminalContext';
+
 import { useLang } from '@/contexts/LanguageContext';
 import translations from '@/lib/translations';
 import HolographicCube from '@/components/HolographicCube';
@@ -58,7 +58,7 @@ const BackgroundEffect = ({ activeId, isMobile }) => {
 export default function Hero() {
   const [bgIndex, setBgIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
-  const { openSynthesis } = useTerminal();
+
   const { lang } = useLang();
   const t = translations[lang].hero;
 
@@ -116,7 +116,7 @@ export default function Hero() {
   return (
     <section 
       onMouseMove={handleMouseMove}
-      className="relative min-h-screen pt-32 pb-32 overflow-x-hidden lg:overflow-hidden flex flex-col lg:justify-center bg-black cursor-crosshair"
+      className="relative h-screen min-h-[650px] pt-20 pb-16 overflow-hidden flex flex-col justify-center bg-black cursor-crosshair"
     >
       <motion.div style={{ x: bgShiftX, y: bgShiftY }} className="absolute inset-[-5%] w-[110%] h-[110%] pointer-events-none">
          <BackgroundEffect activeId={BACKGROUNDS[bgIndex].id} isMobile={isMobile} />
@@ -198,34 +198,19 @@ export default function Hero() {
             </motion.h1>
 
             <p 
-              className="text-sm lg:text-base text-white/70 mb-8 max-w-lg leading-relaxed font-light backdrop-blur-sm p-4 border-l-4 lg:border-l-4 border-neon-cyan bg-black/20 text-center lg:text-left mx-auto lg:mx-0"
+              className="text-sm lg:text-base text-white/70 mb-6 lg:mb-12 max-w-lg leading-relaxed font-light backdrop-blur-sm p-3 sm:p-4 border-l-4 lg:border-l-4 border-neon-cyan bg-black/20 text-center lg:text-left mx-auto lg:mx-0"
             >
               {t.description} <span className="text-neon-pink font-black uppercase tracking-widest inline-flex items-center gap-2">
                 <Sparkles size={16} className="animate-pulse" />
                 {t.arLabel}
               </span>{t.descriptionEnd}
-              <span className="block mt-4 pt-4 border-t border-white/10 text-[10px] font-mono tracking-widest text-neon-cyan/80">
-                {t.systemStatus}
-              </span>
+
             </p>
 
-            <div className="flex flex-wrap justify-center lg:justify-start gap-4 mb-10">
-              <a href="/marketplace">
-                <button className="bg-neon-cyan text-black px-7 py-3 rounded-none font-black text-[8px] tracking-[0.4em] uppercase flex items-center gap-3 group hover:bg-[#ff007f] hover:text-white transition-all shadow-[0_0_30px_rgba(0,255,255,0.4)] hover:shadow-[0_0_50px_rgba(255,0,127,0.6)] skew-x-[-10deg]">
-                  <span className="skew-x-[10deg]">{t.ctaPrimary}</span>
-                  <ArrowRight size={18} className="skew-x-[10deg] group-hover:translate-x-3 transition-transform" />
-                </button>
-              </a>
-              <button 
-                onClick={openSynthesis}
-                className="bg-black/50 backdrop-blur-lg px-7 py-3 border-2 border-neon-pink text-neon-pink font-black text-[8px] tracking-[0.4em] uppercase hover:bg-neon-pink hover:text-white transition-all shadow-[0_0_20px_rgba(255,0,127,0.2)] skew-x-[-10deg]"
-              >
-                <span className="skew-x-[10deg]">{t.ctaSecondary}</span>
-              </button>
-            </div>
+
 
             {/* High-Tech Metrics */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t-2 border-white/10">
+            <div className="grid grid-cols-3 gap-3 sm:gap-6 pt-6 sm:pt-10 border-t-2 border-white/10">
               {[
                 { ...t.metrics[0], color: 'text-neon-pink' },
                 { ...t.metrics[1], color: 'text-neon-cyan' },

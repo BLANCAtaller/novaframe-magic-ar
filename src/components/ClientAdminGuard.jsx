@@ -17,9 +17,15 @@ export default function ClientAdminGuard({ children }) {
     if (typeof window === 'undefined') return;
     
     const auth = getAuth(app);
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser && currentUser.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
-        setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (currentUser) {
+        // Force refresh the token to get the latest custom claims
+        const idTokenResult = await currentUser.getIdTokenResult(true);
+        if (idTokenResult.claims.admin === true || currentUser.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+          setUser(currentUser);
+        } else {
+          setUser(null);
+        }
       } else {
         setUser(null);
       }

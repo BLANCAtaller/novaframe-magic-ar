@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useTerminal } from '@/contexts/TerminalContext';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { SAMPLE_PRODUCTS } from '@/types';
+import { AVAILABLE_STOCK } from '@/data/stockPieces';
 import ConfiguratorLayout from '@/components/ConfiguratorLayout';
 import { motion } from 'framer-motion';
 import { Terminal, Loader2 } from 'lucide-react';
@@ -24,7 +25,7 @@ function ConfiguratorContent() {
     // Otherwise, check if there's a slug in the URL
     const slug = searchParams.get('slug');
     if (slug) {
-      const product = SAMPLE_PRODUCTS.find(p => p.id === slug || p.slug === slug);
+      const product = [...AVAILABLE_STOCK, ...SAMPLE_PRODUCTS].find(p => p.id === slug || p.slug === slug);
       if (product) {
         setSelectedProduct(product);
         setIsInitializing(false);

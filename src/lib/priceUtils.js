@@ -10,23 +10,18 @@ import { SIZE_PRICES, FINISH_PRICES } from '@/types';
  */
 export function calculateArtifactPrice(product, config = {}) {
   if (!product) return 0;
+
+  // Las piezas ya impresas tienen precio cerrado. Sin esto se les sumaba el cargo
+  // por medida del catálogo: una de 60x80 pasaba de $690 a $990 al abrirla.
+  if (product.inStock) return product.price;
   
   const basePrice = product.price || 185;
   
   // 1. Size Offset
   const sizeOffset = SIZE_PRICES[config.size] || 0;
   
-  // 2. Finish/Material Offset
-  // SPECIAL RULE: Canvas Premium is 145% of the Lona HD price
   let finishOffset = FINISH_PRICES[config.finish] || 0;
   let currentBasePlusSize = basePrice + sizeOffset;
-  
-  if (config.finish === 'Canvas Premium') {
-    const lonaPrice = currentBasePlusSize + (FINISH_PRICES['Lona HD'] || 35);
-    const targetCanvasPrice = Math.round(lonaPrice * 1.45);
-    // Adjust finishOffset so the total (base + size + finish) matches target
-    finishOffset = targetCanvasPrice - currentBasePlusSize;
-  }
 
   // 3. Variant Offset
   // Standard PBN reduction is -$20

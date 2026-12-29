@@ -152,12 +152,12 @@ export default function DualVariantSlider() {
   };
 
   return (
-    <section className="relative w-full bg-black py-32 overflow-hidden border-t border-white/5">
+    <section className="relative w-full bg-black py-16 sm:py-32 overflow-hidden border-t border-white/5">
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-gradient-to-br from-cyan-900/10 to-pink-900/10 blur-[150px] pointer-events-none" />
 
       {/* HEADER DESC */}
-      <div className="max-w-7xl mx-auto px-6 relative z-10 w-full mb-24">
-        <div className="flex flex-col md:flex-row justify-between items-center md:items-end gap-10 md:gap-6 text-center md:text-left">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 w-full mb-10 sm:mb-24">
+        <div className="flex flex-col md:flex-row justify-between items-center md:items-end gap-6 sm:gap-10 md:gap-6 text-center md:text-left">
           <div className="group cursor-default flex flex-col items-center md:items-start">
             <div className="flex items-center gap-3 mb-4">
               <span className="w-8 h-[2px] bg-gradient-to-r from-neon-cyan to-[#ff007f] transition-all duration-500 group-hover:w-16" />

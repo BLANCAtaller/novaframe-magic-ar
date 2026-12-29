@@ -9,7 +9,7 @@ const TESTIMONIALS = [
     name: 'ELENA V.',
     role: 'COLECCIONISTA DIGITAL',
     nodeId: 'NX-4402',
-    content: 'La calidad del lienzo superó mis expectativas. El acabado en marco flotante le da una dimensión que no encuentras en lo tradicional.',
+    content: 'La calidad de la pieza superó mis expectativas. El acabado en marco flotante le da una dimensión que no encuentras en lo tradicional.',
     rating: 5,
     verified: true
   },

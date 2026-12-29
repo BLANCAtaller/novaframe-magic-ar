@@ -16,17 +16,18 @@ import DiagnosticOverlay from './DiagnosticOverlay';
 const ZENITH_SIZES = {
   '36x46cm': { name: 'Porta-46', code: 'P-46', color: 'text-emerald-400', border: 'border-emerald-500/30', glow: 'bg-emerald-400' },
   '40x50cm': { name: 'Nano-50', code: 'N-50', color: 'text-purple-400', border: 'border-purple-500/30', glow: 'bg-purple-400' },
+  '45x60cm': { name: 'Alpha-60', code: 'A-60', color: 'text-blue-400', border: 'border-blue-500/30', glow: 'bg-blue-400' },
+  '50x50cm': { name: 'Square-50', code: 'S-50', color: 'text-amber-400', border: 'border-amber-500/30', glow: 'bg-amber-400' },
+  '50x70cm': { name: 'Delta-70', code: 'D-70', color: 'text-cyan-400', border: 'border-cyan-500/30', glow: 'bg-cyan-400' },
+  '60x60cm': { name: 'Square-60', code: 'S-60', color: 'text-orange-400', border: 'border-orange-500/30', glow: 'bg-orange-400' },
+  '60x80cm': { name: 'Sigma-80', code: 'S-80', color: 'text-indigo-400', border: 'border-indigo-500/30', glow: 'bg-indigo-400' },
   '38x78cm': { name: 'Porta-78', code: 'P-78', color: 'text-neon-cyan', border: 'border-cyan-500/30', glow: 'bg-cyan-400' },
   '70x100cm': { name: 'Beta-100', code: 'B-100', color: 'text-neon-pink', border: 'border-pink-500/30', glow: 'bg-pink-400' },
   '100x150cm': { name: 'Omega-150', code: 'O-150', color: 'text-neon-yellow', border: 'border-yellow-500/30', glow: 'bg-yellow-400' },
   '150x200cm': { name: 'Titan-200', code: 'T-200', color: 'text-red-500', border: 'border-red-500/30', glow: 'bg-red-500' }
 };
 
-const MATERIALS = [
-  { id: 'Canvas Premium', name: 'CANVAS', desc: 'Textura Artística // 4.5cm' },
-  { id: 'Lona HD', name: 'LONA', desc: 'Alta Definición // Vinilo' },
-  { id: 'Digital', name: 'POSTER', desc: 'Archivo High-Res // Digital' }
-];
+
 
 const FRAMES = [
   { id: 'ninguno', name: 'Sin Marco', hex: 'transparent', class: "bg-transparent border-dashed border-white/40 flex items-center justify-center after:content-['✕'] after:text-[10px] after:text-white/40" },
@@ -46,48 +47,39 @@ const LED_OPTIONS = [
 
 export default function ConfiguratorLayout({ product }) {
   const router = useRouter();
-  const { deployArtifact } = useDeployment();
-  const [selectedSize, setSelectedSize] = useState('38x78cm');
-  const [selectedFinish, setSelectedFinish] = useState('Lona HD');
+  // Depende de la pieza y no de la URL, para que nadie cambie la medida de algo ya impreso.
+  const isLocked = Boolean(product?.inStock);
+
+  const { deployArtifact, deployedArtifacts } = useDeployment();
+  // Solo existe una pieza de cada una: no se puede pedir dos veces.
+  const isAlreadyInCart = isLocked && deployedArtifacts.some((a) => a.productId === product.id);
+  const [selectedSize, setSelectedSize] = useState(product?.size || '38x78cm');
+  const [selectedFinish, setSelectedFinish] = useState('Lona');
   const [viewMode, setViewMode] = useState('technical'); 
   const [selectedEnv, setSelectedEnv] = useState('suite');
-  const [selectedSubVariant, setSelectedSubVariant] = useState(1);
   const [zipCode, setZipCode] = useState('');
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
   const [isHovering, setIsHovering] = useState(false);
-  const [activeVariant, setActiveVariant] = useState('color');
+  const activeVariant = 'color';
   const [isSynthesizing, setIsSynthesizing] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const [selectedFrame, setSelectedFrame] = useState('ninguno');
-  const [selectedLed, setSelectedLed] = useState('none');
+  const [selectedFrame, setSelectedFrame] = useState(product?.frame || 'ninguno');
+  const [selectedLed, setSelectedLed] = useState(product?.led || 'none');
   const [quantity, setQuantity] = useState(1);
 
-  // Sub-variants logic (for series like Courage with multiple versions)
+  // Sub-variants logic - simplified as only one version per series is now supported
   const subVariants = useMemo(() => {
-    const prefix = activeVariant === 'pbn' ? 'imageUrlPBN' : 'imageUrlColor';
-    const available = [];
-    for (let i = 1; i <= 10; i++) {
-        const key = i === 1 ? prefix : `${prefix}${i}`;
-        if (product[key]) {
-            available.push({
-                index: i,
-                url: product[key]
-            });
-        }
-    }
-    return available;
-  }, [product, activeVariant]);
+    return [{ index: 1, url: product.imageUrlColor || product.imageUrl }];
+  }, [product]);
 
   const activeImageUrl = useMemo(() => {
-    const prefix = activeVariant === 'pbn' ? 'imageUrlPBN' : 'imageUrlColor';
-    const key = selectedSubVariant === 1 ? prefix : `${prefix}${selectedSubVariant}`;
-    return product[key] || product.imageUrl;
-  }, [product, activeVariant, selectedSubVariant]);
+    return product.imageUrlColor || product.imageUrl;
+  }, [product]);
 
   // Environments for thumbnails
   const environmentThumbs = useMemo(() => [
     { id: 'technical', label: 'Estudio', img: activeImageUrl },
-    { id: 'suite', label: 'SUITE_ZENITH', img: '/images/environments/recamara_oscura.webp' }, // Using recamara as placeholder for suite
+    { id: 'suite', label: 'SUITE_ZENITH', img: '/images/environments/recamara_oscura.webp' }, 
     { id: 'office', label: 'Oficina', img: '/images/environments/oficina_industrial.webp' },
     { id: 'living', label: 'Sala', img: '/images/environments/sala_minimalista.webp' },
   ], [activeImageUrl]);
@@ -150,7 +142,7 @@ export default function ConfiguratorLayout({ product }) {
             size: selectedSize,
             finish: selectedFinish,
             variant: activeVariant,
-            subVariant: selectedSubVariant,
+            subVariant: 1,
             frame: selectedFrame,
             led: selectedLed,
             price: unitPrice,
@@ -159,7 +151,7 @@ export default function ConfiguratorLayout({ product }) {
         });
     }
     router.push('/marketplace');
-  }, [deployArtifact, product, selectedSize, selectedFinish, activeVariant, selectedSubVariant, selectedFrame, selectedLed, totalPrice, activeImageUrl, router, quantity]);
+  }, [deployArtifact, product, selectedSize, selectedFinish, activeVariant, selectedFrame, selectedLed, totalPrice, activeImageUrl, router, quantity]);
 
   if (!product) return null;
 
@@ -348,228 +340,176 @@ export default function ConfiguratorLayout({ product }) {
                   </div>
                 </div>
 
-                 {/* Sub-Variation Selector */}
-                 {subVariants.length > 1 && (
-                   <div className="pt-2 animate-in fade-in slide-in-from-top-2 duration-500">
-                     <div className="flex items-center gap-2 mb-3">
-                        <div className="w-1 h-1 rounded-full bg-neon-cyan shadow-[0_0_8px_#06b6d4]" />
-                        <label className="text-[10px] font-black uppercase tracking-[0.3em] text-white/40 leading-none">Variaciones de Serie Disponibles</label>
-                     </div>
-                     <div className="flex flex-wrap gap-2.5">
-                        {subVariants.map((sv) => (
-                          <button
-                            key={sv.index}
-                            onClick={() => setSelectedSubVariant(sv.index)}
-                            className={cn(
-                              "w-12 h-16 rounded-lg border overflow-hidden transition-all relative group shrink-0",
-                              selectedSubVariant === sv.index 
-                                ? "border-neon-cyan ring-1 ring-neon-cyan/50 shadow-[0_0_15px_rgba(6,182,212,0.2)]" 
-                                : "border-white/10 hover:border-white/30 bg-white/5"
-                            )}
-                          >
-                            <img 
-                              src={sv.url} 
-                              className={cn(
-                                "w-full h-full object-cover transition-all duration-300",
-                                selectedSubVariant === sv.index ? "opacity-100 scale-110" : "opacity-40 group-hover:opacity-100"
-                              )} 
-                              alt={`v${sv.index}`} 
-                            />
-                            <div className={cn(
-                              "absolute inset-0 flex items-center justify-center bg-black/40 transition-opacity",
-                              selectedSubVariant === sv.index ? "opacity-0" : "opacity-0 group-hover:opacity-100"
-                            )}>
-                               <span className="text-[9px] font-black">V{sv.index}</span>
-                            </div>
-                            {selectedSubVariant === sv.index && (
-                              <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-neon-cyan shadow-[0_0_5px_#06b6d4]" />
-                            )}
-                          </button>
-                        ))}
-                     </div>
-                   </div>
-                 )}
+                 {/* Variation selector removed as per request - only ONA (Lona) color is supported */}
 
 
              </div>
 
              {/* Configuration Controls */}
              <div className="space-y-6 pt-4">
-                {/* Size Selector */}
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2.5 mb-3">
-                       <div className="w-1.5 h-1.5 rounded-full bg-neon-cyan shadow-[0_0_8px_#06b6d4]" />
-                       <label className="text-[12px] font-black uppercase tracking-[0.4em] text-white/40 leading-none">Protocolo de Dimensión</label>
-                    </div>
-                   <div className="relative group">
-                       <div className="grid grid-cols-2 gap-3 mt-2">
-                          {Object.entries(ZENITH_SIZES).map(([key, info]) => (
-                            <button 
-                              key={key}
-                              onClick={() => setSelectedSize(key)}
-                              className={cn(
-                                "p-4 rounded-2xl border text-left transition-all relative group overflow-hidden",
-                                selectedSize === key 
-                                  ? cn(info.border, info.color.replace('text-', 'bg-').split('-')[0] + "-500/10") 
-                                  : "border-white/5 bg-white/[0.02] hover:border-white/20"
-                              )}
-                            >
-                               <div className={cn(
-                                 "text-[11px] font-black uppercase tracking-widest transition-colors",
-                                 selectedSize === key ? info.color : "text-white/70"
-                               )}>
-                                  {key}
+                             {/* Dynamic Configuration Area */}
+                 <div className="space-y-8">
+                    {isLocked ? (
+                      /* STOCK MODE: Technical Specs Summary */
+                      <div className="space-y-6">
+                        <div className="p-6 border border-white/10 bg-white/[0.02] rounded-[2rem] space-y-6">
+                          <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-white/40 mb-2 px-2">Ficha_Técnica // ESPECIFICACIONES</h4>
+                          
+                          <div className="grid grid-cols-1 gap-4">
+                            {/* Size Info */}
+                            <div className="flex items-center justify-between p-4 bg-white/[0.03] border border-white/5 rounded-2xl">
+                               <div className="flex items-center gap-3">
+                                  <div className={cn("w-2 h-2 rounded-full", ZENITH_SIZES[selectedSize]?.glow, ZENITH_SIZES[selectedSize]?.color)} />
+                                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Dimensión</span>
                                </div>
-                               <div className="text-[8px] font-mono opacity-40 uppercase mt-1 tracking-tighter">
-                                  {info.name} — {info.code}
+                               <span className="text-xs font-black text-white">{selectedSize}</span>
+                            </div>
+
+                            {/* Frame Info */}
+                            <div className="flex items-center justify-between p-4 bg-white/[0.03] border border-white/5 rounded-2xl">
+                               <div className="flex items-center gap-3">
+                                  <div className="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60a5fa]" />
+                                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Estructura</span>
                                </div>
-                               {selectedSize === key && (
-                                 <div className="absolute top-2 right-2">
-                                   <div className={cn(
-                                     "w-1.5 h-1.5 rounded-full shadow-[0_0_8px_currentColor]",
-                                     info.glow,
-                                     info.color
-                                   )} />
-                                 </div>
-                               )}
-                            </button>
-                          ))}
-                       </div>
-                   </div>
-                </div>
-
-                {/* Material Selector */}
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2.5 mb-3">
-                       <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
-                       <label className="text-[12px] font-black uppercase tracking-[0.4em] text-white/40 leading-none">Sustrato de Síntesis</label>
-                    </div>
-                   <div className="relative">
-                       <div className="grid grid-cols-3 gap-2 mt-2">
-                          {MATERIALS.map((m) => {
-                            const isSelected = selectedFinish === m.id;
-                            const isDisabled = m.name === 'CANVAS' || m.name === 'POSTER';
-                            
-                            return (
-                              <button 
-                                key={m.id}
-                                onClick={() => !isDisabled && setSelectedFinish(m.id)}
-                                disabled={isDisabled}
-                                className={cn(
-                                  "p-3 rounded-xl border text-center transition-all relative group overflow-hidden flex flex-col items-center justify-center gap-1",
-                                  isSelected 
-                                    ? "border-neon-cyan bg-neon-cyan/10 shadow-[0_0_15px_rgba(6,182,212,0.1)]" 
-                                    : isDisabled
-                                      ? "border-red-500 bg-red-500/10 cursor-not-allowed shadow-[0_0_20px_rgba(239,68,68,0.2)]"
-                                      : "border-white/5 bg-white/[0.02] hover:border-white/20"
-                                )}
-                              >
-                                 <div className={cn(
-                                   "text-[10px] font-black uppercase tracking-widest transition-colors",
-                                   isSelected ? "text-neon-cyan" : isDisabled ? "text-red-500" : "text-white/50"
-                                 )}>
-                                    {m.name}
-                                 </div>
-                                 <div className={cn(
-                                   "text-[7px] font-mono opacity-30 uppercase tracking-tighter leading-none h-4 flex items-center",
-                                   isDisabled && "text-red-500/60"
-                                 )}>
-                                    {m.name === 'CANVAS' ? '4.5CM' : m.name === 'LONA' ? 'VINILO' : 'DIGITAL'}
-                                 </div>
-                                 
-                                 {isSelected && (
-                                   <div className="absolute top-1 right-1 w-1 h-1 rounded-full bg-neon-cyan shadow-[0_0_5px_#06b6d4]" />
-                                 )}
-                                 
-                                 {isDisabled && (
-                                   <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]" />
-                                 )}
-                              </button>
-                            );
-                          })}
-                       </div>
-                   </div>
-                </div>
-
-                {/* LED Selector */}
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2.5 mb-3">
-                       <div className="w-1.5 h-1.5 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
-                       <label className="text-[12px] font-black uppercase tracking-[0.4em] text-white/40 leading-none">Protocolo Lumínico (LED)</label>
-                    </div>
-                    <div className="grid grid-cols-4 gap-2 mt-2">
-                       {LED_OPTIONS.map((opt) => (
-                         <button 
-                           key={opt.id}
-                           onClick={() => setSelectedLed(opt.id)}
-                           className={cn(
-                             "p-2.5 rounded-xl border text-center transition-all relative group overflow-hidden flex flex-col items-center justify-center gap-0.5",
-                             selectedLed === opt.id 
-                               ? cn(opt.border, opt.color.replace('text-', 'bg-').split('-')[0] + "-500/10") 
-                               : "border-white/5 bg-white/[0.02] hover:border-white/20"
-                           )}
-                           style={{
-                             backgroundColor: selectedLed === opt.id ? `${opt.color.includes('purple') ? 'rgba(168, 85, 247, 0.1)' : opt.color.includes('amber') ? 'rgba(251, 191, 36, 0.1)' : opt.color.includes('blue') ? 'rgba(59, 130, 246, 0.1)' : 'rgba(255, 255, 255, 0.05)'}` : ''
-                           }}
-                         >
-                            <div className={cn(
-                              "text-[9px] font-black uppercase tracking-tight transition-colors",
-                              selectedLed === opt.id ? opt.color : "text-white/40"
-                            )}>
-                               {opt.name}
+                               <span className="text-xs font-black text-white uppercase">{FRAMES.find(f => f.id === selectedFrame)?.name}</span>
                             </div>
-                            <div className="text-[7px] font-mono opacity-30 uppercase tracking-tighter leading-tight">
-                               {opt.desc}
+
+                            {/* LED Info */}
+                            <div className="flex items-center justify-between p-4 bg-white/[0.03] border border-white/5 rounded-2xl">
+                               <div className="flex items-center gap-3">
+                                  <div className={cn("w-2 h-2 rounded-full", LED_OPTIONS.find(o => o.id === selectedLed)?.glow, LED_OPTIONS.find(o => o.id === selectedLed)?.color)} />
+                                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Iluminación</span>
+                               </div>
+                               <span className="text-xs font-black text-white uppercase">{LED_OPTIONS.find(o => o.id === selectedLed)?.name}</span>
                             </div>
-                            
-                            {selectedLed === opt.id && (
-                              <div className={cn(
-                                "absolute top-1 right-1 w-1 h-1 rounded-full shadow-[0_0_8px_currentColor]",
-                                opt.glow,
-                                opt.color
-                              )} />
-                            )}
-                         </button>
-                       ))}
-                    </div>
+
+                            {/* Finish Info (LONA) */}
+                            <div className="flex items-center justify-between p-4 bg-white/[0.03] border border-white/5 rounded-2xl">
+                               <div className="flex items-center gap-3">
+                                  <div className="w-2 h-2 rounded-full bg-neon-cyan shadow-[0_0_8px_#06b6d4]" />
+                                  <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Soporte</span>
+                               </div>
+                               <span className="text-xs font-black text-white uppercase">LONA PREMIUM</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* CATALOG MODE: Full Personalization */
+                      <div className="space-y-8">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-neon-pink/30 bg-neon-pink/10 text-neon-pink text-[9px] font-black tracking-[0.2em] uppercase">
+                          <Sparkles size={10} /> Personalización Completa
+                        </div>
+
+                        {/* Size Selector */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2.5">
+                               <div className="w-1.5 h-1.5 rounded-full bg-neon-cyan shadow-[0_0_8px_#06b6d4]" />
+                               <label className="text-[11px] font-black uppercase tracking-[0.3em] text-white/40">Protocolo de Dimensión</label>
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3">
+                               {Object.entries(ZENITH_SIZES).map(([key, info]) => {
+                                 const isSelected = selectedSize === key;
+                                 return (
+                                   <button 
+                                     key={key}
+                                     onClick={() => setSelectedSize(key)}
+                                     className={cn(
+                                       "p-4 rounded-2xl border text-left transition-all relative overflow-hidden",
+                                       isSelected 
+                                         ? cn(info.border, info.color.replace('text-', 'bg-').split('-')[0] + "-500/10") 
+                                         : "border-white/5 bg-white/[0.02] hover:border-white/20"
+                                     )}
+                                   >
+                                      <div className={cn(
+                                        "text-[10px] font-black uppercase tracking-widest transition-colors",
+                                        isSelected ? info.color : "text-white/70"
+                                      )}>
+                                         {key}
+                                      </div>
+                                      <div className="text-[7px] font-mono opacity-40 uppercase mt-1 tracking-tighter">
+                                         {info.name}
+                                      </div>
+                                   </button>
+                                 )
+                               })}
+                            </div>
+                        </div>
+
+                        {/* LED Selector */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2.5">
+                               <div className="w-1.5 h-1.5 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
+                               <label className="text-[11px] font-black uppercase tracking-[0.3em] text-white/40">Protocolo Lumínico</label>
+                            </div>
+                            <div className="grid grid-cols-4 gap-2">
+                               {LED_OPTIONS.map((opt) => {
+                                 const isSelected = selectedLed === opt.id;
+                                 return (
+                                   <button 
+                                     key={opt.id}
+                                     onClick={() => setSelectedLed(opt.id)}
+                                     className={cn(
+                                       "p-2.5 rounded-xl border text-center transition-all relative group flex flex-col items-center gap-0.5",
+                                       isSelected 
+                                         ? cn(opt.border, opt.color.replace('text-', 'bg-').split('-')[0] + "-500/10") 
+                                         : "border-white/5 bg-white/[0.02] hover:border-white/20"
+                                     )}
+                                   >
+                                      <div className={cn(
+                                        "text-[8px] font-black uppercase tracking-tight",
+                                        isSelected ? opt.color : "text-white/40"
+                                      )}>
+                                         {opt.name}
+                                      </div>
+                                   </button>
+                                 )
+                               })}
+                            </div>
+                        </div>
+
+                        {/* Frame Selector */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2.5">
+                               <div className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_#60a5fa]" />
+                               <label className="text-[11px] font-black uppercase tracking-[0.3em] text-white/40">Estructura Externa</label>
+                            </div>
+                            <div className="flex gap-3 flex-wrap">
+                               {FRAMES.map((f) => {
+                                 const isSelected = selectedFrame === f.id;
+                                 return (
+                                   <button 
+                                     key={f.id}
+                                     onClick={() => setSelectedFrame(f.id)}
+                                     className={cn(
+                                       "w-10 h-10 rounded-full border-2 transition-all p-1",
+                                       isSelected ? "border-neon-cyan scale-110" : "border-transparent opacity-40 hover:opacity-100"
+                                     )}
+                                     title={f.name}
+                                   >
+                                      <div className={cn("w-full h-full rounded-full", f.class)} />
+                                   </button>
+                                 )
+                               })}
+                            </div>
+                        </div>
+                      </div>
+                    )}
                  </div>
-
-                {/* Frame Selector */}
-                <div className="space-y-3">
-                    <div className="flex items-center gap-2.5 mb-3">
-                       <div className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_#60a5fa]" />
-                       <label className="text-[12px] font-black uppercase tracking-[0.4em] text-white/40 leading-none">Estructura Externa (Marco)</label>
-                    </div>
-                   <div className="flex gap-3 flex-wrap">
-                      {FRAMES.map((f) => (
-                        <button 
-                          key={f.id}
-                          onClick={() => setSelectedFrame(f.id)}
-                          className={cn(
-                            "w-12 h-12 rounded-full border-2 transition-all p-1",
-                            selectedFrame === f.id ? "border-neon-cyan scale-110" : "border-transparent opacity-40 hover:opacity-100"
-                          )}
-                          title={f.name}
-                        >
-                           <div className={cn("w-full h-full rounded-full", f.class)} />
-                        </button>
-                      ))}
-                   </div>
-                </div>
 
                 {/* Quantity & CTA */}
                 <div className="flex gap-4 pt-4">
                    <div className="flex items-center bg-white/5 border border-white/10 rounded-2xl px-4">
-                      <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-8 h-8 flex items-center justify-center text-xl font-bold hover:text-neon-cyan">-</button>
+                        <button onClick={() => !isLocked && setQuantity(Math.max(1, quantity - 1))} disabled={isLocked} className={cn("w-8 h-8 flex items-center justify-center text-xl font-bold", !isLocked && "hover:text-neon-cyan")}>-</button>
                       <span className="w-12 text-center font-black text-lg">{quantity}</span>
-                      <button onClick={() => setQuantity(quantity + 1)} className="w-8 h-8 flex items-center justify-center text-xl font-bold hover:text-neon-cyan">+</button>
+                      <button onClick={() => !isLocked && setQuantity(quantity + 1)} disabled={isLocked} className={cn("w-8 h-8 flex items-center justify-center text-xl font-bold", !isLocked && "hover:text-neon-cyan")}>+</button>
                    </div>
                    <button 
                      onClick={handlePurchase}
-                     disabled={isSynthesizing}
-                     className="flex-1 bg-white text-black py-4 rounded-2xl font-black uppercase tracking-[0.2em] hover:bg-neon-cyan hover:text-white transition-all shadow-[0_10px_40px_rgba(255,255,255,0.05)] active:scale-[0.98]"
+                     disabled={isSynthesizing || isAlreadyInCart}
+                     className="flex-1 bg-white text-black py-4 rounded-2xl font-black uppercase tracking-[0.2em] hover:bg-neon-cyan hover:text-white transition-all shadow-[0_10px_40px_rgba(255,255,255,0.05)] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
                    >
-                     {isSynthesizing ? 'SINTETIZANDO...' : 'AGREGAR AL CARRITO'}
+                     {isAlreadyInCart ? 'YA ESTÁ EN TU CARRITO' : isSynthesizing ? 'SINTETIZANDO...' : 'AGREGAR AL CARRITO'}
                    </button>
                 </div>
 

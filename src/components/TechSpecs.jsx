@@ -64,7 +64,7 @@ const TechSpecs = () => {
   const specs = [
     {
       id: 'SPEC-R1',
-      title: 'Lienzo Antirreflejante',
+      title: 'Lona Antirreflejante',
       description: 'Absorción lumínica del 99.9% para visualización nítida.',
       icon: <EyeOff />,
       image: '/images/products/courage-berserk/color/courage-berserk-v1.webp'

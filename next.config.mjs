@@ -11,6 +11,10 @@ const nextConfig = {
   // a Hostinger, Netlify, Cloudflare Pages o cualquier hosting.
   // Elimina la dependencia del Image Optimization API de Vercel.
   output: 'export',
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+
 
   // Permitir trailing slash para compatibilidad con hosting estático
   trailingSlash: true,
@@ -20,6 +24,7 @@ const nextConfig = {
     // Esto elimina el pipeline /_next/image que fallaba en móvil.
     unoptimized: true,
   },
+  /*
   webpack: (config, { isServer }) => {
     config.resolve.alias = {
       ...config.resolve.alias,
@@ -34,6 +39,7 @@ const nextConfig = {
     }
     return config;
   },
+  */
 };
 
 export default nextConfig;

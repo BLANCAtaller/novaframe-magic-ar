@@ -126,12 +126,12 @@ const PhysicalGallery = () => {
               </div>
 
               <p className="text-white/60 text-lg md:text-xl font-display font-light leading-relaxed max-w-xl italic">
-                Experimenta la calidad de los lienzos antirreflejantes y observa nuestros sistemas de marcos físicos en un entorno de exhibición profesional.
+                Experimenta la calidad de las lonas antirreflejantes y observa nuestros sistemas de marcos físicos en un entorno de exhibición profesional.
               </p>
             </div>
 
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {['Lienzos Pro', 'Marcos Sólidos', 'Asesoría VIP', 'Showroom'].map((item, i) => (
+              {['Lonas Pro', 'Marcos Sólidos', 'Asesoría VIP', 'Showroom'].map((item, i) => (
                 <li key={i} className="flex items-center gap-3 text-[10px] text-white/50 font-mono tracking-widest uppercase border-b border-white/5 pb-2">
                   <CheckCircle2 size={12} className="text-neon-cyan" />
                   {item}

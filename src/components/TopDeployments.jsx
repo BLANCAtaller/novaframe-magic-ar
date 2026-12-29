@@ -25,7 +25,8 @@ import {
   Star,
   ArrowUpRight,
   Sparkles,
-  X
+  X,
+  ChevronLeft
 } from 'lucide-react';
 import { SAMPLE_PRODUCTS, CATEGORIES } from '@/types';
 import Image from 'next/image';
@@ -40,7 +41,7 @@ const TechSpecs = dynamic(() => import('./TechSpecs'), {
 });
 
 const SHAPES = ['Cuadrado', 'Horizontal', 'Vertical', 'Panoramico'];
-const THEMES = ['Abstracto', 'Cine', 'Música', 'Cultura Geek'];
+// Removed hardcoded THEMES in favor of dynamic CATEGORIES from types
 const SORT_OPTIONS = [
   { label: 'MÁS VENDIDOS', value: 'sales' },
   { label: 'RECIENTES', value: 'recent' },
@@ -66,6 +67,8 @@ export default function TopDeployments() {
   const { openProduct } = useTerminal();
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 12;
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -74,21 +77,40 @@ export default function TopDeployments() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedShape, selectedTheme, selectedRarity, searchQuery, sortBy]);
+
   const allProducts = useMemo(() => {
     let result = SAMPLE_PRODUCTS
       .filter(p => selectedShape.length === 0 || selectedShape.includes(p.shape))
-      .filter(p => selectedTheme.length === 0 || selectedTheme.includes(p.theme))
+      .filter(p => selectedTheme.length === 0 || selectedTheme.includes(p.category) || selectedTheme.includes(p.theme))
       .filter(p => selectedRarity.length === 0 || selectedRarity.includes(p.rarity))
       .filter(p => !searchQuery || (p.name?.toLowerCase().includes(searchQuery.toLowerCase()) || p.description?.toLowerCase().includes(searchQuery.toLowerCase())));
 
     switch (sortBy) {
-      case 'sales': return result.sort((a, b) => b.salesCount - a.salesCount);
-      case 'recent': return result.sort((a, b) => b.id.localeCompare(a.id));
-      default: return result;
+      case 'sales': 
+        result.sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0)); 
+        break;
+      case 'recent': 
+        result.sort((a, b) => (b.id || '').localeCompare(a.id || '')); 
+        break;
     }
+    return result;
   }, [selectedShape, selectedTheme, selectedRarity, searchQuery, sortBy]);
 
-  const bestSellers = useMemo(() => SAMPLE_PRODUCTS.filter(p => p.isBestSeller).sort((a, b) => b.salesCount - a.salesCount).slice(0, 4), []);
+  const { paginatedProducts, totalPages } = useMemo(() => {
+    const total = Math.ceil(allProducts.length / ITEMS_PER_PAGE);
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    const end = start + ITEMS_PER_PAGE;
+    return {
+      paginatedProducts: allProducts.slice(start, end),
+      totalPages: total
+    };
+  }, [allProducts, currentPage]);
+
+  const bestSellers = useMemo(() => SAMPLE_PRODUCTS.filter(p => p.isBestSeller).sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0)).slice(0, 4), []);
 
   const toggleFilter = (item, state, setState) => {
     setState(state.includes(item) ? state.filter(i => i !== item) : [...state, item]);
@@ -148,7 +170,7 @@ export default function TopDeployments() {
           <Grid size={12} className="text-neon-pink" /> COLECCIÓN
         </h3>
         <div className="space-y-2">
-          {THEMES.map(theme => (
+          {CATEGORIES.map(theme => (
             <button key={theme} onClick={() => toggleFilter(theme, selectedTheme, setSelectedTheme)}
               className={cn(
                 "w-full flex items-center justify-between p-3 rounded-xl border transition-all text-[10px] font-mono font-bold",
@@ -199,7 +221,7 @@ export default function TopDeployments() {
 
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
             className="text-white/40 text-lg md:text-xl font-light max-w-2xl leading-relaxed">
-            Cuadros de arte pop y cultura visual, impresas en canvas de alta fidelidad. Cada pieza es única, limitada, y lista para transformar cualquier espacio.
+            Cuadros de arte pop y cultura visual, impresas en lona premium de alta fidelidad. Cada pieza es única, limitada, y lista para transformar cualquier espacio.
           </motion.p>
         </header>
 
@@ -225,7 +247,7 @@ export default function TopDeployments() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: idx * 0.1 }}
-                onClick={() => openProduct(product)}
+                onClick={() => openProduct(product, 'catalog')}
                 className="group cursor-pointer relative"
               >
                 {/* Rank Badge */}
@@ -255,7 +277,7 @@ export default function TopDeployments() {
                     <h3 className="text-lg font-black tracking-tight text-white mb-3 leading-tight uppercase group-hover:text-neon-cyan transition-colors">{product.name || 'UNKNOWN ARTIFACT'}</h3>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1 text-[10px] font-mono text-white/40 bg-white/5 px-2 py-1 rounded-md border border-white/5">
-                        <Eye size={12} className="text-neon-cyan" /> {product.salesCount.toLocaleString()}
+                        <Eye size={12} className="text-neon-cyan" /> {(product.salesCount || 0).toLocaleString()}
                       </div>
                     </div>
                   </div>
@@ -314,73 +336,124 @@ export default function TopDeployments() {
             <div className="flex-1">
               <AnimatePresence mode='popLayout'>
                 {allProducts.length === 0 ? (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-32">
+                  <motion.div 
+                    key="empty"
+                    initial={{ opacity: 0 }} 
+                    animate={{ opacity: 1 }} 
+                    exit={{ opacity: 0 }}
+                    className="text-center py-32"
+                  >
                     <div className="text-5xl mb-6 opacity-20">∅</div>
-                    <h3 className="text-xl font-black tracking-tight mb-2 text-white/60">SIN RESULTADOS</h3>
-                    <p className="text-sm text-white/30 mb-8">Ajusta los filtros para explorar más artefactos.</p>
-                    <button onClick={clearAllFilters} className="px-6 py-3 bg-white/5 border border-white/10 rounded-xl text-[10px] font-mono text-white/50 hover:text-white hover:border-white/20 transition-all tracking-widest uppercase">
-                      RESETEAR FILTROS
-                    </button>
+                    <h3 className="text-xl font-black tracking-tight text-white/40 uppercase">No se encontraron artefactos</h3>
                   </motion.div>
                 ) : (
-                  <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
-                    {allProducts.map((product, idx) => (
+                  <motion.div 
+                    key="grid"
+                    layout
+                    variants={{
+                      hidden: { opacity: 0 },
+                      show: {
+                        opacity: 1,
+                        transition: {
+                          staggerChildren: 0.05
+                        }
+                      }
+                    }}
+                    initial="hidden"
+                    animate="show"
+                    exit={{ opacity: 0 }}
+                    className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8"
+                  >
+                    {paginatedProducts.map((product) => (
                       <motion.div
                         layout
                         key={product.id}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.95 }}
-                        transition={{ duration: 0.3, delay: idx * 0.03 }}
-                        onClick={() => openProduct(product)}
+                        variants={{
+                          hidden: { opacity: 0, y: 20, scale: 0.98 },
+                          show: { opacity: 1, y: 0, scale: 1 }
+                        }}
+                        transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
+                        onClick={() => openProduct(product, 'catalog')}
                         className="group cursor-pointer"
                       >
-                        <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] group-hover:border-white/20 transition-all duration-500 bg-[#080808]">
-                          {/* Image */}
+                        <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] group-hover:border-white/20 transition-all duration-500 bg-[#080808] h-full flex flex-col shadow-2xl group-hover:shadow-neon-cyan/5">
+                          {/* Image content */}
                           <div className="relative w-full aspect-[3/4] overflow-hidden bg-[#050505]">
-                            <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                              className="object-contain transition-transform duration-700 group-hover:scale-105" />
+                            <Image 
+                              src={product.imageUrl} 
+                              alt={product.name} 
+                              fill 
+                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                              className="object-contain transition-transform duration-1000 ease-out group-hover:scale-110" 
+                            />
                             
-                            {/* Gradient */}
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-transparent to-transparent opacity-80" />
+                            {/* Intelligent Gradient Overlay */}
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-transparent to-transparent opacity-80 group-hover:opacity-40 transition-opacity duration-700" />
                             
-                            {/* Rarity */}
+                            {/* Rarity Tag */}
                             <div className="absolute top-4 left-4 z-10">
-                              <span className={cn("px-2.5 py-1 rounded-lg text-[8px] font-black tracking-widest uppercase border backdrop-blur-sm",
-                                RARITY_COLORS[product.rarity]?.bg, RARITY_COLORS[product.rarity]?.border, RARITY_COLORS[product.rarity]?.text
+                              <span className={cn("px-3 py-1.5 rounded-lg text-[9px] font-black tracking-[0.2em] uppercase border backdrop-blur-md transition-all duration-500 group-hover:translate-x-1",
+                                RARITY_COLORS[product.rarity]?.bg, RARITY_COLORS[product.rarity]?.border, RARITY_COLORS[product.rarity]?.text,
+                                "shadow-lg"
                               )}>{product.rarity}</span>
                             </div>
+                            
+                            {/* Rank Indicator (if applicable) */}
+                            {product.salesCount > 1000 && (
+                              <div className="absolute top-4 left-4 mt-10 z-10">
+                                <div className="px-2 py-0.5 bg-neon-cyan/20 border border-neon-cyan/40 text-neon-cyan text-[7px] font-black tracking-widest rounded uppercase">
+                                  TRENDING_NODE
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Interaction layer */}
+                            <div className="absolute inset-0 bg-neon-cyan/5 opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
 
                             {/* Quick Actions */}
-                            <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 translate-x-12 group-hover:translate-x-0 transition-transform duration-500">
-                              <button className="w-9 h-9 bg-black/50 backdrop-blur-md border border-white/10 rounded-xl flex items-center justify-center text-white/50 hover:text-neon-pink hover:border-neon-pink/30 transition-all">
-                                <Heart size={14} />
+                            <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 translate-x-12 group-hover:translate-x-0 opacity-0 group-hover:opacity-100 transition-all duration-500">
+                              <button className="w-10 h-10 bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl flex items-center justify-center text-white/40 hover:text-neon-pink hover:border-neon-pink/40 hover:bg-neon-pink/5 transition-all shadow-xl active:scale-90">
+                                <Heart size={16} />
                               </button>
-                              <button className="w-9 h-9 bg-black/50 backdrop-blur-md border border-white/10 rounded-xl flex items-center justify-center text-white/50 hover:text-neon-cyan hover:border-neon-cyan/30 transition-all">
-                                <ShoppingCart size={14} />
+                              <button className="w-10 h-10 bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl flex items-center justify-center text-white/40 hover:text-neon-cyan hover:border-neon-cyan/40 hover:bg-neon-cyan/5 transition-all shadow-xl active:scale-90">
+                                <Maximize2 size={16} />
                               </button>
                             </div>
 
                             {/* Bottom CTA Overlay */}
-                            <div className="absolute bottom-4 left-4 right-4 z-10 translate-y-16 group-hover:translate-y-0 transition-transform duration-500">
-                              <button className="w-full py-3.5 bg-white text-black font-black text-[10px] tracking-[0.2em] uppercase rounded-xl flex items-center justify-center gap-2 hover:bg-neon-cyan transition-colors shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
-                                CONFIGURAR <ChevronRight size={14} />
+                            <div className="absolute bottom-6 left-6 right-6 z-10 translate-y-20 group-hover:translate-y-0 opacity-0 group-hover:opacity-100 transition-all duration-700 ease-[0.23, 1, 0.32, 1]">
+                              <button className="w-full py-4 bg-white text-black font-black text-[11px] tracking-[0.25em] uppercase rounded-xl flex items-center justify-center gap-3 hover:bg-neon-cyan transition-all shadow-[0_15px_40px_rgba(0,0,0,0.6)] group/btn">
+                                DESPLEGAR <ChevronRight size={16} className="group-hover/btn:translate-x-1 transition-transform" />
                               </button>
                             </div>
                           </div>
 
-                          {/* Info */}
-                          <div className="p-5">
-                            <div className="flex items-center justify-between mb-2">
-                              <span className="text-[9px] font-mono text-white/25 uppercase tracking-widest">{product.category || 'GENERAL'}</span>
-                              <span className="text-[8px] font-mono text-white/15 uppercase">{product.shape || 'STANDAR'}</span>
+                          {/* Info Panel */}
+                          <div className="p-6 flex-1 flex flex-col justify-between">
+                            <div>
+                              <div className="flex items-center justify-between mb-3">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-1.5 h-1.5 rounded-full bg-neon-cyan animate-pulse" />
+                                  <span className="text-[10px] font-mono text-white/30 uppercase tracking-[0.2em]">{product.category || 'GENERAL'}</span>
+                                </div>
+                                <span className="text-[9px] font-mono text-white/10 uppercase tracking-widest">{product.shape || 'STANDARD'}</span>
+                              </div>
+                              <h3 className="text-xl font-black tracking-tighter text-white mb-3 uppercase group-hover:text-neon-cyan transition-colors leading-[0.95]">{product.name || 'UNKNOWN ARTIFACT'}</h3>
+                              <p className="text-[12px] text-white/40 leading-relaxed line-clamp-2 mb-6 font-light">{product.description || 'No detailed data available for this artifact node.'}</p>
                             </div>
-                            <h3 className="text-base font-black tracking-tight text-white mb-3 uppercase group-hover:text-neon-cyan transition-colors leading-tight">{product.name || 'UNKNOWN ARTIFACT'}</h3>
-                            <p className="text-[11px] text-white/30 leading-relaxed line-clamp-2 mb-4">{product.description || 'No data available.'}</p>
-                            <div className="flex items-center justify-between pt-3 border-t border-white/5">
-                              <div className="flex items-center gap-3 text-[9px] font-mono text-white/20">
-                                <span className="flex items-center gap-1"><Eye size={10} /> {formatNumber(product.salesCount)}</span>
-                                <span className="flex items-center gap-1"><Database size={10} /> {product.nodeId}</span>
+
+                            <div className="flex items-center justify-between pt-5 border-t border-white/5 mt-auto">
+                              <div className="flex items-center gap-4 text-[10px] font-mono">
+                                <span className="flex items-center gap-1.5 text-white/20 group-hover:text-white/40 transition-colors">
+                                  <Eye size={12} className="text-neon-cyan/60" /> {formatNumber(product.salesCount)}
+                                </span>
+                                <span className="flex items-center gap-1.5 text-white/20 group-hover:text-white/40 transition-colors">
+                                  <Database size={12} className="text-neon-pink/60" /> {product.nodeId}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 text-[10px] font-black text-neon-cyan/80">
+                                <Star size={10} className="fill-current" />
+                                <span>{product.rarity === 'Zenith' ? '9.9' : '8.5'}</span>
                               </div>
                             </div>
                           </div>
@@ -390,6 +463,69 @@ export default function TopDeployments() {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* Pagination Controls */}
+              {totalPages > 1 && (
+                <div className="mt-16 flex items-center justify-center gap-4">
+                  <button 
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className={cn(
+                      "p-3 rounded-xl border transition-all",
+                      currentPage === 1 ? "opacity-20 cursor-not-allowed border-white/5" : "border-white/10 hover:border-neon-cyan text-white/40 hover:text-neon-cyan"
+                    )}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    {[...Array(totalPages)].map((_, i) => {
+                      const pageNum = i + 1;
+                      // Only show current, first, last, and neighbors
+                      if (
+                        pageNum === 1 || 
+                        pageNum === totalPages || 
+                        (pageNum >= currentPage - 1 && pageNum <= currentPage + 1)
+                      ) {
+                        return (
+                          <button
+                            key={pageNum}
+                            onClick={() => {
+                              setCurrentPage(pageNum);
+                              window.scrollTo({ top: document.getElementById('all-artifacts').offsetTop - 100, behavior: 'smooth' });
+                            }}
+                            className={cn(
+                              "min-w-[44px] h-11 rounded-xl font-mono text-[10px] font-bold tracking-widest transition-all border",
+                              currentPage === pageNum 
+                                ? "bg-neon-cyan/10 border-neon-cyan text-neon-cyan shadow-[0_0_15px_rgba(6,182,212,0.2)]" 
+                                : "bg-white/5 border-white/5 text-white/40 hover:bg-white/10 hover:text-white"
+                            )}
+                          >
+                            {String(pageNum).padStart(2, '0')}
+                          </button>
+                        );
+                      } else if (
+                        pageNum === currentPage - 2 || 
+                        pageNum === currentPage + 2
+                      ) {
+                        return <span key={pageNum} className="text-white/20 font-mono text-xs px-1">...</span>;
+                      }
+                      return null;
+                    })}
+                  </div>
+
+                  <button 
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                    className={cn(
+                      "p-3 rounded-xl border transition-all",
+                      currentPage === totalPages ? "opacity-20 cursor-not-allowed border-white/5" : "border-white/10 hover:border-neon-cyan text-white/40 hover:text-neon-cyan"
+                    )}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -467,7 +603,7 @@ export default function TopDeployments() {
               { 
                 icon: Package, 
                 title: 'CALIDAD ZENITH', 
-                desc: 'Impresión ultra-HD con 12 canales de color en materiales canvas y lona de alta resistencia.', 
+                desc: 'Impresión ultra-HD con 12 canales de color en materiales de lona premium de alta resistencia.', 
                 tag: 'CALIDAD',
                 color: 'emerald',
                 techId: 'Q-NODE_MAX',

@@ -11,7 +11,7 @@ const FEATURE_MODULES = [
     label: 'Collage',
     title: 'Fotomontaje Físico',
     subtitle: 'Tus memorias, preservadas matemáticamente',
-    description: 'Imprimimos en alta resolución un ensamblaje armónico de tus mejores fotografías. Integramos los nombres de la pareja y esa fecha inolvidable usando tipografías premium. Cada composición es diseñada con precisión para crear un lienzo físico inmutable digno de una galería de arte contemporáneo.',
+    description: 'Imprimimos en alta resolución un ensamblaje armónico de tus mejores fotografías. Integramos los nombres de la pareja y esa fecha inolvidable usando tipografías premium. Cada composición es diseñada con precisión para crear un artefacto físico inmutable digno de una galería de arte contemporáneo.',
     icon: Sparkles,
     color: '#ff2a85',
     bgWord: 'MEMORIES',
@@ -31,7 +31,7 @@ const FEATURE_MODULES = [
     label: 'AR Video',
     title: 'Dimensiones Suspendidas',
     subtitle: 'Realidad aumentada entrelazada con el arte',
-    description: 'Integra una capa digital invisible sobre tu obra física. Al interactuar con el lienzo a través de un dispositivo móvil, una grabación especial cobra vida, emergiendo mágicamente del papel para crear una experiencia de profundidad cinematográfica en tu propio espacio.',
+    description: 'Integra una capa digital invisible sobre tu obra física. Al interactuar con la pieza a través de un dispositivo móvil, una grabación especial cobra vida, emergiendo mágicamente del papel para crear una experiencia de profundidad cinematográfica en tu propio espacio.',
     icon: Smartphone,
     color: '#9d4edd',
     bgWord: 'VIRTUAL',
@@ -153,7 +153,7 @@ export default function RomanticCustomizer() {
              {/* The Passepartout (Inner White Mat) */}
              <div className="w-full h-full bg-[#f4f4f5] shadow-[inset_0_5px_15px_rgba(0,0,0,0.3)] relative overflow-hidden p-2 sm:p-3">
                 
-                {/* The Canvas Art (Animated Internals) */}
+                {/* The Artifact Art (Animated Internals) */}
                 <div className="w-full h-full bg-white relative overflow-hidden border border-zinc-200">
                   <AnimatePresence mode="popLayout" initial={false}>
                     
@@ -173,7 +173,10 @@ export default function RomanticCustomizer() {
                               initial={{ rotateZ: 15, y: 50, x: 20 }} animate={{ rotateZ: -5, y: 10, x: -10 }} transition={{ duration: 1.5, ease: "easeOut" }}
                               className="absolute inset-0 m-4 bg-zinc-300 shadow-[2px_10px_20px_rgba(0,0,0,0.15)] rounded-sm overflow-hidden"
                             >
-                               <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1518199266791-5375a83190b7?q=80&w=600&auto=format&fit=crop')] bg-cover bg-center mix-blend-luminosity opacity-40 transition-opacity hover:opacity-100 hover:mix-blend-normal duration-1000" />
+                               <div 
+                                 className="absolute inset-0 bg-cover bg-center mix-blend-luminosity opacity-40 transition-opacity hover:opacity-100 hover:mix-blend-normal duration-1000" 
+                                 style={{ backgroundImage: "url('https://images.unsplash.com/photo-1518199266791-5375a83190b7?q=80&w=600&auto=format&fit=crop')" }}
+                               />
                                <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
                             </motion.div>
                             {/* Polaroid 2 (Front) */}
@@ -182,7 +185,10 @@ export default function RomanticCustomizer() {
                               className="absolute top-10 left-6 right-8 bottom-12 bg-white p-2 sm:p-3 pb-8 sm:pb-12 shadow-[0_20px_40px_rgba(0,0,0,0.3)] z-10"
                             >
                                <div className="w-full h-full bg-zinc-200 relative overflow-hidden">
-                                 <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1522673607200-164d1b6ce486?q=80&w=600&auto=format&fit=crop')] bg-cover bg-center grayscale mix-blend-multiply" />
+                                 <div 
+                                   className="absolute inset-0 bg-cover bg-center grayscale mix-blend-multiply" 
+                                   style={{ backgroundImage: "url('https://images.unsplash.com/photo-1522673607200-164d1b6ce486?q=80&w=600&auto=format&fit=crop')" }}
+                                 />
                                </div>
                                <div className="absolute bottom-2 left-0 w-full text-center font-serif text-[8px] sm:text-[10px] text-zinc-400 tracking-widest italic">P A R I S</div>
                             </motion.div>
@@ -223,7 +229,8 @@ export default function RomanticCustomizer() {
                             {/* The Photo */}
                             <div className="w-full aspect-square bg-zinc-100 mt-2 sm:mt-3 mb-2 sm:mb-3 relative overflow-hidden shadow-inner border border-zinc-100">
                                <motion.div 
-                                 className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=600&auto=format&fit=crop')] bg-cover bg-center mix-blend-multiply opacity-90 transition-transform duration-[10s] hover:scale-110"
+                                 className="absolute inset-0 bg-cover bg-center mix-blend-multiply opacity-90 transition-transform duration-[10s] hover:scale-110"
+                                 style={{ backgroundImage: "url('https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=600&auto=format&fit=crop')" }}
                                />
                             </div>
 
@@ -305,7 +312,7 @@ export default function RomanticCustomizer() {
                         transition={{ duration: 0.8, ease: "circOut" }}
                         className="absolute inset-0 bg-white flex items-center justify-center perspective-[800px]"
                       >
-                         {/* Canvas Print Base */}
+                         {/* Artifact Print Base */}
                          <div className="absolute inset-0 bg-[#f0f0f0] flex items-center justify-center">
                            <Fingerprint strokeWidth={0.5} className="text-zinc-300 w-48 h-48 sm:w-64 sm:h-64 opacity-50" />
                          </div>
@@ -330,8 +337,8 @@ export default function RomanticCustomizer() {
                                 <motion.div 
                                   animate={{ scale: [1, 1.2, 1] }} 
                                   transition={{ duration: 4, repeat: Infinity }}
-                                  className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1516528387618-afa90b13e000?q=80&w=600&auto=format&fit=crop')] bg-cover bg-center opacity-50" 
-                                />
+                                  className="absolute inset-0 bg-cover bg-center opacity-50" 
+                                  style={{ backgroundImage: "url('https://images.unsplash.com/photo-1516528387618-afa90b13e000?q=80&w=600&auto=format&fit=crop')" }}                                />
                                 <div className="absolute inset-0 bg-black/40" />
                               </div>
 

@@ -35,6 +35,90 @@
       "description": "Una exploración técnica a través de 8 dimensiones paralelas de una misma obra maestra. Cada variación captura un flujo de datos único y una manifestación de personajes de diferentes realidades.",
       "category": "Cultura Geek",
       "tags": ["MULTIVERSE", "DIMENSION", "EVOLUTION", "STREET ART"]
+    },
+    "money-mickey": {
+      "name": "Money Mickey // Cash Flow",
+      "description": "Mickey Mouse en una composición de arte urbano centrada en el flujo de capital.",
+      "category": "Street Art",
+      "tags": ["MONEY", "MICKEY", "STREET ART"]
+    },
+    "luxury-mickey": {
+      "name": "Luxury Mickey // Gold Edition",
+      "description": "Iconografía de Mickey fusionada con marcas de lujo y texturas doradas.",
+      "category": "Street Art",
+      "tags": ["LUXURY", "MICKEY", "GOLD"]
+    },
+    "spongebob-david": {
+      "name": "SpongeBob // David Statue",
+      "description": "La estatua de David de Miguel Ángel re-imaginada con Bob Esponja en estilo graffiti.",
+      "category": "Street Art",
+      "tags": ["SPONGEBOB", "DAVID", "STREET ART"]
+    },
+    "gamer-mario": {
+      "name": "Gamer Mario // Level Up",
+      "description": "Mario Bros en un entorno cyberpunk lleno de neones y referencias gamer.",
+      "category": "Street Art",
+      "tags": ["MARIO", "GAMER", "CYBERPUNK"]
+    },
+    "abstract-headphones": {
+      "name": "Abstract Beats // Audio Visual",
+      "description": "Composición abstracta que captura la esencia del sonido y la música urbana.",
+      "category": "Arte Abstracto",
+      "tags": ["MUSIC", "ABSTRACT", "BEATS"]
+    },
+    "street-vibe-1": {
+      "name": "Street Vibe // Sector 01",
+      "description": "Captura de la energía urbana y el graffiti de la ciudad.",
+      "category": "Street Art",
+      "tags": ["STREET", "VIBE", "URBAN"]
+    },
+    "street-vibe-2": {
+      "name": "Street Vibe // Sector 02",
+      "description": "Exploración de texturas y colores en el arte callejero.",
+      "category": "Street Art",
+      "tags": ["STREET", "VIBE", "URBAN"]
+    },
+    "street-vibe-3": {
+      "name": "Street Vibe // Sector 03",
+      "description": "El caos ordenado del graffiti contemporáneo.",
+      "category": "Street Art",
+      "tags": ["STREET", "VIBE", "URBAN"]
+    },
+    "street-vibe-4": {
+      "name": "Street Vibe // Sector 04",
+      "description": "Composición final de la serie Street Vibe.",
+      "category": "Street Art",
+      "tags": ["STREET", "VIBE", "URBAN"]
+    },
+    "cyber-punk-1": {
+      "name": "Cyber Punk // Item 01",
+      "description": "Arte conceptual inspirado en el futuro distópico.",
+      "category": "Cultura Geek",
+      "tags": ["CYBERPUNK", "FUTURE", "ART"]
+    },
+    "cyber-punk-2": {
+      "name": "Cyber Punk // Item 02",
+      "description": "Tecnología y arte fusionados en una sola pieza.",
+      "category": "Cultura Geek",
+      "tags": ["CYBERPUNK", "FUTURE", "ART"]
+    },
+    "cyber-punk-3": {
+      "name": "Cyber Punk // Item 03",
+      "description": "La evolución del arte digital en el siglo XXI.",
+      "category": "Cultura Geek",
+      "tags": ["CYBERPUNK", "FUTURE", "ART"]
+    },
+    "cyber-punk-4": {
+      "name": "Cyber Punk // Item 04",
+      "description": "Exploración de la identidad en un mundo digital.",
+      "category": "Cultura Geek",
+      "tags": ["CYBERPUNK", "FUTURE", "ART"]
+    },
+    "cyber-punk-5": {
+      "name": "Cyber Punk // Item 05",
+      "description": "Pieza final de la colección Cyber Punk.",
+      "category": "Cultura Geek",
+      "tags": ["CYBERPUNK", "FUTURE", "ART"]
     }
   },
   "gallery": {

@@ -160,10 +160,10 @@ export default function Footer() {
       {/* Decorative Grid */}
       <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
       
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-16 mb-20">
-          
-          <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 sm:gap-16 mb-12 sm:mb-20">
+
+          <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 lg:gap-4">
             <div className="lg:col-span-1 flex flex-col items-center md:items-start text-center md:text-left">
               <div className="flex items-center gap-3 mb-8">
                 <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center">

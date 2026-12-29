@@ -37,6 +37,8 @@ const MetadataTag = ({ label, value, color = "text-white/30" }) => (
   </div>
 );
 
+const SAVE_TIMEOUT_MS = 6000;
+
 /* ─── MAIN COMPONENT ─── */
 
 export default function CheckoutProtocol({ isOpen, onClose, artifacts, total, onComplete }) {
@@ -58,15 +60,19 @@ export default function CheckoutProtocol({ isOpen, onClose, artifacts, total, on
     setIsProcessing(true);
     
     try {
-      // Step 1: Save to Cloud Firestore
-      const newOrderId = await saveOrderToDb(artifacts, formData, total);
+      // Firestore reintenta sin fin cuando no hay conexión; el límite evita que
+      // el cliente se quede esperando.
+      const newOrderId = await Promise.race([
+        saveOrderToDb(artifacts, formData, total),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore no respondió')), SAVE_TIMEOUT_MS)),
+      ]);
       setOrderId(newOrderId);
-      
-      // Step 2: Transition to success view
-      setIsSubmitted(true);
     } catch (error) {
-      console.error("Critical System Failure during DB synchronization:", error);
+      console.error('El pedido no se guardó en la base de datos:', error);
     } finally {
+      // Se avanza aunque falle el guardado: el pedido viaja completo por WhatsApp
+      // y antes se perdía sin avisarle a nadie.
+      setIsSubmitted(true);
       setIsProcessing(false);
     }
   };
@@ -220,13 +226,13 @@ export default function CheckoutProtocol({ isOpen, onClose, artifacts, total, on
                       </div>
                     </div>
                     
-                    <h2 className="text-5xl font-normal font-prata text-white tracking-tight italic mb-3">Certificado de Despliegue</h2>
-                    <p className="text-white/30 font-mono text-[9px] tracking-[0.6em] uppercase mb-12">TRANSMISIÓN EXITOSA // ID: {orderId || 'NULL'}</p>
+                    <h2 className="text-3xl sm:text-5xl font-normal font-prata text-white tracking-tight italic mb-3">Certificado de Despliegue</h2>
+                    <p className="text-white/30 font-mono text-[9px] tracking-[0.6em] uppercase mb-6 sm:mb-12">{orderId ? `TRANSMISIÓN EXITOSA // ID: ${orderId}` : 'ÚLTIMO PASO: ENVÍA TU PEDIDO POR WHATSAPP'}</p>
 
-                    <div className="w-full glass-dark border border-white/10 rounded-[2.5rem] p-10 text-left space-y-8 relative overflow-hidden group mb-12">
+                    <div className="w-full glass-dark border border-white/10 rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-10 text-left space-y-6 sm:space-y-8 relative overflow-hidden group mb-8 sm:mb-12">
                        <div className="absolute top-0 right-0 w-40 h-40 bg-white/[0.02] -translate-y-1/2 translate-x-1/2 rotate-45 pointer-events-none" />
-                       
-                       <div className="grid grid-cols-2 gap-10 relative z-10">
+
+                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10 relative z-10">
                           <MetadataTag label="OPERADOR_ASIGNADO" value={formData.name} />
                           <MetadataTag label="TERMINAL_ENLACE" value={formData.phone} />
                        </div>
@@ -234,8 +240,8 @@ export default function CheckoutProtocol({ isOpen, onClose, artifacts, total, on
                        <div className="space-y-4 pt-8 border-t border-white/5 relative z-10">
                           <span className="text-[8px] font-black text-white/20 uppercase tracking-[0.5em] block">Manifiesto_Carga</span>
                           <div className="max-h-[120px] overflow-y-auto space-y-3 custom-scrollbar pr-4">
-                            {artifacts.map((art, i) => (
-                              <div key={i} className="flex justify-between items-start text-[10px] font-mono group/item">
+                            {artifacts.map((art) => (
+                              <div key={art.deploymentId || art.productId} className="flex justify-between items-start text-[10px] font-mono group/item">
                                 <div className="flex flex-col gap-1">
                                   <span className="text-white/60 uppercase font-black">{art.name} <span className="text-white/20 ml-2">[{art.size}]</span></span>
                                   <span className="text-[8px] text-neon-cyan/60 uppercase tracking-widest">
@@ -250,7 +256,7 @@ export default function CheckoutProtocol({ isOpen, onClose, artifacts, total, on
 
                        <div className="flex justify-between items-center pt-8 border-t border-white/5 relative z-10">
                           <span className="text-sm font-black uppercase tracking-[0.3em] font-prata italic">Inversión Final</span>
-                          <div className="text-4xl font-black text-white italic tracking-tighter">${formatNumber(total)}</div>
+                          <div className="text-2xl sm:text-4xl font-black text-white italic tracking-tighter">${formatNumber(total)}</div>
                        </div>
                     </div>
 

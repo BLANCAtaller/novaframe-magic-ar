@@ -5,6 +5,10 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 const DeploymentContext = createContext();
 
 // Read and migrate localStorage data synchronously for initial state
+function generateDeploymentId() {
+  return `DEP-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+}
+
 function loadPersistedDeployments() {
   if (typeof window === 'undefined') return [];
   try {
@@ -13,20 +17,34 @@ function loadPersistedDeployments() {
     const parsed = JSON.parse(saved);
     // MIGRATION: split old items with quantity > 1 into separate items
     const migrated = [];
+    const seenIds = new Set();
     parsed.forEach(item => {
       if (item.quantity > 1) {
         for (let i = 0; i < item.quantity; i++) {
+          const baseId = item.deploymentId || generateDeploymentId();
           migrated.push({
             ...item,
             quantity: 1,
-            deploymentId: `${item.deploymentId}-${i}` // ensure unique
+            deploymentId: `${baseId}-${i}`
           });
         }
       } else {
+        // Ensure every item has a valid deploymentId
+        if (!item.deploymentId) {
+          item.deploymentId = generateDeploymentId();
+        }
         migrated.push(item);
       }
     });
-    return migrated;
+    // Deduplicate: if two items share a key, regenerate the duplicate
+    const deduplicated = migrated.map(item => {
+      if (seenIds.has(item.deploymentId)) {
+        return { ...item, deploymentId: generateDeploymentId() };
+      }
+      seenIds.add(item.deploymentId);
+      return item;
+    });
+    return deduplicated;
   } catch (e) {
     console.error('Failed to load deployments', e);
     return [];
@@ -47,7 +65,7 @@ export function DeploymentProvider({ children }) {
   const deployArtifact = (artifact) => {
     setDeployedArtifacts(prev => [...prev, {
       ...artifact,
-      deploymentId: `DEP-${Math.random().toString(36).substr(2, 9).toUpperCase()}`,
+      deploymentId: generateDeploymentId(),
       timestamp: new Date().toISOString()
     }]);
   };

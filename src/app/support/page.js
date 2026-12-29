@@ -151,7 +151,7 @@ const StatusStatusTicker = ({ top }) => {
             {items.map((item, idx) => (
               <React.Fragment key={idx}>
                 <TechnicalLabel {...item} />
-                <span className="text-white/10 font-mono text-xs select-none">///</span>
+                <span className="text-white/10 font-mono text-xs select-none">{'///'}</span>
               </React.Fragment>
             ))}
           </div>
@@ -1397,8 +1397,8 @@ export default function SupportPage() {
                        </div>
                     </div>
                     <div className="flex flex-col items-end gap-1.5 border-l border-white/10 pl-4">
-                       <div className="text-[10px] font-mono text-white/50 tracking-[0.3em] font-bold">28° 40' 30.0" N</div>
-                       <div className="text-[10px] font-mono text-white/50 tracking-[0.3em] font-bold">106° 07' 33.6" W</div>
+                       <div className="text-[10px] font-mono text-white/50 tracking-[0.3em] font-bold">{'28° 40\' 30.0" N'}</div>
+                       <div className="text-[10px] font-mono text-white/50 tracking-[0.3em] font-bold">{'106° 07\' 33.6" W'}</div>
                        <div className="text-[8px] font-mono text-neon-cyan/60 tracking-[0.3em] mt-1">LOC_SECURE</div>
                     </div>
                  </div>

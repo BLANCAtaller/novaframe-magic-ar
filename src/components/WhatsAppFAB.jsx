@@ -3,15 +3,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, X, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 
 export default function WhatsAppFAB() {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const timerRef = useRef(null);
   
-  const phoneNumber = "5216321059822";
-  const defaultMsg = "¡Hola equipo de NovaFrame! He estado revisando su catálogo en la plataforma y me gustaría recibir asesoría personalizada sobre los materiales de sus lienzos y la disponibilidad de medidas especiales para un proyecto. ¿Podrían ayudarme?";
-  const waLink = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(defaultMsg)}`;
+  const defaultMsg = "¡Hola equipo de NovaFrame! He estado revisando su catálogo en la plataforma y me gustaría recibir asesoría personalizada sobre los materiales de sus piezas y la disponibilidad de medidas especiales para un proyecto. ¿Podrían ayudarme?";
+  const waLink = `https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(defaultMsg)}`;
 
   useEffect(() => {
     setMounted(true);

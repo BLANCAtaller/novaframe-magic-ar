@@ -7,7 +7,7 @@ import { Zap, ShieldCheck, Microscope, Cpu, Layers, HardDrive } from 'lucide-rea
 const protocols = [
   {
     id: 'P-01',
-    title: 'Lienzo Pro-Evo',
+    title: 'Lona Pro-Evo',
     desc: 'Fibra de alta densidad (Museum Grade) con base de polímero aeroespacial para estabilidad dimensional absoluta.',
     icon: Layers,
     color: 'text-neon-pink'

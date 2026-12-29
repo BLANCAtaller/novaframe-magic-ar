@@ -4,7 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 
 const TRANSMISSIONS = [
-  { id: 'T-892', msg: 'Calidad del lienzo excede los parámetros estándar.', user: 'K.Reeves', sector: 4 },
+  { id: 'T-892', msg: 'Calidad de la lona excede los parámetros estándar.', user: 'K.Reeves', sector: 4 },
   { id: 'T-911', msg: 'Integración lumínica perfecta. El nivel de detalle es irreal.', user: 'S.Motoko', sector: 9 },
   { id: 'T-104', msg: 'Protocolo de pintura PBN completado. Resultado: Obras de calidad profesional.', user: 'E.Tyrell', sector: 1 },
   { id: 'T-77X', msg: 'Envío interceptado a tiempo. Embalaje industrial resistió impacto.', user: 'C.Gibson', sector: 2 },
@@ -29,14 +29,14 @@ export default function DataStreamTestimonials() {
         <motion.div 
           animate={{ x: [0, -2000] }}
           transition={{ duration: 40, repeat: Infinity, ease: "linear" }}
-          className="flex items-center gap-12"
+          className="flex items-center gap-6 sm:gap-12"
         >
           {scrollItems.map((item, i) => (
             <div key={`${item.id}-${i}`} className="flex items-center gap-4">
               <div className="px-2 py-1 bg-white/5 border border-white/10 rounded text-[10px] font-mono text-neon-pink uppercase tracking-wider">
                 [{item.id}]
               </div>
-              <span className="text-sm md:text-base font-light text-white/70 italic">"{item.msg}"</span>
+              <span className="text-xs sm:text-sm md:text-base font-light text-white/70 italic">"{item.msg}"</span>
               <div className="flex flex-col">
                 <span className="text-[10px] font-mono text-white/40 uppercase tracking-widest">USR: {item.user}</span>
                 <span className="text-[8px] font-mono text-neon-cyan uppercase tracking-widest">Sector_{item.sector}</span>

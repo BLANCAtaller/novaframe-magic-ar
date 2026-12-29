@@ -39,3 +39,10 @@ next-env.d.ts
 public/images/database_backup
 backup_restore_temp/
 *.zip
+
+# Security
+service-account.json.json
+*.json.json
+firebase-key.json
+
+certificates

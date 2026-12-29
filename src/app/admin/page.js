@@ -10,9 +10,10 @@ import {
   ChevronRight, Calendar, Hash, MapPin, Phone, User,
   LayoutGrid, TrendingUp, DollarSign, Clock, CheckCircle2,
   Truck, Eye, Filter, ArrowUpDown, BarChart3, Zap,
-  AlertTriangle, CircleDot, RefreshCw, X
+  AlertTriangle, CircleDot, RefreshCw, X, Video
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import AnalyticsPanel from '@/components/admin/AnalyticsPanel';
 
 /* ─── STATUS PIPELINE CONFIG ─── */
 const STATUS_CONFIG = {
@@ -415,6 +416,14 @@ export default function AdminDashboard() {
               Exportar Logística
             </button>
 
+            <Link 
+              href="/admin/ar-preview"
+              className="px-6 py-3.5 bg-white/5 border border-white/10 text-white text-[9px] font-black tracking-[0.2em] uppercase rounded-2xl hover:bg-white/10 hover:border-white/20 transition-all flex items-center gap-2 group/ar"
+            >
+              <Video size={14} className="group-hover:scale-110 transition-transform text-neon-pink" />
+              Vista Previa AR
+            </Link>
+
             <div className="relative group flex-1 lg:w-80">
               <Search size={14} className="absolute left-5 top-1/2 -translate-y-1/2 text-white/15 group-focus-within:text-neon-cyan transition-colors" />
               <input 
@@ -468,6 +477,9 @@ export default function AdminDashboard() {
             color="bg-amber-500"
           />
         </div>
+
+        {/* ═══ ANALYTICS AVANZADOS ═══ */}
+        <AnalyticsPanel orders={orders} />
 
         {/* ═══ STATUS SUMMARY BAR ═══ */}
         <div className="p-5 bg-white/[0.015] border border-white/5 rounded-3xl">

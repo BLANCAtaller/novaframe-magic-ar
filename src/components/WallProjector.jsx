@@ -90,7 +90,7 @@ function CanvasFrame({ imageUrl, widthCm, heightCm }) {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = 16;
+      tex.anisotropy = 8;
       tex.generateMipmaps = true;
       
       setTexture((oldTex) => {
@@ -184,6 +184,18 @@ function CanvasFrame({ imageUrl, widthCm, heightCm }) {
         matBack
       ];
     }, [texture, W, H, D]);
+
+  // Cleanup GPU resources when materials change or component unmounts
+  useEffect(() => {
+    return () => {
+      if (materials) {
+        materials.forEach(mat => {
+          if (mat.map) mat.map.dispose();
+          mat.dispose();
+        });
+      }
+    };
+  }, [materials]);
 
   if (!texture) {
     return (

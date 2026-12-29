@@ -21,13 +21,18 @@ const RomanticCustomizer = dynamic(() => import('@/components/RomanticCustomizer
   ssr: false
 });
 
-const DataStreamTestimonials = dynamic(() => import('@/components/DataStreamTestimonials'), {
-  loading: () => <div className="h-96 bg-black" />,
+const ARGateway = dynamic(() => import('@/components/ARGateway'), {
+  loading: () => <div className="min-h-[60vh] bg-black" />,
   ssr: false
 });
 
-const PerspectiveStream = dynamic(() => import('@/components/PerspectiveStream'), {
-  loading: () => <div className="min-h-[60vh] bg-black" />,
+const VirtualGallery = dynamic(() => import('@/components/VirtualGallery'), {
+  loading: () => <div className="min-h-[80vh] bg-black" />,
+  ssr: false
+});
+
+const DataStreamTestimonials = dynamic(() => import('@/components/DataStreamTestimonials'), {
+  loading: () => <div className="h-96 bg-black" />,
   ssr: false
 });
 
@@ -40,8 +45,12 @@ export default function Home() {
       <DualVariantSlider />
       <CollectionShowcase onOpenProduct={openProduct} />
       <RomanticCustomizer />
+      <ARGateway />
+      <VirtualGallery />
       <DataStreamTestimonials />
-      <PerspectiveStream onOpenProduct={openProduct} />
     </>
   );
 }
+
+
+

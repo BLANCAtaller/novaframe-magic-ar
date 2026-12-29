@@ -51,6 +51,7 @@ import {
 } from 'lucide-react';
 import { cn, formatNumber } from '@/lib/utils';
 import { SAMPLE_PRODUCTS, SIZE_PRICES, FINISH_PRICES } from '@/types';
+import { STOCK_PIECES } from '@/data/stockPieces';
 
 /* ─── Patch for Deprecated Warnings ─── */
 if (typeof window !== 'undefined') {
@@ -137,7 +138,7 @@ function Piece({ artifact, targetPosition, onEdit, onDragStart, isDragging }) {
   useEffect(() => {
     if (texture) {
       texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 16;
+      texture.anisotropy = 8;
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.magFilter = THREE.LinearFilter;
       texture.generateMipmaps = true;
@@ -225,6 +226,18 @@ function Piece({ artifact, targetPosition, onEdit, onDragStart, isDragging }) {
     ];
   }, [texture, W, H, D]);
 
+  // Cleanup GPU resources when materials change or component unmounts
+  useEffect(() => {
+    return () => {
+      if (materials) {
+        materials.forEach(mat => {
+          if (mat.map) mat.map.dispose();
+          mat.dispose();
+        });
+      }
+    };
+  }, [materials]);
+
   return (
     <group 
       ref={groupRef} 
@@ -285,8 +298,8 @@ const ZENITH_SIZES = {
 };
 
 const OFFICIAL_MATERIALS = [
-  { id: 'Canvas Premium', name: 'CANVAS', desc: 'Textura Artística // 4.5cm', extra: 65 },
-  { id: 'Lona HD', name: 'LONA', desc: 'Alta Definición // Vinilo', extra: 35 },
+  { id: 'Lona Premium', name: 'LONA PREMIUM', desc: 'Textura Galería // 4.5cm', extra: 65 },
+  { id: 'Lona HD', name: 'LONA HD', desc: 'Alta Definición // Vinilo', extra: 35 },
   { id: 'Digital', name: 'POSTER', desc: 'Archivo High-Res // Digital', extra: -50 }
 ];
 
@@ -294,7 +307,7 @@ const OFFICIAL_MATERIALS = [
 function QuickEditHUD({ artifact, onClose, onUpdate, onRemove, onOpenCheckout }) {
   if (!artifact) return null;
 
-  const product = useMemo(() => SAMPLE_PRODUCTS.find(p => p.id === artifact.productId), [artifact.productId]);
+  const product = useMemo(() => [...STOCK_PIECES, ...SAMPLE_PRODUCTS].find(p => p.id === artifact.productId), [artifact.productId]);
   
   const currentSizeKey = artifact.size || '50x70cm';
   const currentMaterial = artifact.finish || 'Lona HD';
@@ -427,6 +440,8 @@ function QuickEditHUD({ artifact, onClose, onUpdate, onRemove, onOpenCheckout })
            </div>
         )}
 
+        {/* Una pieza ya impresa no puede cambiar de medida ni de material */}
+        {!product?.inStock && (<>
         {/* DIMENSION SECTION */}
         <div className="space-y-2">
             <div className="flex items-center gap-2.5 mb-3">
@@ -524,8 +539,10 @@ function QuickEditHUD({ artifact, onClose, onUpdate, onRemove, onOpenCheckout })
            </div>
         </div>
 
+        </>)}
+
         {/* BASE VARIANTS (Color / PBN) */}
-        {(product?.variants || artifact.hasVariants) && (
+        {!product?.inStock && (product?.variants || artifact.hasVariants) && (
           <div className="space-y-2">
             <div className="flex items-center gap-3 mb-3 text-white/20">
                <div className="w-1.5 h-1.5 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
