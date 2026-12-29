@@ -23,6 +23,7 @@ class Boundary extends Component {
  *  corrige con las UV, así los cuadros siguen a la misma escala que en la vista inicial. */
 function Wall({ room }) {
   const photo = useTexture(room.photo);
+  useEffect(() => () => { if (room.photo.startsWith('blob:')) useTexture.clear(room.photo); }, [room.photo]);
   const geometry = useMemo(() => {
     const k = room.pxPerCm;
     // De frente se usa la foto completa; en ángulo, solo el tramo de muro que existe.

@@ -149,7 +149,7 @@ function Measures({ row, room }) {
 /**
  * Sala con los cuadros a escala real. La vista inicial es CSS 3D (instantánea, sin WebGL).
  *
- * items: [{ piece, size }] · room: 'sala' | 'recamara' | 'oficina'
+ * items: [{ piece, size }] · room: 'sala' | 'recamara' | 'oficina', o una sala hecha con la foto del cliente (escala.js)
  * onSelect(item, index): si viene, cada cuadro se puede tocar.
  * onReorder(from, to): si viene, arrastrar un cuadro de lado lo cambia de lugar.
  * Extras: selected (índice marcado), measures (cotas), allow3d, priority, children (encima).
@@ -160,7 +160,7 @@ export default function SalaPreview({
 }) {
   const t = useT();
   const { lang } = useLang();
-  const room = getRoom(roomId);
+  const room = typeof roomId === 'object' ? roomId : getRoom(roomId);
   const row = useMemo(() => {
     const seen = {};
     const result = layoutRow(items);

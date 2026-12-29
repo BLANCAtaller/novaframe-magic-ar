@@ -1,4 +1,5 @@
 import { dimensionsOf } from '@/data/catalog';
+import { PHOTO } from './escala';
 
 /**
  * Las fotos de sala y su escala. Todo se mide en "puntos de foto": las tres son de
@@ -12,7 +13,7 @@ import { dimensionsOf } from '@/data/catalog';
  *    centrado con el mueble.
  *  - `usableCm` es el ancho de pared libre a los lados de ese centro.
  */
-export const PHOTO = 1024;
+export { PHOTO };
 
 // Distancia focal en puntos. Sale de los dos puntos de fuga de la oficina (x = -659 por las
 // juntas del muro, x = 1575 por los costados del escritorio): √(1171 × 1063) ≈ 1116.

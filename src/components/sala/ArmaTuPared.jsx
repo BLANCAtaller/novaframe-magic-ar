@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Check, Share2, ShoppingBag, Shuffle, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Check, Share2, ShoppingBag, Shuffle, X } from 'lucide-react';
+import { cropOf, cropToUrl, openPhoto } from '@/components/obras/foto';
 import SizePicker from '@/components/obra/SizePicker';
 import TituloNeon from '@/components/obras/TituloNeon';
 import { useCart } from '@/contexts/CartContext';
@@ -12,6 +13,7 @@ import { lineKey } from '@/lib/cart';
 import { cn, formatNumber } from '@/lib/utils';
 import RoomPicker from './RoomPicker';
 import SalaPreview from './SalaPreview';
+import AjustePared from './AjustePared';
 import { ROOMS, fitsInRoom, getRoom } from './rooms';
 
 const MAX = 3;
@@ -25,9 +27,9 @@ const START = ['astronauta-nubes-rosas', 'city-reflection']
 const withPiece = (wall) => wall.map((w) => ({ ...w, piece: PIECES.find((p) => p.slug === w.slug) }));
 
 /** Quita las primeras que se colgaron hasta que las demás quepan en ese muro. */
-function trim(wall, roomId) {
+function trim(wall, room) {
   let next = wall.slice(-MAX);
-  while (next.length > 1 && !fitsInRoom(withPiece(next), getRoom(roomId))) next = next.slice(1);
+  while (next.length > 1 && !fitsInRoom(withPiece(next), room)) next = next.slice(1);
   return next;
 }
 
@@ -47,7 +49,13 @@ function readUrl() {
 export default function ArmaTuPared() {
   const t = useT();
   const cart = useCart();
-  const [room, setRoom] = useState('sala');
+  const [room, setRoom] = useState('sala'); // id de rooms.js, o 'mia' con la foto del cliente
+  const [photo, setPhoto] = useState(null);
+  const [mine, setMine] = useState(null);
+  const [adjusting, setAdjusting] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const file = useRef(null);
+  const place = room === 'mia' ? mine : getRoom(room);
   const [wall, setWall] = useState(START);
   const [selected, setSelected] = useState(-1);
   const [notice, setNotice] = useState('');
@@ -57,7 +65,7 @@ export default function ArmaTuPared() {
     const saved = readUrl();
     const firstRoom = saved.room ?? 'sala';
     setRoom(firstRoom);
-    if (saved.wall.length) setWall(trim(saved.wall, firstRoom));
+    if (saved.wall.length) setWall(trim(saved.wall, getRoom(firstRoom)));
     setLoaded(true);
   }, []);
 
@@ -65,7 +73,7 @@ export default function ArmaTuPared() {
   useEffect(() => {
     if (!loaded) return;
     const obras = wall.map((w) => `${w.slug}:${w.size}`).join(',');
-    window.history.replaceState(window.history.state, '', obras ? `?obras=${obras}&sala=${room}` : window.location.pathname);
+    window.history.replaceState(window.history.state, '', obras ? `?obras=${obras}&sala=${room === 'mia' ? 'sala' : room}` : window.location.pathname);
   }, [wall, room, loaded]);
 
   const items = useMemo(() => withPiece(wall), [wall]);
@@ -81,7 +89,7 @@ export default function ArmaTuPared() {
       setNotice(t(`Quitaste ${piece.name}.`, `You took down ${piece.name}.`));
       return;
     }
-    const next = trim([...wall, { slug: piece.slug, size: defaultSize(piece) }], room);
+    const next = trim([...wall, { slug: piece.slug, size: defaultSize(piece) }], place);
     const out = wall.filter((w) => !next.some((n) => n.slug === w.slug)).map((w) => w.slug);
     setWall(next);
     setNotice(out.length
@@ -97,15 +105,46 @@ export default function ArmaTuPared() {
   };
 
   const changeRoom = (id) => {
-    const next = trim(wall, id);
+    const next = trim(wall, getRoom(id));
     setRoom(id);
+    setAdjusting(false);
     setWall(next);
     setNotice(next.length < wall.length ? t('En este muro caben menos: quitamos la primera.', 'This wall fits fewer: we took down the first one.') : '');
   };
 
+  // La foto del cliente se abre aquí mismo; nunca se sube.
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
+  const openMine = async (chosen) => {
+    setOpening(true);
+    try {
+      const opened = await openPhoto(chosen);
+      // De una foto vertical interesa la parte alta: abajo casi siempre salen muebles.
+      const square = await cropToUrl(opened, cropOf(opened, { width: 1, height: 1 }, { x: 0.5, y: 0.35, zoom: 1 }));
+      URL.revokeObjectURL(opened.url);
+      if (!square) throw new Error('sin recorte');
+      if (room === 'mia') setRoom('sala');
+      setMine(null);
+      setPhoto(square);
+      setAdjusting(true);
+      setNotice('');
+    } catch {
+      setNotice(t('No pudimos abrir esa foto. Prueba con otra en JPG o PNG.', 'We could not open that photo. Try another one in JPG or PNG.'));
+    } finally {
+      setOpening(false);
+    }
+  };
+  const hangMine = (made) => {
+    const next = trim(wall, made);
+    setMine(made);
+    setRoom('mia');
+    setAdjusting(false);
+    setWall(next);
+    setNotice(next.length < wall.length ? t('En tu pared caben menos: quitamos la primera.', 'Your wall fits fewer: we took down the first one.') : '');
+  };
+
   const changeSize = (index, size) => {
     const next = wall.map((w, i) => (i === index ? { ...w, size } : w));
-    if (!fitsInRoom(withPiece(next), getRoom(room))) {
+    if (!fitsInRoom(withPiece(next), place)) {
       setNotice(t('Esa medida no cabe con las otras en este muro. Quita una para verla.', 'That size does not fit next to the others on this wall. Take one down to see it.'));
       return;
     }
@@ -119,7 +158,7 @@ export default function ArmaTuPared() {
     let next = wall;
     for (let i = 0; i < 8; i += 1) {
       const pool = PIECES.map((piece) => ({ piece, order: Math.random() })).sort((a, b) => a.order - b.order);
-      next = trim(pool.slice(0, MAX).map(({ piece }) => ({ slug: piece.slug, size: defaultSize(piece) })), room);
+      next = trim(pool.slice(0, MAX).map(({ piece }) => ({ slug: piece.slug, size: defaultSize(piece) })), place);
       if (next.map((w) => w.slug).join() !== current) break;
     }
     setSelected(-1);
@@ -172,8 +211,8 @@ export default function ArmaTuPared() {
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8">
           <div className="min-w-0">
-            <SalaPreview
-              items={items} room={room} selected={selected} priority measures={n > 0}
+            {adjusting ? <AjustePared photo={photo} onDone={hangMine} onCancel={() => setAdjusting(false)} /> : <SalaPreview
+              items={items} room={place} selected={selected} priority measures={n > 0}
               onSelect={(_, i) => setSelected(i === selected ? -1 : i)}
               onReorder={move}
               className="aspect-auto h-[min(112vw,44svh)] min-h-[320px] sm:aspect-auto sm:h-[min(66vw,52svh)] lg:min-h-[420px]"
@@ -183,7 +222,20 @@ export default function ArmaTuPared() {
                   {t('Tu pared está libre. Toca una obra.', 'Your wall is empty. Tap an artwork.')}
                 </p>
               )}
-            </SalaPreview>
+            </SalaPreview>}
+
+            <div className="mt-4 flex flex-wrap gap-2 px-4 sm:px-0">
+              <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { const [chosen] = e.target.files; e.target.value = ''; if (chosen) openMine(chosen); }} />
+              <button type="button" onClick={() => file.current.click()} disabled={opening} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-sm border-2 border-neon-blue px-4 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black sm:flex-none', FOCUS)}>
+                <Camera size={20} aria-hidden="true" />
+                {opening ? t('Abriendo tu foto…', 'Opening your photo…') : photo ? t('Cambiar la foto', 'Change the photo') : t('Verlas en una foto de mi pared', 'See them on a photo of my wall')}
+              </button>
+              {photo && !adjusting && (
+                <button type="button" onClick={() => (room === 'mia' || !mine ? setAdjusting(true) : hangMine(mine))} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center rounded-sm border-2 border-white/30 px-4 text-base font-bold transition-colors hover:border-white sm:flex-none', FOCUS)}>
+                  {room === 'mia' || !mine ? t('Ajustar la escala', 'Adjust the scale') : t('Volver a mi pared', 'Back to my wall')}
+                </button>
+              )}
+            </div>
 
             <Rack wall={wall} onToggle={toggle} />
 
