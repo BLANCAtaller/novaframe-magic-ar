@@ -29,7 +29,7 @@ export default function Privacidad() {
       <p className="mb-10 mt-6 text-lg text-white/85">Última actualización: 29 de diciembre de 2026.</p>
 
       <Part title="Quién cuida tus datos">
-        <p>Jesus Rodriguez (NovaFrame), con domicilio en Mecicas 7129, colonia {WORKSHOP.area}, C.P. {WORKSHOP.postalCode}, {WORKSHOP.city}, México, es responsable de tus datos personales.</p>
+        <p>Jesus Rodriguez (NovaFrame), con domicilio en Mexicas 7129, colonia {WORKSHOP.area}, C.P. {WORKSHOP.postalCode}, {WORKSHOP.city}, México, es responsable de tus datos personales.</p>
       </Part>
       <Part title="Qué datos usamos">
         <p>Tu nombre, tu teléfono, la dirección de entrega si pides que te lo llevemos o enviemos, y lo que escribas en la nota del pedido o nos mandes por WhatsApp, como fotos, nombres, fechas o canciones para tu cuadro.</p>
