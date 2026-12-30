@@ -1,3 +1,4 @@
+import { shareData } from '@/config/compartir';
 import { notFound } from 'next/navigation';
 import Ficha from '@/components/obra/Ficha';
 import { SITE_URL } from '@/config/store';
@@ -21,8 +22,7 @@ export async function generateMetadata({ params }) {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: 'website', locale: 'es_MX', siteName: 'NovaFrame', title, description, url, images: [image] },
-    twitter: { card: 'summary_large_image', title, description, images: [image] },
+    ...shareData({ title, description, url, image }),
   };
 }
 

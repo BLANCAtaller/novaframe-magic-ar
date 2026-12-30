@@ -83,6 +83,9 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 
 ## Cuartos realistas y para recorrer (29-dic-2026, tarde)
 - Sustituyen a las salas modeladas en el navegador. Se modelan en Blender desde código y la luz se calcula una vez (`scripts/salas3d`): el teléfono solo pega imágenes, por eso puede verse como foto sin pedirle más trabajo.
-- Un dedo gira, dos dedos caminan y acercan. Tocar un cuadro deja moverlo y cambiar su medida con precio de lista. Solo la medida que existe se agrega al carrito; las demás se piden por WhatsApp.
+- Un dedo gira, dos dedos caminan y acercan. Tocar un cuadro deja moverlo y cambiar su medida con precio de lista. Todas las medidas se agregan al carrito; las que no están impresas salen como «por confirmar».
 - Cada cuarto pesa alrededor de 1 MB y se descarga solo al tocar «Ver en 3D».
 - Frase principal «Un QR para todos tus cuadros», con aviso de que todavía no está disponible.
+
+## Imagen al compartir (29-dic-2026, noche)
+- «Tu foto» se compartía sin imagen: Next reemplaza `openGraph` del layout, no lo combina. Ahora toda página usa `shareData` (`src/config/compartir.js`) y una prueba lo cuida. «Las obras» y «Arma tu pared» pasan de una foto vertical en webp a la imagen apaisada en JPG.

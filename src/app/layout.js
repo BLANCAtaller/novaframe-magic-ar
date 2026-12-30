@@ -1,5 +1,6 @@
 import { Geist, Space_Grotesk } from 'next/font/google';
 import './globals.css';
+import { shareData } from '@/config/compartir';
 import { SITE_URL } from '@/config/store';
 import { CartProvider } from '@/contexts/CartContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
@@ -17,14 +18,12 @@ const spaceGrotesk = Space_Grotesk({ variable: '--font-space-grotesk', subsets: 
 
 const title = 'NovaFrame — Cuadros en lona impresa';
 const description = 'Cuadros impresos en lona: piezas listas para entregar y tu foto en la medida que elijas. Entrega en Chihuahua.';
-const shareImage = { url: '/images/branding/compartir.jpg', width: 1200, height: 630, alt: 'Tres cuadros de NovaFrame junto al logo del cubo' };
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: title, template: '%s — NovaFrame' },
   description,
-  openGraph: { type: 'website', locale: 'es_MX', siteName: 'NovaFrame', title, description, images: [shareImage] },
-  twitter: { card: 'summary_large_image', title, description, images: [shareImage] },
+  ...shareData({ title, description }),
   icons: {
     icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
     apple: '/images/branding/icono-180.png',
