@@ -10,12 +10,14 @@ import { createPeopleLayer } from "./people-layer";
 import { closeCamera, createCameraVideo, openCamera } from "./phone-camera";
 import { createPieceFinder } from "./piece-finder";
 import { createMeter } from "./meter";
-import { adjustFocal, createFollower, createReference, project, toGray } from "./plane-tracker";
+import { createPieceTracking } from "./piece-tracking";
+import { adjustFocal, createReference, project, toGray } from "./plane-tracker";
 import {
   checkTarget, collectionsTogether, focalLength, limitZoom, MAX_PIECES_AT_ONCE, nextSharpness, printedArea, snapArea,
 } from "./magic-rules";
 import { combineReadings, detectPrint, GRID, isBestMatch, matchLight, sampleGrid } from "./print-detector";
 import { crearEfecto } from "./taller/motor.js";
+import { createTurnSensor } from "./turn-sensor";
 import { createFadeEffect, playVideo } from "./video-effect";
 
 // Si el buscador falla al prepararse, la persona se quedaría mirando "Preparando" para siempre.
@@ -177,6 +179,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   const camera = new THREE.PerspectiveCamera(50, 1, 0.02, 200);
   let renderer;
   let finder;
+  let tracking;
+  let sensor;
   let focal = focalLength(TRACKING_SIZE, TRACKING_SIZE);
   const focalRange = FOCAL_RANGE.map((k) => k * focal);
   let shape = "";
@@ -319,15 +323,16 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   }
 
   const activeCount = () => tracks.filter((track) => track.follower.isActive).length;
+  const nearCount = () => tracks.filter(({ follower }) => follower.isActive && !follower.isAway).length;
 
   // Busca cada cuadro en la imagen recién tomada y lo coloca ahí.
   function follow(frame, now) {
     let best = null;
-    for (const track of tracks) {
+    const poses = tracking.update(frame, focal, now);
+    for (const [i, track] of tracks.entries()) {
       const { follower, group } = track;
-      const wasActive = follower.isActive;
-      const pose = follower.update(frame, focal, now);
-      // Entre que se pierde y se reencuentra no se dibuja: una animación quieta en el aire se nota más.
+      const pose = poses[i];
+      // Null es que no se sabe dónde quedó: una animación quieta en el aire se nota más que ninguna.
       group.visible = pose !== null;
       track.isSeen = follower.result !== null;
       if (pose) {
@@ -343,7 +348,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
         measure(track);
       } else {
         track.readings = [];
-        if (wasActive && !follower.isActive && track.isPlaying) lose(track);
+        // Fuera de la imagen o borroso, la animación sigue corriendo donde está el cuadro.
+        if (!follower.isActive && track.isPlaying) lose(track);
       }
     }
     if (best) focal = adjustFocal(focal, best, focalRange);
@@ -489,7 +495,9 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     renderer.setPixelRatio(sharpness.ratio);
 
     const references = loaded.map(({ reference }) => reference);
-    tracks = loaded.map(({ piece, image, artworkGrid, lookalikeGrids, reference }) => {
+    sensor = createTurnSensor();
+    tracking = createPieceTracking(references, sensor);
+    tracks = loaded.map(({ piece, image, artworkGrid, lookalikeGrids }, i) => {
       const effect = EFFECTS[piece.effect]({ piece, image, video: videos.get(piece.id), onVideoBlocked });
       effect.setArea(printedArea(piece));
       effect.object.visible = false;
@@ -502,7 +510,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       group.add(effect.object);
       scene.add(group);
       return {
-        piece, effect, group, artworkGrid, lookalikeGrids, follower: createFollower(reference),
+        piece, effect, group, artworkGrid, lookalikeGrids, follower: tracking.followers[i],
         pose: null, isSeen: false, ignoredUntil: 0,
         readings: [], waiting: 0, isMeasured: false, isPlaying: false,
         area: printedArea(piece), light: null, cells: null, coveredAt: 0, lostAt: 0,
@@ -532,15 +540,26 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     finder = createPieceFinder({
       pieces: loaded.map(({ target }, i) => ({ target, reference: references[i] })),
       getSearch() {
-        if (document.hidden || activeCount() >= MAX_PIECES_AT_ONCE || !view.gray) return null;
+        if (document.hidden || nearCount() >= MAX_PIECES_AT_ONCE || !view.gray) return null;
         const now = performance.now();
-        const wanted = tracks.flatMap(({ follower, piece, ignoredUntil }, index) =>
-          follower.isActive || failed.has(piece.id) || now < ignoredUntil ? [] : [index]);
-        return wanted.length > 0 ? { view, wanted, focal, isPlaying: activeCount() > 0 } : null;
+        // También el que solo se supone dónde está: así se corrige en cuanto vuelve a verse.
+        const wanted = tracks.flatMap(({ isSeen, piece, ignoredUntil }, index) =>
+          isSeen || failed.has(piece.id) || now < ignoredUntil ? [] : [index]);
+        const isPlaying = tracks.some(({ isSeen }) => isSeen);
+        return wanted.length > 0 ? { view, wanted, focal, isPlaying } : null;
       },
       onFound(index, pose, time) {
-        const { follower } = tracks[index];
-        if (!follower.isActive && activeCount() < MAX_PIECES_AT_ONCE) follower.start(pose, time);
+        const track = tracks[index];
+        if (track.isSeen) return;
+        if (!track.follower.isActive && activeCount() >= MAX_PIECES_AT_ONCE) {
+          // El que quedó fuera de la imagen le deja su lugar al que sí se ve.
+          const away = tracks.find(({ follower }) => follower.isAway);
+          if (!away) return;
+          away.follower.stop();
+          away.group.visible = false;
+          if (away.isPlaying) lose(away);
+        }
+        tracking.found(index, pose, time);
       },
     });
     view.capture(performance.now());
@@ -578,7 +597,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       meter.mark("dibujar");
       onFrame?.(renderer.domElement);
       meter.mark("grabar");
-      meter.end(now, () => `${view.canvas.width}x${view.canvas.height} nitidez ${sharpness.ratio.toFixed(2)} buscar ${Math.round(finder.cost)} ms (otro hilo) ${tracks.flatMap(({ piece, follower, isPlaying, isSeen }) => (follower.isActive ? [`${piece.id}${isPlaying ? " animado" : ""}${isSeen ? "" : " perdido"}`] : [])).join(", ")}`);
+      meter.end(now, () => `${view.canvas.width}x${view.canvas.height} nitidez ${sharpness.ratio.toFixed(2)} buscar ${Math.round(finder.cost)} ms (otro hilo) ${tracks.flatMap(({ piece, follower, isPlaying, isSeen }) => (follower.isActive ? [`${piece.id}${isPlaying ? " animado" : ""}${isSeen ? "" : " sostenido"}`] : [])).join(", ")}${sensor.isTrusted ? " con sensor" : ""}`);
     });
   }
 
@@ -590,6 +609,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       pieceVideo.pause();
     }
     finder?.dispose();
+    sensor?.dispose();
     renderer?.setAnimationLoop(null);
     for (const { effect } of tracks) effect.dispose();
     for (const { bridge } of groups) bridge?.dispose();

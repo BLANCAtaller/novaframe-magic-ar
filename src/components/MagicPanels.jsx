@@ -64,7 +64,7 @@ export function IntroPanel({ title, intro, onOpen }) {
 }
 
 const STEPS = {
-  downloading: { title: "Preparando tus cuadros", help: "Tarda unos segundos la primera vez." },
+  downloading: { title: "Preparando tus cuadros", help: "Si tu teléfono pregunta por el movimiento, toca Permitir: ayuda a que la animación no se suelte del cuadro." },
   permission: { title: "Toca Permitir", help: "Tu teléfono pregunta si esta página puede usar la cámara." },
   preparing: { title: "Ya casi", help: "Ten tu cuadro a la vista, con buena luz." },
 };

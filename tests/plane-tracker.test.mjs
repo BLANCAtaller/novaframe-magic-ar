@@ -67,17 +67,20 @@ test("encuentra la posición aunque empiece corrida, de frente y muy de lado", (
 test("sigue el cuadro al acercarse y girar, y lo suelta cuando ya no está", () => {
   const follower = createFollower(reference);
   follower.start(poseAt(0, 2.2), 0);
+  assert.ok(follower.hold(poseAt(0, 2.2), photograph(poseAt(0, 2.2)), FOCAL, 0, { isCalm: true }) && follower.result);
   for (let i = 1; i <= 30; i++) {
     const real = poseAt(i * 2, 2.2 - i * 0.03);
     const pose = follower.update(photograph(real), FOCAL, i * 33);
     assert.ok(pose && error(pose, real) < 2.5, `imagen ${i}`);
   }
   const wall = pyramid({ data: new Float32Array(WIDTH * HEIGHT).fill(170), width: WIDTH, height: HEIGHT }, 4);
-  assert.ok(follower.update(wall, FOCAL, 1023), "una imagen mala no lo apaga");
-  assert.equal(follower.update(wall, FOCAL, 1250), null, "no se queda congelado");
-  assert.ok(follower.isActive, "todavía lo busca cerca");
-  follower.update(wall, FOCAL, 2500);
-  assert.equal(follower.isActive, false);
+  const last = follower.pose;
+  assert.equal(follower.update(wall, FOCAL, 1023), null);
+  assert.ok(follower.hold(last, wall, FOCAL, 1023, { isCalm: true }), "una imagen mala no lo apaga");
+  for (let time = 1056; time < 2000; time += 33) follower.hold(last, wall, FOCAL, time, { isCalm: false });
+  assert.ok(follower.isActive, "en pleno movimiento es normal no verlo");
+  for (let time = 2000; time < 3700; time += 33) follower.hold(last, wall, FOCAL, time, { isCalm: true });
+  assert.equal(follower.isActive, false, "quieto y sin cuadro, no se queda flotando");
 });
 
 test("no confunde una pared u otra imagen con la obra", () => {

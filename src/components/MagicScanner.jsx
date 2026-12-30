@@ -7,6 +7,7 @@ import { COLLECTIONS } from "@/config/collections";
 import { ALL_PIECES_ID, findPieces, LEGACY_QR_PIECE_ID } from "@/config/magic-registry";
 import { describeCameraError, limitZoom, listNames, parsePrintSize, scanningMessage } from "@/lib/magic/magic-rules";
 import { createMagicSound } from "@/lib/magic/magic-sound";
+import { askTurnSensor } from "@/lib/magic/turn-sensor";
 import MagicRecorder from "./MagicRecorder";
 import { ErrorPanel, GalleryWall, HelpPanel, IntroPanel, StartingPanel } from "./MagicPanels";
 
@@ -172,6 +173,10 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     setStep("downloading");
     setPhase("starting");
 
+    // El sensor de giro ayuda a que la animación no se suelte. También se pide dentro del toque; diga lo que
+    // diga la persona, la cámara sigue.
+    const motionAnswer = askTurnSensor();
+
     // iOS solo deja reproducir más tarde un video que ya se reprodujo dentro de un toque.
     // Tiene que ir antes de cualquier `await`; después ya no cuenta como toque.
     for (const video of videos.values()) {
@@ -184,7 +189,8 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     const isStale = () => engine && engineRef.current !== engine;
 
     try {
-      const { createMagicEngine } = await loadEngine();
+      // Se espera la respuesta para no encimar la pregunta del sensor con la de la cámara.
+      const [{ createMagicEngine }] = await Promise.all([loadEngine(), motionAnswer]);
       // Cerraron la pantalla mientras se descargaba el motor.
       if (!container.isConnected) return;
       engine = createMagicEngine({

@@ -96,7 +96,7 @@ export function project(pose, focal, x, y, out) {
   return out;
 }
 
-function rotate(pose, [a, b, c]) {
+export function rotate(pose, [a, b, c]) {
   const angle = Math.hypot(a, b, c);
   const out = pose.slice();
   if (angle < 1e-12) return out;
@@ -365,6 +365,104 @@ function tilt(pose, focal, aspect, keep) {
   return fitPose(pose, focal, corners, { tolerance: 1e4, rounds: 8 }) ?? pose;
 }
 
+// ---------- reencontrarlo cerca ----------
+
+// La obra entera, chica y ya inclinada, comparada en todos los lugares alrededor. Después de una sacudida
+// el cuadro puede quedar a cien pixeles de lo supuesto: buscar parche por parche no llega tan lejos.
+const NEAR_SIZE = 28; // ancho aproximado, en pixeles, con el que se compara
+const NEAR_REACH = 0.22; // qué tan lejos, en partes del lado largo de la imagen
+const NEAR_SCORE = 0.6;
+
+// Entre que se perdió y volvió, la persona pudo acercarse o alejarse.
+const NEAR_SIZES = [1, 0.82, 1.22];
+
+export function findNear(reference, frame, focal, start) {
+  let best = null;
+  for (const size of NEAR_SIZES) {
+    const pose = start.slice();
+    pose[11] /= size;
+    // El centro se queda en el mismo pixel.
+    pose[9] /= size;
+    pose[10] /= size;
+    const found = compareNear(reference, frame, focal, pose);
+    if (found && !(best?.score >= found.score)) best = found;
+    if (best?.score > 0.8) break;
+  }
+  return best?.pose ?? null;
+}
+
+function compareNear(reference, frame, focal, start) {
+  const { aspect, levels } = reference;
+  const seen = (focal / start[11]) * Math.sqrt(aspect);
+  const at = Math.min(frame.length - 1, Math.max(0, Math.round(Math.log2(seen / NEAR_SIZE))));
+  const image = frame[at];
+  const scale = 1 / 2 ** at;
+  const f = focal * scale;
+  const [cx, cy] = [image.width / 2, image.height / 2];
+  const corners = cornersOf(start, f, aspect);
+  if (corners.some(([, , z]) => z <= 0)) return null;
+  const [x0, x1] = [Math.min, Math.max].map((pick) => Math.round(pick(...corners.map(([u]) => u + cx))));
+  const [y0, y1] = [Math.min, Math.max].map((pick) => Math.round(pick(...corners.map(([, v]) => v + cy))));
+  const art = levels.reduce((best, level) => (level.width >= seen * scale * 0.9 ? level : best));
+  // Del pixel al punto de la obra: la vuelta de project() para un plano.
+  const [a, b, , c, d, , g, h, , tx, ty, tz] = start;
+  const points = [];
+  let [sum, squares] = [0, 0];
+  for (let v = y0; v <= y1; v++) {
+    for (let u = x0; u <= x1; u++) {
+      const [X, Y] = [(u + 0.5 - cx) / f, (v + 0.5 - cy) / f];
+      const [m11, m12, m21, m22, r1, r2] = [a - X * g, b - X * h, c - Y * g, d - Y * h, X * tz - tx, Y * tz - ty];
+      const det = m11 * m22 - m12 * m21;
+      if (Math.abs(det) < 1e-9) continue;
+      const [x, y] = [(r1 * m22 - r2 * m12) / det, (r2 * m11 - r1 * m21) / det];
+      const value = sample(art, (x + 0.5) * art.width - 0.5, (0.5 - y / aspect) * art.height - 0.5);
+      if (Number.isNaN(value)) continue;
+      points.push([u, v, value]);
+      sum += value; squares += value * value;
+    }
+  }
+  const total = points.length;
+  const variance = squares - (sum * sum) / total;
+  if (total < 60 || variance < total * 9) return null;
+  const reach = Math.round(NEAR_REACH * Math.max(image.width, image.height));
+  let best = { score: NEAR_SCORE };
+  const visit = (cu, cv, around, stride, skip) => {
+    for (let dv = cv - around; dv <= cv + around; dv += stride) {
+      for (let du = cu - around; du <= cu + around; du += stride) {
+        let [n, s, ss, t, tt, st] = [0, 0, 0, 0, 0, 0];
+        for (let i = 0; i < total; i += skip) {
+          const [u, v, value] = points[i];
+          const [x, y] = [u + du, v + dv];
+          if (x < 0 || y < 0 || x >= image.width || y >= image.height) continue;
+          const q = image.data[y * image.width + x];
+          n++; s += value; ss += value * value; t += q; tt += q * q; st += value * q;
+        }
+        // Con menos de media obra a la vista, cualquier mancha se parece.
+        if (n * skip < total * 0.5) continue;
+        const spread = (ss - (s * s) / n) * (tt - (t * t) / n);
+        const score = spread > 0 ? (st - (s * t) / n) / Math.sqrt(spread) : -1;
+        if (score > best.score) best = { score, du, dv };
+      }
+    }
+  };
+  // Primero la mitad de los puntos y uno de cada dos lugares; luego, fino alrededor del mejor.
+  const strict = best.score;
+  best.score = strict - 0.15;
+  visit(0, 0, reach, 2, 3);
+  if (best.du === undefined) return null;
+  const { du, dv } = best;
+  best = { score: strict };
+  visit(du, dv, 2, 1, 1);
+  if (best.du === undefined) return null;
+  // Lo que falla después de una sacudida es el giro del teléfono, no el lugar de la persona.
+  const [mu, mv] = [(x0 + x1) / 2 - cx, (y0 + y1) / 2 - cy].map((value) => value / f);
+  const turn = [Math.atan(mv) - Math.atan(mv + best.dv / f), Math.atan(mu + best.du / f) - Math.atan(mu), 0];
+  const moved = rotate(start, turn);
+  const m = rotate([1, 0, 0, 0, 1, 0, 0, 0, 1], turn);
+  for (let i = 0; i < 3; i++) moved[9 + i] = m[i * 3] * start[9] + m[i * 3 + 1] * start[10] + m[i * 3 + 2] * start[11];
+  return { pose: moved, score: best.score };
+}
+
 // ---------- seguimiento de una imagen a otra ----------
 
 const CORNERS = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]];
@@ -410,24 +508,41 @@ export function adjustFocal(focal, { pose, count, matches }, range) {
 
 // ---------- seguir un cuadro ----------
 
-// Si una imagen sale movida, se supone dónde va por este tiempo. Más de eso se nota despegado.
-const BLIND_MS = 130;
-// Cuánto se sigue buscando cerca de donde se vio antes de darlo por perdido.
-const GIVE_UP_MS = 1200;
+// Cuánto se sostiene un cuadro que debería verse y no se reconoce, con el teléfono ya quieto. Tapado o
+// descolgado, la animación no debe quedarse flotando.
+const HOLD_IN_VIEW_MS = 1500;
+// Cuánto se recuerda dónde quedó un cuadro que salió de la imagen.
+const HOLD_OUT_OF_VIEW_MS = 15000;
 // Movimiento, en pixeles de la imagen de 640, desde el que ya no se suaviza nada.
 const STEADY = 1.2;
+// Parte del cuadro que debe caber en la imagen para esperar reconocerlo.
+const ENOUGH_IN_VIEW = 0.35;
 
-// Sigue una obra. `update` se llama con cada imagen de la cámara y devuelve su posición, o null si no
-// se sabe dónde está. Mientras `isActive`, no hace falta volver a encontrarla.
+// Qué parte del cuadro cae dentro de la imagen, por muestreo.
+export function shareInView(pose, focal, aspect, { width, height }) {
+  const p = [0, 0, 0];
+  let inside = 0;
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 5; i++) {
+    project(pose, focal, (i + 0.5) / 5 - 0.5, ((j + 0.5) / 6 - 0.5) * aspect, p);
+    if (p[2] > 0 && Math.abs(p[0]) < width / 2 && Math.abs(p[1]) < height / 2) inside++;
+  }
+  return inside / 30;
+}
+
+// Sigue una obra. Con cada imagen de la cámara se llama a `update`; si no la vio, a `hold` con el lugar
+// donde debería haber quedado. Mientras `isActive`, se sabe o se supone dónde está.
 export function createFollower(reference) {
   const { aspect } = reference;
-  let last = null; // última posición medida, sin suavizar
+  let last = null; // última posición, medida o supuesta, sin suavizar
   let before = null;
   let shown = null;
   let lastTime = 0;
   let gap = 0;
-  let wasLost = false;
+  let wasSeen = false;
   let result = null;
+  let step = null;
+  let missing = 0; // milisegundos sin reconocerlo cuando ya debería
+  let away = 0; // milisegundos fuera de la imagen
 
   const predict = (time, focal) => (before && gap > 0 ? predictPose(before, last, focal, aspect, Math.min(3, (time - lastTime) / gap)) : last);
 
@@ -443,38 +558,58 @@ export function createFollower(reference) {
     return fitPose(pose, focal, corners, { tolerance: 1e4, rounds: 3 }) ?? pose;
   }
 
+  function see(focal, time) {
+    const isNext = wasSeen && time - lastTime < 250;
+    step = isNext ? { from: last, to: result.pose, count: result.count } : null;
+    [before, gap] = isNext ? [last, time - lastTime] : [null, 0];
+    [last, lastTime, wasSeen, missing, away] = [result.pose, time, true, 0, 0];
+    shown = steady(last, focal);
+    return shown;
+  }
+
   return {
     get isActive() { return last !== null; },
     // Lo que se midió en la última imagen, o null si no se vio.
     get result() { return result; },
-    // `time` es cuándo llegó la imagen donde se encontró, que ya es de hace un momento: se empieza
-    // buscando a lo ancho.
+    // De dónde a dónde se movió, si se vio en esta imagen y en la anterior.
+    get step() { return step; },
+    get pose() { return last; },
+    get isAway() { return last !== null && away > 0; },
     start(pose, time) {
-      [last, before, shown, lastTime, gap] = [pose, null, null, time, 0];
-      wasLost = true;
+      [last, before, shown, lastTime, gap, wasSeen, missing, away] = [pose, null, null, time, 0, false, 0, 0];
     },
+    // Devuelve su posición, o null si no se reconoció.
     update(frame, focal, time) {
-      if (!last) return null;
+      result = step = null;
+      // Si ya falló en la imagen anterior, le toca a `hold`: todos los intentos en cada imagen harían
+      // lento al teléfono justo cuando más se mueve.
+      if (!last || !wasSeen) return null;
       const guess = predict(time, focal);
-      // Si ya falló en la imagen anterior, se busca de una vez a lo ancho: todos los intentos en cada
-      // imagen harían lento al teléfono justo cuando más se mueve.
-      const isLost = wasLost;
-      result = isLost ? null : trackPose(reference, frame, focal, guess);
+      result = trackPose(reference, frame, focal, guess);
       // Al frenar o cambiar de dirección, la predicción se pasa: se prueba también desde donde estaba.
-      if (!result && !isLost && guess !== last) result = trackPose(reference, frame, focal, last);
-      if (!result) result = trackPose(reference, frame, focal, last, { isWide: true });
-      wasLost = !result;
-      if (result) {
-        [before, gap] = time - lastTime < 250 ? [last, time - lastTime] : [null, 0];
-        [last, lastTime] = [result.pose, time];
-        shown = steady(last, focal);
-        return shown;
-      }
-      const missing = time - lastTime;
-      if (missing > GIVE_UP_MS) last = before = null;
-      shown = null;
-      return missing <= BLIND_MS ? guess : null;
+      if (!result && guess !== last) result = trackPose(reference, frame, focal, last);
+      return result ? see(focal, time) : null;
     },
-    stop() { last = before = shown = result = null; },
+    // `expected` es dónde debe estar según lo que se movió la cámara. Se busca ahí a lo ancho y, si no
+    // aparece, se queda en ese lugar: el cuadro no se fue, solo salió borroso o de la imagen.
+    // `canSearch` permite además la búsqueda de más lejos, que es la que más tarda.
+    hold(expected, frame, focal, time, { isCalm, canSearch }) {
+      if (!last) return null;
+      const share = shareInView(expected, focal, aspect, frame[0]);
+      const elapsed = Math.min(250, time - lastTime);
+      if (share >= ENOUGH_IN_VIEW / 2) {
+        result = trackPose(reference, frame, focal, expected, { isWide: true });
+        const near = !result && canSearch && findNear(reference, frame, focal, expected);
+        if (near) result = trackPose(reference, frame, focal, near, { isWide: true });
+        if (result) return see(focal, time);
+      }
+      [last, shown, before, lastTime, wasSeen] = [expected, null, null, time, false];
+      away = share === 0 ? away + elapsed : 0;
+      // En pleno movimiento no se cuenta: es normal no reconocerlo.
+      if (share >= ENOUGH_IN_VIEW && isCalm) missing += elapsed;
+      if (missing > HOLD_IN_VIEW_MS || away > HOLD_OUT_OF_VIEW_MS) last = null;
+      return last;
+    },
+    stop() { last = before = shown = result = step = null; },
   };
 }
