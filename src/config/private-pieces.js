@@ -2,13 +2,13 @@
 // Mario, Mickey y Jack Daniel's son marcas y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
 //
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
-// Nubes Rosas, la Estatua y Astronauta Espacial esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
+// Nubes Rosas, la Estatua, Astronauta Espacial y Geisha esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
-import { ESPACIAL, ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
+import { ESPACIAL, ESTATUA, GEISHA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
 import { JACK, MARILYN, MARIO, MICKEY, MONEY, PATO } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -262,5 +262,22 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#dbe8ff", "#59d8ff", "#ffb070"] },
     aspect: 951 / 900,
     print: { width: 53, height: 56 },
+  },
+  {
+    id: "geisha-pop-art",
+    name: "Geisha Pop Art",
+    title: "Despierta al dragón",
+    intro: "Apunta la cámara a tu cuadro y el dragón sale a rodearlo.",
+    // El arte limpio salió de la foto enderezada del cuadro: coincide con el impreso y no pide mapa de bordes.
+    artwork: "/ar/geisha-pop-art/obra.webp",
+    reference: "/ar/geisha-pop-art/obra.webp",
+    painting: "/ar/geisha-pop-art/obra.webp",
+    lookalikes: [],
+    target: "/ar/geisha-pop-art/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(GEISHA),
+    play: { kind: "stars", colors: ["#ff3a2c", "#ffd08a", "#ffffff"] },
+    aspect: 1758 / 900,
+    print: { width: 42, height: 82 },
   },
 ];

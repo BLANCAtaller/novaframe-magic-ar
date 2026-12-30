@@ -274,3 +274,24 @@ export const ESPACIAL = {
     capa("brasas", "luciernagas", "Brasas flotando", [ovalo(0.5, 0.35, 0.5, 0.35)], { cantidad: 60, tamano: 13, velocidad: 48, alcance: 80, color: "#ff7a3c" }, { inicio: 2.4, fin: 14.4 }),
   ],
 };
+
+// GEISHA POP ART: Tokio de tinta. Se abre una sombrilla roja detrás de ella, bajan farolillos y un dragón de tinta rodea el
+// cuadro hasta asomarse y rugir. Zonas medidas sobre la imagen reconstruida, que calca la geometría del cuadro impreso.
+const FIGURA_GEISHA = [[0.0, 0.0], [0.0, 0.3164], [0.03, 0.3303], [0.1, 0.3379], [0.16, 0.3251], [0.225, 0.3282], [0.252, 0.3753], [0.255, 0.4112], [0.243, 0.447], [0.225, 0.4982], [0.185, 0.5392], [0.165, 0.5392], [0.16, 0.488], [0.154, 0.447], [0.11, 0.47], [0.075, 0.5084], [0.068, 0.5597], [0.08, 0.6109], [0.098, 0.6672], [0.045, 0.6815], [0.0, 0.7107], [0.0, 0.9631], [0.06, 0.9734], [0.13, 0.9785], [0.18, 0.9744], [0.222, 0.9488], [0.262, 0.9119], [0.34, 0.9191], [0.42, 0.9242], [0.51, 0.9309], [0.56, 0.9616], [0.61, 0.977], [0.68, 0.9836], [0.735, 0.9821], [0.77, 0.9539], [0.8, 0.9309], [0.86, 0.9155], [0.895, 0.8771], [0.905, 0.831], [0.872, 0.7952], [0.862, 0.7491], [0.885, 0.703], [0.925, 0.6621], [0.955, 0.6109], [0.98, 0.5494], [0.982, 0.4854], [0.86, 0.4839], [0.822, 0.5136], [0.8, 0.5648], [0.782, 0.6109], [0.768, 0.5904], [0.765, 0.5545], [0.752, 0.5136], [0.7, 0.5008], [0.65, 0.4803], [0.642, 0.4368], [0.645, 0.3907], [0.69, 0.3728], [0.73, 0.3497], [0.8, 0.3472], [0.87, 0.3507], [0.935, 0.3318], [0.985, 0.3088], [1.0, 0.2832], [1.0, 0.0]];
+export const GEISHA = {
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "tinta", volumen: 66, duracion: 15,
+  capas: [
+    capa("fondo", "plano", "La calle roja, al fondo", [ovalo(0.09, 0.5084, 0.09, 0.1741), ovalo(0.8, 0.4214, 0.13, 0.0666)], { profundidad: -80, suave: 100 }),
+    capa("geisha", "salir", "Ella sale del cuadro", [contorno(...FIGURA_GEISHA)], { avanza: 72, late: 24, intensidad: 0, velocidad: 20, grosor: 14, giro: 0, llama: 0, cuerpo: 60, camina: 0, direccion: 0, flota: 0, filo: 16, color: "#ff3a2c", suave: 4 }, { inicio: 0.9, fin: 14.2 }),
+    capa("noche", "anochecer", "Cae la noche en el barrio", [], { intensidad: 34, respeta: 70, suave: 60 }, { inicio: 1.2, fin: 14 }),
+    capa("lentes", "destellar", "La ciudad corre por sus lentes", [ovalo(0.353, 0.6943, 0.112, 0.0553), ovalo(0.692, 0.6969, 0.108, 0.0533)], { intensidad: 78, velocidad: 50, direccion: 20, color: "#ffb45a", suave: 14 }),
+    capa("neon", "brillar", "El reflejo naranja late", [ovalo(0.35, 0.6672, 0.095, 0.0236), ovalo(0.69, 0.6672, 0.09, 0.0225)], { intensidad: 46, velocidad: 48, color: "#ff8a2a", orden: "juntas", halo: 30, tocar: "luz", suave: 70 }, { inicio: 1.5, fin: 14 }),
+    capa("brasa", "brillar", "La brasa del cigarro", [ovalo(0.684, 0.5934, 0.02, 0.0102)], { intensidad: 90, velocidad: 36, color: "#ff5a1e", orden: "juntas", halo: 34, tocar: "chispas", suave: 60 }),
+    capa("humo", "humo", "Humo que sube", [ovalo(0.69, 0.6006, 0.014, 0.0072)], {}),
+    capa("sombrilla", "sombrilla", "Se abre una sombrilla de papel", [], { alcance: 60, color: "#d3171f" }, { inicio: 2.3, fin: 13.4 }),
+    capa("faroles", "faroles", "Farolillos que se encienden", [], { tamano: 50, alcance: 60, color: "#e0261c" }, { inicio: 1.2, fin: 14.7 }),
+    capa("dragon", "dragon", "El dragón rodea el cuadro y ruge", [], { tamano: 50, alcance: 60, color: "#d3171f" }),
+    capa("petalos", "petalos", "Pétalos de cerezo", [], { cantidad: 26, color: "#f2a3b3" }),
+    capa("chispas", "luciernagas", "Brasas flotando", [ovalo(0.5, 0.35, 0.5, 0.35)], { cantidad: 45, tamano: 12, velocidad: 46, alcance: 80, color: "#ff6a34" }, { inicio: 2, fin: 14.4 }),
+  ],
+};

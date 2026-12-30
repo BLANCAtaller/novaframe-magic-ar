@@ -140,6 +140,19 @@ const PARTITURAS = {
   },
   // Horizonte de sucesos: acción de película en re menor. Tambores que empujan, chelos cortos, metales graves
   // que rugen en cada golpe, un silencio antes del estallido y la melodía arriba al final.
+  // Koto y bambú sobre un ritmo de barrio: la escala es la japonesa de cinco notas (la, si bemol, re, mi, fa).
+  tinta: (n) => {
+    const p = CICLO / 96, gancho = "A4 . A#4 A4 . E4 F4 . E4 . D4 . E4:2 . .", resp = "A4 . A#4 A4 . D5 E5 . D5 . A#4 . A4:2 . .";
+    voz(n, "koto", 0.24, p, `E4:2 F4:2 A4:4 . . A#4 A4 F4:2 E4:2 | ${gancho} | ${resp} | ${gancho} | F5 . E5 D5 . A#4 A4 . D5 . E5 . F5:2 A5:2 | ${resp}`, { largo: 1.6 });
+    voz(n, "koto", 0.11, p, ".:16 | A3 . E4 . A3 . E4 . A#3 . F4 . A#3 . F4 . | D3 . A3 . D4 . A3 . E3 . A#3 . E4 . A#3 . | A3 . E4 . A3 . E4 . A#3 . F4 . A#3 . F4 . | D3 . A3 . D4 . A3 . A#3 . F4 . E4 . A#3 . | A3 . E4 . A#3 . F4 . A3 . E4 . A3:4", { largo: 1.4 });
+    voz(n, "bambu", 0.13, p, "A4:10 A#4:2 A4:4 | .:16 | .:8 E5:6 F5:2 | E5:8 D5:4 A#4:4 | A4:4 D5:4 F5:8 | A5:6 F5:2 E5:4 A4:4");
+    voz(n, "bajo", 0.30, p, "A1:16 | A1:6 A1:2 . . A#1:6 | D2:6 D2:2 . . E1:6 | A1:6 A1:2 . . A#1:6 | D2:6 D2:2 A#1:4 E2:4 | A1:6 A1:2 A#1:4 A1:4", { largo: 1.1 });
+    voz(n, "pad", 0.034, p, "A2+E3+A3:16 | A2+E3+A3:8 A#2+F3+A#3:8 | D3+F3+A3:8 E3+A#3+D4:8 | A2+E3+A3:8 A#2+F3+A#3:8 | D3+F3+A3:8 A#2+E3+D4:8 | A2+E3+A3:16", { largo: 1.02 });
+    golpes(n, "bombo", 0.62, p, `${".".repeat(16)}X.....x...X.....X.....x...X..x..X.....x...X.....X..x..x...X.x.xX.....x...X.....`);
+    golpes(n, "chasquido", 0.30, p, `${".".repeat(16)}${"........X.......".repeat(5)}`); golpes(n, "caja", 0.13, p, `${".".repeat(32)}${"........X.....x.".repeat(4)}`);
+    golpes(n, "madera", 0.055, p, `${".".repeat(16)}x.x.x.xxx.x.x.x.x.x.xxx.x.x.xxxxx.x.x.xxx.x.x.x.x.xxx.x.x.x.xxxxx.x.x.xxx.x.x.x.`);
+    golpes(n, "taiko", 0.5, p, `X.......x...x.xx${"X...............".repeat(2)}X...........x.xxX...............X.......X...x.xx`);
+  },
   abismo: (n) => {
     const p = CICLO / 96, r = (a, v) => Array(v).fill(a).join(" ");
     voz(n, "chelo", 0.17, p, `.:16 | ${r("D3 D3 F3 D3 A3 D3 F3 D3", 2)} | ${r("A#2 D3 F3 D3 A#3 D3 F3 D3", 2)} | ${r("G2 D3 G3 D3 A#3 D3 G3 D3", 1)} A2 C#3 E3 A3 . . . . | ${r("D3 D3 F3 D3 A3 D3 F3 D3", 2)} | A#2 D3 F3 D3 A#3 D3 F3 D3 A2 C#3 E3 C#3 A3 C#3 E3 A3`, { largo: 0.6 });

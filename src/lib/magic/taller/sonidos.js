@@ -418,6 +418,19 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     coronaoro: (t) => { for (let i = 0; i < 5; i++) tintineo(t + 0.42 + i * 0.05, 0.03); },
     golpe: (t) => registradora(t, 0.9),
   });
+  // Tinta: la música va en musica.js; aquí, el papel que se abre, los farolillos que prenden y el dragón.
+  TIPOS.tinta = bajito(TIPOS.magia, DO_MAYOR, {
+    sombrilla: (t) => { for (let i = 0; i < 9; i++) soplo(t + 0.4 + i * 0.05, 1500 + i * 130, 2, 0.05 + i * 0.012, 0.002, 0.04); soplo(t + 0.9, 420, 0.7, 0.5, 0.01, 0.35); tono(t + 0.9, 130, 60, 0.25, 0.003, 0.3, true); },
+    faroles: (t) => { for (let i = 0; i < 9; i++) { soplo(t + 1.6 + i * 0.32, 2400, 1.2, 0.07, 0.01, 0.16); tono(t + 1.6 + i * 0.32, 180, 90, 0.05, 0.003, 0.1, true); } },
+    dragon: (t, _, k) => {
+      if (_ !== 1) return;
+      if (k < 3) { soplo(t, 300 + k * 90, 0.8, 0.3, 0.25, 0.7); tono(t, 62, 48, 0.2, 0.1, 0.6, true); return; }
+      // Rugido: tres voces graves desafinadas, aire que raspa y un golpe al arranque.
+      tono(t, 105, 34, 0.6, 0.004, 0.9, true); for (const f of [74, 79, 111]) tono(t, f * 1.5, f * 0.62, 0.22, 0.09, 1.7, true); for (let i = 0; i < 22; i++) soplo(t + i * 0.062, entre(240, 520), 1.6, 0.24 * (1 - i / 26), 0.004, 0.07);
+      soplo(t, 700, 0.5, 0.5, 0.12, 1.7); for (let i = 0; i < 14; i++) soplo(t + 0.3 + entre(0, 1.8), entre(1400, 3600), 3, 0.06, 0.002, 0.03);
+    },
+    golpe: (t) => { tono(t, 150, 55, 0.4, 0.003, 0.5, true); soplo(t, 600, 0.8, 0.2, 0.003, 0.3); },
+  });
   // Abismo: la música va en musica.js; aquí, el rugido del agujero, el paso del cometa y el estallido.
   const bip = (t, f, v, largo = 0.09) => tono(t, f, f, v, 0.003, largo);
   TIPOS.abismo = bajito(TIPOS.magia, DO_MAYOR, {

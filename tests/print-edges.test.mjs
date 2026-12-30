@@ -51,3 +51,7 @@ test("las zonas del Astronauta Espacial caen sobre el cuadro impreso, que está 
   near(espacialEdges({ x: 710 / 900, y: 1 - 160 / 900 }), [709, 178], 951, 5);
   assert.equal(animationOf("astronauta-espacial").capas.length, 14, "no se pierde ninguna capa del taller");
 });
+
+test("la Geisha conserva todas las capas del taller", () => {
+  assert.equal(animationOf("geisha-pop-art").capas.length, 12);
+});

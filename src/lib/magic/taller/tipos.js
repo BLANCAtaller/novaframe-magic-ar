@@ -143,6 +143,9 @@ export const TIPOS = {
   cometa: { clase: "emisor", codigo: 77, nombre: "Cometa", ayuda: "Cruza por enfrente del cuadro, el agujero negro lo atrapa y se lo traga", params: { tamano: 45, alcance: 60, color: "#8fd8ff" } },
   escombros: { clase: "emisor", codigo: 78, nombre: "Campo de asteroides", ayuda: "Rocas con brasas que rodean el cuadro y salen disparadas hacia ti en cada golpe", params: { tamano: 45, alcance: 60 } },
   mira: { clase: "emisor", codigo: 79, nombre: "Mira táctica", ayuda: "Líneas finas sobre la figura marcada y un seguro que persigue al cometa", params: { tamano: 45, alcance: 60, color: "#bfe6ff" } },
+  sombrilla: { clase: "emisor", codigo: 80, nombre: "Sombrilla de papel", ayuda: "Se abre de golpe detrás de la figura y gira", params: { alcance: 60, color: "#d3171f" } },
+  faroles: { clase: "emisor", codigo: 81, nombre: "Farolillos de papel", ayuda: "Bajan alrededor del cuadro y se encienden uno por uno", params: { tamano: 50, alcance: 60, color: "#e0261c" } },
+  dragon: { clase: "emisor", codigo: 82, nombre: "Dragón de tinta", ayuda: "Rodea el cuadro, se asoma hacia ti y ruge brasas en el golpe fuerte", params: { tamano: 50, alcance: 60, color: "#d3171f" } },
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -160,7 +163,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", juego: "Juego de relojería", grafiti: "Ritmo de barrio", lujo: "Mambo de lujo", cantina: "Blues de cantina", bolsa: "Golpe maestro", abismo: "Horizonte de sucesos", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
+  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", juego: "Juego de relojería", grafiti: "Ritmo de barrio", lujo: "Mambo de lujo", cantina: "Blues de cantina", bolsa: "Golpe maestro", abismo: "Horizonte de sucesos", tinta: "Tokio de tinta", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };
