@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { COLLECTIONS } from "@/config/collections";
 import { ALL_PIECES_ID, findPieces, LEGACY_QR_PIECE_ID } from "@/config/magic-registry";
-import { describeCameraError, listNames, parsePrintSize, scanningMessage } from "@/lib/magic/magic-rules";
+import { describeCameraError, limitZoom, listNames, parsePrintSize, scanningMessage } from "@/lib/magic/magic-rules";
 import { createMagicSound } from "@/lib/magic/magic-sound";
 import MagicRecorder from "./MagicRecorder";
 import { ErrorPanel, GalleryWall, HelpPanel, IntroPanel, StartingPanel } from "./MagicPanels";
@@ -17,6 +17,13 @@ const TOUCH_TYPES = { pointerdown: "start", pointermove: "move", pointerup: "end
 
 // El motor pesa más de 1 MB: se descarga aparte para que la entrada aparezca de inmediato.
 const loadEngine = () => import("@/lib/magic/magic-engine");
+
+const ZOOMS = [1, 2, 3];
+
+function fingerDistance(fingers) {
+  const [[x1, y1], [x2, y2]] = fingers.values();
+  return Math.max(1, Math.hypot(x2 - x1, y2 - y1));
+}
 
 const roundButtonClass =
   "pointer-events-auto flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-black/70 text-white focus-visible:outline-2 focus-visible:outline-white";
@@ -62,6 +69,10 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
   const [isCopied, setIsCopied] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [hintsShown, setHintsShown] = useState([]);
+  const [zoom, setZoom] = useState(1);
+  const [measures, setMeasures] = useState("");
+  const fingersRef = useRef(new Map()); // id -> posición
+  const pinchRef = useRef(null); // { distance, zoom } al poner el segundo dedo
 
   const isPlaying = phase === "camera" && status.playing.length > 0;
   // Al grabar no se tapa la imagen con la guía, aunque el cuadro se pierda un momento.
@@ -101,9 +112,33 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     return () => clearTimeout(timer);
   }, [hintedId, phase]);
 
+  const changeZoom = (value) => {
+    const next = limitZoom(value);
+    engineRef.current?.setZoom(next);
+    setZoom(next);
+  };
+
+  // Un dedo toca la animación; con dos se acerca o se aleja la imagen.
   const handlePointer = (event) => {
-    if (event.type === "pointerdown") event.currentTarget.setPointerCapture(event.pointerId);
-    engineRef.current?.touch(TOUCH_TYPES[event.type], event.clientX, event.clientY);
+    const fingers = fingersRef.current;
+    const { type, pointerId, clientX, clientY } = event;
+    const isDown = type === "pointerdown";
+    if (isDown) event.currentTarget.setPointerCapture(pointerId);
+    if (isDown || (type === "pointermove" && fingers.has(pointerId))) fingers.set(pointerId, [clientX, clientY]);
+
+    if (isDown && fingers.size === 2) {
+      // El primer dedo ya había tocado algo: se suelta, porque era para acercar.
+      engineRef.current?.touch("end", clientX, clientY);
+      pinchRef.current = { distance: fingerDistance(fingers), zoom };
+    }
+    const pinch = pinchRef.current;
+    if (!pinch) engineRef.current?.touch(TOUCH_TYPES[type], clientX, clientY);
+    else if (type === "pointermove" && fingers.size === 2) changeZoom((pinch.zoom * fingerDistance(fingers)) / pinch.distance);
+
+    if (isDown || type === "pointermove") return;
+    fingers.delete(pointerId);
+    // Al levantar un dedo, el otro no debe empezar a tocar cosas.
+    if (fingers.size === 0) pinchRef.current = null;
   };
 
   const fail = (cause) => {
@@ -133,6 +168,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     const container = containerRef.current;
     const videos = videosRef.current;
     setStatus(NOTHING_SEEN);
+    setZoom(1);
     setStep("downloading");
     setPhase("starting");
 
@@ -161,6 +197,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
         onVideoBlocked: () => setMuted(true),
         onTouched: (pieceId) => soundRef.current?.strike(pieceId),
         onMoment: (...moment) => soundRef.current?.moment(...moment),
+        onMeasure: new URLSearchParams(window.location.search).has("medir") ? setMeasures : undefined,
         onFailure: fail,
       });
       engineRef.current = engine;
@@ -284,6 +321,11 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
         </p>
       )}
 
+      {phase === "camera" && !isHelpOpen && <ZoomButtons zoom={zoom} onChange={changeZoom} />}
+      {phase === "camera" && measures && (
+        <pre className="pointer-events-none absolute top-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] left-2 rounded bg-black/70 p-2 font-mono text-[11px] whitespace-pre-wrap">{measures}</pre>
+      )}
+
       {phase === "camera" && (
         <MagicRecorder
           engineRef={engineRef}
@@ -309,6 +351,30 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
       </button>
     </div>,
     document.body
+  );
+}
+
+// Al lado derecho, donde llega el pulgar y no tapa el mensaje ni los botones de grabar.
+function ZoomButtons({ zoom, onChange }) {
+  const nearest = ZOOMS.findLast((step) => zoom >= step - 0.05);
+  return (
+    <div role="group" aria-label="Acercar la imagen" className="absolute top-1/2 right-3 flex -translate-y-1/2 flex-col gap-1 rounded-full bg-black/55 p-1">
+      {[...ZOOMS].reverse().map((step) => {
+        const isActive = step === nearest;
+        return (
+          <button
+            key={step}
+            type="button"
+            onClick={() => onChange(step)}
+            aria-pressed={isActive}
+            aria-label={`Acercar ${step} veces`}
+            className={`size-12 rounded-full text-base font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-white ${isActive ? "bg-white text-black" : "text-white"}`}
+          >
+            {isActive ? `${Number(zoom.toFixed(1))}×` : step}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

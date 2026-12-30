@@ -53,15 +53,15 @@ export function createPeopleLayer(camera) {
   // Después de las obras (0) y antes de burbujas, chispas y luces (1 en adelante).
   object.renderOrder = 0.5;
 
-  const input = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const gate = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  for (const { canvas } of [input, gate]) Object.assign(canvas, { width: WIDTH, height: HEIGHT });
+  Object.assign(gate.canvas, { width: WIDTH, height: HEIGHT });
 
   let segmenter = null;
   let state = "off"; // off -> loading -> on; "unavailable" si no carga o el teléfono no alcanza
   let pace = { interval: 0, slow: 0 };
   let nextRun = 0;
   let isWanted = false;
+  let isBusy = false;
   let isDisposed = false;
 
   function load() {
@@ -79,6 +79,50 @@ export function createPeopleLayer(camera) {
         console.warn("Sin separación de personas:", cause);
         state = "unavailable";
       });
+  }
+
+  // Reduce la imagen promediando de cuatro en cuatro puntos.
+  function shrink({ data, width, height }) {
+    const small = new ImageData(WIDTH, HEIGHT);
+    for (let y = 0, to = 0; y < HEIGHT; y++) {
+      const row = Math.min(height - 2, Math.floor((y * height) / HEIGHT)) * width;
+      for (let x = 0; x < WIDTH; x++, to += 4) {
+        const at = (row + Math.min(width - 2, Math.floor((x * width) / WIDTH))) * 4;
+        for (let c = 0; c < 3; c++) small.data[to + c] = (data[at + c] + data[at + 4 + c] + data[at + width * 4 + c] + data[at + width * 4 + 4 + c]) >> 2;
+        small.data[to + 3] = 255;
+      }
+    }
+    return small;
+  }
+
+  function stop(cause) {
+    if (cause) console.warn("Sin separación de personas:", cause);
+    state = "unavailable";
+    segmenter?.dispose();
+    segmenter = null;
+  }
+
+  async function read(now, image, covers) {
+    isBusy = true;
+    try {
+      const { confidence, cost, isBlocking } = await segmenter.segment(shrink(image), now);
+      if (isDisposed) return;
+      const allowed = drawGate(covers, confidence);
+      for (let row = 0; row < HEIGHT; row++) {
+        // WebGL cuenta las filas desde abajo.
+        const to = (HEIGHT - 1 - row) * WIDTH;
+        const from = row * WIDTH;
+        for (let x = 0; x < WIDTH; x++) pixels[to + x] = (confidence[from + x] * allowed[(from + x) * 4]) | 0;
+      }
+      mask.needsUpdate = true;
+      pace = nextSegmentation(pace, cost, isBlocking);
+      nextRun = now + pace.interval;
+      if (pace.isTooSlow) stop();
+    } catch (cause) {
+      if (!isDisposed) stop(cause);
+    } finally {
+      isBusy = false;
+    }
   }
 
   // Dónde se le cree al detector de personas: fuera de los cuadros, siempre; dentro, solo en los puntos
@@ -136,33 +180,14 @@ export function createPeopleLayer(camera) {
     setVisible: (width, height) => uniforms.visible.value.set(width, height),
     // `covers`: los cuadros a la vista, [{ cells, area, project }]; `cells` es null si nada los tapa.
     // `project(u, v)` da el punto de la cámara en fracciones, desde arriba a la izquierda.
-    // Sin nadie delante no trabaja, salvo al grabar: ahí la gente también sale a un lado.
+    // `image` son los pixeles de la cámara. Sin nadie delante no trabaja, salvo al grabar: ahí la gente también sale a un lado.
     update(now, seconds, image, covers, isRecording) {
       isWanted = covers.length > 0 && (isRecording || covers.some(({ cells }) => cells));
       if (isWanted) load();
       const isOn = state === "on" && isWanted;
       uniforms.level.value = THREE.MathUtils.clamp(uniforms.level.value + (isOn ? seconds : -seconds) / 0.25, 0, 1);
       object.visible = uniforms.level.value > 0;
-      if (!isOn || now < nextRun) return;
-
-      const started = performance.now();
-      input.drawImage(image, 0, 0, WIDTH, HEIGHT);
-      const confidence = segmenter.segment(input.canvas, now);
-      const allowed = drawGate(covers, confidence);
-      for (let row = 0; row < HEIGHT; row++) {
-        // WebGL cuenta las filas desde abajo.
-        const to = (HEIGHT - 1 - row) * WIDTH;
-        const from = row * WIDTH;
-        for (let x = 0; x < WIDTH; x++) pixels[to + x] = (confidence[from + x] * allowed[(from + x) * 4]) | 0;
-      }
-      mask.needsUpdate = true;
-
-      pace = nextSegmentation(pace, performance.now() - started);
-      nextRun = now + pace.interval;
-      if (!pace.isTooSlow) return;
-      state = "unavailable";
-      segmenter.dispose();
-      segmenter = null;
+      if (isOn && !isBusy && now >= nextRun) read(now, image, covers);
     },
     dispose() {
       isDisposed = true;

@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   centeredFrame,
+  checkTarget,
   collectionsTogether,
   describeCameraError,
   focalLength,
-  mergeTargets,
+  limitZoom,
   nextSegmentation,
   nextSharpness,
   parsePrintSize,
   printedArea,
-  readTarget,
   recordingCrop,
   scanningMessage,
 } from "../src/lib/magic/magic-rules.js";
@@ -67,17 +67,12 @@ test("la lente se calcula con el lado largo, con el teléfono vertical u horizon
   assert.ok(Math.abs(focalLength(720, 960) - 753.5) < 1);
 });
 
-test("los archivos de reconocimiento de todas las piezas se pueden unir", () => {
-  const files = MAGIC_PIECES.map(({ target }) => readFileSync(new URL(`../public${target}`, import.meta.url)));
-  const merged = new Uint8Array(mergeTargets(files.map(readTarget)));
-  // Cada archivo aporta todo menos su cabecera de 14 bytes y su "lista de 1".
-  const bodies = files.reduce((total, file) => total + file.length - 14, 0);
-  assert.equal(merged.length, 13 + 3 + bodies);
-  assert.deepEqual([...merged.subarray(13, 16)], [0xdc, 0, MAGIC_PIECES.length]);
+test("el zoom se queda entre 1 y 4", () => {
+  assert.deepEqual([0.3, 1, 2.5, 9].map(limitZoom), [1, 1, 2.5, 4]);
 });
 
 test("un archivo que no es de reconocimiento se rechaza", () => {
-  assert.throws(() => readTarget(new TextEncoder().encode("<!DOCTYPE html>").buffer), /dañado/);
+  assert.throws(() => checkTarget(new TextEncoder().encode("<!DOCTYPE html>").buffer), /dañado/);
 });
 
 test("cada pieza trae sus archivos", () => {

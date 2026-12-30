@@ -3,7 +3,7 @@
 // Por qué no basta con MindAR: compara la cámara con la obra vista de frente, y de lado deja de
 // reconocerla; además entrega cada posición varias imágenes tarde. Aquí cada parche de la obra se
 // inclina como se espera ver antes de buscarlo, todo ocurre en la misma vuelta en que se dibuja y no
-// necesita la tarjeta gráfica. MindAR se queda con lo que hace bien: encontrar el cuadro.
+// necesita la tarjeta gráfica. De encontrar el cuadro la primera vez se encarga piece-finder.
 //
 // No usa nada del navegador, para poder probarlo con video real fuera de él.
 
@@ -309,7 +309,7 @@ export function trackPose(reference, frame, focal, start, { isWide = false } = {
   return result && result.count >= MIN_MATCHES && result.quality > 0.25 ? result : null;
 }
 
-// Lo que entrega MindAR puede venir muy torcido: si solo reconoció una esquina del cuadro, la opuesta
+// La primera posición puede venir muy torcida: si solo reconoció una esquina del cuadro, la opuesta
 // queda a cientos de pixeles. Se parte de lo que sí cuadra y se va creciendo: cada vuelta endereza un
 // poco la posición y con eso más puntos caen en su lugar. Devuelve lo mismo que trackPose.
 const SETTLE_LEVELS = [3, 3, 2, 3, 2, 2, 2];
@@ -381,30 +381,6 @@ export function predictPose(previous, last, focal, aspect, ahead = 1) {
   return fitPose(last, focal, matches, { tolerance: 1e4, rounds: 4 }) ?? last;
 }
 
-// Pasa la posición de MindAR (3 x 4, en pixeles de la obra y desde su esquina de arriba) a la nuestra.
-// `unstretch` va de la imagen estirada en que se buscó a la imagen real ([a, b, c, d] por renglones). MindAR
-// devuelve los dos lados de la obra con el mismo largo, y al estirar eso deja de ser cierto; pero en la
-// imagen real sí deben medir lo mismo, y de ahí sale cuánto medía cada uno.
-export function poseFromMindAR(found, width, height, fromFocal, toFocal, unstretch = [1, 0, 0, 1]) {
-  const [a11, a12, a21, a22] = unstretch;
-  let m = [0, 1, 2].map((row) => [0, 1, 2, 3].map((column) => {
-    if (row === 2) return found[2][column];
-    const [k, l] = row === 0 ? [a11, a12] : [a21, a22];
-    return k * found[0][column] + l * found[1][column];
-  }));
-  const [long1, long2] = [0, 1].map((column) => Math.hypot(...m.map((row) => row[column])));
-  const same = (2 * long1 * long2) / (long1 + long2);
-  m = m.map((row) => [(row[0] * same) / long1, (row[1] * same) / long2, row[2], row[3]]);
-  const [r1, r2] = [m.map((row) => row[0]), m.map((row) => -row[1])];
-  const size = Math.hypot(...r1);
-  const [a, b] = [r1, r2].map((r) => r.map((value) => value / Math.hypot(...r)));
-  const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const place = m.map((row) => (row[0] * width / 2 + row[1] * height / 2 + row[3]) / (size * width));
-  // Con otra lente, el mismo tamaño en la imagen queda a otra distancia.
-  place[2] *= toFocal / fromFocal;
-  return [a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2], ...place];
-}
-
 // ---------- la lente ----------
 
 // Cada teléfono abre distinto y el navegador recorta a su manera. Con la lente equivocada el cuadro no
@@ -471,13 +447,11 @@ export function createFollower(reference) {
     get isActive() { return last !== null; },
     // Lo que se midió en la última imagen, o null si no se vio.
     get result() { return result; },
-    // `frame` es la imagen donde se encontró, que ya es de hace un momento. Devuelve si de verdad está ahí.
-    start(pose, frame, focal, time) {
-      const found = settlePose(reference, frame, focal, pose);
-      if (!found) return false;
-      [last, before, shown, lastTime, gap] = [found.pose, null, null, time, 0];
-      wasLost = false;
-      return true;
+    // `time` es cuándo llegó la imagen donde se encontró, que ya es de hace un momento: se empieza
+    // buscando a lo ancho.
+    start(pose, time) {
+      [last, before, shown, lastTime, gap] = [pose, null, null, time, 0];
+      wasLost = true;
     },
     update(frame, focal, time) {
       if (!last) return null;

@@ -9,16 +9,16 @@ import { createCameraView, TRACKING_SIZE } from "./camera-view";
 import { createPeopleLayer } from "./people-layer";
 import { closeCamera, createCameraVideo, openCamera } from "./phone-camera";
 import { createPieceFinder } from "./piece-finder";
+import { createMeter } from "./meter";
 import { adjustFocal, createFollower, createReference, project, toGray } from "./plane-tracker";
 import {
-  collectionsTogether, focalLength, MAX_PIECES_AT_ONCE, mergeTargets, nextSharpness, printedArea, readTarget, snapArea,
+  checkTarget, collectionsTogether, focalLength, limitZoom, MAX_PIECES_AT_ONCE, nextSharpness, printedArea, snapArea,
 } from "./magic-rules";
 import { combineReadings, detectPrint, GRID, isBestMatch, matchLight, sampleGrid } from "./print-detector";
 import { crearEfecto } from "./taller/motor.js";
 import { createFadeEffect, playVideo } from "./video-effect";
 
-// Si MindAR falla al prepararse, su promesa nunca termina y la persona
-// se quedaría mirando "Preparando" para siempre.
+// Si el buscador falla al prepararse, la persona se quedaría mirando "Preparando" para siempre.
 const START_TIMEOUT_MS = 45000;
 
 // Lecturas que se comparan antes de animar un cuadro, y parecido mínimo para aceptarlo. En las
@@ -27,8 +27,9 @@ const READINGS = 5;
 const MIN_SIMILARITY = 0.12;
 // Si no se vieron bien las orillas, se vuelve a medir cada tantas actualizaciones.
 const REMEASURE_EVERY = 6;
-// La cámara se reduce a este ancho para medir: así cada punto promedia varios pixeles.
-const SNAPSHOT_WIDTH = 240;
+// Si el cuadro se pierde menos de esto (al mover rápido el teléfono), la animación sigue donde iba.
+// Volver a empezar cada vez se sentía trabado y nunca dejaba ver el final.
+const RESUME_MS = 6000;
 
 // Un cuadro que resultó ser otro no se vuelve a buscar por este tiempo: se confundiría de nuevo.
 const IGNORE_MS = 2000;
@@ -127,7 +128,6 @@ function readArtworkGrid(image) {
 
 // Descarga lo necesario para reconocer una pieza.
 async function loadPiece(piece) {
-  // MindAR nunca avisa si un archivo de reconocimiento no carga; lo bajamos nosotros.
   const [target, image, painting, ...lookalikes] = await Promise.all([
     download(piece.target).then((response) => response.arrayBuffer()),
     loadImage(piece.reference),
@@ -138,11 +138,24 @@ async function loadPiece(piece) {
     piece,
     // Lo que se dibuja. Casi siempre es la misma imagen que se reconoce.
     image: painting ?? image,
-    target: readTarget(target),
+    target: checkTarget(target),
     artworkGrid: readArtworkGrid(image),
     reference: readReference(image, piece.aspect),
     lookalikeGrids: lookalikes.map(readArtworkGrid),
   };
+}
+
+// La mitad de ancho y de alto: cada punto promedia cuatro pixeles y las lecturas tiemblan menos.
+function halvePixels({ data, width, height }) {
+  const [w, h] = [width >> 1, height >> 1];
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0, to = 0; y < h; y++) {
+    let at = y * 2 * width * 4;
+    for (let x = 0; x < w; x++, at += 8, to += 4) {
+      for (let c = 0; c < 3; c++) out[to + c] = (data[at + c] + data[at + 4 + c] + data[at + width * 4 + c] + data[at + width * 4 + 4 + c]) >> 2;
+    }
+  }
+  return { data: out, width: w, height: h };
 }
 
 // Lo que flota delante del cuadro, visto muy de lado, se alejaba tanto que parecía suelto y descuadrado.
@@ -155,8 +168,9 @@ const depthFromSide = (facing) => 0.35 + 0.65 * THREE.MathUtils.smoothstep(Math.
 // `onStatus(estado)` avisa cada cambio de lo que pasa frente a la cámara:
 //   playing: ids de los cuadros animados; loading: reconocidos cuyo video todavía no llega;
 //   together: ids de las colecciones que se ven juntas; failed: los que no cargaron; isDark: falta luz; isUnknown: se ve un cuadro parecido, sin animación.
+// `onMeasure(texto)`: opcional, cada segundo dice qué tan rápido va y en qué se va el tiempo.
 // `onMoment(id, nombre, faltan, dura, cuantas)`: algo de esa obra está por sonar.
-export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onTouched, onMoment, onFailure }) {
+export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onTouched, onMoment, onMeasure, onFailure }) {
   const video = createCameraVideo(container);
   const view = createCameraView(video);
   const scene = new THREE.Scene();
@@ -180,7 +194,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   let nextLightCheck = 0;
   let lastStatus = "";
   const failed = new Set();
-  const snapshot = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const meter = createMeter(onMeasure);
+  let zoom = 1;
 
   // Una pieza que no carga no debe apagar las demás: quien compró otro cuadro ni lo notaría.
   function dropPiece(piece, cause) {
@@ -223,13 +238,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     }
   };
 
-  function takeSnapshot() {
-    const { canvas } = snapshot;
-    canvas.width = SNAPSHOT_WIDTH;
-    canvas.height = Math.round((view.canvas.height * SNAPSHOT_WIDTH) / view.canvas.width);
-    snapshot.drawImage(view.canvas, 0, 0, canvas.width, canvas.height);
-    return snapshot.getImageData(0, 0, canvas.width, canvas.height);
-  }
+  const takeSnapshot = () => halvePixels(view.pixels);
 
   // A oscuras la cámara no distingue el cuadro y la persona no sabe por qué no pasa nada.
   function checkLight(now) {
@@ -294,7 +303,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   function fitScreen() {
     const { clientWidth: width, clientHeight: height } = container;
     const cover = Math.max(width / view.canvas.width, height / view.canvas.height);
-    const [seenX, seenY] = [width / (view.canvas.width * cover), height / (view.canvas.height * cover)];
+    // Acercar es mostrar un pedazo más chico de la cámara: el seguimiento ni se entera.
+    const [seenX, seenY] = [width, height].map((side, i) => side / ([view.canvas.width, view.canvas.height][i] * cover * zoom));
     view.setVisible(seenX, seenY);
     people.setVisible(seenX, seenY);
     const trackingHeight = (view.canvas.height * TRACKING_SIZE) / Math.max(view.canvas.width, view.canvas.height);
@@ -393,10 +403,16 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
     if (area && !track.isMeasured) {
       track.isMeasured = true;
-      track.area = snapArea(area, track.piece);
-      track.effect.setArea(track.area);
+      const measured = snapArea(area, track.piece);
+      // Ajustar la obra vuelve a armar sus figuras y se nota: solo si de verdad cambió de medida.
+      const isSame = ["x", "y", "width", "height"].every((side) => Math.abs(measured[side] - track.area[side]) < 0.002);
+      if (!isSame) {
+        track.area = measured;
+        track.effect.setArea(measured);
+      }
     }
     if (track.isPlaying) return;
+    if (performance.now() - track.lostAt > RESUME_MS) track.effect.reset();
     track.isPlaying = true;
     track.effect.object.visible = true;
     track.effect.play();
@@ -405,10 +421,9 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   function lose(track) {
     // Se vuelve a medir al reencontrarlo: puede ser la misma obra en otro tamaño. Mientras tanto
     // conserva el último borde, que casi siempre es el correcto.
-    Object.assign(track, { isPlaying: false, isMeasured: false, readings: [], waiting: 0, cells: null });
+    Object.assign(track, { isPlaying: false, isMeasured: false, readings: [], waiting: 0, cells: null, lostAt: performance.now() });
     track.effect.object.visible = false;
     track.effect.pause();
-    track.effect.reset();
   }
 
   // Solo con obras del taller a la vista, que son las pesadas: Matías conserva su nitidez.
@@ -435,6 +450,24 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     }
   }
 
+  // La primera vez que se dibuja, la tarjeta gráfica prepara cada obra y se detiene un momento. Se hace
+  // detrás de la pantalla de espera y no cuando la persona ya está viendo su cuadro.
+  async function warmUp() {
+    fitScreen();
+    for (const { group, effect } of tracks) {
+      const hidden = [];
+      group.traverse((child) => { if (!child.visible) hidden.push(child); child.visible = true; });
+      group.matrix.makeTranslation(0, 0, -2);
+      group.matrixWorldNeedsUpdate = true;
+      effect.update(0);
+      renderer.render(scene, camera);
+      for (const child of hidden) child.visible = false;
+      group.visible = false;
+      await new Promise((resolve) => setTimeout(resolve));
+      if (disposed) return;
+    }
+  }
+
   async function start() {
     for (const pieceVideo of videos.values()) {
       // Pudo fallar en la precarga, antes de que existiera este motor.
@@ -455,6 +488,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     sharpness = { ratio: Math.min(window.devicePixelRatio, 2), frames: 0, slow: 0 };
     renderer.setPixelRatio(sharpness.ratio);
 
+    const references = loaded.map(({ reference }) => reference);
     tracks = loaded.map(({ piece, image, artworkGrid, lookalikeGrids, reference }) => {
       const effect = EFFECTS[piece.effect]({ piece, image, video: videos.get(piece.id), onVideoBlocked });
       effect.setArea(printedArea(piece));
@@ -471,7 +505,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
         piece, effect, group, artworkGrid, lookalikeGrids, follower: createFollower(reference),
         pose: null, isSeen: false, ignoredUntil: 0,
         readings: [], waiting: 0, isMeasured: false, isPlaying: false,
-        area: printedArea(piece), light: null, cells: null, coveredAt: 0,
+        area: printedArea(piece), light: null, cells: null, coveredAt: 0, lostAt: 0,
       };
     });
 
@@ -496,22 +530,23 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       timeoutId = setTimeout(() => reject(new Error("El seguimiento no terminó de iniciar")), START_TIMEOUT_MS);
     });
     finder = createPieceFinder({
-      targets: mergeTargets(loaded.map(({ target }) => target)),
+      pieces: loaded.map(({ target }, i) => ({ target, reference: references[i] })),
       getSearch() {
-        if (document.hidden || activeCount() >= MAX_PIECES_AT_ONCE) return null;
+        if (document.hidden || activeCount() >= MAX_PIECES_AT_ONCE || !view.gray) return null;
         const now = performance.now();
         const wanted = tracks.flatMap(({ follower, piece, ignoredUntil }, index) =>
           follower.isActive || failed.has(piece.id) || now < ignoredUntil ? [] : [index]);
-        return wanted.length > 0 ? { view, wanted, isPlaying: activeCount() > 0 } : null;
+        return wanted.length > 0 ? { view, wanted, focal, isPlaying: activeCount() > 0 } : null;
       },
-      onFound(index, poseWith, frame, time) {
-        if (!tracks[index].follower.isActive) tracks[index].follower.start(poseWith(focal), frame, focal, time);
+      onFound(index, pose, time) {
+        const { follower } = tracks[index];
+        if (!follower.isActive && activeCount() < MAX_PIECES_AT_ONCE) follower.start(pose, time);
       },
     });
     view.capture(performance.now());
-    await Promise.race([finder.warmUp(view), timeout]).finally(() => clearTimeout(timeoutId));
+    await Promise.race([Promise.all([finder.prepare(), warmUp()]), timeout]).finally(() => clearTimeout(timeoutId));
     if (disposed) return;
-    finder.run().catch(onFailure);
+    finder.run().catch((cause) => { if (!disposed) onFailure(cause); });
 
     document.addEventListener("visibilitychange", handleVisibility);
 
@@ -521,22 +556,29 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       const now = performance.now();
       adjustSharpness(now - lastTurn);
       lastTurn = now;
+      meter.begin();
       const frame = view.capture(now);
+      meter.mark("cámara");
       // Se dibuja al paso de la cámara: entre una imagen y otra el cuadro no cambia de lugar, y dibujar
       // de más le quitaba tiempo al seguimiento.
       if (!frame && now - lastTime < MAX_WAIT_MS) return;
       const seconds = (now - lastTime) / 1000;
       lastTime = now;
       if (frame) follow(frame, now);
+      meter.mark("seguir");
       fitScreen();
       for (const { effect } of tracks) effect.update(seconds);
       updateGroups(now, seconds);
       checkCovers(now);
-      people.update(now, seconds, view.canvas, covers, Boolean(onFrame));
+      people.update(now, seconds, view.pixels, covers, Boolean(onFrame));
       checkLight(now);
       reportStatus(now);
+      meter.mark("reglas");
       renderer.render(scene, camera);
+      meter.mark("dibujar");
       onFrame?.(renderer.domElement);
+      meter.mark("grabar");
+      meter.end(now, () => `${view.canvas.width}x${view.canvas.height} nitidez ${sharpness.ratio.toFixed(2)} buscar ${Math.round(finder.cost)} ms (otro hilo) ${tracks.flatMap(({ piece, follower, isPlaying, isSeen }) => (follower.isActive ? [`${piece.id}${isPlaying ? " animado" : ""}${isSeen ? "" : " perdido"}`] : [])).join(", ")}`);
     });
   }
 
@@ -562,6 +604,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     start,
     dispose,
     touch,
+    setZoom(value) { zoom = limitZoom(value); },
     // Recibe cada imagen terminada, para grabarla. Con null deja de avisar.
     setFrameListener: (listener) => { onFrame = listener; },
     // Adelanta la descarga del detector de personas cuando se va a grabar.

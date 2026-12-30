@@ -36,21 +36,22 @@ export function createRecorder({ audio, onStop }) {
     onStop(chunks.length > 0 ? new File(chunks, `${BRAND.name.toLowerCase()}-${Date.now()}.${extension}`, { type }) : null);
   };
 
-  function drawBrand() {
-    context.textAlign = "center";
-    context.fillStyle = "#fff";
-    context.shadowColor = "rgba(0, 0, 0, 0.7)";
-    context.shadowBlur = 10;
-    // Arriba de la franja de abajo, que Instagram tapa con su cuadro de respuesta.
-    const bottom = HEIGHT * 0.82;
-    context.font = "600 30px system-ui, sans-serif";
-    context.fillText(BRAND.name, WIDTH / 2, bottom - (BRAND.instagram ? 32 : 0));
-    if (BRAND.instagram) {
-      context.font = "400 24px system-ui, sans-serif";
-      context.fillText(`@${BRAND.instagram}`, WIDTH / 2, bottom);
-    }
-    context.shadowBlur = 0;
+  // La marca se dibuja una vez y luego se copia: su sombra es lenta y se repetía en cada imagen.
+  const brand = document.createElement("canvas").getContext("2d");
+  Object.assign(brand.canvas, { width: WIDTH, height: 110 });
+  brand.textAlign = "center";
+  brand.fillStyle = "#fff";
+  brand.shadowColor = "rgba(0, 0, 0, 0.7)";
+  brand.shadowBlur = 10;
+  const bottom = 80;
+  brand.font = "600 30px system-ui, sans-serif";
+  brand.fillText(BRAND.name, WIDTH / 2, bottom - (BRAND.instagram ? 32 : 0));
+  if (BRAND.instagram) {
+    brand.font = "400 24px system-ui, sans-serif";
+    brand.fillText(`@${BRAND.instagram}`, WIDTH / 2, bottom);
   }
+  // Arriba de la franja de abajo, que Instagram tapa con su cuadro de respuesta.
+  const brandTop = Math.round(HEIGHT * 0.82) - bottom;
 
   let isStarted = false;
   return {
@@ -60,7 +61,7 @@ export function createRecorder({ audio, onStop }) {
       const crop = recordingCrop({ width, height });
       const scale = view.width / width;
       context.drawImage(view, crop.x * scale, crop.y * scale, crop.width * scale, crop.height * scale, 0, 0, WIDTH, HEIGHT);
-      drawBrand();
+      context.drawImage(brand.canvas, 0, brandTop);
       if (isStarted) return;
       isStarted = true;
       // Cada segundo, para no perder todo si el teléfono cierra la página.

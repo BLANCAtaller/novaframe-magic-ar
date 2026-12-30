@@ -5,8 +5,9 @@ export async function openCamera(video, { isCancelled }) {
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    // Por defecto llega 640x480, que se ve borroso a pantalla completa.
-    video: { facingMode: "environment", width: { ideal: 960 }, height: { ideal: 720 } },
+    // Por defecto llega 640x480, que se ve borroso a pantalla completa. En 16:9 se aprovecha casi todo en una
+    // pantalla parada: con 960x720 sobraba la mitad por los lados.
+    video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
   });
   // Si cerraron la pantalla mientras se pedía el permiso, hay que apagar la cámara aquí: el cierre ya
   // pasó y no alcanzó a ver este stream.

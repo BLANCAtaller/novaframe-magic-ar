@@ -121,39 +121,27 @@ export function focalLength(width, height) {
 
 // Un .mind es MessagePack: {v: 2, dataList: [cuadro, ...]}. Compilamos uno por cuadro, así que
 // todos empiezan con estos bytes, terminados en 0x91, "lista de 1".
-const TARGET_HEADER = [0x82, 0xa1, 0x76, 0x02, 0xa8, ...new TextEncoder().encode("dataList")];
+const TARGET_HEADER = [0x82, 0xa1, 0x76, 0x02, 0xa8, ...new TextEncoder().encode("dataList"), 0x91];
 
-// Devuelve los datos del cuadro que trae un .mind, sin su cabecera. Se revisa al descargarlo:
-// dentro de MindAR el error se pierde y la persona esperaría para siempre.
-export function readTarget(buffer) {
+// Se revisa al descargarlo: una página de error guardada como .mind no debe detener a los demás cuadros.
+export function checkTarget(buffer) {
   const bytes = new Uint8Array(buffer);
-  const isValid = TARGET_HEADER.every((byte, i) => bytes[i] === byte) && bytes[TARGET_HEADER.length] === 0x91;
-  if (!isValid) throw new Error("Archivo de reconocimiento dañado o con más de un cuadro");
-  return bytes.subarray(TARGET_HEADER.length + 1);
+  if (!TARGET_HEADER.every((byte, i) => bytes[i] === byte)) throw new Error("Archivo de reconocimiento dañado o con más de un cuadro");
+  return bytes;
 }
 
-// Une varios cuadros leídos con readTarget: misma cabecera, una lista de N y los cuadros seguidos.
-export function mergeTargets(bodies) {
-  // 0xdc es "lista de hasta 65535", con el total en dos bytes.
-  const header = [...TARGET_HEADER, 0xdc, bodies.length >> 8, bodies.length & 0xff];
-  const merged = new Uint8Array(header.length + bodies.reduce((total, body) => total + body.length, 0));
-  merged.set(header);
-  let offset = header.length;
-  for (const body of bodies) {
-    merged.set(body, offset);
-    offset += body.length;
-  }
-  return merged.buffer;
-}
+// Hasta dónde se puede acercar la imagen. Más allá solo se agrandan los pixeles de la cámara.
+export const MAX_ZOOM = 4;
+export const limitZoom = (zoom) => Math.min(MAX_ZOOM, Math.max(1, zoom));
 
-// Cada cuánto separar a la persona del fondo, según lo que tardó la última vez. Se deja libre dos
-// tercios del tiempo para el seguimiento; si aun así tarda demasiado varias veces, conviene quitarlo.
+// Cada cuánto separar a la persona del fondo, según lo que tardó la última vez. Si eso detiene la pantalla
+// (`isBlocking`), se le dejan libres dos tercios del tiempo. Si tarda demasiado varias veces, se quita.
 const SLOW_SEGMENTATION_MS = 150;
 const MAX_SLOW_IN_A_ROW = 5;
 
-export function nextSegmentation({ slow }, cost) {
+export function nextSegmentation({ slow }, cost, isBlocking = false) {
   const nextSlow = cost > SLOW_SEGMENTATION_MS ? slow + 1 : 0;
-  return { interval: Math.max(50, cost * 3), slow: nextSlow, isTooSlow: nextSlow >= MAX_SLOW_IN_A_ROW };
+  return { interval: isBlocking ? Math.max(50, cost * 3) : Math.max(40, cost * 1.3), slow: nextSlow, isTooSlow: nextSlow >= MAX_SLOW_IN_A_ROW };
 }
 
 // Las obras del taller cuestan por punto dibujado: si el teléfono no alcanza, se dibujan menos puntos.
