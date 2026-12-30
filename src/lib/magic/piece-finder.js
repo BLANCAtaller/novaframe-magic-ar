@@ -40,6 +40,9 @@ export function createPieceFinder({ targets, getSearch, onFound }) {
   const { detector } = controller.cropDetector;
   const crop = document.createElement("canvas").getContext("2d", { alpha: false });
   Object.assign(crop.canvas, { width: CROP, height: CROP });
+  // MindAR compara las medidas para saber si la cámara está acostada, y a un cuadrado siempre le da un
+  // cuarto de vuelta. Se dibuja ya girado al revés, para que quede derecho.
+  crop.setTransform(0, -1, 1, 0, 0, CROP);
 
   let isDisposed = false;
   let turn = 0;

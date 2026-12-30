@@ -1,3 +1,4 @@
+import { WORMHOLE } from "../lib/magic/taller/aprobadas.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { CLASSIC_PIECES, CLASSICS_ID } from "./classic-pieces.js";
 
@@ -69,23 +70,7 @@ export const MAGIC_PIECES = [
     lookalikes: [],
     target: "/ar/astronauta-wormhole/reconocimiento.mind",
     effect: "layers",
-    // Provisional, para probar el reconocimiento con el cuadro físico. La definitiva la hace el taller.
-    animation: limpiarAnimacion({
-      relieve: 25, movimiento: 15, sonido: "magia", duracion: 10,
-      capas: [
-        { id: "tunel", tipo: "remolino", formas: [{ x: 0.46, y: 0.645, rx: 0.36, ry: 0.19 }], params: { intensidad: 70, velocidad: 45 } },
-        { id: "centro", tipo: "brillar", formas: [{ x: 0.55, y: 0.645, rx: 0.12, ry: 0.08 }], params: { intensidad: 75, velocidad: 45, color: "#ff9ad5" } },
-        { id: "sol", tipo: "brillar", formas: [{ x: 0.11, y: 0.693, rx: 0.08, ry: 0.04 }], params: { intensidad: 80, velocidad: 60, color: "#ffb347" } },
-        { id: "astronauta", tipo: "salir", params: { intensidad: 45, velocidad: 35, giro: 20 }, formas: [{ puntos: [
-          [0.78, 0.685], [0.87, 0.67], [0.89, 0.62], [0.92, 0.57], [0.985, 0.5], [0.995, 0.36], [0.95, 0.305], [0.92, 0.34], [0.95, 0.41], [0.9, 0.46],
-          [0.84, 0.41], [0.77, 0.3], [0.6, 0.23], [0.5, 0.24], [0.6, 0.36], [0.42, 0.32], [0.33, 0.33], [0.42, 0.4], [0.55, 0.47], [0.62, 0.53],
-          [0.5, 0.5], [0.41, 0.435], [0.37, 0.435], [0.38, 0.48], [0.47, 0.545], [0.6, 0.6], [0.7, 0.62], [0.72, 0.67],
-        ] }] },
-        { id: "espiral", tipo: "espiral", formas: [{ x: 0.46, y: 0.645, rx: 0.3, ry: 0.16 }], params: { densidad: 25, alcance: 60 } },
-        { id: "estrellas", tipo: "estrellas", params: { cantidad: 60, tamano: 30, alcance: 70, color: "#cfe0ff" } },
-        { id: "fugaz", tipo: "fugaz", inicio: 5, params: { cuantas: 2, alcance: 80, color: "#cfe0ff" } },
-      ],
-    }),
+    animation: limpiarAnimacion(WORMHOLE),
     aspect: 1482 / 900,
     print: { width: 34, height: 56 },
   },
