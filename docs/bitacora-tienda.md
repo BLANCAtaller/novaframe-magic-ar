@@ -103,4 +103,4 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 
 ## Cámara encendida (29-dic-2026, 21:10)
 - Dirección comprobada en línea: /magic/ abre sin sesión; Alicia y Matías dan 404. `CAMERA.live = true`.
-- «Tu foto» regresó a su lugar: Jesus aún no contesta esa tarjeta. El cambio está en el commit 4199c50.
+- «Tu foto» sube un lugar en el inicio con «Desde $549»: sí de Jesus en la tarjeta (21:11).
