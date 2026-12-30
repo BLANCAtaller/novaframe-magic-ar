@@ -31,7 +31,7 @@ const oroFragment = /* glsl */ `
   }
 `;
 
-const conFigura = /* glsl */ `
+export const conFigura = /* glsl */ `
   uniform vec4 pose, andar, base0; // cómo se movió la figura que sale, y su centro con la altura de sus pies
   // Dónde queda un punto de la obra que va pegado a la figura.
   vec3 pegado(vec2 p) {

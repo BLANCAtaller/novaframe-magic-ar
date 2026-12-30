@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, privatePieces } from "../src/config/private-pieces.js";
+import { espacialEdges, marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, privatePieces } from "../src/config/private-pieces.js";
 
 const near = ({ x, y }, [px, py], height, slack = 8) =>
   assert.ok(Math.abs(x * 900 - px) < slack && Math.abs((1 - y) * height - py) < slack, JSON.stringify([x * 900, (1 - y) * height]));
@@ -44,4 +44,10 @@ test("las zonas del Pato caen sobre el cuadro impreso, que recorta los cuatro la
   // El sello del sombrero: en la obra completa y en la foto del cuadro.
   near(patoEdges({ x: 545 / 900, y: 1 - 225 / 1072 }), [570, 182], 1114, 5);
   assert.equal(animationOf("pato-millonario").capas.length, 14, "no se pierde ninguna capa del taller");
+});
+
+test("las zonas del Astronauta Espacial caen sobre el cuadro impreso, que está estirado", () => {
+  // El faro derecho del casco: en el arte limpio y en la foto del cuadro.
+  near(espacialEdges({ x: 710 / 900, y: 1 - 160 / 900 }), [709, 178], 951, 5);
+  assert.equal(animationOf("astronauta-espacial").capas.length, 15, "no se pierde ninguna capa del taller");
 });

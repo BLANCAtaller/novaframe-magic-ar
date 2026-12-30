@@ -138,6 +138,20 @@ const PARTITURAS = {
     golpes(n, "madera", 0.24, p, "..X.X...X..X..X.", 6); golpes(n, "platillo", 0.1, p, "X.xxX.xx", 12); golpes(n, "bombo", 0.5, p, "X...X...X...X...", 6);
     golpes(n, "caja", 0.3, p, `${".".repeat(60)}xXXX${".".repeat(28)}XxXX`);
   },
+  // Misión espacial, compuesto para Astronauta Espacial: himno de metales que espera la cuenta regresiva y despega.
+  mision: (n) => {
+    const p = CICLO / 96, serie = (a) => Array(4).fill(a).join(" ");
+    voz(n, "chelo", 0.13, p, `${serie("D3 A3 D3 F#3")} ${serie("D3 A3 E3 F#3")} ${serie("B2 F#3 B2 D3")} ${serie("G2 D3 G2 B2")} ${serie("D3 A3 D3 F#3")} ${"G2 D3 G2 B2 ".repeat(2)}${"A2 E3 A2 C#3 ".repeat(2)}`, { largo: 0.8 });
+    voz(n, "bajo", 0.22, p, "D2:16 | D2:16 | B1:8 B1:4 B1:4 | G1:4 G1:4 A1:4 A1:4 | D2:6 D2:6 D2:4 | G1:6 G1:2 A1:6 A1:2");
+    voz(n, "pad", 0.034, p, "D4+F#4+A4:16 | D4+E4+A4:16 | B3+D4+F#4:16 | G3+B3+D4:8 A3+C#4+E4:8 | D4+F#4+A4:16 | G3+B3+D4:8 A3+C#4+E4:8", { largo: 1.05 });
+    voz(n, "metales", 0.085, p, ".:4 D4:4 A4:6 G4:2 | F#4:4 E4:4 D4:8 | .:16 | .:16 | D5+A4+F#4:6 E5+A4:2 F#5+D5+A4:4 A5+D5+A4:4 | G5+D5+B4:6 F#5+D5:2 E5+C#5+A4:4 C#5+A4+E4:4", { largo: 0.92 });
+    voz(n, "cuerdas", 0.10, p, ".:16 | .:8 A4:4 B4:4 | D5:8 C#5:4 A4:4 | B4:4 C#5:4 D5:4 E5:4 | F#5:6 G5:2 A5:4 D6:4 | B5:6 A5:2 G5:4 E5:4");
+    voz(n, "celesta", 0.085, p, "D6:2 A5:2 F#6:2 A5:2 D6:2 A5:2 E6:2 A5:2 | F#6:2 A5:2 E6:2 A5:2 D6:2 A5:2 A6:2 F#6:2 | .:64", { largo: 1.8 });
+    voz(n, "piano", 0.17, p, ".:32 | B2+F#3+B3:8 B2+F#3+B3:8 | G2+D3+G3:8 A2+E3+A3:8 | D2+D3+A3:8 D3+F#3+A3:8 | G2+D3+G3:8 A2+E3+A3:8", { largo: 1.3 });
+    golpes(n, "taiko", 0.62, p, `${".".repeat(32)}X.......X.......X...X...X.X.X.XXX.....X...X.x...X.....X.X.X.X.xx`);
+    golpes(n, "caja", 0.22, p, `${".".repeat(48)}x.x.x.x.xxxxxxxxX...x...X...x.x.X...x...X.xxXXXX`);
+    golpes(n, "bombo", 0.5, p, `${"X.......x.......".repeat(2)}${".".repeat(32)}${"X...X...X...X...".repeat(2)}`); golpes(n, "platillo", 0.12, p, `${".".repeat(64)}X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.`);
+  },
   // Golpe maestro, compuesto para Pato Millonario: swing de película de robos, con bajo que baja a escondidas y chasquidos.
   bolsa: (n) => {
     const p = CICLO / 72, canto = "D5:2 F5 A5:3 .:2 G#5 A5:3 | .:2 A5 C#6:2 A5 F5:3 .:3 | C6:2 A5 F5:2 A5 C6:3 .:3 | .:2 B5 G#5:2 F5 D5:3 .:3 | D5:2 G5 Bb5:2 D6 C6:2 Bb5 A5:2 G5 | A5:3 G5:2 E5 C#5:3 A4:3";

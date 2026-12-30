@@ -2,13 +2,13 @@
 // Mario, Mickey y Jack Daniel's son marcas y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
 //
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
-// Nubes Rosas y la Estatua esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
+// Nubes Rosas, la Estatua y Astronauta Espacial esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
-import { ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
+import { ESPACIAL, ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
 import { JACK, MARILYN, MARIO, MICKEY, MONEY, PATO } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -42,6 +42,10 @@ export const moneyEdges = printEdges(
 // Comparando 2,717 puntos (error medio: 0.7 píxeles de 900). El impreso recorta los cuatro lados, más arriba.
 export const patoEdges = printEdges(
   [1.15210888, -0.00326077337, -57.6350166, 0.0160427415, 1.1449135, -83.919055, -5.20607455e-7, 2.90196435e-6], 1072, 1114,
+);
+// Comparando 503 puntos (error medio: 0.7 píxeles de 900). El impreso está estirado a lo alto y recorta poco más de un centímetro a la izquierda.
+export const espacialEdges = printEdges(
+  [1.03638729, 0.00676013107, -22.2006707, 0.00981691979, 1.08795009, -0.926465333, 1.03650766e-5, 1.08899434e-5], 900, 951,
 );
 
 function alignShape(shape, toPrint) {
@@ -241,5 +245,22 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#ffbf3f", "#fff1b8", "#3fa37a"] },
     aspect: 1114 / 900,
     print: { width: 42, height: 52 },
+  },
+  {
+    id: "astronauta-espacial",
+    name: "Astronauta Espacial",
+    title: "Prepara el despegue",
+    intro: "Apunta la cámara a tu cuadro y empieza la cuenta regresiva.",
+    // El arte limpio, encuadrado como quedó impreso: la foto del cuadro trae plástico.
+    artwork: "/ar/astronauta-espacial/obra.webp",
+    reference: "/ar/astronauta-espacial/obra.webp",
+    painting: "/ar/astronauta-espacial/obra.webp",
+    lookalikes: [],
+    target: "/ar/astronauta-espacial/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(alignAnimation(ESPACIAL, espacialEdges)),
+    play: { kind: "stars", colors: ["#dbe8ff", "#59d8ff", "#ffb070"] },
+    aspect: 951 / 900,
+    print: { width: 53, height: 56 },
   },
 ];

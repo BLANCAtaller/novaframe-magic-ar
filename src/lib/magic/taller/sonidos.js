@@ -418,6 +418,20 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     coronaoro: (t) => { for (let i = 0; i < 5; i++) tintineo(t + 0.42 + i * 0.05, 0.03); },
     golpe: (t) => registradora(t, 0.9),
   });
+  // Misión: la música va en musica.js; aquí, los avisos del visor, los motores y el despegue.
+  const bip = (t, f, v, largo = 0.09) => { tono(t, f, f, v, 0.003, largo); tono(t, f * 2, f * 2, v * 0.25, 0.003, largo * 0.7); };
+  TIPOS.mision = bajito(TIPOS.magia, DO_MAYOR, {
+    inicio: () => fondo(120, 0.12, 0.06),
+    tierra: (t) => { soplo(t, 240, 0.7, 0.28, 1.2, 1.4); tono(t, 55, 82, 0.22, 1.2, 1.4, true); },
+    pantallas: (t) => { for (let i = 0; i < 9; i++) bip(t + 0.6 + i * 0.09, [1175, 1480, 1760, 2349][(i * 3) % 4], 0.03, 0.05); },
+    estacion: (t) => { for (const i of [0, 0.14, 0.28, 0.9]) bip(t + 0.8 + i, 1760, 0.022, 0.06); },
+    cohete: (t, _, k) => {
+      if (_ !== 1) return;
+      if (k < 3) { bip(t, 880, 0.10, 0.22); if (k === 2) { soplo(t, 130, 0.6, 0.55, 2, 0.9); soplo(t + 0.2, 900, 0.6, 0.16, 2.1, 0.7); tono(t, 38, 62, 0.35, 1.8, 0.9); } }
+      else { bip(t, 1760, 0.10, 0.6); soplo(t, 170, 0.5, 1.0, 0.02, 3); soplo(t, 1500, 0.5, 0.34, 0.03, 2.3); tono(t, 70, 32, 0.6, 0.01, 2.2, true); soplo(t + 1.1, 2600, 0.9, 0.16, 0.6, 1.3); }
+    },
+    golpe: (t) => bip(t, 1320, 0.06, 0.15),
+  });
   // Bolsa: la música va en musica.js; aquí, la bóveda que se abre, las monedas que se derraman y la campana de la bolsa.
   const fierro = (t, v) => { tono(t, 150, 55, 0.4 * v, 0.002, 0.28, true); [412, 688, 1130].forEach((f, j) => tono(t, f, f * 0.99, (0.09 * v) / (j + 1), 0.001, 0.5)); soplo(t, 700, 1.4, 0.35 * v, 0.001, 0.07); };
   const campanazo = (t, v) => [830, 1245, 2075, 2905].forEach((f, j) => tono(t, f, f, (0.12 * v) / (j + 1), 0.001, 0.9 - 0.12 * j, j === 0));
