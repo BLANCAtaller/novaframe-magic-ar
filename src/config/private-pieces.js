@@ -2,11 +2,12 @@
 // personaje con marca; de Matías falta aclarar de dónde salió la imagen.
 //
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
-// Nubes Rosas espera el visto bueno de Jesus; con él, pasa a PUBLIC_PIECES en magic-registry.js.
-import { NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
+// Nubes Rosas y la Estatua esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
+// magic-registry.js.
+import { ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum"];
 
 // El taller midió las zonas sobre una foto encuadrada un poco distinto a la del cuadro enderezado. Esto
 // las pasa a las orillas reales, para que el astronauta animado caiga justo sobre el impreso. Los
@@ -93,6 +94,23 @@ export const privatePieces = () => [
     animation: limpiarAnimacion(alignAnimation(NUBES_ROSAS)),
     play: { kind: "stars", colors: ["#ffb3dc", "#ffd9a0", "#9fe3e0"] },
     aspect: 1826 / 900,
+    print: { width: 42, height: 82 },
+  },
+  {
+    id: "estatua-bubblegum",
+    name: "Estatua Bubblegum",
+    title: "Despierta a la estatua",
+    intro: "Apunta la cámara a tu cuadro y mira cómo infla su chicle.",
+    // Igual que Nubes Rosas: foto enderezada, con el plástico de los lados difuminado.
+    artwork: "/ar/estatua-bubblegum/obra.webp",
+    reference: "/ar/estatua-bubblegum/obra.webp",
+    painting: "/ar/estatua-bubblegum/pintura.webp",
+    lookalikes: [],
+    target: "/ar/estatua-bubblegum/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(ESTATUA),
+    play: { kind: "bubbles", colors: ["#ff6fb5", "#ffb3da"] },
+    aspect: 1757 / 900,
     print: { width: 42, height: 82 },
   },
 ];

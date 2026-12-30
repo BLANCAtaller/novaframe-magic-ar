@@ -299,6 +299,46 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
     ronda: TIPOS.rio.ronda,
     golpe: (t) => { [0, 1, 2, 3].forEach((i) => arpa(t + i * 0.06, CIELOS[0][i] * 4, 0.1)); soplo(t, 800, 0.8, 0.12, 0.02, 0.6); },
   };
+  // Ritmo de audífonos: bombo, tarola, platillo, bajo y un teclado suave. Cada compás llega del motor, en sincronía.
+  const bombo = (t, v) => { tono(t, 150, 44, v, 0.003, 0.34); soplo(t, 2200, 0.8, v * 0.12, 0.001, 0.02); };
+  const palma = (t, v) => { [0, 0.012, 0.026].forEach((x) => soplo(t + x, 1700, 1.1, v, 0.001, 0.05)); soplo(t + 0.03, 1500, 0.8, v * 0.8, 0.002, 0.16); };
+  const platillo = (t, v, largo = 0.035) => soplo(t, 8200, 1.6, v, 0.001, largo);
+  const bajo = (t, hz, dura, v) => { tono(t, hz, hz * 0.995, v, 0.008, dura); tono(t, hz * 2, hz * 2, v * 0.35, 0.006, dura * 0.7); tono(t, hz * 3, hz * 3, v * 0.12, 0.004, dura * 0.3); };
+  const ACORDES = [[220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 392], [164.8, 207.7, 246.9, 293.7]], BAJOS = [55, 43.65, 49, 41.2];
+  TIPOS.chicle = {
+    inicio: () => fondo(300, 0.03, 0.2),
+    paso: () => 5,
+    suceso: () => {},
+    entrada: (t) => { soplo(t, 900, 0.8, 0.12, 0.9, 0.3); [0, 1, 2, 3].forEach((i) => arpa(t + i * 0.08, ACORDES[0][i] * 2, 0.06)); },
+    // La canción completa son seis compases: tres mientras se infla, y tres de fiesta después de que truena.
+    compas: (t, dura, n) => {
+      const k = n % 6, p = dura / 16, fiesta = k >= 3, acorde = ACORDES[k % 4], raiz = BAJOS[k % 4];
+      for (const i of k === 0 ? [0, 8] : k === 2 ? [0, 6, 8] : fiesta ? [0, 3, 8, 10, 14] : [0, 6, 8]) bombo(t + i * p, fiesta ? 0.85 : 0.6);
+      if (k) for (const i of k === 2 ? [4] : [4, 12]) palma(t + i * p, fiesta ? 0.34 : 0.22);
+      for (let i = 0; i < (k === 2 ? 12 : 16); i += fiesta ? 1 : 2) platillo(t + i * p + (i % 2 ? p * 0.14 : 0), (i % 4 === 2 ? 0.12 : 0.06) * (fiesta ? 1.25 : 1), i % 8 === 6 ? 0.12 : 0.035);
+      for (const [i, m, largo] of fiesta ? [[0, 1, 2.4], [3, 1, 1], [6, 2, 1], [8, 1, 2], [10, 1.5, 1.2], [14, 2, 1.4]] : k === 2 ? [[0, 1, 4], [6, 1, 2]] : [[0, 1, 4], [6, 1, 2], [10, 1.5, 3]]) bajo(t + i * p, raiz * m, p * largo, fiesta ? 0.42 : 0.3);
+      for (const i of fiesta ? [0, 3, 6, 11] : [0, 6]) acorde.forEach((hz) => tono(t + i * p, hz, hz, fiesta ? 0.05 : 0.035, 0.008, fiesta ? 0.36 : 0.8, true));
+      if (fiesta) [7, 4, 12, 9, 7, 4, 2, 0].forEach((semi, i) => { if ((i + k) % 5 !== 3) arpa(t + i * 2 * p, 440 * 2 ** (semi / 12), 0.055); });
+    },
+    // Tres soplidos de goma que rechina y sube; al tronar, un chasquido seco y el golpe.
+    goma: (t, dura) => {
+      [[0.02, 0.13, 95, 150], [0.18, 0.29, 130, 215], [0.335, 0.49, 170, 420]].forEach(([a, b, de, a2], k) => {
+        const x = t + a * dura, largo = (b - a) * dura;
+        soplo(x, 700 + 250 * k, 1.1, 0.26, largo * 0.6, largo * 0.4);
+        tono(x, de, a2, 0.2, largo * 0.8, largo * 0.2, true);
+        for (let i = 0; i < 5 + 3 * k; i++) tono(x + largo * Math.random(), de * entre(5, 7), a2 * entre(5, 8), 0.022, 0.03, 0.06);
+      });
+      const pum = t + 0.5 * dura;
+      soplo(pum - 0.5, 2400, 0.7, 0.2, 0.46, 0.04);
+      soplo(pum, 3400, 0.5, 1, 0.001, 0.07); soplo(pum, 900, 0.6, 0.8, 0.002, 0.2);
+      tono(pum, 620, 90, 0.6, 0.001, 0.14, true); tono(pum, 70, 32, 0.8, 0.004, 0.9, true);
+      for (let i = 0; i < 12; i++) burbuja(pum + 0.12 + i * entre(0.05, 0.09));
+      platillo(pum, 0.35, 0.9);
+    },
+    rayos: (t, dura, cuantas = 1) => { for (let k = 0; k < cuantas; k++) { const x = t + ((dura - 0.6) * k) / Math.max(1, cuantas - 1); tono(x, 1800, 160, 0.09, 0.003, 0.28, true); soplo(x, 3000, 0.9, 0.12, 0.002, 0.12); } },
+    ronda: TIPOS.rio.ronda,
+    golpe: (t) => { burbuja(t); burbuja(t + 0.07); tono(t, 520, 130, 0.35, 0.002, 0.14, true); palma(t, 0.15); },
+  };
   const sonido = TIPOS[tipo];
   if (!soloEntrada) sonido.inicio();
   let siguiente = null, cuenta = 0;

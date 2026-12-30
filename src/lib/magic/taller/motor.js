@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { crearMuro, geometriaSuelta, sueltaVertex, sueltaFragment, FILAS_PIEZAS } from "./piezas.js";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
+import { COMPAS, TRUENA, crearFiesta, inflada } from "./fiesta.js";
 import { MAX_PINCELADAS, crearPinceladas, crearHalos, crearGuirnalda, crearRayos, crearEspacio, MAX_RAYOS } from "./volumen.js";
 
 const SEGUNDOS_ENTRADA = 1.6;
@@ -25,7 +26,8 @@ const SEGUNDOS_ONDA = 2.6, SEGUNDOS_TOQUE = 2.4;
 const CON_ESTELA = ["astros", "ronda"]; // cada figura es una estrella con su estela
 const TURNO_ASTRO = 0.55; // parte del tiempo que se reparte en salidas; el resto es lo que tarda cada caída
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
-const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro", "nubes", "planeta"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
+const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro", "nubes", "planeta", "goma"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
+const CON_MUSICA = ["goma", "notas", "ecualizador"], BARRA = 4 / COMPAS; // segundos de cada compás
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
 const SEGUNDOS_RAYO = 0.8;
 const DESCARGAS = [[0, 1, 11], [0.13, 0.85, 9], [0.31, 0.75, 6]]; // cada rayo cae tres veces: cuándo, con qué brillo y qué tan rápido se apaga
@@ -978,6 +980,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     }
     if (codigo === TIPOS.guirnalda.codigo) return agregar(crearGuirnalda({ material, comun, mirar, propios }));
     if (codigo === TIPOS.rayos.codigo) return agregar(crearRayos({ material, comun, propios }));
+    if (CON_MUSICA.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearFiesta({ material, comun, propios, codigo, semillas }));
     if (CON_CENTRO.includes(codigo)) return agregar(crearEspacio({ material, comun, propios, codigo, semillas }));
     const malla = agregar(codigo === TIPOS.bloques.codigo
       ? new THREE.Mesh(geometriaSuelta(semillas), material(sueltaVertex(comun, particulaComun), sueltaFragment, {}, propios))
@@ -1040,6 +1043,12 @@ export function crearEfecto({ piece, image, video, animacion }) {
         // Alumbra desde un poco afuera de su figura, hacia donde sale.
         const rumbo = (capa.params.direccion * Math.PI) / 180;
         rayosDe(capa, t, actual.duracion).forEach((r, k) => { const c = medirFormas([capa.formas[k]]); luz(c.x + 0.08 * Math.cos(rumbo), c.y + 0.08 * Math.sin(rumbo), 0.5, 1.7 * Math.min(1, r.brillo), capa.params.color); });
+        continue;
+      }
+      if (capa.tipo === "goma") {
+        const c = medirFormas(capa.formas), a = (t - capa.inicio) / ((capa.fin ?? actual.duracion) - capa.inicio), hace = a - TRUENA;
+        if (a > 0 && hace < 0) luz(c.x, c.y, 0.2 + 0.3 * inflada(a), 0.9 * inflada(a), capa.params.color);
+        else if (hace > 0) luz(c.x, c.y, 0.8, 3 * Math.max(0, 1 - hace * 14) ** 2 * presencia(capa, t), "#ffd9ee");
         continue;
       }
       if (!["astros", "ronda", "farolillos", "guirnalda"].includes(capa.tipo) || !capa.formas.length) continue;
@@ -1156,6 +1165,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
           u.tabla.value.set(c.x - 0.5 + v.x + Math.sin(v.giro) * largo, (c.y - 0.5) * piece.aspect + v.y - Math.cos(v.giro) * largo, 0.03 + v.z * (0.4 + 0.006 * quien.params.intensidad), v.libre * uniforms.reveal.value);
           u.ladeo.value = v.giro;
         }
+      }
+      if (capa.tipo === "goma") {
+        const largo = fin - capa.inicio, a = (t - capa.inicio) / largo, hay = capa.conjunto ? nivelConjunto : 1, sopla = inflada(a), chica = u.centro.value.z;
+        const viva = a > 0 && a < TRUENA && hay > 0.5 && uniforms.reveal.value > 0.95;
+        u.goma.value.set(viva ? chica * 1.04 + Math.max(0, 0.14 + 0.5 * u.alcance.value - chica) * sopla : 0, hay > 0.5 && a < 1 ? (a - TRUENA) * largo : -1, (1 - TRUENA) * largo, sopla);
       }
       if (["nubes", "planeta"].includes(capa.tipo)) {
         // Crecen y se recogen despacio.
@@ -1290,8 +1304,9 @@ export function crearEfecto({ piece, image, video, animacion }) {
         malla.userData.capa = capa;
         if (capa.tipo === "guirnalda") ponerColor(malla.children[0].material.uniforms.tinte.value, p.color);
         else if (capa.tipo !== "rayos") malla.geometry.instanceCount = CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
-        if (malla.children.length && !["guirnalda", "planeta"].includes(capa.tipo)) malla.children[0].visible = calidad === "plena";
+        if (malla.children.length && !["guirnalda", "planeta", "goma"].includes(capa.tipo)) malla.children[0].visible = calidad === "plena";
         if (u.sentido) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
+        if (u.cuantasBarras) u.cuantasBarras.value = Math.max(2, p.cantidad);
         u.grupos.value = p.cuantas ?? 1;
         u.alcance.value = p.alcance / 100;
         u.horizonte.value = (p.horizonte ?? 0) / 100;
@@ -1352,7 +1367,9 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (antes < avisa && antes + segundos >= avisa && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("ola", AVISO_OLA, 0);
       const nace = OLA.nace * actual.duracion;
       if (antes < nace && antes + segundos >= nace && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("sube", 0, (OLA.rompe - OLA.nace) * actual.duracion);
-      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos", "nubes", "planeta"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos", "nubes", "planeta", "goma"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      // La música se pide compás por compás: así nunca se separa de lo que baila.
+      if ([...emisores.values()].some((m) => CON_MUSICA.includes(m.userData.capa.tipo)) && (antes === 0 || Math.floor(antes / BARRA) !== Math.floor((antes + segundos) / BARRA))) efecto.alSuceso?.("compas", 0, BARRA, Math.floor(((antes === 0 ? 0 : antes + segundos) % actual.duracion) / BARRA + 1e-6));
       for (const capa of zonas) if (capa.tipo === "portal" && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.("portal", 0, (capa.fin ?? actual.duracion) - capa.inicio);
       while (toques.length && uniforms.time.value - toques[0].nace > SEGUNDOS_TOQUE) toques.shift();
       nivelConjunto = Math.min(1, Math.max(0, nivelConjunto + (enConjunto ? 1 : -1) * (segundos / SEGUNDOS_CONJUNTO)));

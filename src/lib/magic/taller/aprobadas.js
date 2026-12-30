@@ -218,3 +218,31 @@ export const NUBES_ROSAS = {
     capa("luces", "luciernagas", "Luces que suben de las nubes", [ovalo(0.5, 0.2, 0.5, 0.2)], { cantidad: 80, tamano: 20, velocidad: 28, alcance: 75, color: "#ffd9a0" }),
   ],
 };
+
+// El David de los audífonos: la bomba de chicle crece fuera del cuadro y truena; todo baila al mismo compás.
+const CABEZA_ESTATUA = [0.08, 0.84, 0.07, 0.93, 0.2, 0.975, 0.42, 1, 0.66, 0.985, 0.78, 0.94, 0.75, 0.88, 0.84, 0.85, 0.83, 0.79, 0.82, 0.7, 0.8, 0.55, 0.77, 0.52, 0.66, 0.46, 0.5, 0.38, 0.3, 0.36, 0.22, 0.42, 0.13, 0.52, 0.16, 0.6, 0.13, 0.7, 0.07, 0.77];
+const FIGURA_ESTATUA = [0.07, 0.93, 0.2, 0.975, 0.42, 1, 0.66, 0.985, 0.78, 0.94, 0.86, 0.85, 0.94, 0.77, 1, 0.76, 1, 0.58, 0.82, 0.565, 0.8, 0.52, 0.87, 0.39, 0.96, 0.37, 1, 0.34, 1, 0, 0, 0, 0, 0.27, 0.12, 0.31, 0.27, 0.36, 0.22, 0.42, 0.13, 0.52, 0.09, 0.535, 0, 0.54, 0, 0.72, 0.07, 0.72, 0.07, 0.84];
+const FONDO_ESTATUA = [[0.8, 1, 1, 1, 1, 0.79, 0.88, 0.8, 0.8, 0.93], [0, 0.53, 0.09, 0.525, 0.2, 0.42, 0.24, 0.37, 0.1, 0.32, 0, 0.28], [0.83, 0.56, 1, 0.58, 1, 0.38, 0.88, 0.4, 0.82, 0.5], [0, 1, 0.18, 0.99, 0.06, 0.92, 0.05, 0.78, 0, 0.74]];
+const LENTE_IZQ = [0.28, 0.75, 0.145, 0.066], LENTE_DER = [0.65, 0.78, 0.138, 0.063];
+export const ESTATUA = {
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 6, rafaga: 0, sonido: "chicle", volumen: 78, duracion: 15,
+  capas: [
+    capa("fondo", "plano", "El grafiti, lejos", FONDO_ESTATUA.map((f) => contorno(...f)), { profundidad: -85, suave: 45 }),
+    capa("figura", "plano", "La estatua, cerca", [contorno(...FIGURA_ESTATUA)], { profundidad: 45, suave: 60 }),
+    capa("ritmo", "mecer", "Mueve la cabeza con la música", [contorno(...CABEZA_ESTATUA)], { intensidad: 20, velocidad: 80, apoyo: "abajo", suave: 60 }),
+    capa("cachete", "latir", "Los cachetes se inflan", [ovalo(0.52, 0.61, 0.24, 0.07)], { intensidad: 22, velocidad: 60, suave: 90 }),
+    capa("audifonos", "latir", "Los audífonos retumban", [ovalo(0.08, 0.63, 0.12, 0.1), ovalo(0.9, 0.67, 0.12, 0.1)], { intensidad: 42, velocidad: 100, suave: 60 }),
+    capa("neon", "brillar", "Los audífonos se encienden", [ovalo(0.08, 0.63, 0.09, 0.085), ovalo(0.9, 0.67, 0.09, 0.09)], { intensidad: 72, velocidad: 100, color: "#ff3fa4", orden: "juntas", halo: 60, tocar: "chispas", suave: 70 }),
+    capa("lentes", "destellar", "Brillan los lentes", [ovalo(...LENTE_IZQ), ovalo(...LENTE_DER)], { intensidad: 95, velocidad: 58, direccion: 30, color: "#ffffff", suave: 14 }),
+    capa("colores", "colorear", "La pista de baile se refleja en los lentes", [ovalo(...LENTE_IZQ), ovalo(...LENTE_DER)], { intensidad: 60, velocidad: 62, suave: 18 }, { inicio: 7.6, fin: 14 }),
+    capa("grafiti", "brillar", "El grafiti se prende", FONDO_ESTATUA.slice(0, 3).map((f) => contorno(...f)), { intensidad: 45, velocidad: 80, color: "#19d3e6", orden: "destiempo", halo: 0, suave: 60 }, { inicio: 2, fin: 14.2 }),
+    capa("noche", "anochecer", "Se apaga la luz para la fiesta", [], { intensidad: 52, respeta: 62, suave: 60 }, { inicio: 1.6, fin: 14.2 }),
+    capa("alumbra", "alumbrar", "Luz de los audífonos sobre la cara", [ovalo(0.1, 0.62, 0.05), ovalo(0.88, 0.66, 0.05)], { intensidad: 42, velocidad: 80, alcance: 42, color: "#2fe0f0", suave: 60 }, { inicio: 2, fin: 14 }),
+    capa("goma", "goma", "La bomba de chicle crece y truena", [ovalo(0.538, 0.627, 0.113, 0.0515)], { cantidad: 90, tamano: 46, alcance: 62, color: "#f0409a" }, { inicio: 0.4, fin: 14.6 }),
+    capa("notas", "notas", "Notas que salen de los audífonos", [ovalo(0.1, 0.64, 0.06, 0.07), ovalo(0.9, 0.68, 0.06, 0.07)], { cantidad: 30, tamano: 50, velocidad: 42, alcance: 66, color: "#ff4fa8" }),
+    capa("ecualizador", "ecualizador", "El marco salta con la música", [], { cantidad: 132, tamano: 42, alcance: 52, color: "#ff3f9f" }, { inicio: 1, fin: 14.8 }),
+    capa("rayos", "rayos", "Descargas de los audífonos", [ovalo(0.06, 0.6, 0.02), ovalo(0.94, 0.65, 0.02), ovalo(0.06, 0.68, 0.02), ovalo(0.94, 0.72, 0.02)], { tamano: 52, alcance: 72, direccion: 80, color: "#7df3ff" }, { inicio: 7.6, fin: 12.6 }),
+    capa("ronda", "ronda", "Luces de fiesta alrededor del cuadro", [[0.3, 0.9], [0.5, 0.95], [0.7, 0.9], [0.8, 0.75], [0.2, 0.75]].map(([x, y]) => ovalo(x, y, 0.03)), { tamano: 32, alcance: 78, sentido: "derecha", color: "#ffe27a" }, { inicio: 8, fin: 14 }),
+    capa("brillos", "luciernagas", "Chispas de colores", [ovalo(0.5, 0.35, 0.5, 0.35)], { cantidad: 70, tamano: 20, velocidad: 36, alcance: 75, color: "#ff9ad2" }),
+  ],
+};

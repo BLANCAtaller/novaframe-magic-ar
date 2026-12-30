@@ -99,6 +99,9 @@ export const TIPOS = {
   rastro: emisor(34, "Rastro de luz", "Chispas que va dejando la figura que flota", { cantidad: 120, tamano: 30, velocidad: 45, alcance: 45, color: "#bcd0ff" }),
   nubes: emisor(35, "Nubes que se desbordan", "Nubes con volumen que salen del marco, con relámpagos por dentro; la primera lleva a la figura que flota", { cantidad: 150, tamano: 45, velocidad: 25, alcance: 55, color: "#ff7eb6" }),
   planeta: { clase: "emisor", codigo: 36, nombre: "Planeta con anillos", ayuda: "Nace en su centro y crece hasta asomarse del cuadro, con sus lunas", params: { cantidad: 3, tamano: 45, alcance: 60, color: "#2fb7b5" } },
+  goma: { clase: "emisor", codigo: 37, nombre: "Bomba de chicle", ayuda: "Se infla desde su centro en tres soplidos, sale del cuadro y truena a la mitad de su horario; quedan bolas bailando al compás", params: { cantidad: 80, tamano: 45, alcance: 60, color: "#f0409a" } },
+  notas: emisor(38, "Notas musicales", "Salen volando hacia los lados y bailan al compás", { cantidad: 26, tamano: 45, velocidad: 40, alcance: 60, color: "#ff4fa8" }),
+  ecualizador: { clase: "emisor", codigo: 39, nombre: "Ecualizador", ayuda: "Barras de luz alrededor del cuadro que saltan con la música", params: { cantidad: 120, tamano: 40, alcance: 60, color: "#ff3f9f" } },
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -116,7 +119,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes" } },
+  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };
