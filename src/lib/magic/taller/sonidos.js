@@ -271,6 +271,14 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
       soplo(t + 2, 200, 0.5, 0.8, 0.02, 2);
       [110, 164.8, 220, 277.2].forEach((hz, i) => nota(t + 2.2 + i * 0.25, hz, 0.09, dura * 0.6));
     },
+    // El túnel se abre como la espiral y se queda abierto: un pulso hondo que se acelera y vuelve a calmarse.
+    portal: (t, dura) => {
+      TIPOS.vacio.espiral(t, dura);
+      for (let x = 2.4, k = 0; x < dura - 1; k++) { const cerca = Math.sin((Math.PI * x) / dura); tono(t + x, 82, 34, 0.3 + 0.35 * cerca, 0.008, 0.45, true); x += 1.05 - 0.5 * cerca; }
+      tono(t + dura - 1.6, 190, 44, 0.3, 1.4, 0.5, true);
+      soplo(t + dura - 1.6, 900, 0.8, 0.3, 1.3, 0.5);
+    },
+    anillos: (t, dura) => { for (let x = 0; x < dura - 1; x += 1.7) { pasa(t + x, 0.22); campana(t + x + 0.3, alguno(ESCALA) * 1.5, 0.045); } },
     rayos: (t, dura, cuantas = 1) => { for (let k = 0; k < cuantas; k++) { const x = t + ((dura - 0.6) * k) / Math.max(1, cuantas - 1); soplo(x, 3200, 0.8, 0.28, 0.003, 0.12); tono(x, 1400, 120, 0.1, 0.004, 0.4, true); soplo(x + 0.05, 180, 0.6, 0.4, 0.02, 0.9); } },
     ronda: TIPOS.rio.ronda,
     golpe: (t) => { tono(t, 180, 60, 0.4, 0.005, 0.7, true); campana(t, alguno(ESCALA) * 1.5, 0.1); soplo(t, 1200, 0.8, 0.14, 0.01, 0.5); },

@@ -29,6 +29,8 @@ export const PARAMS = {
   sentido: { nombre: "Sentido", opciones: { derecha: "Derecha", izquierda: "Izquierda" } },
   color: { nombre: "Color", color: true },
   llama: { nombre: "Ondula como llama" },
+  flota: { nombre: "Flota sin gravedad" },
+  filo: { nombre: "Luz en el contorno" },
   cuerpo: { nombre: "Forma redonda" },
   camina: { nombre: "Camina y regresa" },
   halo: { nombre: "Anillos en el aire" },
@@ -49,7 +51,7 @@ const zona = (codigo, nombre, ayuda, params) => ({ clase: "zona", codigo, nombre
 const emisor = (codigo, nombre, ayuda, params) => ({ clase: "emisor", codigo, nombre, ayuda, params: { cantidad: 60, tamano: 40, velocidad: 45, alcance: 50, ...params } });
 
 export const TIPOS = {
-  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, camina: 0, direccion: 0, suave: 10 }),
+  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, camina: 0, direccion: 0, flota: 0, filo: 0, color: "#9fc4ff", suave: 10 }),
   levantar: zona(2, "Levantar", "La zona toma volumen sin despegarse", { intensidad: 50, velocidad: 40 }),
   mecer: zona(3, "Mecer", "Se balancea desde un punto, como una cabeza o una rama", { intensidad: 35, velocidad: 35, apoyo: "abajo", suave: 60 }),
   girar: zona(4, "Girar", "Da vueltas completas, como un engrane", { velocidad: 35, sentido: "derecha", suave: 0 }),
@@ -70,6 +72,7 @@ export const TIPOS = {
   alumbrar: zona(23, "Luz que alumbra", "Una lámpara de verdad: ilumina la pintura a su alrededor y marca sus relieves", { intensidad: 60, velocidad: 45, alcance: 40, color: "#ffc65c", tocar: "nada", suave: 60 }),
   plano: zona(16, "Profundidad", "Al mirar de lado, la zona queda más lejos o más cerca", { profundidad: -50, suave: 50 }),
 
+  portal: zona(30, "Portal", "Desde su centro la pintura se abre en un túnel de luz con fondo de verdad; con horario se abre y se cierra", { intensidad: 85, velocidad: 45, sentido: "derecha", suave: 60 }),
   crecer: zona(19, "Ola que crece y rompe", "Empieza en calma, se levanta, se inclina al romper y regresa; una vez por ciclo", { intensidad: 60, giro: 50, sentido: "derecha", tocar: "agua", suave: 80 }),
 
   burbujas: emisor(1, "Burbujas", "Suben y revientan", { velocidad: 40 }),
@@ -90,6 +93,10 @@ export const TIPOS = {
   luciernagas: emisor(26, "Luciérnagas", "Luces chicas que vagan hacia ti y parpadean", { cantidad: 60, tamano: 18, velocidad: 25, color: "#ffd76a" }),
   guirnalda: { clase: "emisor", codigo: 27, nombre: "Guirnalda de luces", ayuda: "Focos colgados que salen del cuadro y se encienden uno por uno; cada par de figuras es un cable", params: { tamano: 40, alcance: 60, color: "#ffc861" } },
   rayos: { clase: "emisor", codigo: 29, nombre: "Rayos", ayuda: "De cada figura sale un relámpago con ramas que cruza el marco hacia ti y alumbra la pintura; caen uno tras otro", params: { tamano: 45, alcance: 70, direccion: 90, color: "#a9c8ff" } },
+  anillos: emisor(31, "Anillos de luz", "Nacen en su centro y crecen hacia ti hasta rodear el cuadro", { cantidad: 7, tamano: 40, velocidad: 40, alcance: 70, color: "#a98bff" }),
+  hiper: emisor(32, "Velocidad de la luz", "Líneas de luz que salen disparadas de su centro y cruzan el marco hacia ti", { cantidad: 140, tamano: 30, velocidad: 50, alcance: 75, color: "#9fbcff" }),
+  rocas: emisor(33, "Meteoritos", "Rocas que giran alrededor del cuadro", { cantidad: 14, tamano: 45, velocidad: 35, alcance: 60, color: "#b48cff" }),
+  rastro: emisor(34, "Rastro de luz", "Chispas que va dejando la figura que flota", { cantidad: 120, tamano: 30, velocidad: 45, alcance: 45, color: "#bcd0ff" }),
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { crearMuro, geometriaSuelta, sueltaVertex, sueltaFragment, FILAS_PIEZAS } from "./piezas.js";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
-import { MAX_PINCELADAS, crearPinceladas, crearHalos, crearGuirnalda, crearRayos, MAX_RAYOS } from "./volumen.js";
+import { MAX_PINCELADAS, crearPinceladas, crearHalos, crearGuirnalda, crearRayos, crearEspacio, MAX_RAYOS } from "./volumen.js";
 
 const SEGUNDOS_ENTRADA = 1.6;
 const SEGUNDOS_PIEZAS = 2.6;
@@ -25,6 +25,7 @@ const SEGUNDOS_ONDA = 2.6, SEGUNDOS_TOQUE = 2.4;
 const CON_ESTELA = ["astros", "ronda"]; // cada figura es una estrella con su estela
 const TURNO_ASTRO = 0.55; // parte del tiempo que se reparte en salidas; el resto es lo que tarda cada caída
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
+const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
 const SEGUNDOS_RAYO = 0.8;
 const DESCARGAS = [[0, 1, 11], [0.13, 0.85, 9], [0.31, 0.75, 6]]; // cada rayo cae tres veces: cuándo, con qué brillo y qué tan rápido se apaga
@@ -342,6 +343,23 @@ const pintar = /* glsl */ `
     return p;
   }
   float aguaCerca(vec2 p, int i) { return clamp((capaB[i].y + capaA[i].w - p.y) / max(0.02, 2.0 * capaA[i].w), 0.0, 1.0); }
+  float azarDe(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+  // Un túnel de luz sin fin: en polares, lo hondo es el inverso de la distancia al centro.
+  vec3 tunel(vec2 p, vec2 centro, float corre, float lado) {
+    vec2 d = (p - centro) * vec2(1.0, aspect);
+    d -= vVista * vec2(1.0, aspect) * 0.5 * exp(-2.2 * length(d)); // el fondo se corre al mirar de lado
+    float r = length(d) + 0.002, hondo = log(r), a = lado * atan(d.y, d.x) + 0.9 * hondo - corre * 0.35;
+    vec3 luz = mix(vec3(0.015, 0.01, 0.06), vec3(0.10, 0.04, 0.26), exp(-2.4 * r)) + vec3(0.05, 0.10, 0.30) * pow(0.5 + 0.5 * sin(a * 2.0 + hondo * 2.0), 2.0) * 0.55;
+    for (int k = 0; k < 3; k++) {
+      float n = 26.0 + 30.0 * float(k), x = fract(a / 6.283185) * n, h = azarDe(floor(x) + 57.0 * float(k)), h2 = azarDe(h * 77.0 + 3.0);
+      float u = fract(hondo * (0.5 + 0.25 * float(k)) - corre * (0.45 + 0.6 * h2) + h * 9.0), lejos = fract(x) - 0.5;
+      float raya = u * u * u * smoothstep(1.0, 0.94, u) * exp(-lejos * lejos * 26.0) * step(0.25, h);
+      vec3 tono = h2 < 0.45 ? vec3(0.25, 0.45, 1.0) : h2 < 0.75 ? vec3(0.62, 0.30, 1.0) : h2 < 0.92 ? vec3(1.0, 0.45, 0.75) : vec3(1.0, 0.72, 0.42);
+      luz += mix(tono, vec3(1.0), 0.55 * u * raya) * raya * 1.9 * smoothstep(0.015, 0.14, r);
+    }
+    luz += vec3(0.45, 0.35, 1.0) * pow(0.5 + 0.5 * sin(hondo * 8.0 - corre * 6.0 + lado * a), 10.0) * 0.5 * smoothstep(0.02, 0.1, r);
+    return luz + vec3(1.0, 0.86, 0.98) * 1.7 * exp(-r * 15.0) + vec3(0.65, 0.35, 1.0) * 0.55 * exp(-r * 4.5);
+  }
   vec3 pintarObra(vec2 p) {
     propio = p;
     float libre = orilla(p);
@@ -450,6 +468,15 @@ const pintar = /* glsl */ `
       float tope = max(color.r, max(color.g, color.b));
       if (tope > 0.7) color *= (0.7 + 0.3 * (1.0 - exp((0.7 - tope) / 0.7))) / tope;
     }
+    // El portal va al final: trae su propia luz y tapa lo que haya debajo.
+    for (int i = 0; i < cuantas; i++) {
+      if (int(capaA[i].x) != 30 || detras(i) || capaC[i].x < 0.001) continue;
+      vec2 d = (p - capaB[i].xy) * vec2(1.0, aspect);
+      float lejos = length(d) + 0.035 * sin(atan(d.y, d.x) * 7.0 + time * 2.0), frente = capaC[i].x * capaC[i].y;
+      float dentro = 1.0 - smoothstep(frente - 0.16, frente, lejos), anillo = (lejos - frente + 0.05) / 0.045;
+      color = mix(color, tunel(p, capaB[i].xy, capaA[i].z, capaC[i].z) + 0.16 * color, dentro * capaA[i].y * mascara(p, i));
+      color += vec3(0.75, 0.6, 1.0) * exp(-anillo * anillo) * 1.3 * smoothstep(0.0, 0.1, capaC[i].x) * (1.0 - smoothstep(0.75, 1.0, capaC[i].x));
+    }
     return color;
   }
   float luzDe(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
@@ -520,6 +547,8 @@ const recorteVertex = /* glsl */ `
   varying vec2 vP;
   uniform float cuerpo; // 0 plana, 1 redonda
   uniform vec4 andar; // cuánto se movió de su lugar, tamaño, y hacia dónde mira (1 o -1)
+  uniform vec4 vuelo; // flotando: cuánto se fue de lado y de alto, cuánto giró, tamaño
+  uniform vec2 suelto; // qué tan libre va, y el vaivén de piernas y brazos
   varying float vFrente;
   varying vec2 vLado; // hacia dónde mira su superficie
   void main() {
@@ -546,12 +575,21 @@ const recorteVertex = /* glsl */ `
     float sube = clamp((vP.y - capaB[i].y) / max(0.01, 2.0 * capaA[i].w) + 0.5, 0.0, 1.0), crece = arder.x * sube * sube;
     d.x += crece * (sin(arder.y - sube * 4.5) + 0.4 * sin(arder.y * 1.7 - sube * 11.0));
     d.z += crece * 0.8 * cos(arder.y * 0.8 - sube * 3.5);
+    if (suelto.x > 0.0) {
+      // Sin peso, piernas y brazos van a su propio ritmo.
+      float abajo = 1.0 - smoothstep(0.0, 0.55, sube), brazo = smoothstep(0.12, 0.42, abs(d.x)) * smoothstep(0.35, 0.6, sube);
+      d.x += suelto.x * 0.05 * abajo * abajo * sin(suelto.y);
+      d.z += suelto.x * 0.10 * abajo * cos(suelto.y * 0.8);
+      d.y += suelto.x * 0.05 * brazo * sin(suelto.y * 0.7 + sign(d.x));
+      d.z += suelto.x * 0.06 * brazo * cos(suelto.y * 0.7);
+    }
     float cx = cos(pose.y), sx = sin(pose.y), cy = cos(pose.z), sy = sin(pose.z);
     d = vec3(d.x, cx * d.y - sx * d.z, sx * d.y + cx * d.z);
     d = vec3(cy * d.x + sy * d.z, d.y, -sy * d.x + cy * d.z);
     // Al alejarse encoge desde los pies, que son los que pisan el suelo.
     float pies = -capaA[i].w * aspect;
     d.xy = vec2(d.x * andar.w, d.y - pies) * andar.z + vec2(0.0, pies) + andar.xy;
+    if (suelto.x > 0.0) { float c = cos(vuelo.z), s = sin(vuelo.z); d.xy = vec2(c * d.x - s * d.y, s * d.x + c * d.y); d = d * vuelo.w + vec3(vuelo.xy, 0.0); }
     vFrente = rebanada;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(centro + d + vec3(0.0, 0.0, pose.x + 0.004), 1.0);
   }
@@ -560,7 +598,8 @@ const recorteFragment = /* glsl */ `
   ${comun}
   ${pintar}
   varying vec2 vP;
-  uniform float cuerpo;
+  uniform float cuerpo, filo;
+  uniform vec4 vuelo;
   varying float vFrente;
   varying vec2 vLado;
   void main() {
@@ -577,6 +616,14 @@ const recorteFragment = /* glsl */ `
     // La sombra que esta capa deja en el cuadro no debe oscurecer a la propia figura.
     vec3 color = pintarObra(vP) / max(0.3, 1.0 - 0.45 * mascara(vP - capaB[i].zw, i) * orilla(vP) * min(1.0, capaA[i].y * 4.0));
     color *= 1.0 + cuerpo * clamp(dot(vLado, vec2(-0.6, 0.5) + vVista), -0.5, 0.7);
+    if (filo > 0.0) {
+      // El portal lo ilumina por detrás: brilla su contorno, más del lado de la luz aunque vaya girando.
+      float c = cos(vuelo.z), s = sin(vuelo.z), canto = smoothstep(0.25, 0.95, length(vLado));
+      vec2 mira = vec2(c * vLado.x - s * vLado.y, s * vLado.x + c * vLado.y);
+      // El traje es casi negro: se le levantan las sombras para que se lea su volumen contra el túnel.
+      color = mix(color, pow(max(color, 0.0), vec3(0.6)) * 1.15 + vec3(0.035, 0.035, 0.06), filo);
+      color += capaC[i] * filo * (canto * (0.4 + 0.9 * max(0.0, dot(mira, vec2(-0.75, 0.65)))) + 0.05);
+    }
     gl_FragColor = vec4(color, alfa * min(1.0, reveal * 2.0));
   }
 `;
@@ -813,6 +860,16 @@ const rayosDe = (capa, t, duracion) => {
     return { brillo: fuerza * Math.exp(-(s - cuando) * apaga) * 1.6 * (1 - suave(SEGUNDOS_RAYO - 0.15, SEGUNDOS_RAYO, s)), crece: vez ? 2 : Math.min(2, 0.15 + s * 16), forma: k * 31 + vez * 7 };
   });
 };
+// Por dónde va una figura que flota en el segundo t: se suelta, cruza frente al cuadro, se sale por un lado,
+// da una vuelta completa sin prisa y vuelve justo a su lugar.
+const PUNTOS_RASTRO = 24;
+const vueloDe = (capa, t, duracion) => {
+  const u = Math.min(1, Math.max(0, (t / duracion - 0.1) / 0.84)), libre = suave(0, 0.16, u) * (1 - suave(0.84, 1, u)), k = (capa.params.flota / 100) * libre, w = 2 * Math.PI * u;
+  return {
+    libre, x: k * (-0.42 * Math.sin(w) - 0.1), y: k * (0.2 * Math.sin(w * 2 - 0.6) + 0.1), z: k * (0.42 + 0.3 * Math.sin(w - 1.2)),
+    giro: (capa.params.flota / 100) * (0.4 * Math.sin(w * 1.5) * libre + 2 * Math.PI * suave(0.3, 0.8, u)), escala: 1 - 0.2 * k,
+  };
+};
 export const vecesPorSegundo = (velocidad) => 0.05 * 2 ** (velocidad / 20);
 
 export function crearEfecto({ piece, image, video, animacion }) {
@@ -898,7 +955,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     const rebanadas = Float32Array.from({ length: REBANADAS[calidad] }, (_, i) => i / (REBANADAS[calidad] - 1));
     const malla = agregar(new THREE.Mesh(
       instanciar(new THREE.PlaneGeometry(1, 1, 24, 48), "rebanada", rebanadas, 1),
-      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() }, cuerpo: { value: 0 }, andar: { value: new THREE.Vector4(0, 0, 1, 1) }, caja: { value: new THREE.Vector4(0, 0, 1, 1) } })
+      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() }, cuerpo: { value: 0 }, andar: { value: new THREE.Vector4(0, 0, 1, 1) }, vuelo: { value: new THREE.Vector4(0, 0, 0, 1) }, suelto: { value: new THREE.Vector2() }, filo: { value: 0 }, caja: { value: new THREE.Vector4(0, 0, 1, 1) } })
     ));
     malla.renderOrder = 1;
     return malla;
@@ -916,6 +973,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
     }
     if (codigo === TIPOS.guirnalda.codigo) return agregar(crearGuirnalda({ material, comun, mirar, propios }));
     if (codigo === TIPOS.rayos.codigo) return agregar(crearRayos({ material, comun, propios }));
+    if (CON_CENTRO.includes(codigo)) return agregar(crearEspacio({ material, comun, propios, codigo, semillas }));
     const malla = agregar(codigo === TIPOS.bloques.codigo
       ? new THREE.Mesh(geometriaSuelta(semillas), material(sueltaVertex(comun, particulaComun), sueltaFragment, {}, propios))
       // Son translúcidas: si escribieran profundidad se recortarían unas a otras.
@@ -926,6 +984,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
   // Reparte los nacimientos dentro de la zona marcada, probando puntos al azar contra su máscara.
   const sembrar = (malla, formas, codigo) => {
     const atributo = malla.geometry.attributes.seed;
+    if (CON_CENTRO.includes(codigo)) { const c = medirFormas(formas); malla.material.uniforms.centro.value.set(c.x, c.y, c.rx, 0); return; }
     if (codigo === TIPOS.guirnalda.codigo || codigo === TIPOS.rayos.codigo) return malla.tender(formas.map((f) => medirFormas([f])));
     if (codigo === TIPOS.astros.codigo || codigo === TIPOS.ronda.codigo) {
       const lista = astrosDe(formas);
@@ -1036,6 +1095,13 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const cae = suave(OLA.arriba, OLA.rompe, e) * (1 - suave(OLA.rompe + 0.04, OLA.endereza, e));
         uniforms.capaC.value[i].set(fuerza * (1 - sube), (p.giro / 100) * cae * esta, 0);
       }
+      else if (capa.tipo === "portal") {
+        // Se abre desde su centro hasta la esquina más lejana, y se cierra igual.
+        const fin = capa.fin ?? actual.duracion, abre = capa.inicio <= 0 && fin >= actual.duracion ? 1 : suave(capa.inicio, capa.inicio + 1.8, t) * (1 - suave(fin - 1.6, fin, t)), c = medirFormas(capa.formas);
+        fase = total * hz;
+        fuerza = Math.min(1, p.intensidad / 100) * (capa.conjunto ? suave(0, 1, nivelConjunto) : 1);
+        uniforms.capaC.value[i].set(abre * suave(0.6, 1, uniforms.reveal.value), 0.2 + Math.hypot(Math.max(c.x, 1 - c.x), Math.max(c.y, 1 - c.y) * piece.aspect), p.sentido === "izquierda" ? -1 : 1);
+      }
       const a = uniforms.capaA.value[i];
       a.set(codigo, fuerza, fase, a.w);
       if (capa.tipo === "salir") {
@@ -1052,12 +1118,30 @@ export function crearEfecto({ piece, image, video, animacion }) {
         u.andar.value.set(Math.cos(rumbo) * lleva, Math.sin(rumbo) * lleva + paso, 1 - 1.6 * Math.sin(rumbo) * lleva, mira);
         u.pose.value.set(
           sale * (p.intensidad / 100) * 0.7 * (1 + 0.12 * Math.sin(fase)), vaiven * Math.sin(fase * 0.7), vaiven * Math.cos(fase), sale * (p.grosor / 100) * 0.12);
+        u.filo.value = p.filo / 100;
+        if (p.flota) {
+          const v = vueloDe(capa, t, actual.duracion), sigue = sale > 0 ? 1 : 0;
+          u.vuelo.value.set(v.x * sale, v.y * sale, v.giro * sigue, 1 + (v.escala - 1) * sale);
+          u.suelto.value.set(v.libre * sale, fase * 2);
+          // En su lugar queda al ras, para coincidir con la impresión; ya suelto, no deja sombra en el túnel.
+          u.pose.value.set(sale * (0.02 + v.z * (0.4 + 0.6 * (p.intensidad / 100))), u.pose.value.y * v.libre, u.pose.value.z * v.libre, u.pose.value.w * (0.25 + 0.75 * v.libre));
+          u.filo.value *= 0.25 + 0.75 * v.libre;
+          a.y *= 1 - v.libre;
+        } else u.suelto.value.x = 0;
       }
     });
     for (const malla of emisores.values()) {
       const { capa } = malla.userData, u = malla.material.uniforms, fin = capa.fin ?? actual.duracion;
       u.fuerza.value = presencia(capa, t);
       if (capa.tipo === "rayos") rayosDe(capa, t, actual.duracion).forEach((r, k) => { u.golpes.value[k].set(r.brillo * (capa.conjunto ? suave(0, 1, nivelConjunto) : 1) * uniforms.reveal.value, r.crece); u.origenes.value[k].z = r.forma; });
+      if (capa.tipo === "rastro") {
+        const quien = zonas.find((z) => z.tipo === "salir" && z.params.flota);
+        if (!quien) u.fuerza.value = 0;
+        else for (let k = 0; k < PUNTOS_RASTRO; k++) {
+          const v = vueloDe(quien, Math.max(0, t - k * 0.09), actual.duracion), c = medirFormas(quien.formas);
+          u.camino.value[k].set(c.x - 0.5 + v.x, (c.y - 0.5) * piece.aspect + v.y, 0.02 + v.z, v.libre);
+        }
+      }
       if (capa.tipo === "espiral") {
         // Sube y baja despacio; con el corte rápido de las demás capas parecería un brinco.
         const largo = Math.min(2.2, (fin - capa.inicio) / 3), entera = capa.inicio <= 0 && fin >= actual.duracion;
@@ -1153,7 +1237,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
         uniforms.capaB.value[i].set(caja.x + ax * caja.rx, caja.y + ay * caja.ry, Math.cos(rumbo), Math.sin(rumbo) / piece.aspect);
         if (capa.tipo === "brillar") uniforms.capaB.value[i].x = ["juntas", "destiempo", "una"].indexOf(capa.params.orden);
         if (capa.tipo === "remolino") uniforms.capaB.value[i].z = capa.params.sentido === "izquierda" ? -1 : 1;
-        if (capa.tipo === "anochecer") uniforms.capaC.value[i].x = capa.params.respeta / 100;
+        if (capa.tipo === "portal") uniforms.capaC.value[i].x = 0;
+        else if (capa.tipo === "anochecer") uniforms.capaC.value[i].x = capa.params.respeta / 100;
         else if (capa.tipo !== "crecer") ponerColor(uniforms.capaC.value[i], capa.params.color);
         // La ola se apoya en la base de su zona y rompe hacia un lado.
         if (capa.tipo === "crecer") uniforms.capaB.value[i].set(caja.x, caja.y - caja.ry, capa.params.sentido === "izquierda" ? -1 : 1, caja.rx);
@@ -1186,7 +1271,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
         if (capa.tipo === "guirnalda") ponerColor(malla.children[0].material.uniforms.tinte.value, p.color);
         else if (capa.tipo !== "rayos") malla.geometry.instanceCount = CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
         if (malla.children.length && capa.tipo !== "guirnalda") malla.children[0].visible = calidad === "plena";
-        if (u.centro) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
+        if (u.sentido) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
         u.grupos.value = p.cuantas ?? 1;
         u.alcance.value = p.alcance / 100;
         u.horizonte.value = (p.horizonte ?? 0) / 100;
@@ -1247,7 +1332,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (antes < avisa && antes + segundos >= avisa && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("ola", AVISO_OLA, 0);
       const nace = OLA.nace * actual.duracion;
       if (antes < nace && antes + segundos >= nace && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("sube", 0, (OLA.rompe - OLA.nace) * actual.duracion);
-      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      for (const capa of zonas) if (capa.tipo === "portal" && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.("portal", 0, (capa.fin ?? actual.duracion) - capa.inicio);
       while (toques.length && uniforms.time.value - toques[0].nace > SEGUNDOS_TOQUE) toques.shift();
       nivelConjunto = Math.min(1, Math.max(0, nivelConjunto + (enConjunto ? 1 : -1) * (segundos / SEGUNDOS_CONJUNTO)));
       // El video se ve completo; al terminar los ladrillos se retiran y vuelve a armarse desde el cuadro

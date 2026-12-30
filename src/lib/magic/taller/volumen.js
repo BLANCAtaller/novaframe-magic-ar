@@ -361,3 +361,159 @@ export function crearGuirnalda({ material, comun, propios }) {
   };
   return focos;
 }
+
+// Lo que sale del portal: anillos, líneas de velocidad, rocas y el rastro de quien flota. Mezcla normal en
+// todos, para que en la cámara se vean también sobre una pared clara.
+const espacioComun = (comun) => /* glsl */ `
+  ${comun}
+  uniform float fuerza, alcance, ritmo, tamano, clase;
+  uniform vec3 tinte;
+  uniform vec4 centro;
+  attribute vec4 seed;
+  float azar(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+  vec3 tonoDe(float h) { return h < 0.5 ? tinte : h < 0.75 ? vec3(0.42, 0.62, 1.0) : h < 0.92 ? vec3(1.0, 0.55, 0.85) : vec3(1.0, 0.78, 0.5); }
+`;
+const anilloVertex = (comun) => /* glsl */ `
+  ${espacioComun(comun)}
+  varying vec2 vTira;
+  varying float vAlfa, vCual;
+  varying vec3 vColor;
+  void main() {
+    float v = fract(seed.z + time * ritmo * 0.55), a = uv.x * 6.283185, r = (0.05 + 1.05 * pow(v, 1.25)) * (0.45 + 0.6 * alcance);
+    float ancho = (0.02 + 0.09 * v) * (0.4 + tamano * 14.0);
+    vec3 p = vec3(cos(a), sin(a) * mix(1.0, aspect * 0.8, v), 0.0) * (r + position.y * ancho);
+    // Cada uno se ladea distinto, como aros que se mecen al avanzar.
+    float x = 0.5 * sin(seed.x * 6.28 + time * 0.5) * v, y = 0.5 * cos(seed.y * 6.28 + time * 0.4) * v;
+    p = vec3(p.x * cos(y), p.y * cos(x), p.x * sin(y) + p.y * sin(x));
+    vec3 lugar = mix(enCuadro(centro.xy), vec3(0.0), v) + p + vec3(0.0, 0.0, 0.03 + alcance * 0.85 * v + 0.25 * v);
+    vTira = vec2(uv.x, position.y * 2.0);
+    vCual = seed.w;
+    vColor = tonoDe(seed.w);
+    vAlfa = fuerza * smoothstep(0.0, 0.12, v) * smoothstep(1.0, 0.62, v) * smoothstep(0.8, 1.0, reveal);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(lugar, 1.0);
+  }
+`;
+const anilloFragment = /* glsl */ `
+  uniform float time;
+  varying vec2 vTira;
+  varying float vAlfa, vCual;
+  varying vec3 vColor;
+  void main() {
+    // Varios hilos de luz que corren por el aro, cada uno con su hueco.
+    float suma = 0.0, blanco = 0.0;
+    for (int k = 0; k < 4; k++) {
+      float f = float(k), y = vTira.y - (f - 1.5) * 0.36, corre = fract(vTira.x * (1.0 + mod(f, 2.0)) + time * (0.12 + 0.07 * f) + vCual * 7.0 + f * 0.31);
+      float hilo = exp(-y * y * 160.0) * (0.25 + 0.75 * corre * corre);
+      suma += hilo; blanco += hilo * smoothstep(0.75, 1.0, corre);
+    }
+    float brillo = 0.28 * pow(max(0.0, 1.0 - abs(vTira.y)), 2.0), alfa = min(1.0, suma + brillo) * vAlfa;
+    if (alfa < 0.01) discard;
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), min(1.0, blanco + 0.25 * suma)), alfa);
+  }
+`;
+const hiperVertex = (comun) => /* glsl */ `
+  ${espacioComun(comun)}
+  varying vec2 vTira;
+  varying float vAlfa;
+  varying vec3 vColor;
+  vec3 camino(float v) {
+    float a = seed.x * 6.283185 + 0.7 * v, r = 0.03 + (0.5 + alcance) * pow(max(0.0, v), 1.5) * (0.65 + 0.7 * seed.w);
+    return enCuadro(centro.xy) + vec3(cos(a) * r, sin(a) * r * 1.15, 0.02 + alcance * v * v * (0.25 + 1.1 * seed.y));
+  }
+  void main() {
+    float v = fract(seed.z + time * ritmo * (0.6 + 0.8 * seed.y)), largo = 0.05 + 0.13 * v, u = uv.x;
+    vec4 aqui = modelViewMatrix * vec4(camino(v - largo * (1.0 - u)), 1.0), sigue = modelViewMatrix * vec4(camino(v - largo * (1.0 - u) + 0.01), 1.0);
+    vec2 va = normalize(sigue.xy - aqui.xy + 1e-6);
+    aqui.xy += vec2(-va.y, va.x) * position.y * tamano * (0.4 + 1.3 * v) * (0.5 + 0.8 * seed.w) * length(modelViewMatrix[0].xyz);
+    vTira = vec2(u, position.y * 2.0);
+    vColor = tonoDe(azar(seed.x * 9.0 + seed.w));
+    vAlfa = fuerza * smoothstep(0.08, 0.25, v) * smoothstep(1.0, 0.75, v) * smoothstep(0.8, 1.0, reveal);
+    gl_Position = projectionMatrix * aqui;
+  }
+`;
+const hiperFragment = /* glsl */ `
+  varying vec2 vTira;
+  varying float vAlfa;
+  varying vec3 vColor;
+  void main() {
+    float d = abs(vTira.y), cola = vTira.x * vTira.x, nucleo = 1.0 - smoothstep(0.08, 0.3, d), halo = pow(max(0.0, 1.0 - d), 2.2) * 0.5;
+    float alfa = max(nucleo, halo) * cola * smoothstep(1.0, 0.95, vTira.x) * vAlfa;
+    if (alfa < 0.01) discard;
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), nucleo * cola * 0.85), alfa);
+  }
+`;
+const rocaVertex = (comun) => /* glsl */ `
+  ${espacioComun(comun)}
+  varying vec3 vLugar, vRoca, vColor;
+  void main() {
+    // Mismo azar en vértices que coinciden, o la roca se abriría por sus aristas.
+    vec3 q = position * (0.72 + 0.5 * azar(dot(floor(position * 50.0 + 0.5), vec3(1.3, 7.1, 3.7)) + floor(seed.x * 90.0))) * vec3(1.0, 0.75 + 0.4 * seed.y, 0.8);
+    float g = time * (0.5 + 1.2 * seed.w) + seed.x * 40.0, c = cos(g), s = sin(g), c2 = cos(g * 0.7), s2 = sin(g * 0.7);
+    q = vec3(c * q.x - s * q.y, s * q.x + c * q.y, q.z);
+    q = vec3(c2 * q.x + s2 * q.z, q.y, -s2 * q.x + c2 * q.z);
+    float a = seed.z * 6.283185 + time * ritmo * 1.6 * (0.7 + 0.5 * seed.y), lejos = 0.1 + alcance * 0.45 * seed.w;
+    vec3 lugar = vec3(cos(a) * (0.5 + lejos), sin(a) * (0.5 * aspect * 0.82 + lejos * 0.7), 0.16 + alcance * 0.55 * (0.5 + 0.5 * sin(a + 1.0)));
+    // Salen del portal y vuelven a él.
+    lugar = mix(enCuadro(centro.xy) + vec3(0.0, 0.0, 0.02), lugar, fuerza);
+    float t = tamano * (0.35 + 1.1 * seed.y * seed.y) * smoothstep(0.0, 0.5, fuerza) * smoothstep(0.8, 1.0, reveal);
+    vRoca = position; vColor = tinte;
+    vec4 vista = modelViewMatrix * vec4(lugar + q * t, 1.0);
+    vLugar = vista.xyz;
+    gl_Position = projectionMatrix * vista;
+  }
+`;
+const rocaFragment = /* glsl */ `
+  uniform float time;
+  varying vec3 vLugar, vRoca, vColor;
+  void main() {
+    vec3 n = normalize(cross(dFdx(vLugar), dFdy(vLugar))), ojo = normalize(-vLugar);
+    float sol = max(0.0, dot(n, normalize(vec3(-0.5, 0.7, 0.55)))), canto = pow(1.0 - max(0.0, dot(n, ojo)), 2.0);
+    float grano = 0.85 + 0.3 * sin(vRoca.x * 19.0 + 3.0 * sin(vRoca.y * 13.0)) * sin(vRoca.z * 17.0);
+    float grieta = pow(1.0 - abs(sin(vRoca.x * 5.0 + 2.0 * sin(vRoca.y * 4.0 + vRoca.z * 6.0))), 9.0);
+    vec3 color = vec3(0.30, 0.27, 0.36) * grano * (0.25 + 1.3 * sol) + vColor * canto * 0.9;
+    gl_FragColor = vec4(color + vec3(1.0, 0.5, 0.25) * grieta * (0.7 + 0.3 * sin(time * 3.0)), 1.0);
+  }
+`;
+const rastroVertex = (comun) => /* glsl */ `
+  ${espacioComun(comun)}
+  uniform vec4 camino[24]; // por dónde pasó la figura, y qué tan suelta iba
+  varying vec2 vPunto;
+  varying float vAlfa;
+  varying vec3 vColor;
+  void main() {
+    float v = fract(seed.z + time * ritmo * 1.6), i = v * 22.0;
+    vec4 c = mix(camino[int(i)], camino[int(i) + 1], fract(i));
+    float a = seed.x * 6.283185, abre = (0.05 + 0.22 * seed.w) * (0.6 + alcance * v);
+    vec3 lugar = c.xyz + vec3(cos(a) * abre, sin(a) * abre * 1.5 - 0.05 * v, -0.03 + 0.12 * (seed.y - 0.5));
+    vPunto = position.xy * 2.0;
+    vColor = tonoDe(azar(seed.w * 31.0));
+    vAlfa = fuerza * c.w * smoothstep(0.0, 0.1, v) * (1.0 - v) * (0.6 + 0.4 * sin(time * 9.0 + seed.x * 50.0));
+    vec4 vista = modelViewMatrix * vec4(lugar, 1.0);
+    vista.xy += position.xy * tamano * 2.2 * (0.4 + seed.y) * (1.0 - 0.6 * v) * length(modelViewMatrix[0].xyz);
+    gl_Position = projectionMatrix * vista;
+  }
+`;
+const rastroFragment = /* glsl */ `
+  varying vec2 vPunto;
+  varying float vAlfa;
+  varying vec3 vColor;
+  void main() {
+    float r = length(vPunto), destello = clamp(0.03 / max(0.004, abs(vPunto.x * vPunto.y) * 5.0 + r * r * 0.35), 0.0, 1.0) * (1.0 - smoothstep(0.5, 1.0, r));
+    float alfa = max(destello, 0.6 * pow(max(0.0, 1.0 - r), 2.5)) * vAlfa;
+    if (alfa < 0.01) discard;
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), smoothstep(0.35, 0.0, r)), alfa);
+  }
+`;
+
+export function crearEspacio({ material, comun, propios, codigo, semillas }) {
+  const [vertice, fragmento, base] = {
+    31: [anilloVertex, anilloFragment, () => new THREE.PlaneGeometry(1, 1, 96, 1)],
+    32: [hiperVertex, hiperFragment, () => new THREE.PlaneGeometry(1, 1, 8, 1)],
+    33: [rocaVertex, rocaFragment, () => new THREE.IcosahedronGeometry(1, 2)],
+    34: [rastroVertex, rastroFragment, () => new THREE.PlaneGeometry(1, 1)],
+  }[codigo];
+  const suyos = { ...propios, centro: { value: new THREE.Vector4(0.5, 0.5, 0.1, 0) }, ...(codigo === 34 && { camino: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) } }) };
+  const roca = codigo === 33, malla = new THREE.Mesh(instanciada(base(), { seed: [semillas, 4] }), material(vertice(comun), fragmento, roca ? {} : { transparent: true, depthWrite: false, side: THREE.DoubleSide }, suyos));
+  malla.renderOrder = roca ? 0 : 2;
+  return malla;
+}

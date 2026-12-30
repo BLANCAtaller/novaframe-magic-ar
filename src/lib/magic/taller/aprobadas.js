@@ -163,30 +163,29 @@ export const GRAN_OLA = {
 
 // Astronauta Wormhole. Zonas medidas sobre la foto enderezada del cuadro impreso (900 x 1482 px): no hay original.
 // El brazo derecho se queda en el cuadro: la foto lo corta y afuera se vería como una tabla.
-const ASTRONAUTA = [[0.71, 0.618], [0.72, 0.655], [0.76, 0.682], [0.81, 0.687], [0.86, 0.672], [0.882, 0.64], [0.88, 0.615], [0.908, 0.6], [0.915, 0.56], [0.905, 0.52], [0.9, 0.482], [0.85, 0.445], [0.82, 0.39], [0.79, 0.34], [0.76, 0.3], [0.7, 0.25], [0.62, 0.2], [0.55, 0.22], [0.58, 0.3], [0.6, 0.362], [0.5, 0.325], [0.42, 0.302], [0.34, 0.32], [0.38, 0.37], [0.46, 0.42], [0.53, 0.45], [0.6, 0.5], [0.61, 0.545], [0.5, 0.51], [0.435, 0.49], [0.42, 0.46], [0.4, 0.435], [0.37, 0.44], [0.366, 0.465], [0.4, 0.5], [0.44, 0.54], [0.5, 0.57], [0.58, 0.61], [0.66, 0.618]];
-const ESTELAS = [[0, 0.48], [0.36, 0.46], [0.42, 0.42], [0.33, 0.32], [0.42, 0.29], [0.56, 0.33], [0.55, 0.2], [0.4, 0.12], [0.1, 0], [0, 0]];
+const ASTRONAUTA = [[0.713, 0.629], [0.711, 0.652], [0.733, 0.673], [0.778, 0.684], [0.822, 0.684], [0.861, 0.673], [0.88, 0.652], [0.882, 0.622], [0.907, 0.605], [0.917, 0.565], [0.956, 0.551], [0.969, 0.526], [0.987, 0.504], [0.993, 0.48], [0.997, 0.433], [0.997, 0.386], [0.996, 0.345], [0.989, 0.315], [0.967, 0.308], [0.942, 0.318], [0.933, 0.335], [0.942, 0.356], [0.967, 0.366], [0.97, 0.406], [0.967, 0.433], [0.944, 0.457], [0.911, 0.474], [0.891, 0.47], [0.867, 0.443], [0.842, 0.426], [0.822, 0.399], [0.794, 0.352], [0.761, 0.305], [0.722, 0.278], [0.689, 0.244], [0.653, 0.231], [0.636, 0.207], [0.642, 0.187], [0.64, 0.163], [0.627, 0.146], [0.578, 0.138], [0.52, 0.144], [0.496, 0.158], [0.5, 0.18], [0.516, 0.207], [0.533, 0.238], [0.556, 0.265], [0.572, 0.298], [0.583, 0.339], [0.589, 0.362], [0.556, 0.352], [0.511, 0.335], [0.472, 0.315], [0.45, 0.288], [0.417, 0.258], [0.391, 0.231], [0.378, 0.207], [0.38, 0.187], [0.371, 0.165], [0.351, 0.148], [0.307, 0.144], [0.256, 0.155], [0.238, 0.17], [0.249, 0.194], [0.269, 0.216], [0.283, 0.238], [0.306, 0.278], [0.322, 0.318], [0.344, 0.345], [0.4, 0.366], [0.467, 0.403], [0.533, 0.443], [0.572, 0.467], [0.606, 0.491], [0.617, 0.521], [0.622, 0.545], [0.583, 0.538], [0.533, 0.518], [0.494, 0.497], [0.461, 0.487], [0.436, 0.467], [0.417, 0.44], [0.389, 0.433], [0.369, 0.443], [0.367, 0.467], [0.394, 0.487], [0.417, 0.514], [0.45, 0.538], [0.5, 0.558], [0.556, 0.578], [0.6, 0.602], [0.667, 0.615]];
+const AGUJERO = [0.555, 0.64];
 
 export const WORMHOLE = {
-  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "vacio", volumen: 60, duracion: 15,
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "vacio", volumen: 75, duracion: 15,
   capas: [
     capa("fondo", "plano", "El túnel, muy al fondo", [ovalo(0.45, 0.64, 0.42, 0.26)], { profundidad: -95, suave: 100 }),
-    capa("estelas-cerca", "plano", "Las estelas, cerca", [contorno(...ESTELAS)], { profundidad: 35, suave: 90 }),
-    capa("corriente", "pincelada", "La luz corre por el túnel", [contorno([0, 0.5], [0.4, 0.5], [0.6, 0.62], [0.72, 0.7], [1, 0.7], [1, 1], [0, 1])], { intensidad: 62, velocidad: 42, sentido: "derecha", suave: 60 }),
+    capa("corriente", "pincelada", "La luz corre por el túnel", [], { intensidad: 62, velocidad: 42, sentido: "derecha", suave: 60 }),
     capa("tunel", "remolino", "El agujero gira", [ovalo(0.44, 0.635, 0.3, 0.17)], { intensidad: 70, velocidad: 42, sentido: "derecha", suave: 90 }),
-    capa("estelas", "recorrer", "Las estelas pasan a toda velocidad", [contorno(...ESTELAS)], { intensidad: 45, velocidad: 52, direccion: 228, suave: 80 }),
-    capa("estelas-derecha", "recorrer", "Estelas del otro lado", [contorno([0.8, 0.36], [0.9, 0.47], [0.95, 0.42], [0.93, 0.33], [1, 0.3], [1, 0.2], [0.78, 0.26])], { intensidad: 40, velocidad: 52, direccion: 320, suave: 80 }),
-    // El agujero se abre: todo se oscurece, el centro alumbra al astronauta y la energía salta fuera del cuadro.
-    capa("oscuridad", "anochecer", "El espacio se apaga", [], { intensidad: 72, respeta: 35, suave: 60 }, { inicio: 4.4, fin: 13.4 }),
-    capa("nucleo-alumbra", "alumbrar", "El centro alumbra la escena", [ovalo(0.555, 0.64, 0.03)], { intensidad: 36, velocidad: 60, alcance: 34, color: "#b48cff", tocar: "luz", suave: 60 }, { inicio: 5, fin: 13.6 }),
-    capa("nucleo", "brillar", "El centro late", [ovalo(0.555, 0.64, 0.04)], { intensidad: 45, velocidad: 52, color: "#d9a8ff", orden: "juntas", halo: 90, tocar: "chispas", suave: 100 }),
     capa("sol", "brillar", "La estrella naranja", [ovalo(0.108, 0.693, 0.035)], { intensidad: 60, velocidad: 40, color: "#ff9a3c", orden: "juntas", halo: 70, tocar: "chispas", suave: 100 }),
-    capa("astronauta", "salir", "El astronauta flota frente al cuadro", [contorno(...ASTRONAUTA)], { intensidad: 70, velocidad: 20, grosor: 8, giro: 26, llama: 0, cuerpo: 50, camina: 0, direccion: 0, suave: 8 }),
-    capa("polvo", "estrellas", "Polvo de estrellas", [], { cantidad: 90, tamano: 16, velocidad: 45, alcance: 85, color: "#d8e4ff" }),
-    capa("viaje", "fugaz", "Las estelas salen del cuadro", [ovalo(0.42, 0.4, 0.04, 0.03)], { cuantas: 5, tamano: 26, velocidad: 70, alcance: 80, direccion: 232, color: "#a9c4ff" }),
-    capa("espiral", "espiral", "El túnel sale hacia ti", [ovalo(0.45, 0.635, 0.3)], { densidad: 60, tamano: 24, velocidad: 36, alcance: 100, sentido: "derecha", color: null }, { inicio: 4.6, fin: 13.6 }),
-    capa("descargas", "rayos", "Energía del agujero", [ovalo(0.3, 0.72, 0.02), ovalo(0.55, 0.76, 0.02), ovalo(0.24, 0.58, 0.02), ovalo(0.45, 0.78, 0.02)], { tamano: 78, alcance: 85, direccion: 100, color: "#b79bff" }, { inicio: 6.6, fin: 9.8 }),
-    capa("estallido", "chispas", "Chispas del centro", [ovalo(0.52, 0.64, 0.12, 0.07)], { cantidad: 170, tamano: 34, velocidad: 50, alcance: 100, color: "#cdbcff" }, { inicio: 6.4, fin: 13 }),
-    capa("orbita", "ronda", "Luces en órbita alrededor del cuadro", [[0.3, 0.72], [0.24, 0.6], [0.36, 0.55], [0.55, 0.75], [0.62, 0.68], [0.42, 0.77], [0.108, 0.693]].map(([x, y]) => ovalo(x, y, 0.03)), { tamano: 34, alcance: 78, sentido: "derecha", color: "#c9b6ff" }, { inicio: 8.6, fin: 13.4 }),
-    capa("fugaz", "fugaz", "Meteoros", [ovalo(0.15, 0.95, 0.02)], { cuantas: 4, tamano: 30, velocidad: 50, alcance: 75, direccion: 325, color: "#cfe0ff" }, { inicio: 1.8, fin: 4.4 }),
+    capa("nucleo", "brillar", "El centro late", [ovalo(...AGUJERO, 0.04)], { intensidad: 45, velocidad: 52, color: "#d9a8ff", orden: "juntas", halo: 90, tocar: "chispas", suave: 100 }),
+    // La pintura entera se abre: detrás de él queda un túnel sin fondo.
+    capa("portal", "portal", "El agujero de gusano se abre", [ovalo(...AGUJERO, 1, 1)], { intensidad: 100, velocidad: 48, sentido: "derecha", suave: 0 }, { inicio: 2, fin: 14.2 }),
+    capa("astronauta", "salir", "El astronauta flota libre y se sale del cuadro", [contorno(...ASTRONAUTA)], { intensidad: 70, velocidad: 24, grosor: 14, giro: 45, llama: 0, cuerpo: 60, camina: 0, direccion: 0, flota: 100, filo: 80, color: "#a9b8ff", suave: 8 }),
+    capa("alumbra", "alumbrar", "El portal alumbra al astronauta", [ovalo(...AGUJERO, 0.03)], { intensidad: 30, velocidad: 60, alcance: 45, color: "#b9a0ff", tocar: "luz", suave: 60 }, { inicio: 2.4, fin: 14 }),
+    capa("polvo", "estrellas", "Polvo de estrellas", [], { cantidad: 110, tamano: 18, velocidad: 45, alcance: 95, color: "#d8e4ff" }),
+    capa("fugaz", "fugaz", "Meteoros", [ovalo(0.15, 0.95, 0.02)], { cuantas: 4, tamano: 30, velocidad: 50, alcance: 75, direccion: 325, color: "#cfe0ff" }, { inicio: 0.4, fin: 2.8 }),
+    capa("velocidad", "hiper", "Luces que salen disparadas hacia ti", [ovalo(...AGUJERO, 0.03)], { cantidad: 170, tamano: 26, velocidad: 52, alcance: 80, color: "#9fbcff" }, { inicio: 2.6, fin: 13.8 }),
+    capa("anillos", "anillos", "Anillos que rodean el cuadro", [ovalo(...AGUJERO, 0.03)], { cantidad: 6, tamano: 40, velocidad: 38, alcance: 70, color: "#a98bff" }, { inicio: 3, fin: 13.4 }),
+    capa("rocas", "rocas", "Meteoritos en órbita", [ovalo(...AGUJERO, 0.03)], { cantidad: 16, tamano: 60, velocidad: 38, alcance: 60, color: "#b48cff" }, { inicio: 3.4, fin: 13.6 }),
+    capa("rastro", "rastro", "El rastro del astronauta", [ovalo(...AGUJERO, 0.03)], { cantidad: 150, tamano: 34, velocidad: 45, alcance: 50, color: "#bcd0ff" }),
+    capa("descargas", "rayos", "Energía del agujero", [ovalo(0.3, 0.72, 0.02), ovalo(0.55, 0.76, 0.02), ovalo(0.24, 0.58, 0.02), ovalo(0.45, 0.78, 0.02), ovalo(0.65, 0.72, 0.02)], { tamano: 78, alcance: 90, direccion: 100, color: "#b79bff" }, { inicio: 5.6, fin: 10.6 }),
+    capa("estallido", "chispas", "Chispas del centro", [ovalo(0.52, 0.64, 0.12, 0.07)], { cantidad: 170, tamano: 34, velocidad: 50, alcance: 100, color: "#cdbcff" }, { inicio: 5.6, fin: 12.6 }),
+    capa("orbita", "ronda", "Luces en órbita alrededor del cuadro", [[0.3, 0.72], [0.24, 0.6], [0.36, 0.55], [0.55, 0.75], [0.62, 0.68], [0.42, 0.77], [0.108, 0.693]].map(([x, y]) => ovalo(x, y, 0.03)), { tamano: 34, alcance: 78, sentido: "derecha", color: "#c9b6ff" }, { inicio: 7.6, fin: 13.6 }),
   ],
 };
