@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, privatePieces } from "../src/config/private-pieces.js";
+import { marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, privatePieces } from "../src/config/private-pieces.js";
 
 const near = ({ x, y }, [px, py], height, slack = 8) =>
   assert.ok(Math.abs(x * 900 - px) < slack && Math.abs((1 - y) * height - py) < slack, JSON.stringify([x * 900, (1 - y) * height]));
@@ -38,4 +38,10 @@ test("las zonas de Mickey Money caen sobre el cuadro impreso, que recorta los cu
 
 test("Jack Daniel's conserva todas las capas del taller", () => {
   assert.equal(animationOf("jack-daniels-vintage").capas.length, 12, "no se pierde ninguna capa del taller");
+});
+
+test("las zonas del Pato caen sobre el cuadro impreso, que recorta los cuatro lados", () => {
+  // El sello del sombrero: en la obra completa y en la foto del cuadro.
+  near(patoEdges({ x: 545 / 900, y: 1 - 225 / 1072 }), [570, 182], 1114, 5);
+  assert.equal(animationOf("pato-millonario").capas.length, 14, "no se pierde ninguna capa del taller");
 });

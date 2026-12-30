@@ -138,6 +138,17 @@ const PARTITURAS = {
     golpes(n, "madera", 0.24, p, "..X.X...X..X..X.", 6); golpes(n, "platillo", 0.1, p, "X.xxX.xx", 12); golpes(n, "bombo", 0.5, p, "X...X...X...X...", 6);
     golpes(n, "caja", 0.3, p, `${".".repeat(60)}xXXX${".".repeat(28)}XxXX`);
   },
+  // Golpe maestro, compuesto para Pato Millonario: swing de película de robos, con bajo que baja a escondidas y chasquidos.
+  bolsa: (n) => {
+    const p = CICLO / 72, canto = "D5:2 F5 A5:3 .:2 G#5 A5:3 | .:2 A5 C#6:2 A5 F5:3 .:3 | C6:2 A5 F5:2 A5 C6:3 .:3 | .:2 B5 G#5:2 F5 D5:3 .:3 | D5:2 G5 Bb5:2 D6 C6:2 Bb5 A5:2 G5 | A5:3 G5:2 E5 C#5:3 A4:3";
+    voz(n, "contrabajo", 0.62, p, "D2:3 F2:3 A2:3 F2:3 | C#2:3 F2:3 A2:3 F2:3 | C2:3 F2:3 A2:3 F2:3 | B1:3 F2:3 G#2:3 B2:3 | A#1:3 D2:3 G2:3 A#2:3 | A1:3 C#2:3 E2:3 G2:2 C#2", { largo: 0.85 });
+    voz(n, "pizzicato", 0.34, p, canto.replaceAll("Bb", "A#")); voz(n, "electrico", 0.17, p, canto.replaceAll("Bb", "A#"), { largo: 1.3 });
+    voz(n, "flauta", 0.075, p, ".:24 | C6:2 A5 F5:2 A5 C6:3 .:3 | .:12 | D6:2 G6 A#6:2 D7 C7:2 A#6 A6:2 G6 | .:12", { largo: 0.8 });
+    voz(n, "metales", 0.075, p, ".:8 D4+F4+A4 .:3 | .:8 C#4+F4+A4 .:3 | C4+F4+A4 .:5 C4+F4+A4 .:5 | B3+F4+G#4 .:7 B3+F4+G#4 .:3 | D4+G4+A#4+D5:3 .:5 D4+G4+A#4 .:3 | C#4+E4+G4+A4:2 .:3 C#4+E4+G4+A4 .:2 C#4+E4+G4+A4:2 .:2", { largo: 0.7 });
+    voz(n, "saxo", 0.06, p, "D3:12 | C#3:12 | C3:12 | B2:12 | A#2:12 | A2:9 .:3", { largo: 0.9 });
+    golpes(n, "chasquido", 0.5, p, "...X.....X..", 6); golpes(n, "platillo", 0.13, p, "X..X.xX..X.x", 6); golpes(n, "bombo", 0.4, p, "X.....x.....", 6); golpes(n, "madera", 0.12, p, ".....x.....x", 6);
+    golpes(n, "caja", 0.24, p, `${".".repeat(42)}xxxXXX${".".repeat(18)}xXXXXX`); golpes(n, "taiko", 0.4, p, `${".".repeat(48)}X`);
+  },
   // Blues de cantina, compuesto para Jack Daniel's: doce compases con ritmo arrastrado, guitarra, armónica y piano.
   cantina: (n) => {
     const p = CICLO / 72, va = "A D A A D D A A E D A E".split(" "), raiz = { A: ["A2", "E3", "F#3", "G3"], D: ["D3", "A3", "B3", "C4"], E: ["E3", "B3", "C#4", "D4"] };

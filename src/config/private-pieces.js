@@ -5,10 +5,10 @@
 // Nubes Rosas y la Estatua esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
 import { ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
-import { JACK, MARILYN, MARIO, MICKEY, MONEY } from "../lib/magic/taller/aprobadas-bazar.js";
+import { JACK, MARILYN, MARIO, MICKEY, MONEY, PATO } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -38,6 +38,10 @@ export const mickeyEdges = printEdges(
 // Comparando 1,436 puntos (error medio: 1.2 píxeles de 900). El impreso recorta los cuatro lados: corta las puntas de la corona.
 export const moneyEdges = printEdges(
   [1.1997637, 0.00833649661, -125.714596, 0.0131336866, 1.40674026, -239.071531, 9.38488537e-6, 1.68353494e-5], 1347, 1482,
+);
+// Comparando 2,717 puntos (error medio: 0.7 píxeles de 900). El impreso recorta los cuatro lados, más arriba.
+export const patoEdges = printEdges(
+  [1.15210888, -0.00326077337, -57.6350166, 0.0160427415, 1.1449135, -83.919055, -5.20607455e-7, 2.90196435e-6], 1072, 1114,
 );
 
 function alignShape(shape, toPrint) {
@@ -220,5 +224,22 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#ffc860", "#ff9a2e", "#fff0cf"] },
     aspect: 1200 / 900,
     print: { width: 60, height: 80 },
+  },
+  {
+    id: "pato-millonario",
+    name: "Pato Millonario",
+    title: "Abre la bóveda",
+    intro: "Apunta la cámara a tu cuadro y mira cómo se derrama el tesoro.",
+    // El arte limpio, encuadrado como quedó impreso.
+    artwork: "/ar/pato-millonario/obra.webp",
+    reference: "/ar/pato-millonario/obra.webp",
+    painting: "/ar/pato-millonario/obra.webp",
+    lookalikes: [],
+    target: "/ar/pato-millonario/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(alignAnimation(PATO, patoEdges)),
+    play: { kind: "stars", colors: ["#ffbf3f", "#fff1b8", "#3fa37a"] },
+    aspect: 1114 / 900,
+    print: { width: 42, height: 52 },
   },
 ];

@@ -418,6 +418,23 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     coronaoro: (t) => { for (let i = 0; i < 5; i++) tintineo(t + 0.42 + i * 0.05, 0.03); },
     golpe: (t) => registradora(t, 0.9),
   });
+  // Bolsa: la música va en musica.js; aquí, la bóveda que se abre, las monedas que se derraman y la campana de la bolsa.
+  const fierro = (t, v) => { tono(t, 150, 55, 0.4 * v, 0.002, 0.28, true); [412, 688, 1130].forEach((f, j) => tono(t, f, f * 0.99, (0.09 * v) / (j + 1), 0.001, 0.5)); soplo(t, 700, 1.4, 0.35 * v, 0.001, 0.07); };
+  const campanazo = (t, v) => [830, 1245, 2075, 2905].forEach((f, j) => tono(t, f, f, (0.12 * v) / (j + 1), 0.001, 0.9 - 0.12 * j, j === 0));
+  TIPOS.bolsa = bajito(TIPOS.magia, DO_MAYOR, {
+    boveda: (t, dura) => {
+      for (let i = 0; i < 12; i++) soplo(t + 0.25 + 0.075 * i, i % 2 ? 2600 : 3300, 5, 0.2, 0.001, 0.02);
+      fierro(t + 1.15, 0.9); soplo(t + 1.4, 260, 0.9, 0.3, 0.3, 1.1); tono(t + 1.4, 70, 96, 0.1, 0.3, 1.1);
+      fierro(t + dura - 0.72, 0.7); fierro(t + dura - 0.38, 1);
+    },
+    tesoro: (t, _, k) => {
+      // Sin número es el derrame del principio; con número, el salto de cada golpe.
+      const cae = k === undefined || k > 3 || _ !== 1, cuantas = cae ? 46 : k === 3 ? 34 : 9, largo = cae ? 3.1 : k === 3 ? 1.9 : 0.7;
+      for (let i = 0; i < cuantas; i++) tintineo(t + (cae ? 2 : 0.05) + largo * Math.random() ** 0.9, entre(0.010, 0.028));
+    },
+    velas: (t, _, k) => { if (_ === 1 && k === 3) for (let i = 0; i < 6; i++) campanazo(t + 0.13 * i, 1 - 0.1 * i); else if (_ === 1) tono(t, 420, 900, 0.05, 0.01, 0.16); },
+    golpe: (t) => { for (let i = 0; i < 6; i++) tintineo(t + 0.03 * i, 0.03); },
+  });
   // Cantina: la música va en musica.js; aquí, el hielo, el chorro, los barriles, las letras de metal y la flama.
   const hielo = (t, v = 1) => { [2350, 3520, 5100].forEach((f, j) => tono(t, f * entre(0.95, 1.06), f, (0.05 * v) / (j + 1), 0.001, 0.22)); };
   TIPOS.cantina = bajito(TIPOS.magia, DO_MAYOR, {
