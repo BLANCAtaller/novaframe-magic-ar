@@ -198,7 +198,12 @@ export function scanningMessage({ status, pieces, hasFound, isTakingLong }) {
   const named = (ids) => pieces.filter((piece) => ids.includes(piece.id));
   const available = pieces.filter((piece) => !status.failed.includes(piece.id));
   if (status.loading.length > 0) return `Encontramos ${listNames(named(status.loading), "conjunction")}. Cargando su animación.`;
-  if (status.isUnknown) return `Ese cuadro no tiene animación. Prueba con ${listNames(available)}.`;
+  if (status.isUnknown) {
+    // Una lista larga no se alcanza a leer apuntando el teléfono.
+    return available.length > 3
+      ? "Ese cuadro no tiene animación. Toca Ayuda para ver cuáles sí."
+      : `Ese cuadro no tiene animación. Prueba con ${listNames(available)}.`;
+  }
   if (status.isDark) return "Hay poca luz. Enciende una lámpara o abre la cortina.";
   if (status.failed.length > 0) return `No cargó ${listNames(named(status.failed), "conjunction")}. Revisa tu internet y vuelve a abrir la página.`;
   if (isTakingLong) return "Acércate hasta que el cuadro llene casi toda la pantalla.";

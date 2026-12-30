@@ -1,5 +1,5 @@
-// Prueba de cuadros clásicos: se abre en /magic/clasicos/ y no aparece en el QR de los clientes, para
-// no tocar lo que ya funciona de Alicia y Matías. Al aprobar una pieza, se pasa a MAGIC_PIECES.
+// Cuadros clásicos de dominio público. Los reconoce el QR general y también se abren solos en
+// /magic/clasicos/.
 //
 // `animation` usa el formato del taller de efectos (src/lib/magic/taller/tipos.js): las zonas van en
 // fracciones de la obra, de 0 a 1 desde abajo a la izquierda.

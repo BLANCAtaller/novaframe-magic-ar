@@ -128,20 +128,27 @@ function readArtworkGrid(image) {
 // Descarga lo necesario para reconocer una pieza.
 async function loadPiece(piece) {
   // MindAR nunca avisa si un archivo de reconocimiento no carga; lo bajamos nosotros.
-  const [target, image, ...lookalikes] = await Promise.all([
+  const [target, image, painting, ...lookalikes] = await Promise.all([
     download(piece.target).then((response) => response.arrayBuffer()),
     loadImage(piece.reference),
+    piece.painting && loadImage(piece.painting),
     ...(piece.lookalikes ?? []).map(loadImage),
   ]);
   return {
     piece,
-    image,
+    // Lo que se dibuja. Casi siempre es la misma imagen que se reconoce.
+    image: painting ?? image,
     target: readTarget(target),
     artworkGrid: readArtworkGrid(image),
     reference: readReference(image, piece.aspect),
     lookalikeGrids: lookalikes.map(readArtworkGrid),
   };
 }
+
+// Lo que flota delante del cuadro, visto muy de lado, se alejaba tanto que parecía suelto y descuadrado.
+// Hasta unos 40 grados conserva toda su profundidad; de ahí a unos 66 se va pegando a la obra.
+// `facing` es el coseno del ángulo: 1 de frente.
+const depthFromSide = (facing) => 0.35 + 0.65 * THREE.MathUtils.smoothstep(Math.abs(facing), 0.4, 0.77);
 
 // `videos` es un Map de id de pieza a su <video>, ya desbloqueado por el toque de la persona.
 // `onStep(paso)`: "permission" al pedir la cámara y "preparing" cuando ya la hay.
@@ -317,7 +324,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
         track.pose = pose;
         // Aquí la cámara mira hacia +z con `y` hacia abajo; en Three.js, al revés.
         const [a, b, c, d, e, f, g, h, i, x, y, z] = pose;
-        group.matrix.set(a, b, c, x, -d, -e, -f, -y, -g, -h, -i, -z, 0, 0, 0, 1);
+        const depth = depthFromSide(i);
+        group.matrix.set(a, b, c * depth, x, -d, -e, -f * depth, -y, -g, -h, -i * depth, -z, 0, 0, 0, 1);
         group.matrixWorldNeedsUpdate = true;
       }
       if (track.isSeen) {

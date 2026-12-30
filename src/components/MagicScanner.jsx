@@ -31,6 +31,11 @@ function loadPieces(id) {
   return pieces.map((piece) => (piece.id === measuredId ? { ...piece, print } : piece));
 }
 
+const introFor = (pieces) =>
+  pieces.length > 3
+    ? `Apunta la cámara a tu cuadro NovaFrame. Reconoce ${pieces.length} obras y, si ve varias juntas, las mueve a la vez.`
+    : `Apunta la cámara a ${listNames(pieces)}. Si están juntos, se mueven a la vez.`;
+
 const NOTHING_SEEN = { playing: [], loading: [], together: [], failed: [], people: "off", isDark: false, isUnknown: false };
 
 export default function MagicScanner({ id = ALL_PIECES_ID }) {
@@ -229,7 +234,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
             {phase === "intro" && (
               <IntroPanel
                 title={isSingle ? firstPiece.title : "Despierta tus cuadros"}
-                intro={isSingle ? firstPiece.intro : `Apunta la cámara a ${listNames(pieces)}. Si están juntos, se mueven a la vez.`}
+                intro={isSingle ? firstPiece.intro : introFor(pieces)}
                 onOpen={openCamera}
               />
             )}

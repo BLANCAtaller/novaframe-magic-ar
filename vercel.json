@@ -4,7 +4,11 @@
       "claude/nice-ride-ixmqz7": false
     }
   },
+  "framework": null,
+  "buildCommand": "node scripts/construir.mjs",
+  "outputDirectory": "out",
   "cleanUrls": true,
+  "trailingSlash": true,
   "redirects": [
     {
       "source": "/((?!magic(?:/|$)|ar/|_next/|_vercel/|images/|favicon|manifest\\.json).*)",

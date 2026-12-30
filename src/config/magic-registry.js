@@ -1,8 +1,9 @@
 import { WORMHOLE } from "../lib/magic/taller/aprobadas.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { CLASSIC_PIECES, CLASSICS_ID } from "./classic-pieces.js";
+import { privatePieces } from "./private-pieces.js";
 
-// Cuadros con experiencia AR. Un solo QR (/magic/) reconoce todos los de esta lista.
+// Cuadros con experiencia AR. Un solo QR (/magic/) reconoce todos los de MAGIC_PIECES.
 //
 // Para agregar una pieza hacen falta tres archivos en public/ar/<id>/ y una entrada aquí:
 //   - reconocimiento.mind: lo que busca la cámara. Se compila de la imagen EXACTA que se imprime,
@@ -13,52 +14,7 @@ import { CLASSIC_PIECES, CLASSICS_ID } from "./classic-pieces.js";
 // Si el video trae la obra con bandas, recortada o corrida, `videoFrame` dice dónde quedó, en
 // fracciones del video desde abajo a la izquierda. Sin él se supone completa y centrada.
 // Si cambia un archivo, cámbiale el nombre: Vercel guarda los .mind un año en el teléfono.
-export const MAGIC_PIECES = [
-  {
-    id: "alice-lego",
-    name: "Alicia Lego",
-    title: "Despierta a Alicia",
-    intro: "Apunta la cámara a tu cuadro y mira cómo se arma, pieza por pieza.",
-    // La v1, la azul.
-    artwork: "/images/products/lego-alice/color/lego-alice-v1.webp",
-    reference: "/ar/alice-lego/obra.webp",
-    // Otras versiones en venta con el mismo dibujo. Sin compararlas, el video azul se armaría
-    // sobre un cuadro naranja. Bastan copias de 256 px.
-    lookalikes: ["v2", "v3", "guide"].map((version) => `/ar/alice-lego/parecida-${version}.webp`),
-    target: "/ar/alice-lego/reconocimiento.mind",
-    effect: "layers",
-    // El sonido lo trae el video.
-    animation: limpiarAnimacion({
-      superficie: "bloques", relieve: 35, movimiento: 20,
-      capas: [{ id: "sueltas", tipo: "bloques", nombre: "Piezas sueltas", params: { cantidad: 60, alcance: 50 } }],
-    }),
-    // Al cambiar el video hay que cambiarle el nombre: los teléfonos guardan el anterior.
-    video: "/ar/alice-lego/animacion-2.mp4",
-    // Alto entre ancho de la obra completa.
-    aspect: 2730 / 1536,
-    // Medida en cm que se supone mientras la cámara no alcance a ver las orillas del cuadro.
-    print: { width: 38, height: 78 },
-    // El video quedó corrido 4 px de 720 a la derecha respecto a la obra.
-    videoFrame: { x: 4 / 720, y: 0, width: 1, height: 1 },
-    // Franja vertical útil del video, de abajo (0) a arriba (1): fuera de ella hay barras negras.
-    videoVisibleRange: [0.01, 0.99],
-  },
-  {
-    id: "matias-bubble-bath",
-    name: "Matías en la bañera",
-    title: "Despierta a Matías",
-    intro: "Apunta la cámara a tu cuadro y acompáñalo en su baño de burbujas.",
-    // La v1, la verde.
-    artwork: "/images/products/matias-bubble-bath/color/matias-bubble-bath-v1.webp",
-    reference: "/ar/matias-bubble-bath/obra.webp",
-    lookalikes: ["v2", "v3"].map((version) => `/ar/matias-bubble-bath/parecida-${version}.webp`),
-    target: "/ar/matias-bubble-bath/reconocimiento.mind",
-    // Provisional, dibujada a partir de la propia imagen. Al llegar su video: effect "fade" y `video`.
-    effect: "bath",
-    hint: "Toca una burbuja para tronarla o arrástrala.",
-    aspect: 1874 / 2272,
-    print: { width: 50, height: 40 },
-  },
+const PUBLIC_PIECES = [
   {
     id: "astronauta-wormhole",
     name: "Astronauta Wormhole",
@@ -67,6 +23,8 @@ export const MAGIC_PIECES = [
     // No hay archivo original: es la foto del cuadro impreso, enderezada de esquina a esquina.
     artwork: "/ar/astronauta-wormhole/obra.webp",
     reference: "/ar/astronauta-wormhole/obra.webp",
+    // La misma foto con el color y las orillas limpias. La cámara busca la otra, que es como se ve el cuadro.
+    painting: "/ar/astronauta-wormhole/pintura.webp",
     lookalikes: [],
     target: "/ar/astronauta-wormhole/reconocimiento.mind",
     effect: "layers",
@@ -74,7 +32,14 @@ export const MAGIC_PIECES = [
     aspect: 1482 / 900,
     print: { width: 34, height: 56 },
   },
+  ...CLASSIC_PIECES,
 ];
+
+// La dirección pública no incluye las piezas que Jesus pidió dejar en privado. Lo decide
+// scripts/construir.mjs, que además borra sus archivos. Al comparar así, el código de esas piezas ni
+// siquiera entra en la página publicada.
+export const MAGIC_PIECES =
+  process.env.NEXT_PUBLIC_SOLO_PUBLICAS === "1" ? PUBLIC_PIECES : [...privatePieces(), ...PUBLIC_PIECES];
 
 // Dirección fija de los QR impresos. No se toma de la página abierta: desde una vista previa, el
 // generador haría códigos que dejan de servir al caducar ese enlace.

@@ -309,6 +309,62 @@ export function trackPose(reference, frame, focal, start, { isWide = false } = {
   return result && result.count >= MIN_MATCHES && result.quality > 0.25 ? result : null;
 }
 
+// Lo que entrega MindAR puede venir muy torcido: si solo reconoció una esquina del cuadro, la opuesta
+// queda a cientos de pixeles. Se parte de lo que sí cuadra y se va creciendo: cada vuelta endereza un
+// poco la posición y con eso más puntos caen en su lugar. Devuelve lo mismo que trackPose.
+const SETTLE_LEVELS = [3, 3, 2, 3, 2, 2, 2];
+const GUESSES = 60;
+// Un cuadro chico, reducido 8 veces, ya no tiene detalle que comparar: se busca en niveles más nítidos.
+const SMALL = 220; // ancho en pixeles de la imagen de 640
+
+export function settlePose(reference, frame, focal, start) {
+  const direct = trackPose(reference, frame, focal, start, { isWide: true });
+  if (direct) return direct;
+  const p = [0, 0, 0];
+  const sharper = Math.min(2, Math.max(0, Math.ceil(Math.log2((SMALL * start[11]) / focal))));
+  let seed = 1;
+  const random = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (const flatten of [1, 0.6]) {
+    let pose = tilt(start, focal, reference.aspect, flatten);
+    for (const blurry of SETTLE_LEVELS) {
+      const level = blurry - sharper;
+      if (level >= frame.length) continue;
+      const scale = 1 / 2 ** level;
+      const { matches } = matchLevel(reference, frame[level], scale, pose, focal, 7, 0.6, 200);
+      if (matches.length < 7) continue;
+      const near = 2 / scale;
+      const inliers = (candidate) => matches.filter(([x, y, u, v]) => { project(candidate, focal, x, y, p); return p[2] > 0 && Math.hypot(u - p[0], v - p[1]) < near; });
+      // Muchas coincidencias son falsas: se prueban grupos al azar y gana el que más otros confirman.
+      let best = [];
+      for (let n = 0; n < GUESSES; n++) {
+        const some = Array.from({ length: 5 }, () => matches[random(matches.length)]);
+        const guess = fitPose(pose, focal, some, { tolerance: 1e3, rounds: 4 });
+        const agree = guess ? inliers(guess) : [];
+        if (agree.length > best.length) best = agree;
+      }
+      if (best.length < 7) continue;
+      pose = fitPose(pose, focal, best, { tolerance: near * 2, rounds: 6 }) ?? pose;
+      const found = trackPose(reference, frame, focal, pose, { isWide: true });
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// La misma posición, menos inclinada: `keep` es cuánta inclinación conserva.
+function tilt(pose, focal, aspect, keep) {
+  if (keep === 1) return pose;
+  const middle = pose[11];
+  const p = [0, 0, 0];
+  const corners = CORNERS.map(([x, y]) => {
+    project(pose, focal, x, y * aspect, p);
+    const shrink = p[2] / (middle + (p[2] - middle) * keep);
+    const [cx, cy] = [(focal * pose[9]) / middle, (focal * pose[10]) / middle];
+    return [x, y * aspect, cx + (p[0] - cx) * shrink, cy + (p[1] - cy) * shrink, 1];
+  });
+  return fitPose(pose, focal, corners, { tolerance: 1e4, rounds: 8 }) ?? pose;
+}
+
 // ---------- seguimiento de una imagen a otra ----------
 
 const CORNERS = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]];
@@ -326,7 +382,19 @@ export function predictPose(previous, last, focal, aspect, ahead = 1) {
 }
 
 // Pasa la posición de MindAR (3 x 4, en pixeles de la obra y desde su esquina de arriba) a la nuestra.
-export function poseFromMindAR(m, width, height, fromFocal, toFocal) {
+// `unstretch` va de la imagen estirada en que se buscó a la imagen real ([a, b, c, d] por renglones). MindAR
+// devuelve los dos lados de la obra con el mismo largo, y al estirar eso deja de ser cierto; pero en la
+// imagen real sí deben medir lo mismo, y de ahí sale cuánto medía cada uno.
+export function poseFromMindAR(found, width, height, fromFocal, toFocal, unstretch = [1, 0, 0, 1]) {
+  const [a11, a12, a21, a22] = unstretch;
+  let m = [0, 1, 2].map((row) => [0, 1, 2, 3].map((column) => {
+    if (row === 2) return found[2][column];
+    const [k, l] = row === 0 ? [a11, a12] : [a21, a22];
+    return k * found[0][column] + l * found[1][column];
+  }));
+  const [long1, long2] = [0, 1].map((column) => Math.hypot(...m.map((row) => row[column])));
+  const same = (2 * long1 * long2) / (long1 + long2);
+  m = m.map((row) => [(row[0] * same) / long1, (row[1] * same) / long2, row[2], row[3]]);
   const [r1, r2] = [m.map((row) => row[0]), m.map((row) => -row[1])];
   const size = Math.hypot(...r1);
   const [a, b] = [r1, r2].map((r) => r.map((value) => value / Math.hypot(...r)));
@@ -405,7 +473,7 @@ export function createFollower(reference) {
     get result() { return result; },
     // `frame` es la imagen donde se encontró, que ya es de hace un momento. Devuelve si de verdad está ahí.
     start(pose, frame, focal, time) {
-      const found = trackPose(reference, frame, focal, pose, { isWide: true });
+      const found = settlePose(reference, frame, focal, pose);
       if (!found) return false;
       [last, before, shown, lastTime, gap] = [found.pose, null, null, time, 0];
       wasLost = false;

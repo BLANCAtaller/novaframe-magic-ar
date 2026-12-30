@@ -8,6 +8,13 @@ import { nextSegmentation } from "./magic-rules";
 const WIDTH = 192;
 const HEIGHT = 256;
 
+// Una persona de verdad nunca cabe entera dentro del cuadro: también se le ve algo fuera. El detector cree
+// ver gente en las pinturas, y de muy de lado eso le abría huecos a la animación. Medido: sin nadie delante,
+// con el video real de un iPhone, marca fuera menos de 0.02 de la imagen; con alguien, más de 0.1.
+const MIN_OUTSIDE = 0.04;
+// Con el cuadro llenando la pantalla casi no hay afuera donde buscarla, y esa prueba no sirve.
+const MIN_ROOM = 0.25;
+
 const vertexShader = /* glsl */ `
   uniform vec2 visible; // parte de la cámara que cabe en la pantalla
   varying vec2 vUv;
@@ -76,7 +83,7 @@ export function createPeopleLayer(camera) {
 
   // Dónde se le cree al detector de personas: fuera de los cuadros, siempre; dentro, solo en los puntos
   // tapados y con algo de margen, porque ahí también ve a las personas pintadas.
-  function drawGate(covers) {
+  function drawGate(covers, confidence) {
     gate.globalCompositeOperation = "source-over";
     gate.fillStyle = "#fff";
     gate.fillRect(0, 0, WIDTH, HEIGHT);
@@ -90,6 +97,14 @@ export function createPeopleLayer(camera) {
       }
       gate.fill();
     }
+    const outside = gate.getImageData(0, 0, WIDTH, HEIGHT).data;
+    let [room, seen] = [0, 0];
+    for (let i = 0; i < confidence.length; i++) {
+      if (outside[i * 4] < 128) continue;
+      room++;
+      seen += confidence[i] > 0.7;
+    }
+    if (room > confidence.length * MIN_ROOM && seen < confidence.length * MIN_OUTSIDE) return outside;
     gate.fillStyle = "#fff";
     for (const { cells, project } of covers) {
       if (!cells) continue;
@@ -133,7 +148,7 @@ export function createPeopleLayer(camera) {
       const started = performance.now();
       input.drawImage(image, 0, 0, WIDTH, HEIGHT);
       const confidence = segmenter.segment(input.canvas, now);
-      const allowed = drawGate(covers);
+      const allowed = drawGate(covers, confidence);
       for (let row = 0; row < HEIGHT; row++) {
         // WebGL cuenta las filas desde abajo.
         const to = (HEIGHT - 1 - row) * WIDTH;

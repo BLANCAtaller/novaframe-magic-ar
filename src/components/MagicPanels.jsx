@@ -124,11 +124,11 @@ export function HelpPanel({ pieces, onClose }) {
     >
       <div className="mx-auto max-w-md">
         <h2 id="magic-help-title" className="font-display text-2xl font-bold">Cuadros que cobran vida</h2>
-        <ul className="mt-4 flex gap-4">
+        <ul className={`mt-4 grid gap-x-4 gap-y-5 ${pieces.length > 3 ? "grid-cols-3" : "auto-cols-fr grid-flow-col"}`}>
           {pieces.map((piece) => (
-            <li key={piece.id} className="flex-1 text-sm text-white/90">
+            <li key={piece.id} className="min-w-0 text-sm text-white/90">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={piece.reference} alt="" className="mb-2 h-28 w-full rounded-[2px] object-contain object-left" />
+              <img src={piece.reference} alt="" className={`mb-2 w-full rounded-[2px] object-contain ${pieces.length > 3 ? "h-20 object-left-bottom" : "h-28 object-left"}`} />
               {piece.name}
             </li>
           ))}

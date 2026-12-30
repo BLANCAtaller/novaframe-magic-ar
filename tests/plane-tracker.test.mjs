@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adjustFocal, createFollower, createReference, poseFromMindAR, project, pyramid, trackPose } from "../src/lib/magic/plane-tracker.js";
+import { adjustFocal, createFollower, createReference, poseFromMindAR, project, pyramid, settlePose, trackPose } from "../src/lib/magic/plane-tracker.js";
 
 const FOCAL = 500;
 const [WIDTH, HEIGHT] = [480, 640];
@@ -104,4 +104,27 @@ test("traduce la posición de MindAR, que cuenta desde la esquina y hacia abajo"
   // De frente, centrada, a 400 de distancia y con cada pixel de la obra midiendo 1.
   const pose = poseFromMindAR([[1, 0, 0, -100], [0, 1, 0, -150], [0, 0, 1, 400]], width, height, FOCAL, FOCAL);
   assert.ok(error(pose, poseAt(0, 2)) < 1e-6);
+});
+
+test("la búsqueda en una imagen estirada devuelve la posición real", () => {
+  const [width, height] = [200, 300];
+  const [c, s] = [Math.cos(0.9), Math.sin(0.9)];
+  // Girada 0.9 rad y estirada al doble a lo ancho; MindAR deja ambos lados con largo 1.
+  const real = [[c, 0, 0, -30], [0, 1, 0, -150], [-s, 0, 0, 500]];
+  const wide = [real[0].map((v) => v * 2), real[1], real[2]];
+  const long = Math.hypot(2 * c, s);
+  const half = (long + 1) / 2;
+  const seen = wide.map((row) => [row[0] / long, row[1], 0, row[3] / half]);
+  const expected = poseFromMindAR(real, width, height, FOCAL, FOCAL);
+  const pose = poseFromMindAR(seen, width, height, FOCAL, FOCAL, [0.5, 0, 0, 1]);
+  assert.ok(error(pose, expected) < 1e-6);
+});
+
+test("arranca aunque la primera posición venga torcida", () => {
+  const real = poseAt(50, 1.7);
+  const frame = photograph(real);
+  const crooked = poseAt(15, 1.3);
+  assert.equal(trackPose(reference, frame, FOCAL, crooked, { isWide: true }), null, "la búsqueda directa no alcanza");
+  const found = settlePose(reference, frame, FOCAL, crooked);
+  assert.ok(found && error(found.pose, real) < 1.5);
 });
