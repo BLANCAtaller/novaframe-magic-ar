@@ -71,7 +71,7 @@ export default function Catalogo() {
         <p className="mt-6 max-w-md text-base leading-relaxed text-white/80 sm:text-lg lg:mt-0">
           {t(
             'Cuadros impresos en lona, dibujados aquí a su tamaño real entre sí: el más alto de la repisa es el más alto en tu pared.',
-            'Canvas prints, drawn here at their true size next to each other: the tallest on the shelf is the tallest on your wall.',
+            'Vinyl prints, drawn here at their true size next to each other: the tallest on the shelf is the tallest on your wall.',
           )}
         </p>
       </header>

@@ -140,9 +140,9 @@ export default function TuFoto() {
   return (
     <div className="mx-auto max-w-[1500px] px-4 pb-24 pt-10 sm:px-8 sm:pt-16">
       <header className="lg:flex lg:items-end lg:justify-between lg:gap-12">
-        <TituloNeon className="text-[clamp(2.9rem,9.5vw,7rem)]">{t('Tu foto en un cuadro', 'Your photo on canvas')}</TituloNeon>
+        <TituloNeon className="text-[clamp(2.9rem,9.5vw,7rem)]">{t('Tu foto en un cuadro', 'Your photo as wall art')}</TituloNeon>
         <p className="mt-6 max-w-md shrink-0 text-base leading-relaxed text-white/80 sm:text-lg lg:mt-0 lg:w-96">
-          {t('Tu mascota, tu familia o tu idea, impresa en lona. Elige la foto y mírala en la medida que quieras.', 'Your pet, your family or your idea, printed on canvas. Choose the photo and see it at any size.')}
+          {t('Tu mascota, tu familia o tu idea, impresa en lona. Elige la foto y mírala en la medida que quieras.', 'Your pet, your family or your idea, printed on vinyl. Choose the photo and see it at any size.')}
         </p>
       </header>
 
@@ -161,7 +161,7 @@ export default function TuFoto() {
       />
 
       <div className="mt-8 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
-        <section aria-label={t('Tu cuadro', 'Your canvas')} className="lg:sticky lg:top-24 lg:self-start">
+        <section aria-label={t('Tu cuadro', 'Your picture')} className="lg:sticky lg:top-24 lg:self-start">
           {photo && (
             <div role="group" aria-label={t('Vista', 'View')} className="mb-4 grid grid-cols-2 rounded-lg border border-white/30 p-1">
               {[['editor', t('Acomodar foto', 'Position photo')], ['sala', t('Ver en una sala', 'See in a room')]].map(([id, label]) => (
@@ -287,7 +287,7 @@ export default function TuFoto() {
           </section>
 
           <section className="border-t border-white/30 pt-8">
-            <p className="text-base text-white/80">{t('Tu foto en un cuadro de', 'Your photo on a canvas of')} {sizeLabel(piece, size)}</p>
+            <p className="text-base text-white/80">{t('Tu foto en un cuadro de', 'Your photo in a print of')} {sizeLabel(piece, size)}</p>
             <p className="mt-1 text-5xl font-black tracking-tighter">${formatNumber(price)} <span className="text-lg font-normal tracking-normal text-white/80">MXN</span></p>
             {DEPOSIT_SIZES.includes(size) && (
               <p className="mt-3 text-base text-white">

@@ -96,7 +96,7 @@ export default function LivingArt() {
           <p className={cn(bodyText, 'mt-6')}>
             {t(
               'Apuntas la cámara del teléfono a Matías y el agua se mueve, sube el humo y las burbujas flotan fuera de la lona. Se abre en el navegador, sin instalar nada.',
-              'Point your phone camera at Matías and the water moves, the smoke rises and the bubbles float off the canvas. It opens in your browser, nothing to install.',
+              'Point your phone camera at Matías and the water moves, the smoke rises and the bubbles float off the picture. It opens in your browser, nothing to install.',
             )}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

@@ -15,7 +15,7 @@ export default function ProximaObra() {
     t('Hola, avísame cuando haya un cuadro con realidad aumentada en la página.', 'Hi, let me know when there is a print with augmented reality on the site.'),
   )}`;
   const steps = [
-    [t('Cuelgas tu cuadro', 'You hang your picture'), t('Es una lona impresa, igual que las demás.', 'It is a printed canvas, like the others.')],
+    [t('Cuelgas tu cuadro', 'You hang your picture'), t('Es una lona impresa, igual que las demás.', 'It is a vinyl print, like the others.')],
     [t('Escaneas el QR y le apuntas', 'You scan the QR and point at it'), t('Es el mismo código para todos tus cuadros y se abre en Safari o Chrome.', 'It is the same code for all your pictures and it opens in Safari or Chrome.')],
     [t('La obra se mueve', 'The artwork moves'), t('La animación aparece sobre el cuadro mientras lo tengas a la vista. Lo que ve la cámara no sale de tu teléfono.', 'The animation appears over the picture while you keep it in view. What the camera sees never leaves your phone.')],
   ];

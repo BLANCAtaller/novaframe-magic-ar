@@ -247,7 +247,7 @@ export default function HomeHero() {
         </div>
 
         <p className={s.lead}>
-          {t('Cuadros impresos en lona, listos para entregar', 'Canvas prints, ready to deliver')}{' '}
+          {t('Cuadros impresos en lona, listos para entregar', 'Vinyl prints, ready to deliver')}{' '}
           <strong className="whitespace-nowrap font-black text-white">{t('desde', 'from')} ${formatNumber(FROM_PRICE)} MXN</strong>
         </p>
 

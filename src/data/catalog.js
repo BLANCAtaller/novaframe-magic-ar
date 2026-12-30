@@ -90,7 +90,7 @@ export const CUSTOM_PIECE = {
   name: 'Tu foto en un cuadro',
   description: {
     es: 'Tu mascota, tu familia o tu idea, impresa en lona. Nos mandas la imagen por WhatsApp.',
-    en: 'Your pet, your family or your idea, printed on canvas. Send us the image over WhatsApp.',
+    en: 'Your pet, your family or your idea, printed on vinyl. Send us the image over WhatsApp.',
   },
   category: 'Personalizado',
   sizes: Object.keys(PRICE_LIST),

@@ -99,8 +99,8 @@ export default function Ficha({ slug }) {
               <span aria-hidden="true" className={cn('mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full', isOrder ? 'border-2 border-neon-pink' : 'bg-neon-blue')} />
               {isOrder && isStock && t('En esta medida se imprime sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien.', 'In this size it is printed to order. Before charging you, we confirm over WhatsApp that the image looks right.')}
               {isOrder && isStock && cropped && t(' La imagen se recorta para llenar la medida: mírala en «En tu espacio».', ' The image is cropped to fill the size: see it under “In your room”.')}
-              {isOrder && !isStock && t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on canvas in the size you choose.')}
-              {!isOrder && t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on canvas.')}
+              {isOrder && !isStock && t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on vinyl in the size you choose.')}
+              {!isOrder && t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on vinyl.')}
             </p>
 
             {isStock && otherSizes.length > 0 && (

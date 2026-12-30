@@ -23,7 +23,7 @@ export default function InvitacionCard({ className }) {
         </Cuadro>
         <div className="px-2 sm:px-4">
           <h3 className="text-lg font-black leading-tight tracking-tight text-white decoration-neon-blue decoration-2 underline-offset-4 group-hover:underline sm:text-xl">
-            {t('Tu foto en un cuadro', 'Your photo on canvas')}
+            {t('Tu foto en un cuadro', 'Your photo as wall art')}
           </h3>
           <p className="mt-1.5 text-sm text-white/70 sm:text-base">{t(`${CUSTOM_PIECE.sizes.length} medidas a elegir`, `Choose from ${CUSTOM_PIECE.sizes.length} sizes`)}</p>
           <p className="mt-2 text-lg font-bold text-white sm:text-xl">

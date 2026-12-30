@@ -16,7 +16,7 @@ export default function Promises() {
     ['truck', t('Llega hasta tu puerta', 'It comes to your door'),
       t(`Gratis en la ciudad de Chihuahua, en ${DELIVERY_DAYS.es} si la obra ya está impresa. Al resto de México cuesta $${SHIPPING.perPiece} por pieza, y es gratis si tus obras suman más de $${formatNumber(SHIPPING.freeOver)}.`, `Free in Chihuahua city, in ${DELIVERY_DAYS.en} if the piece is already printed. To the rest of Mexico it costs $${SHIPPING.perPiece} MXN per piece, and it is free when your pieces add up to more than $${formatNumber(SHIPPING.freeOver)} MXN.`),
       '/support/#entrega', t('Cómo entregamos', 'How we deliver')],
-    ['canvas', t('Impreso en lona', 'Printed on canvas'),
+    ['canvas', t('Impreso en lona', 'Printed on vinyl'),
       t('Escoge entre 16 medidas y, si quieres, ponle marco o luz LED. Si tu foto no alcanza para el tamaño, te lo decimos antes de imprimir.', 'Choose from 16 sizes and add a frame or LED light if you like. If your photo is not sharp enough for the size, we tell you before printing.'),
       '/tu-foto/', t('Hacer uno con mi foto', 'Make one with my photo')],
     ['eye', t('Lo ves antes de pedirlo', 'You see it before ordering'),

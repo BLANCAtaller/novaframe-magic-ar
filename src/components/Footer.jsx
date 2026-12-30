@@ -43,7 +43,7 @@ export default function Footer() {
         <div>
           <img src="/images/branding/logo_v3.webp" alt="NovaFrame" width="985" height="394" loading="lazy" className="-ml-2 h-20 w-auto" />
           <p className="mt-4 max-w-sm text-base text-white/80">
-            {t('Cuadros impresos en lona. Entregamos en Chihuahua y enviamos a otras ciudades de México.', 'Art printed on canvas. We deliver in Chihuahua and ship to other cities in Mexico.')}
+            {t('Cuadros impresos en lona. Entregamos en Chihuahua y enviamos a otras ciudades de México.', 'Art printed on vinyl. We deliver in Chihuahua and ship to other cities in Mexico.')}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-8 sm:gap-20">

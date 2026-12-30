@@ -68,7 +68,7 @@ export default function EditorFoto({ photo, dimensions, position, onPosition, on
           ref={frame}
           tabIndex={0}
           role="group"
-          aria-label={t('Tu foto en el cuadro. Muévela con las flechas del teclado.', 'Your photo on the canvas. Move it with the arrow keys.')}
+          aria-label={t('Tu foto en el cuadro. Muévela con las flechas del teclado.', 'Your photo in the picture. Move it with the arrow keys.')}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
