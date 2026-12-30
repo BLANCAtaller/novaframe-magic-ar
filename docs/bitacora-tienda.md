@@ -100,3 +100,7 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Con la cámara encendida: icono en la barra del teléfono (desde 360 px), «Cámara» tercera en el menú y primera en «Conocer» al pie, aviso «Se mueve con la cámara» en la tarjeta de Wormhole y los cinco cuadros en el inicio.
 - «Tu foto» pasa antes de la cámara en el inicio y dice desde cuánto cuesta. Espera el sí de Jesus.
 - Falta para vender más, y depende de Jesus: arte limpio (Geisha, Espacial y City Reflection muestran reflejos o plástico), formas de pago, plazo de entrega, ejemplos reales de «Tu foto», aviso de privacidad (nombre y domicilio) y medir visitas.
+
+## Cámara encendida (29-dic-2026, 21:10)
+- Dirección comprobada en línea: /magic/ abre sin sesión; Alicia y Matías dan 404. `CAMERA.live = true`.
+- «Tu foto» regresó a su lugar: Jesus aún no contesta esa tarjeta. El cambio está en el commit 4199c50.
