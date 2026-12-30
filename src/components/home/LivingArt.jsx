@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef } from 'react';
 import { useT } from '@/contexts/LanguageContext';
+import { CAMERA } from '@/config/store';
 import { findPiece, priceOf } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
 import { useInView } from './hooks';
@@ -16,6 +17,24 @@ const BUBBLES = [
   [45, 14, 5.4, 90, 7.8, 5.4], [60, 18, 9.5, 88, 9, 7.6], [67, 24, 4, 74, 6.4, 5.8], [75, 28, 6.4, 80, 8, 6.9],
   [82, 32, 4.6, 66, 7, 1.7], [88, 34, 7.4, 74, 8.6, 3.2], [93, 30, 3.6, 70, 6, 5.2], [22, 15, 4.6, 86, 7.2, 6.3],
 ];
+
+/** La cámara ya está publicada: se dice qué reconoce, porque no son todas las obras de la tienda. */
+function CameraReady({ t }) {
+  return (
+    <section aria-labelledby="titulo-ar" className="py-16 sm:py-24">
+      <div className={container}>
+        <h2 id="titulo-ar" className={sectionTitle}>{t('Un QR para todos tus cuadros', 'One QR for all your pictures')}</h2>
+        <p className={cn(bodyText, 'mt-6 max-w-[38rem]')}>
+          {t('Apuntas la cámara de tu teléfono y la obra se mueve. Hoy reconoce Astronauta Wormhole, tres obras de Van Gogh y La gran ola. Las demás obras de la tienda todavía no.', 'Point your phone camera and the artwork moves. Today it recognizes Wormhole Astronaut, three works by Van Gogh and The Great Wave. The other pieces in the store do not work with it yet.')}
+        </p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a href={CAMERA.url} className={primaryButton}>{t('Abrir cámara', 'Open camera')}</a>
+          <Link href="/realidad-aumentada/" className={secondaryButton}>{t('Ver qué cuadros reconoce', 'See which pictures it recognizes')}</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /** Mientras ninguna obra a la venta tiene realidad aumentada, la frase va como lo que viene, no como algo que ya se compra. */
 function OneCode({ t }) {
@@ -37,6 +56,7 @@ export default function LivingArt() {
   const artRef = useRef(null);
   const inView = useInView(artRef);
   const piece = findPiece('matias-bubble-bath');
+  if (CAMERA.live) return <CameraReady t={t} />;
   if (!piece) return <OneCode t={t} />;
 
   return (

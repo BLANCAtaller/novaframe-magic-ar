@@ -1,4 +1,4 @@
-import { PAUSED_PIECES, PRICE_LIST, VISIBLE_STOCK } from '../config/store.js';
+import { PAUSED_PIECES, PRICE_LIST, VISIBLE_STOCK, worksWithCamera } from '../config/store.js';
 import { AVAILABLE_STOCK } from './stockPieces.js';
 
 /**
@@ -60,6 +60,7 @@ const stock = VISIBLE_STOCK.flatMap((slug) => {
     thumb: `/images/obras/${slug}-600.webp`,
     photo: p.imageUrl, // foto real de la pieza, sin enderezar
     accent: ACCENTS[slug],
+    ar: worksWithCamera(slug),
   }];
 });
 

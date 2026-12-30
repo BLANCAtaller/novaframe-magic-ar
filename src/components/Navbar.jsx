@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, useMotionTemplate, useReducedMotion, useScroll, useSpring, useTransform, useVelocity } from 'framer-motion';
 import { Menu, ShoppingCart, X } from 'lucide-react';
+import { CAMERA } from '@/config/store';
 import { useCart } from '@/contexts/CartContext';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -13,7 +14,9 @@ const LINKS = [
   { href: '/', es: 'Inicio', en: 'Home' },
   { href: '/obras/', es: 'Obras', en: 'Artwork' },
   { href: '/arma-tu-pared/', es: 'Arma tu pared', en: 'Build your wall' },
-  { href: '/realidad-aumentada/', es: 'Realidad aumentada', en: 'Augmented reality' },
+  CAMERA.live
+    ? { href: '/realidad-aumentada/', es: 'Cámara', en: 'Camera' }
+    : { href: '/realidad-aumentada/', es: 'Realidad aumentada', en: 'Augmented reality' },
   { href: '/tu-foto/', es: 'Tu foto', en: 'Your photo' },
   { href: '/support/', es: 'Ayuda', en: 'Help' },
 ];

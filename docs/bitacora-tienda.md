@@ -89,3 +89,8 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 
 ## Imagen al compartir (29-dic-2026, noche)
 - «Tu foto» se compartía sin imagen: Next reemplaza `openGraph` del layout, no lo combina. Ahora toda página usa `shareData` (`src/config/compartir.js`) y una prueba lo cuida. «Las obras» y «Arma tu pared» pasan de una foto vertical en webp a la imagen apaisada en JPG.
+
+## Botón «Cámara» (29-dic-2026, noche)
+- Listo y apagado: `CAMERA.live` en `src/config/store.js`. Se cambia a `true` solo cuando https://novaframe-magic-ar.vercel.app/magic/ funcione en vivo. Al encenderlo cambian el menú, el inicio, la pestaña, la ayuda y la ficha de Astronauta Wormhole.
+- La pestaña enseña los cinco cuadros que reconoce antes de abrir la cámara, porque las demás obras de la tienda no se mueven.
+- Probado encendido a 360, 820 y 1440 px en español e inglés: sin desbordes, sin errores y sin fallas de axe. Sin probar: la cámara misma desde la tienda.

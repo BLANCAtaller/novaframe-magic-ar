@@ -53,6 +53,27 @@ export const PRICE_LIST = PUBLIC_CATALOG.prices;
 /** Desde esta medida se pide 50% de anticipo, según la misma lista. */
 export const DEPOSIT_SIZES = ['90x120cm', '100x140cm'];
 
+/**
+ * Cámara de realidad aumentada en su dirección fija (Jesus, 29-dic-2026).
+ * `live` se enciende solo cuando esa dirección ya funciona: con `false` la tienda sigue diciendo
+ * que todavía no está disponible. Para probarla antes: `NEXT_PUBLIC_CAMARA=1 npm run build`. La dirección es de otro proyecto a propósito: aquí `/magic/`
+ * regresa a la página que la explica. `slug` va solo en las piezas que se venden en la tienda.
+ */
+export const CAMERA = {
+  live: process.env.NEXT_PUBLIC_CAMARA === '1',
+  url: 'https://novaframe-magic-ar.vercel.app/magic/',
+  pieces: [
+    { slug: 'astronauta-wormhole', name: { es: 'Astronauta Wormhole', en: 'Wormhole Astronaut' }, image: '/images/obras/astronauta-wormhole-600.webp', width: 364, height: 600 },
+    { name: { es: 'La noche estrellada', en: 'The Starry Night' }, author: 'Van Gogh', image: '/images/camara/la-noche-estrellada.webp', width: 900, height: 720 },
+    { name: { es: 'Noche estrellada sobre el Ródano', en: 'Starry Night Over the Rhône' }, author: 'Van Gogh', image: '/images/camara/noche-sobre-el-rodano.webp', width: 900, height: 698 },
+    { name: { es: 'Terraza de café por la noche', en: 'Café Terrace at Night' }, author: 'Van Gogh', image: '/images/camara/terraza-de-cafe.webp', width: 718, height: 900 },
+    { name: { es: 'La gran ola', en: 'The Great Wave' }, author: 'Hokusai', image: '/images/camara/la-gran-ola.webp', width: 900, height: 612 },
+  ],
+};
+
+/** Si la cámara ya reconoce esta obra de la tienda. */
+export const worksWithCamera = (slug) => CAMERA.live && CAMERA.pieces.some((piece) => piece.slug === slug);
+
 /** Experiencia de cámara que ya se probó en teléfono con los cuadros reales.
  *  Abre solo Matías: el QR general `/magic/` también reconoce Alicia, que no se vende en línea. */
 export const AR_PATH = '/magic/matias-bubble-bath/';
