@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import Capas from '@/components/regalos/Capas';
 import { useT } from '@/contexts/LanguageContext';
-import { STOCK } from '@/data/catalog';
+import { PIECES } from '@/data/catalog';
 import { cn } from '@/lib/utils';
 import { useInView } from './hooks';
 import { bodyText, container, primaryButton, sectionTitle } from './ui';
 
-const PHOTOS = STOCK.slice(0, 3).map((piece) => piece.thumb);
+const PHOTOS = PIECES.slice(0, 3).map((piece) => piece.thumb);
 
 /** El regalo se abre en capas al llegar a la mitad de la pantalla. */
 export default function GiftStory() {

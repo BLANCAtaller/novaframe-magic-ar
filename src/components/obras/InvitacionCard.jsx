@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight, ImagePlus, LayoutGrid } from 'lucide-react';
-import { CUSTOM_PIECE, dimensionsOf } from '@/data/catalog';
-import { PRICE_LIST } from '@/config/store';
+import { CUSTOM_PIECE, dimensionsOf, lowestPrice } from '@/data/catalog';
 import { useT } from '@/contexts/LanguageContext';
 import { formatNumber } from '@/lib/utils';
 import Cuadro from './Cuadro';
@@ -28,7 +27,7 @@ export default function InvitacionCard({ className }) {
           <p className="mt-1.5 text-sm text-white/70 sm:text-base">{t(`${CUSTOM_PIECE.sizes.length} medidas a elegir`, `Choose from ${CUSTOM_PIECE.sizes.length} sizes`)}</p>
           <p className="mt-2 text-lg font-bold text-white sm:text-xl">
             <span className="text-sm font-normal text-white/70 sm:text-base">{t('Desde ', 'From ')}</span>
-            ${formatNumber(Math.min(...Object.values(PRICE_LIST)))} <span className="text-sm font-normal text-white/70">MXN</span>
+            ${formatNumber(lowestPrice(CUSTOM_PIECE))} <span className="text-sm font-normal text-white/70">MXN</span>
           </p>
         </div>
       </Link>

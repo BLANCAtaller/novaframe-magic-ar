@@ -1,4 +1,4 @@
-import { PAUSED_PIECES, PRICE_LIST, VISIBLE_STOCK, worksWithCamera } from '../config/store.js';
+import { PAUSED_PIECES, PHOTO_PRICE_LIST, PRICE_LIST, VISIBLE_STOCK, worksWithCamera } from '../config/store.js';
 import { AVAILABLE_STOCK } from './stockPieces.js';
 
 /**
@@ -45,7 +45,7 @@ const EN = {
   joker: 'A dark portrait of the villain in blues and blacks.',
 };
 
-const stock = VISIBLE_STOCK.flatMap((slug) => {
+const stock = VISIBLE_STOCK.filter((slug) => !PAUSED_PIECES.includes(slug)).flatMap((slug) => {
   const p = AVAILABLE_STOCK.find((piece) => piece.slug === `stock-${slug}`);
   // Vendida (unitsInStock = 0): desaparece sola de la tienda.
   if (!p) return [];
@@ -64,8 +64,45 @@ const stock = VISIBLE_STOCK.flatMap((slug) => {
   }];
 });
 
+// `ratio` es la proporción real de la imagen: con ella se sabe qué medida la recorta.
+// Los clásicos son de dominio público (Jesus, 28-dic-2026). Solo llevan medidas en las que su
+// archivo de impresión da 100 puntos por pulgada o más y casi no se recorta.
 // Alicia y las piezas con personajes o marcas se venden solo en persona (Jesus, 28-dic-2026).
 const onOrder = [
+  {
+    slug: 'la-noche-estrellada',
+    type: 'order',
+    name: 'La noche estrellada',
+    description: {
+      es: 'El cielo en remolinos que Van Gogh pintó en 1889, impreso en lona.',
+      en: 'The swirling sky Van Gogh painted in 1889, printed on vinyl.',
+    },
+    category: 'Arte clásico',
+    landscape: true,
+    ratio: 1.25,
+    sizes: ['30x36cm', '42x52cm', '60x80cm'],
+    image: '/images/obras/la-noche-estrellada.webp',
+    thumb: '/images/obras/la-noche-estrellada-600.webp',
+    accent: '#3f7dff',
+    ar: worksWithCamera('la-noche-estrellada'),
+  },
+  {
+    slug: 'la-gran-ola',
+    type: 'order',
+    name: 'La gran ola',
+    description: {
+      es: 'La ola de Hokusai a punto de romper, con el monte Fuji al fondo.',
+      en: 'Hokusai’s wave about to break, with Mount Fuji in the distance.',
+    },
+    category: 'Arte clásico',
+    landscape: true,
+    ratio: 1.47,
+    sizes: ['40x60cm', '50x70cm', '60x90cm', '100x140cm'],
+    image: '/images/obras/la-gran-ola.webp',
+    thumb: '/images/obras/la-gran-ola-600.webp',
+    accent: '#4fa3c7',
+    ar: worksWithCamera('la-gran-ola'),
+  },
   {
     slug: 'matias-bubble-bath',
     type: 'order',
@@ -93,7 +130,7 @@ export const CUSTOM_PIECE = {
     en: 'Your pet, your family or your idea, printed on vinyl. Send us the image over WhatsApp.',
   },
   category: 'Personalizado',
-  sizes: Object.keys(PRICE_LIST),
+  sizes: Object.keys(PHOTO_PRICE_LIST),
   image: null,
   thumb: null,
   accent: '#00ffff',
@@ -110,11 +147,13 @@ export function findPiece(slug) {
   return PIECES.find((p) => p.slug === clean) ?? null;
 }
 
+const pricesOf = (piece) => (piece.type === 'custom' ? PHOTO_PRICE_LIST : PRICE_LIST);
+
 /** Precio de lista de una pieza en una medida; null si esa medida no se vende. */
 export function priceOf(piece, size = piece?.sizes[0]) {
   if (!piece) return null;
   const sold = piece.sizes.includes(size) || (piece.type === 'stock' && sizesToTry(piece).some((s) => s.size === size));
-  return sold ? PRICE_LIST[size] ?? null : null;
+  return sold ? pricesOf(piece)[size] ?? null : null;
 }
 
 /** Ya impresa y única. La misma obra en otra medida se imprime sobre pedido. */
@@ -149,10 +188,11 @@ const area = (size) => size.match(/\d+/g).map(Number).reduce((a, b) => a * b);
  * cobrar (Jesus, 29-dic-2026): falta ver que la imagen aguante esa medida.
  */
 export function sizesToTry(piece) {
-  if (piece.type === 'custom') return piece.sizes.map((size) => ({ size, price: PRICE_LIST[size], ready: true, crop: false }));
+  if (piece.type === 'custom') return piece.sizes.map((size) => ({ size, price: priceOf(piece, size), ready: true, crop: false }));
   const own = dimensionsOf(piece, piece.sizes[0]);
-  const shape = Math.log(own.width / own.height);
-  return Object.keys(PRICE_LIST)
+  const shape = Math.log(piece.ratio ?? own.width / own.height);
+  // Sobre pedido ya trae escogidas las medidas que su imagen aguanta.
+  return (piece.type === 'order' ? piece.sizes : Object.keys(PRICE_LIST))
     .map((size) => {
       const { width, height } = dimensionsOf(piece, size);
       const change = Math.abs(Math.log(width / height) - shape);
@@ -160,5 +200,5 @@ export function sizesToTry(piece) {
     })
     .filter((s) => s.ready || s.change < MAX_CROP)
     .sort((a, b) => area(a.size) - area(b.size))
-    .map(({ change, ...s }) => ({ ...s, crop: !s.ready && change > NOTICED }));
+    .map(({ change, ...s }) => ({ ...s, crop: (piece.type === 'order' || !s.ready) && change > NOTICED }));
 }

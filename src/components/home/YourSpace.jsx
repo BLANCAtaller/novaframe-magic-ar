@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/contexts/LanguageContext';
-import { PIECES, findPiece, sizeLabel } from '@/data/catalog';
+import { PIECES, defaultSize, findPiece, sizeLabel } from '@/data/catalog';
 import { cn } from '@/lib/utils';
 import { useInView } from './hooks';
 import { bodyText, container, focusRing, primaryButton, sectionTitle } from './ui';
@@ -13,8 +13,7 @@ const Loading = () => <div className="h-full w-full animate-pulse bg-white/5 mot
 const SalaPreview = dynamic(() => import('@/components/sala/SalaPreview'), { ssr: false, loading: Loading });
 
 const MAX_ON_WALL = 3;
-// Tres del mismo formato y paleta: se ven como un conjunto desde el primer momento.
-const SUGGESTED = ['astronauta-nubes-rosas', 'estatua-bubblegum', 'city-reflection'].filter((slug) => findPiece(slug));
+const SUGGESTED = ['astronauta-nubes-rosas', 'la-noche-estrellada'].filter((slug) => findPiece(slug));
 
 export default function YourSpace() {
   const t = useT();
@@ -27,7 +26,7 @@ export default function YourSpace() {
   useEffect(() => setSaveData(Boolean(navigator.connection?.saveData)), []);
 
   const items = useMemo(
-    () => chosen.map((slug) => findPiece(slug)).map((piece) => ({ piece, size: piece.sizes[0] })),
+    () => chosen.map((slug) => findPiece(slug)).map((piece) => ({ piece, size: defaultSize(piece) })),
     [chosen],
   );
 
@@ -66,7 +65,7 @@ export default function YourSpace() {
                 key={piece.slug}
                 type="button"
                 aria-pressed={on}
-                aria-label={`${piece.name}, ${sizeLabel(piece)}`}
+                aria-label={`${piece.name}, ${sizeLabel(piece, defaultSize(piece))}`}
                 onClick={() => toggle(piece.slug)}
                 className={cn('h-[76px] w-[68px] overflow-hidden rounded-sm border-2 p-1 transition-opacity', on ? 'border-[#00ffff]' : 'border-white/20 opacity-60 hover:opacity-100', focusRing)}
               >

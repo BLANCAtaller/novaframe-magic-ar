@@ -7,7 +7,7 @@ import {
 } from '../src/lib/pedido.js';
 
 const customer = { ...EMPTY_CUSTOMER, name: ' Ana  López ', phone: '+52 (614) 123-4567', colonia: 'Centro', ciudad: 'Parral, Chih.' };
-const lines = [{ slug: 'geisha-pop-art', size: undefined, quantity: 1 }];
+const lines = [{ slug: 'astronauta-nubes-rosas', size: undefined, quantity: 1 }];
 const foto = [{ slug: 'tu-foto', size: '60x80cm', quantity: 2 }];
 
 test('acepta el teléfono como la gente lo escribe', () => {

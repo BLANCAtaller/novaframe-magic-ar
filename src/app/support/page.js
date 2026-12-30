@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Preguntas from '@/components/ayuda/Preguntas';
 import TituloNeon from '@/components/obras/TituloNeon';
-import { CAMERA, DELIVERY, DEPOSIT_SIZES, PAYMENT, PRICE_LIST } from '@/config/store';
+import { CAMERA, DELIVERY, DEPOSIT_SIZES, PAYMENT, PHOTO_PRICE_LIST, PRICE_LIST } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { formatNumber } from '@/lib/utils';
@@ -106,7 +106,8 @@ export default function SupportPage() {
                 <thead>
                   <tr className="border-b border-white/40">
                     <th scope="col" className="py-3 font-bold">{t('Medida', 'Size')}</th>
-                    <th scope="col" className="py-3 text-right font-bold">{t('Precio', 'Price')}</th>
+                    <th scope="col" className="py-3 text-right font-bold">{t('Obras', 'Artworks')}</th>
+                    <th scope="col" className="py-3 pl-4 text-right font-bold">{t('Tu foto', 'Your photo')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -117,6 +118,7 @@ export default function SupportPage() {
                         {DEPOSIT_SIZES.includes(size) && <span className="block text-base text-white/75">{t('Se pide con 50% de anticipo', 'Ordered with a 50% deposit')}</span>}
                       </th>
                       <td className="py-2.5 text-right align-top font-bold">${formatNumber(price)}</td>
+                      <td className="py-2.5 pl-4 text-right align-top font-bold">${formatNumber(PHOTO_PRICE_LIST[size])}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -136,7 +138,7 @@ export default function SupportPage() {
 
             <Topic id="realidad-aumentada" title={title['realidad-aumentada']}>
               <p className={body}>
-                {CAMERA.live ? t('Apuntas la cámara de tu teléfono al cuadro y se mueve en la pantalla. De las obras de la tienda, hoy solo reconoce Astronauta Wormhole; también reconoce tres obras de Van Gogh y La gran ola. Se abre en Safari o Chrome, sin instalar una app, y la imagen de tu cámara no sale del teléfono.', 'Point your phone camera at the picture and it moves on screen. Of the pieces in the store, today it only recognizes Wormhole Astronaut; it also recognizes three works by Van Gogh and The Great Wave. It opens in Safari or Chrome with no app to install, and your camera image never leaves the phone.') : t('Apuntas la cámara de tu teléfono al cuadro y se mueve en la pantalla. Por ahora ninguna obra de la tienda la incluye; te avisamos por WhatsApp cuando llegue la primera. Se abre en Safari o Chrome, sin instalar una app, y la imagen de tu cámara no sale del teléfono.', 'Point your phone camera at the picture and it moves on screen. No piece in the store includes it yet; we will tell you over WhatsApp when the first one arrives. It opens in Safari or Chrome with no app to install, and your camera image never leaves the phone.')}
+                {CAMERA.live ? t('Apuntas la cámara de tu teléfono al cuadro y se mueve en la pantalla. De las obras de la tienda, hoy reconoce La noche estrellada y La gran ola. Se abre en Safari o Chrome, sin instalar una app, y la imagen de tu cámara no sale del teléfono.', 'Point your phone camera at the picture and it moves on screen. Of the pieces in the store, today it recognizes The Starry Night and The Great Wave. It opens in Safari or Chrome with no app to install, and your camera image never leaves the phone.') : t('Apuntas la cámara de tu teléfono al cuadro y se mueve en la pantalla. Por ahora ninguna obra de la tienda la incluye; te avisamos por WhatsApp cuando llegue la primera. Se abre en Safari o Chrome, sin instalar una app, y la imagen de tu cámara no sale del teléfono.', 'Point your phone camera at the picture and it moves on screen. No piece in the store includes it yet; we will tell you over WhatsApp when the first one arrives. It opens in Safari or Chrome with no app to install, and your camera image never leaves the phone.')}
               </p>
               <p className={body}>
                 {t('Si no lo reconoce, busca buena luz, evita reflejos y encuadra el cuadro completo. Si bloqueaste la cámara, permítela en los ajustes del navegador y recarga.', 'If it is not recognized, find good light, avoid glare and fit the whole picture in the frame. If you blocked the camera, allow it in your browser settings and reload.')}

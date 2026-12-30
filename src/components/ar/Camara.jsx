@@ -29,12 +29,12 @@ export default function Camara() {
             {t('Un QR para todos tus cuadros', 'One QR for all your pictures')}
           </TituloNeon>
           <p className="mt-6 max-w-[40rem] text-lg text-white/85">
-            {t('Abre la cámara, apúntale al cuadro y míralo moverse. Hoy reconoce estos cinco; las demás obras de la tienda todavía no.', 'Open the camera, point it at the picture and watch it move. Today it recognizes these five; the other pieces in the store do not work with it yet.')}
+            {t('Abre la cámara, apúntale al cuadro y míralo moverse. Hoy reconoce estos; las demás obras de la tienda todavía no.', 'Open the camera, point it at the picture and watch it move. Today it recognizes these; the other pieces in the store do not work with it yet.')}
           </p>
           <a href={CAMERA.url} className={`${button} mt-8 w-full bg-neon-blue text-black hover:bg-white sm:w-auto`}>{t('Abrir cámara', 'Open camera')}</a>
 
           <h2 className={`${heading} mt-16`}>{t('Los cuadros que reconoce', 'The pictures it recognizes')}</h2>
-          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-6">
+          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-8">
             {CAMERA.pieces.map(({ slug, name, author, image, width, height }) => {
               const label = lang === 'EN' ? name.en : name.es;
               return (

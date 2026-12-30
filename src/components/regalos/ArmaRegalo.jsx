@@ -8,8 +8,9 @@ import Acabados from '@/components/obra/Acabados';
 import TituloNeon from '@/components/obras/TituloNeon';
 import { openPhoto } from '@/components/obras/foto';
 import { GIFT_LIMITS, GIFT_PHOTOS, finishPrice, isFinishQuoted } from '@/config/acabados';
+import { CAMERA } from '@/config/store';
 import { useT } from '@/contexts/LanguageContext';
-import { CUSTOM_PIECE, STOCK, priceOf, sizeLabel } from '@/data/catalog';
+import { CUSTOM_PIECE, PIECES, priceOf, sizeLabel } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
 import Capas from './Capas';
 import { songLink } from './onda';
@@ -20,7 +21,7 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:o
 const INPUT = 'mt-2 block min-h-[52px] w-full rounded-sm border-2 border-white/30 bg-black px-4 text-lg outline-none placeholder:text-white/45 focus:border-neon-blue';
 
 // Obras de la tienda como relleno mientras el cliente pone sus fotos: nunca personas inventadas.
-export const SAMPLES = STOCK.slice(0, GIFT_PHOTOS).map((piece) => piece.thumb);
+export const SAMPLES = [...PIECES.map((piece) => piece.thumb), ...CAMERA.pieces.filter(({ slug }) => !slug).map(({ image }) => image)].slice(0, GIFT_PHOTOS);
 
 export default function ArmaRegalo() {
   const t = useT();

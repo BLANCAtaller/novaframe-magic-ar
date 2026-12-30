@@ -1,24 +1,24 @@
 /** Generado por scripts/actualizar-catalogo.mjs. No editar a mano: el siguiente cambio lo pisa. */
 export const PUBLIC_CATALOG = {
   "schema": 1,
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "prices": {
     "30x36cm": 549,
-    "30x40cm": 569,
-    "34x56cm": 579,
-    "42x52cm": 599,
-    "40x60cm": 599,
-    "50x50cm": 619,
-    "53x56cm": 649,
-    "42x82cm": 679,
-    "50x70cm": 679,
-    "50x80cm": 699,
-    "60x80cm": 799,
-    "60x90cm": 849,
-    "70x90cm": 949,
-    "80x100cm": 1190,
-    "90x120cm": 1790,
-    "100x140cm": 2190
+    "30x40cm": 599,
+    "34x56cm": 649,
+    "42x52cm": 679,
+    "40x60cm": 699,
+    "50x50cm": 719,
+    "53x56cm": 729,
+    "42x82cm": 749,
+    "50x70cm": 799,
+    "50x80cm": 849,
+    "60x80cm": 949,
+    "60x90cm": 999,
+    "70x90cm": 1149,
+    "80x100cm": 1390,
+    "90x120cm": 1990,
+    "100x140cm": 2490
   },
   "pieces": [
     {

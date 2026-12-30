@@ -21,8 +21,16 @@ export const VISIBLE_STOCK = [
 
 /** Piezas en pausa: siguen en el repositorio, pero no salen en la tienda, en la experiencia de
  *  cámara ni en los archivos que se publican. Para reactivar una, se quita de esta lista.
- *  Matías: la imagen trae una firma que no es de Jesus (29-dic-2026); falta saber de quién es. */
-export const PAUSED_PIECES = ['matias-bubble-bath'];
+ *  Matías: la imagen trae una firma que no es de Jesus (29-dic-2026); falta saber de quién es.
+ *  Las otras cinco: la misma imagen ya circula en internet y no se sabe de quién es (30-dic-2026). */
+export const PAUSED_PIECES = [
+  'matias-bubble-bath',
+  'astronauta-wormhole',
+  'geisha-pop-art',
+  'astronauta-espacial',
+  'city-reflection',
+  'estatua-bubblegum',
+];
 
 export const INSTAGRAM_URL = 'https://www.instagram.com/novaframe.art/';
 
@@ -59,8 +67,29 @@ export const DELIVERY = {
   },
 };
 
-/** Lista de Precios vigente (la aprobada el 28-dic-2026). No cambiar sin el sí de Jesus. */
+/** Lista de Precios vigente de las obras (Jesus, 30-dic-2026). No cambiar sin su sí. */
 export const PRICE_LIST = PUBLIC_CATALOG.prices;
+
+/** «Tu foto» y los regalos conservan la lista del 29-dic-2026: la subida del 30 es por la
+ *  animación con la cámara, y estos cuadros no la traen. No cambiar sin el sí de Jesus. */
+export const PHOTO_PRICE_LIST = {
+  '30x36cm': 549,
+  '30x40cm': 569,
+  '34x56cm': 579,
+  '42x52cm': 599,
+  '40x60cm': 599,
+  '50x50cm': 619,
+  '53x56cm': 649,
+  '42x82cm': 679,
+  '50x70cm': 679,
+  '50x80cm': 699,
+  '60x80cm': 799,
+  '60x90cm': 849,
+  '70x90cm': 949,
+  '80x100cm': 1190,
+  '90x120cm': 1790,
+  '100x140cm': 2190,
+};
 
 /** Desde esta medida se pide 50% de anticipo, según la misma lista. */
 export const DEPOSIT_SIZES = ['90x120cm', '100x140cm'];
@@ -69,18 +98,19 @@ export const DEPOSIT_SIZES = ['90x120cm', '100x140cm'];
  * Cámara de realidad aumentada en su dirección fija (Jesus, 29-dic-2026).
  * `live` está encendido desde el 29-dic-2026, cuando esa dirección quedó en línea; con `false` la
  * tienda vuelve a decir que todavía no está disponible. La dirección es de otro proyecto a propósito: aquí `/magic/`
- * regresa a la página que la explica. `slug` va solo en las piezas que se venden en la tienda.
+ * regresa a la página que la explica. `slug` va en las piezas del catálogo; las que están en pausa no se
+ * enseñan, aunque la cámara las reconozca.
  */
 export const CAMERA = {
   live: true,
   url: 'https://novaframe-magic-ar.vercel.app/magic/',
   pieces: [
     { slug: 'astronauta-wormhole', name: { es: 'Astronauta Wormhole', en: 'Wormhole Astronaut' }, image: '/images/camara/astronauta-wormhole.webp', width: 900, height: 1482 },
-    { name: { es: 'La noche estrellada', en: 'The Starry Night' }, author: 'Van Gogh', image: '/images/camara/la-noche-estrellada.webp', width: 900, height: 720 },
+    { slug: 'la-noche-estrellada', name: { es: 'La noche estrellada', en: 'The Starry Night' }, author: 'Van Gogh', image: '/images/camara/la-noche-estrellada.webp', width: 900, height: 720 },
     { name: { es: 'Noche estrellada sobre el Ródano', en: 'Starry Night Over the Rhône' }, author: 'Van Gogh', image: '/images/camara/noche-sobre-el-rodano.webp', width: 900, height: 698 },
     { name: { es: 'Terraza de café por la noche', en: 'Café Terrace at Night' }, author: 'Van Gogh', image: '/images/camara/terraza-de-cafe.webp', width: 718, height: 900 },
-    { name: { es: 'La gran ola', en: 'The Great Wave' }, author: 'Hokusai', image: '/images/camara/la-gran-ola.webp', width: 900, height: 612 },
-  ],
+    { slug: 'la-gran-ola', name: { es: 'La gran ola', en: 'The Great Wave' }, author: 'Hokusai', image: '/images/camara/la-gran-ola.webp', width: 900, height: 612 },
+  ].filter((piece) => !PAUSED_PIECES.includes(piece.slug)),
 };
 
 /** Si la cámara ya reconoce esta obra de la tienda. */

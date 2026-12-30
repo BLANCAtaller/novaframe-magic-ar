@@ -5,17 +5,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
-import { PIECES, STOCK, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import { PIECES, defaultSize, dimensionsOf, lowestPrice, sizeLabel } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
 import { useInView } from './hooks';
 import { focusRing, primaryButton, secondaryButton } from './ui';
 import s from './hero.module.css';
 
-// Abre la estatua: sus rosas y turquesas son los colores de la marca.
-const OPENING = 'estatua-bubblegum';
-const available = STOCK.length ? STOCK : PIECES;
-const WORKS = [...available].sort((a, b) => (b.slug === OPENING) - (a.slug === OPENING));
-const FROM_PRICE = Math.min(...available.map((p) => priceOf(p)));
+// Abre Van Gogh: se reconoce al instante y se puede pedir las veces que sea.
+const OPENING = 'la-noche-estrellada';
+const WORKS = [...PIECES].sort((a, b) => (b.slug === OPENING) - (a.slug === OPENING));
+const FROM_PRICE = Math.min(...PIECES.map(lowestPrice));
 
 const HOLD_MS = 4200;
 const MUTATION_MS = 760;
@@ -27,7 +26,7 @@ const SLICES = [
 ];
 
 const aspectOf = (piece) => {
-  const { width, height } = dimensionsOf(piece);
+  const { width, height } = dimensionsOf(piece, defaultSize(piece));
   return width / height;
 };
 
@@ -161,6 +160,7 @@ export default function HomeHero() {
   // Va en el HTML: el navegador pide la miniatura antes de leer los estilos.
   preload(WORKS[0].thumb, { as: 'image', fetchPriority: 'high' });
   const mutating = previous !== null;
+  const detail = piece.sizes.length > 1 ? t(`${piece.sizes.length} medidas, desde`, `${piece.sizes.length} sizes, from`) : sizeLabel(piece);
 
   return (
     <section ref={sectionRef} className={s.hero} aria-labelledby="titulo-inicio">
@@ -202,7 +202,7 @@ export default function HomeHero() {
             draggable={false}
             onClick={(e) => { if (swipe.current?.moved) e.preventDefault(); swipe.current = null; }}
             className={cn(s.slot, s.main)}
-            aria-label={`${piece.name}, ${sizeLabel(piece)}, $${formatNumber(priceOf(piece))} MXN`}
+            aria-label={`${piece.name}, ${detail}, $${formatNumber(lowestPrice(piece))} MXN`}
           >
             <span className={s.float}>
               <span className={s.canvas} style={{ ...shapeOf(piece), '--accent': piece.accent }}>
@@ -230,9 +230,9 @@ export default function HomeHero() {
           <Link href={`/obra/${piece.slug}/`} className={cn('flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3 rounded-sm', focusRing)}>
             <span className="min-w-0">
               <span className="block truncate text-base font-bold leading-tight">{piece.name}</span>
-              <span className="block text-sm leading-tight text-white/75">{sizeLabel(piece)}</span>
+              <span className="block text-sm leading-tight text-white/75">{detail}</span>
             </span>
-            <span className="shrink-0 text-xl font-black tabular-nums">${formatNumber(priceOf(piece))}</span>
+            <span className="shrink-0 text-xl font-black tabular-nums">${formatNumber(lowestPrice(piece))}</span>
           </Link>
           {WORKS.length > 1 && (
             <button
@@ -247,7 +247,7 @@ export default function HomeHero() {
         </div>
 
         <p className={s.lead}>
-          {t('Cuadros impresos en lona, listos para entregar', 'Vinyl prints, ready to deliver')}{' '}
+          {t('Cuadros impresos en lona para tu pared', 'Vinyl prints for your wall')}{' '}
           <strong className="whitespace-nowrap font-black text-white">{t('desde', 'from')} ${formatNumber(FROM_PRICE)} MXN</strong>
         </p>
 

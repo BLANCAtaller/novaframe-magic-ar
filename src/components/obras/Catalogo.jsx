@@ -22,7 +22,7 @@ const SORTS = {
 };
 
 const CATEGORY_EN = {
-  Espacio: 'Space', 'Pop Art': 'Pop art', Urbano: 'Urban', Mascotas: 'Pets', Personajes: 'Characters', Vintage: 'Vintage',
+  Espacio: 'Space', 'Pop Art': 'Pop art', Urbano: 'Urban', Mascotas: 'Pets', Personajes: 'Characters', Vintage: 'Vintage', 'Arte clásico': 'Classic art',
 };
 
 const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-neon-blue focus-visible:ring-offset-2 focus-visible:ring-offset-black';

@@ -21,9 +21,9 @@ const MAX = 3;
 const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white';
 const ICON = `grid h-11 w-11 shrink-0 place-items-center rounded-sm text-white/85 transition-colors hover:text-neon-blue disabled:text-white/30 ${FOCUS}`;
 
-const START = ['astronauta-nubes-rosas', 'city-reflection']
+const START = ['astronauta-nubes-rosas', 'la-noche-estrellada']
   .map((slug) => PIECES.find((p) => p.slug === slug)).filter(Boolean)
-  .map((piece) => ({ slug: piece.slug, size: piece.sizes[0] }));
+  .map((piece) => ({ slug: piece.slug, size: defaultSize(piece) }));
 
 const withPiece = (wall) => wall.map((w) => ({ ...w, piece: PIECES.find((p) => p.slug === w.slug) }));
 

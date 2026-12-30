@@ -14,7 +14,7 @@ export default function Home() {
       <HomeHero />
       <ReadyWorks />
       <YourSpace />
-      {/* Tu foto va antes: es lo que se puede vender muchas veces; las obras listas son únicas. */}
+      {/* Tu foto va antes: es lo que se puede vender muchas veces; de las obras ya impresas solo hay una. */}
       <YourPhoto />
       <GiftStory />
       <LivingArt />

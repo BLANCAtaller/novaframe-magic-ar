@@ -113,3 +113,9 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 ## Cámara encendida (29-dic-2026, 21:10)
 - Dirección comprobada en línea: /magic/ abre sin sesión; Alicia y Matías dan 404. `CAMERA.live = true`.
 - «Tu foto» sube un lugar en el inicio con «Desde $549»: sí de Jesus en la tarjeta (21:11).
+
+## Cinco obras en pausa, clásicos y lista del 30-dic-2026
+- En pausa (`PAUSED_PIECES`): Wormhole, Geisha, Espacial, City Reflection y Bubblegum. Nada se borró; sus enlaces viejos llevan a «Las obras» y sus imágenes no se publican.
+- Sobre pedido: La noche estrellada y La gran ola, de dominio público. Solo las medidas en que su archivo da 100 puntos por pulgada o más.
+- Obras con la lista del 30-dic; «Tu foto» y regalos conservan la del 29 (`PHOTO_PRICE_LIST`).
+- Probado en Chromium a 390, 820 y 1440 px: 11 páginas, compra hasta WhatsApp sin enviarla, sala 3D y axe. Sin probar: iPhone real.

@@ -208,7 +208,7 @@ function Panel({ frame, t, onSize, onAdd, onDone }) {
         <div>
           <h2 className="text-lg font-black leading-tight tracking-tight">{piece.name}</h2>
           <p aria-live="polite" className="mt-1 text-base text-white/85">
-            {sizeLabel(piece, size)}{piece.type !== 'custom' && (option.ready ? t(', lista para entregar', ', ready to deliver') : t(', la confirmamos por WhatsApp', ', we confirm it over WhatsApp'))}
+            {sizeLabel(piece, size)}{piece.type === 'order' && t(', se imprime sobre pedido', ', printed to order')}{piece.type === 'stock' && (option.ready ? t(', lista para entregar', ', ready to deliver') : t(', la confirmamos por WhatsApp', ', we confirm it over WhatsApp'))}
             {option.crop && t('. La imagen se recorta como la ves aquí.', '. The image is cropped as you see it here.')}
           </p>
         </div>

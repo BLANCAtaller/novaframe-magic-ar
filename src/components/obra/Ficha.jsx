@@ -42,7 +42,7 @@ export default function Ficha({ slug }) {
   const isStock = piece.type === 'stock';
   const isOrder = !isReady(piece, size);
   const otherSizes = isStock ? sizesToTry(piece).filter((s) => !s.ready) : [];
-  const cropped = otherSizes.find((s) => s.size === size)?.crop;
+  const cropped = sizesToTry(piece).find((s) => s.size === size)?.crop;
   const price = priceOf(piece, size) + finishPrice({ size, ...finish });
   const total = price * quantity;
   const label = sizeLabel(piece, size);
@@ -98,8 +98,8 @@ export default function Ficha({ slug }) {
             <p className="mt-3 flex items-start gap-2.5 text-base text-white/85">
               <span aria-hidden="true" className={cn('mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full', isOrder ? 'border-2 border-neon-pink' : 'bg-neon-blue')} />
               {isOrder && isStock && t('En esta medida se imprime sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien.', 'In this size it is printed to order. Before charging you, we confirm over WhatsApp that the image looks right.')}
-              {isOrder && isStock && cropped && t(' La imagen se recorta para llenar la medida: mírala en «En tu espacio».', ' The image is cropped to fill the size: see it under “In your room”.')}
               {isOrder && !isStock && t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on vinyl in the size you choose.')}
+              {isOrder && cropped && t(' La imagen se recorta para llenar la medida: mírala en «En tu espacio».', ' The image is cropped to fill the size: see it under “In your room”.')}
               {!isOrder && t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on vinyl.')}
             </p>
 

@@ -13,6 +13,7 @@ const slugs = PIECES.map((piece) => piece.slug);
 const rules = {
   stock: (file) => slugs.includes(file.replace('.webp', '')),
   obras: (file) => slugs.includes(file.replace(/(-600)?\.webp$/, '')),
+  camara: (file) => !PAUSED_PIECES.includes(file.replace('.webp', '')),
   compartir: (file) => !PAUSED_PIECES.includes(file.replace('.jpg', '')),
 };
 

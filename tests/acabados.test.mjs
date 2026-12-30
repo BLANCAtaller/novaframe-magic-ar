@@ -5,7 +5,7 @@ import { orderSignature, sameLines } from '../src/lib/pedido.js';
 import { deliveryFor, isPostalCode, zoneOf } from '../src/lib/envio.js';
 
 const foto = { slug: 'tu-foto', size: '60x80cm', quantity: 1 };
-const unica = { slug: 'geisha-pop-art', size: '42x82cm', quantity: 1 };
+const unica = { slug: 'astronauta-nubes-rosas', size: '42x82cm', quantity: 1 };
 const customer = { name: 'Ana', phone: '614 000 0000', delivery: 'home', zone: 'Centro', notes: '' };
 
 test('el marco y la luz suman $200 cada uno por cuadro y salen con su precio en el mensaje', () => {

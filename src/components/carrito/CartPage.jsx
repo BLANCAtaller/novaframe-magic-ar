@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
-import { STOCK, findPiece } from '@/data/catalog';
+import { PIECES, findPiece } from '@/data/catalog';
 import { lineKey } from '@/lib/cart';
 import { ORDER_KEY, parseOrder, sameLines } from '@/lib/pedido';
 import { saveOrder } from '@/lib/orders';
@@ -125,7 +125,7 @@ function EmptyCart() {
         </Link>
       </div>
       <ul className="mt-14 grid grid-cols-3 items-end gap-4 sm:gap-8">
-        {STOCK.slice(0, 3).map((piece) => (
+        {PIECES.slice(0, 3).map((piece) => (
           <li key={piece.slug}>
             <Link href={`/obra/${piece.slug}/`} className={cn('group relative block', FOCUS)}>
               <div aria-hidden="true" className="absolute inset-4 opacity-40 blur-3xl transition-opacity duration-300 group-hover:opacity-80" style={{ background: piece.accent }} />

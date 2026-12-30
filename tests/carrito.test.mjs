@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { CUSTOM_PIECE, PIECES, STOCK, dimensionsOf, findPiece, priceOf } from '../src/data/catalog.js';
+import { CUSTOM_PIECE, ON_ORDER, PIECES, STOCK, dimensionsOf, findPiece, priceOf } from '../src/data/catalog.js';
 import { MAGIC_PIECES } from '../src/config/magic-registry.js';
 import { PAUSED_PIECES } from '../src/config/store.js';
 import { STOCK_PIECES } from '../src/data/stockPieces.js';
 import { addLine, cartTotal, needsDeposit, orderMessage, orderTotal, sanitizeLines, shippingCost } from '../src/lib/cart.js';
 
-test('se venden 6 piezas impresas, todas con imagen y precio', () => {
-  assert.equal(STOCK.length, 6);
-  assert.equal(PIECES.length, 6);
+test('se venden una pieza impresa y dos clásicos sobre pedido, con imagen y precio', () => {
+  assert.deepEqual(STOCK.map((p) => p.slug), ['astronauta-nubes-rosas']);
+  assert.deepEqual(ON_ORDER.map((p) => p.slug), ['la-noche-estrellada', 'la-gran-ola']);
   for (const p of PIECES) {
     assert.ok(existsSync(`public${p.image}`) && existsSync(`public${p.thumb}`), p.slug);
     for (const s of p.sizes) assert.ok(priceOf(p, s) > 0, `${p.slug} ${s}`);
@@ -37,10 +37,10 @@ test('el precio de lista coincide con el del inventario', () => {
 });
 
 test('una pieza única no se puede pedir dos veces', () => {
-  const line = { slug: 'geisha-pop-art', size: '42x82cm' };
+  const line = { slug: 'astronauta-nubes-rosas', size: '42x82cm' };
   const lines = addLine(addLine([], line), line);
   assert.deepEqual(lines, [{ ...line, quantity: 1 }]);
-  assert.equal(cartTotal(lines), 679);
+  assert.equal(cartTotal(lines), 749);
 });
 
 test('sobre pedido sí acumula cantidad', () => {
@@ -50,10 +50,10 @@ test('sobre pedido sí acumula cantidad', () => {
 
 test('un carrito viejo o dañado no rompe ni cobra precios anteriores', () => {
   for (const bad of [null, {}, 'x', [null], [{ slug: 'boss-bunny', size: '45x60cm', quantity: 1, price: 2450 }],
-    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'geisha-pop-art', size: '100x140cm', quantity: 1 }], [{ slug: 'tu-foto', size: '30x36cm', quantity: 'NaN' }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 1 }]]) {
+    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'astronauta-nubes-rosas', size: '100x140cm', quantity: 1 }], [{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1 }], [{ slug: 'la-noche-estrellada', size: '100x140cm', quantity: 1 }], [{ slug: 'tu-foto', size: '30x36cm', quantity: 'NaN' }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 1 }]]) {
     assert.deepEqual(sanitizeLines(bad), []);
   }
-  assert.equal(cartTotal([{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1, price: 1 }]), 679);
+  assert.equal(cartTotal([{ slug: 'astronauta-nubes-rosas', size: '42x82cm', quantity: 1, price: 1 }]), 749);
 });
 
 test('las piezas horizontales se miden acostadas', () => {
@@ -70,11 +70,11 @@ test('la foto horizontal del cliente se pide acostada y no se mezcla con la vert
 
 test('el mensaje del pedido lleva pieza, medida, total y entrega', () => {
   const message = orderMessage({
-    lines: [{ slug: 'geisha-pop-art', size: '42x82cm', quantity: 1 }, { slug: CUSTOM_PIECE.slug, size: '90x120cm', quantity: 1 }],
+    lines: [{ slug: 'astronauta-nubes-rosas', size: '42x82cm', quantity: 1 }, { slug: CUSTOM_PIECE.slug, size: '90x120cm', quantity: 1 }],
     customer: { name: ' Ana ', phone: '6141234567', delivery: 'shipping', zone: 'Delicias' },
     folio: 'NF-ABCDE',
   });
-  for (const text of ['Geisha Pop Art', '42 × 82 cm', '$2,469', 'Envío: $360', '*Total: $2,829*', 'Nombre: Ana', 'Delicias', 'NF-ABCDE', 'mando mi foto']) {
+  for (const text of ['Astronauta Nubes Rosas', '42 × 82 cm', '$2,539', 'Envío: $360', '*Total: $2,899*', 'Nombre: Ana', 'Delicias', 'NF-ABCDE', 'mando mi foto']) {
     assert.ok(message.includes(text), text);
   }
   assert.ok(!message.includes('admin'));
@@ -97,9 +97,16 @@ test('el envío cuesta $180 por pieza y es gratis solo arriba de $3,000', () => 
 });
 
 test('una obra en otra medida se pide a precio de lista, con cantidad y por confirmar', () => {
-  const other = { slug: 'city-reflection', size: '60x90cm' };
-  const lines = addLine(addLine(addLine([], other), other), { slug: 'city-reflection', size: findPiece('city-reflection').sizes[0] });
+  const other = { slug: 'astronauta-nubes-rosas', size: '60x90cm' };
+  const lines = addLine(addLine(addLine([], other), other), { slug: 'astronauta-nubes-rosas', size: findPiece('astronauta-nubes-rosas').sizes[0] });
   assert.deepEqual(lines.map((l) => l.quantity), [2, 1]);
   const message = orderMessage({ lines, customer: { name: 'Ana', phone: '6141234567', delivery: 'home' }, folio: 'NF-1' });
-  assert.ok(message.includes('60 × 90 cm · otra medida, por confirmar · $1,698') && message.includes('lista para entregar'));
+  assert.ok(message.includes('60 × 90 cm · otra medida, por confirmar · $1,998') && message.includes('lista para entregar'));
+});
+
+test('la subida del 30-dic va en las obras; «Tu foto» conserva la lista anterior', () => {
+  assert.deepEqual(['42x82cm', '50x70cm'].map((size) => priceOf(findPiece('astronauta-nubes-rosas'), size)), [749, null]);
+  assert.deepEqual(findPiece('la-noche-estrellada').sizes.map((s) => priceOf(findPiece('la-noche-estrellada'), s)), [549, 679, 949]);
+  assert.deepEqual(findPiece('la-gran-ola').sizes.map((s) => priceOf(findPiece('la-gran-ola'), s)), [699, 799, 999, 2490]);
+  assert.deepEqual(['30x40cm', '42x52cm', '100x140cm'].map((s) => priceOf(CUSTOM_PIECE, s)), [569, 599, 2190]);
 });
