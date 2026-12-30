@@ -2,9 +2,31 @@
 // personaje con marca; de Matías falta aclarar de dónde salió la imagen.
 //
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
+// Nubes Rosas espera el visto bueno de Jesus; con él, pasa a PUBLIC_PIECES en magic-registry.js.
+import { NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas"];
+
+// El taller midió las zonas sobre una foto encuadrada un poco distinto a la del cuadro enderezado. Esto
+// las pasa a las orillas reales, para que el astronauta animado caiga justo sobre el impreso. Los
+// números salen de comparar 952 puntos de ambas fotos (error medio: medio píxel de 900).
+export function toPrintEdges({ x, y }) {
+  const px = x * 900, py = (1 - y) * 1826;
+  const w = 1.69117622e-5 * px - 2.96815535e-5 * py + 1;
+  return {
+    x: (0.97215823 * px - 1.06832827e-4 * py - 2.54145272) / w / 900,
+    y: 1 - (-0.0204919424 * px + 0.96555648 * py - 18.7258834) / w / 1826,
+  };
+}
+
+const alignShape = (shape) => shape.puntos
+  ? { ...shape, puntos: shape.puntos.map(([x, y]) => Object.values(toPrintEdges({ x, y }))) }
+  : { ...shape, ...toPrintEdges(shape) };
+
+const alignAnimation = (animation) => ({
+  ...animation, capas: animation.capas.map((layer) => ({ ...layer, formas: layer.formas.map(alignShape) })),
+});
 
 export const privatePieces = () => [
   {
@@ -54,5 +76,23 @@ export const privatePieces = () => [
     hint: "Toca una burbuja para tronarla o arrástrala.",
     aspect: 1874 / 2272,
     print: { width: 50, height: 40 },
+  },
+  {
+    id: "astronauta-nubes-rosas",
+    name: "Astronauta Nubes Rosas",
+    title: "Despierta al astronauta",
+    intro: "Apunta la cámara a tu cuadro y camina entre las nubes.",
+    // No hay archivo original: es la foto del cuadro, enderezada, con las zonas de plástico difuminadas
+    // para que la cámara no busque reflejos que el cuadro sin plástico no tiene.
+    artwork: "/ar/astronauta-nubes-rosas/obra.webp",
+    reference: "/ar/astronauta-nubes-rosas/obra.webp",
+    painting: "/ar/astronauta-nubes-rosas/pintura.webp",
+    lookalikes: [],
+    target: "/ar/astronauta-nubes-rosas/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(alignAnimation(NUBES_ROSAS)),
+    play: { kind: "stars", colors: ["#ffb3dc", "#ffd9a0", "#9fe3e0"] },
+    aspect: 1826 / 900,
+    print: { width: 42, height: 82 },
   },
 ];

@@ -97,6 +97,8 @@ export const TIPOS = {
   hiper: emisor(32, "Velocidad de la luz", "Líneas de luz que salen disparadas de su centro y cruzan el marco hacia ti", { cantidad: 140, tamano: 30, velocidad: 50, alcance: 75, color: "#9fbcff" }),
   rocas: emisor(33, "Meteoritos", "Rocas que giran alrededor del cuadro", { cantidad: 14, tamano: 45, velocidad: 35, alcance: 60, color: "#b48cff" }),
   rastro: emisor(34, "Rastro de luz", "Chispas que va dejando la figura que flota", { cantidad: 120, tamano: 30, velocidad: 45, alcance: 45, color: "#bcd0ff" }),
+  nubes: emisor(35, "Nubes que se desbordan", "Nubes con volumen que salen del marco, con relámpagos por dentro; la primera lleva a la figura que flota", { cantidad: 150, tamano: 45, velocidad: 25, alcance: 55, color: "#ff7eb6" }),
+  planeta: { clase: "emisor", codigo: 36, nombre: "Planeta con anillos", ayuda: "Nace en su centro y crece hasta asomarse del cuadro, con sus lunas", params: { cantidad: 3, tamano: 45, alcance: 60, color: "#2fb7b5" } },
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -114,7 +116,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo" } },
+  sonido: { nombre: "Sonido", opciones: { ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };

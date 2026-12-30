@@ -103,7 +103,7 @@ test("mientras busca, lo que vio la cámara pesa más que el consejo general", (
   assert.match(say({}, { isTakingLong: true, hasFound: true }), /^Acércate/);
   assert.match(say({ isDark: true }, { isTakingLong: true }), /poca luz/);
   const three = { pieces: MAGIC_PIECES.slice(0, 3) };
-  assert.match(say({ isUnknown: true, isDark: true }, three), /Alicia Lego, Matías en la bañera o Astronauta Wormhole/);
+  assert.match(say({ isUnknown: true, isDark: true }, three), /Alicia Lego, Matías en la bañera o Astronauta Nubes Rosas/);
   assert.match(say({ isUnknown: true }), /Toca Ayuda/, "con muchas piezas, la lista no se alcanza a leer");
   // No tiene caso mandarlo a una pieza que no cargó.
   assert.doesNotMatch(say({ isUnknown: true, failed: ["alice-lego"] }, three), /Alicia/);

@@ -505,15 +505,200 @@ const rastroFragment = /* glsl */ `
   }
 `;
 
+// Una bola de nube hecha de esferas chicas sobre esferas grandes, como un cúmulo. Se calcula una sola vez y
+// guarda su relieve (rojo y verde), sus huecos (azul) y su silueta (alfa): dibujar cada copia sale barato.
+const LADO_NUBE = 192;
+let texturaNubes = null;
+function hacerNubes() {
+  if (texturaNubes) return texturaNubes;
+  const L = LADO_NUBE, datos = new Uint8Array(L * 2 * L * 2 * 4), alto = new Float32Array(L * L), esferas = [];
+  let n = 1;
+  const azar = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  for (let cual = 0; cual < 4; cual++) {
+    const lista = esferas; lista.length = 0; alto.fill(-1);
+    lista.push([0, 0, 0, 0.5]);
+    const brotar = (cuantas, desde, r) => { for (let i = 0; i < cuantas; i++) { const [x, y, z, R] = lista[Math.floor(azar() * desde)], a = azar() * 6.283, h = azar() * 0.9; const s = Math.sqrt(1 - h * h); lista.push([x + Math.cos(a) * s * R, y + Math.sin(a) * s * R * 0.85, z + h * R, r * (0.6 + 0.7 * azar())]); } };
+    brotar(13, 1, 0.27); brotar(60, 14, 0.13); brotar(170, 74, 0.055); brotar(260, 200, 0.026);
+    const borde = new Float32Array(L * L), nx = new Float32Array(L * L), ny = new Float32Array(L * L);
+    for (const [x, y, z, r] of lista) {
+      const cx = (x * 0.94 + 1) * L / 2, cy = (y * 0.94 + 1) * L / 2, R = r * 0.94 * L / 2;
+      for (let j = Math.max(1, Math.floor(cy - R - 1)); j < Math.min(L - 1, cy + R + 1); j++) for (let i = Math.max(1, Math.floor(cx - R - 1)); i < Math.min(L - 1, cx + R + 1); i++) {
+        const dx = (i + 0.5 - cx) / R, dy = (j + 0.5 - cy) / R, d = dx * dx + dy * dy, k = j * L + i;
+        borde[k] = Math.max(borde[k], Math.min(1, Math.max(0, (1 - Math.sqrt(d)) * R * 0.22)));
+        const h = z + r * Math.sqrt(Math.max(0, 1 - d));
+        if (d < 1 && h > alto[k]) { alto[k] = h; const p = Math.min(1, r * 4); nx[k] = dx * (0.2 + 0.4 * p) + x * 0.85; ny[k] = dy * (0.2 + 0.4 * p) + y * 0.85; }
+      }
+    }
+    // Se emparejan las aristas entre esferas: sin esto parece racimo y no vapor.
+    for (const capa of [nx, ny, nx, ny]) { const antes = capa.slice(); for (let j = 2; j < L - 2; j++) for (let i = 2; i < L - 2; i++) { const k = j * L + i; let s = 0, w = 0; for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) if (borde[k + q * L + p] > 0) { s += antes[k + q * L + p]; w++; } if (w) capa[k] = s / w; } }
+    for (let j = 0; j < L; j++) for (let i = 0; i < L; i++) {
+      const k = j * L + i, a = ((j + (cual >> 1) * L) * L * 2 + i + (cual % 2) * L) * 4;
+      let cerca = 0; // qué tan hundido está respecto a lo que lo rodea
+      if (alto[k] >= 0 && i > 8 && j > 8 && i < L - 8 && j < L - 8) for (const [p, q] of [[7, 0], [-7, 0], [0, 7], [0, -7], [4, 4], [-4, -4]]) cerca += Math.max(-0.1, alto[k + q * L + p] - alto[k]) / 6;
+      datos[a] = 127.5 + 127.5 * Math.max(-1, Math.min(1, nx[k])); datos[a + 1] = 127.5 + 127.5 * Math.max(-1, Math.min(1, ny[k]));
+      datos[a + 2] = 255 * Math.max(0, Math.min(1, 0.85 - cerca * 6)); datos[a + 3] = 255 * borde[k];
+    }
+  }
+  texturaNubes = Object.assign(new THREE.DataTexture(datos, L * 2, L * 2), { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, needsUpdate: true });
+  return texturaNubes;
+}
+const POR_NUBE = 14;
+const nubeVertex = (comun) => /* glsl */ `
+  ${espacioComun(comun)}
+  uniform vec4 tabla; // dónde pisa la figura que flota, y qué tan suelta va
+  uniform float ladeo;
+  uniform vec4 muestras[3]; // pedazos de nube de la obra: cada nube que sale está hecha de uno
+  varying vec2 vPunto, vCelda, vObra;
+  varying vec3 vGiro; // coseno, seno, y si está volteada
+  varying float vAlfa, vHondo, vRayo;
+  void main() {
+    int id = gl_InstanceID, k = id % ${POR_NUBE};
+    float cual = float(id / ${POR_NUBE}), orden = float(k) / ${POR_NUBE - 1}.0, h1 = azar(cual + 3.0), h2 = azar(cual + 17.0), h3 = azar(cual * 1.7 + 5.0);
+    // Cada nube es ancha y baja: bolas grandes al centro y chicas en las puntas.
+    float a = seed.x * 6.283185, lejos = sqrt(seed.y);
+    vec3 bola = vec3(cos(a) * lejos * 1.55, sin(a) * lejos * 0.45, (orden - 0.5) * 0.9);
+    float r = (1.0 - 0.55 * lejos) * (0.75 + 0.5 * seed.w), cuerpo = tamano * 3.2, sale;
+    vec3 lugar;
+    if (cual < 0.5) {
+      // La primera es la que lleva a la figura: nace bajo sus pies y se va con ella.
+      sale = tabla.w; cuerpo = 0.125; bola.y -= 0.35 + 0.25 * (1.0 - lejos); bola.xz *= vec2(1.15, 1.5);
+      bola.y += 0.05 * sin(time * 2.2 + seed.x * 9.0);
+      float c = cos(ladeo), s = sin(ladeo); bola.xy = vec2(c * bola.x - s * bola.y, s * bola.x + c * bola.y);
+      lugar = tabla.xyz;
+    } else {
+      // Las demás se desbordan del marco, más abajo que arriba, y se mecen sin parar.
+      float turno = 2.39996 * cual, abajo; turno += 0.55 * cos(turno) * sign(-0.3 - sin(turno)) * -1.0 + 0.25 * sin(time * ritmo * 1.3 + h1 * 6.28); abajo = 0.5 - 0.5 * sin(turno);
+      sale = smoothstep(0.0, 1.0, clamp(fuerza * 1.6 - 0.6 * h2, 0.0, 1.0));
+      vec3 dentro = vec3(cos(turno) * 0.36, sin(turno) * 0.4 * aspect, 0.0);
+      lugar = vec3(cos(turno) * (0.5 + 0.1 * alcance * h3), sin(turno) * (0.5 * aspect - 0.02 + 0.06 * alcance * h1), 0.07 + alcance * (0.1 + 0.55 * h2 * (0.4 + 0.6 * abajo)));
+      lugar = mix(dentro, lugar, sale) + 0.035 * vec3(sin(time * 0.5 + h1 * 40.0), sin(time * 0.7 + h2 * 40.0), 0.0);
+      cuerpo *= (0.75 + 0.6 * h1) * (0.65 + 0.75 * abajo * abajo);
+    }
+    float late = 1.0 + 0.05 * sin(time * 0.9 + seed.z * 30.0);
+    lugar += bola * cuerpo * sale;
+    float g = seed.z * 6.283185 + 0.12 * sin(time * 0.3 + seed.x * 20.0), voltea = seed.w > 0.5 ? 1.0 : -1.0;
+    vGiro = vec3(cos(g), sin(g), voltea);
+    vPunto = uv; vCelda = vec2(mod(float(id), 2.0), mod(floor(float(id) * 0.5), 2.0)) * 0.5;
+    vec2 p = position.xy * vec2(voltea, 1.0); p = vec2(vGiro.x * p.x - vGiro.y * p.y, vGiro.y * p.x + vGiro.x * p.y);
+    vHondo = 0.5 + 0.5 * clamp(bola.y * 1.1 + (orden - 0.5) * 0.5, -1.0, 1.0);
+    // De vez en cuando se enciende un relámpago por dentro.
+    float chispa = fract(time * 0.23 + azar(cual + 41.0));
+    vec4 de = muestras[int(mod(cual, 3.0))];
+    vObra = frame.xy + clamp(de.xy + clamp((bola.xy * cuerpo + p * r * cuerpo * 2.1) * vec2(h1 > 0.5 ? 0.62 : -0.62, 0.62) / max(cuerpo * 1.9, 0.001) * vec2(de.z, de.w * 1.6), -de.zw, de.zw), 0.01, 0.99) * frame.zw;
+    vRayo = cual < 0.5 ? 0.0 : step(chispa, 0.09) * (0.5 + 0.5 * sin(chispa * 260.0)) * (1.0 - chispa * 11.0) * fuerza;
+    vAlfa = sale * smoothstep(0.75, 1.0, reveal);
+    vec4 vista = modelViewMatrix * vec4(lugar, 1.0);
+    vista.xy += p * r * cuerpo * 2.1 * late * (0.35 + 0.65 * sale) * length(modelViewMatrix[0].xyz);
+    gl_Position = projectionMatrix * vista;
+  }
+`;
+const nubeFragment = /* glsl */ `
+  uniform sampler2D bolas, map;
+  uniform vec3 tinte;
+  varying vec2 vPunto, vCelda, vObra;
+  varying vec3 vGiro;
+  varying float vAlfa, vHondo, vRayo;
+  void main() {
+    vec4 b = texture2D(bolas, vCelda + clamp(vPunto, 0.01, 0.99) * 0.5);
+    float alfa = b.a * min(1.0, vAlfa * 1.5);
+    if (alfa < 0.02) discard;
+    vec2 n = (b.rg * 2.0 - 1.0) * vec2(vGiro.z, 1.0); n = vec2(vGiro.x * n.x - vGiro.y * n.y, vGiro.y * n.x + vGiro.x * n.y);
+    float z = sqrt(max(0.0, 1.0 - dot(n, n))), sol = dot(vec3(n, z), normalize(vec3(0.45, 0.75, 0.5)));
+    // Vapor: oscura y saturada por dentro, casi blanca en la orilla de cada bola, como están pintadas en la obra.
+    float orilla = smoothstep(0.35, 0.95, 1.0 - z), luz = clamp(sol * 0.55 + 0.4, 0.0, 1.0) * (0.6 + 0.4 * b.b) * (0.35 + 0.8 * vHondo);
+    vec3 sombra = tinte * vec3(0.36, 0.2, 0.52), medio = tinte * vec3(0.98, 0.72, 0.86), claro = mix(tinte, vec3(1.0, 0.9, 0.84), 0.72);
+    vec3 color = mix(sombra, medio, smoothstep(0.08, 0.5, luz));
+    color = mix(color, claro, clamp(0.75 * smoothstep(0.5, 0.95, luz) + 0.6 * orilla * smoothstep(0.15, 0.6, luz), 0.0, 1.0));
+    // El dibujo lo pone la obra; el volumen y la luz, la bola.
+    vec3 obra = texture2D(map, vObra).rgb;
+    color = mix(color, obra * (0.5 + 0.85 * luz) + claro * 0.32 * orilla * smoothstep(0.2, 0.7, luz), 0.8);
+    color += vec3(0.85, 0.62, 1.0) * vRayo * (0.45 + 0.75 * b.b);
+    gl_FragColor = vec4(color, alfa);
+  }
+`;
+// Un planeta con anillos y sus lunas: sale chiquito de un punto de la obra y crece hasta asomarse del cuadro.
+const planetaComun = (comun) => /* glsl */ `
+  ${espacioComun(comun)}
+  uniform vec2 rumboAnillo;
+  vec3 dondePlaneta() {
+    float e = smoothstep(0.0, 1.0, fuerza);
+    vec3 nace = enCuadro(centro.xy);
+    return nace + e * vec3((nace.x > 0.0 ? 1.0 : -1.0) * 0.26 * alcance, (0.42 + 0.03 * sin(time * 0.6)) * alcance, 0.1 + 0.5 * alcance) + vec3(0.0, 0.0, 0.01);
+  }
+  float talla() { return tamano * 3.6 * smoothstep(0.0, 1.0, fuerza) * smoothstep(0.8, 1.0, reveal); }
+  vec3 ladear(vec3 p) { p = vec3(p.x, p.y * 0.35 - p.z * 0.937, p.y * 0.937 + p.z * 0.35); return vec3(p.x * 0.92 - p.y * 0.39, p.x * 0.39 + p.y * 0.92, p.z); }
+`;
+const planetaVertex = (comun) => /* glsl */ `
+  ${planetaComun(comun)}
+  varying vec3 vBola, vNormal2, vOjo;
+  varying float vLuna;
+  void main() {
+    float id = float(gl_InstanceID), t = talla(), r = t;
+    vec3 lugar = dondePlaneta();
+    vLuna = id;
+    if (id > 0.5) { float a = time * (0.5 + 0.22 * id) + id * 2.4; lugar += ladear(vec3(cos(a), sin(a), 0.12 * sin(a * 2.0)) * t * (1.9 + 0.5 * id)); r *= 0.24 - 0.05 * id; }
+    vBola = position; vNormal2 = normalize((modelViewMatrix * vec4(position, 0.0)).xyz);
+    vec4 vista = modelViewMatrix * vec4(lugar + position * r, 1.0);
+    vOjo = -vista.xyz;
+    gl_Position = projectionMatrix * vista;
+  }
+`;
+const planetaFragment = /* glsl */ `
+  uniform float time;
+  uniform vec3 tinte;
+  varying vec3 vBola, vNormal2, vOjo;
+  varying float vLuna;
+  void main() {
+    vec3 n = normalize(vNormal2), p = vBola; p.xy = vec2(p.x * 0.92 + p.y * 0.39, -p.x * 0.39 + p.y * 0.92);
+    float a = atan(p.x, p.z) + time * 0.25, sol = dot(n, normalize(vec3(-0.55, 0.5, 0.65))), canto = pow(1.0 - max(0.0, dot(n, normalize(vOjo))), 2.6);
+    float y = p.y + 0.035 * sin(a * 3.0 + p.y * 9.0) + 0.02 * sin(a * 7.0 - p.y * 23.0), franja = 0.5 + 0.5 * sin(y * 15.0 + 1.6 * sin(y * 6.0));
+    vec3 color = mix(tinte, vec3(1.0, 0.85, 0.70), smoothstep(0.35, 0.8, franja));
+    color = mix(color, vec3(0.98, 0.42, 0.68), smoothstep(0.7, 1.0, 0.5 + 0.5 * sin(y * 8.0 + 2.0)));
+    float ojo = length(vec2(sin(a * 0.5 + 0.4) * 1.9, (p.y + 0.3) * 4.2)); color = mix(vec3(1.0, 0.55, 0.45), color, smoothstep(0.35, 0.75, ojo + 0.08 * sin(ojo * 30.0)));
+    if (vLuna > 0.5) color = mix(vec3(0.98, 0.80, 0.86), vec3(0.62, 0.45, 0.72), smoothstep(0.3, 0.8, 0.5 + 0.5 * sin(p.x * 9.0 + 3.0 * sin(p.y * 7.0)) * sin(p.z * 8.0)));
+    color *= 0.16 + 1.05 * smoothstep(-0.25, 0.95, sol);
+    gl_FragColor = vec4(color + (tinte * 0.6 + 0.4) * canto * (0.35 + 0.8 * max(0.0, sol + 0.3)), 1.0);
+  }
+`;
+const aroVertex = (comun) => /* glsl */ `
+  ${planetaComun(comun)}
+  varying vec2 vAro;
+  varying vec3 vTinte;
+  void main() {
+    vAro = position.xy; vTinte = tinte;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(dondePlaneta() + ladear(vec3(position.xy, 0.0)) * talla() * 2.25, 1.0);
+  }
+`;
+const aroFragment = /* glsl */ `
+  uniform float time;
+  varying vec2 vAro;
+  varying vec3 vTinte;
+  void main() {
+    float r = length(vAro), a = atan(vAro.y, vAro.x);
+    if (r > 1.0 || r < 0.55) discard;
+    float surcos = (0.6 + 0.4 * sin(r * 95.0)) * (0.65 + 0.35 * sin(r * 41.0 + 1.0)) * (1.0 - 0.9 * smoothstep(0.02, 0.0, abs(r - 0.82)));
+    float brillo = pow(0.5 + 0.5 * sin(a * 2.0 - time * 0.9 + r * 6.0), 8.0), polvo = step(0.985, fract(sin(dot(floor(vec2(r * 60.0, a * 40.0)), vec2(12.9, 78.2))) * 43758.5));
+    float alfa = surcos * smoothstep(0.55, 0.6, r) * smoothstep(1.0, 0.95, r) * (0.72 + 0.28 * brillo);
+    gl_FragColor = vec4(mix(mix(vec3(1.0, 0.80, 0.72), vTinte, smoothstep(0.7, 0.95, r)), vec3(1.0), 0.6 * brillo + polvo * (0.5 + 0.5 * sin(time * 5.0 + a * 30.0))), alfa);
+  }
+`;
+
 export function crearEspacio({ material, comun, propios, codigo, semillas }) {
   const [vertice, fragmento, base] = {
     31: [anilloVertex, anilloFragment, () => new THREE.PlaneGeometry(1, 1, 96, 1)],
     32: [hiperVertex, hiperFragment, () => new THREE.PlaneGeometry(1, 1, 8, 1)],
     33: [rocaVertex, rocaFragment, () => new THREE.IcosahedronGeometry(1, 2)],
     34: [rastroVertex, rastroFragment, () => new THREE.PlaneGeometry(1, 1)],
+    35: [nubeVertex, nubeFragment, () => new THREE.PlaneGeometry(1, 1)],
+    36: [planetaVertex, planetaFragment, () => new THREE.SphereGeometry(1, 40, 28)],
   }[codigo];
-  const suyos = { ...propios, centro: { value: new THREE.Vector4(0.5, 0.5, 0.1, 0) }, ...(codigo === 34 && { camino: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) } }) };
-  const roca = codigo === 33, malla = new THREE.Mesh(instanciada(base(), { seed: [semillas, 4] }), material(vertice(comun), fragmento, roca ? {} : { transparent: true, depthWrite: false, side: THREE.DoubleSide }, suyos));
+  const suyos = { ...propios, centro: { value: new THREE.Vector4(0.5, 0.5, 0.1, 0) }, ...(codigo === 34 && { camino: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) } }), ...(codigo === 35 && { bolas: { value: hacerNubes() }, tabla: { value: new THREE.Vector4() }, ladeo: { value: 0 }, muestras: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0.5, 0.5, 0.3, 0.3)) } }) };
+  const roca = codigo === 33 || codigo === 36, malla = new THREE.Mesh(instanciada(base(), { seed: [semillas, 4] }), material(vertice(comun), fragmento, roca ? {} : { transparent: true, depthWrite: false, side: THREE.DoubleSide }, suyos));
   malla.renderOrder = roca ? 0 : 2;
+  if (codigo === 36) {
+    const aro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material(aroVertex(comun).replace("attribute vec4 seed;", ""), aroFragment, { transparent: true, depthWrite: false, side: THREE.DoubleSide }, suyos));
+    aro.frustumCulled = false; aro.renderOrder = 2;
+    malla.add(aro);
+  }
   return malla;
 }

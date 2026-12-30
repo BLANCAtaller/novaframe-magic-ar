@@ -283,6 +283,22 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
     ronda: TIPOS.rio.ronda,
     golpe: (t) => { tono(t, 180, 60, 0.4, 0.005, 0.7, true); campana(t, alguno(ESCALA) * 1.5, 0.1); soplo(t, 1200, 0.8, 0.14, 0.01, 0.5); },
   };
+  // Entre nubes: aire tibio, acordes largos que cambian despacio y un arpa que sube.
+  const arpa = (t, hz, volumen) => { tono(t, hz, hz, volumen, 0.005, 1.3, true); tono(t, hz * 2, hz * 2, volumen * 0.35, 0.004, 0.6, true); };
+  const CIELOS = [[174.6, 261.6, 329.6, 392], [146.8, 220, 293.7, 440], [196, 293.7, 370, 440], [164.8, 246.9, 329.6, 493.9]];
+  const colchon = (t, k, volumen, dura) => CIELOS[k % 4].forEach((hz, i) => { nota(t + i * 0.12, hz, volumen, dura); tono(t, hz * 0.998, hz * 1.002, volumen * 0.7, dura * 0.45, dura * 0.55); });
+  TIPOS.sueno = {
+    inicio: () => { fondo(520, 0.13, 0.08); fondo(1500, 0.022, 0.13); },
+    paso: () => 0.62,
+    suceso: (t, n) => { if (n % 6 === 0) colchon(t, Math.floor(n / 6), 0.05, 4.6); if (n % 6 !== 5) arpa(t, CIELOS[Math.floor(n / 6) % 4][[0, 2, 3, 1, 3][n % 6]] * (n % 12 > 5 ? 4 : 2), 0.05); if (n % 7 === 3) soplo(t, entre(500, 900), 1.2, 0.1, 1.2, 1.6); },
+    entrada: (t) => { soplo(t, 600, 0.7, 0.25, 1.1, 1.8); for (let i = 0; i < 12; i++) arpa(t + 0.2 + i * 0.09, CIELOS[0][i % 4] * 2 ** (1 + Math.floor(i / 4)), 0.055); },
+    // Las nubes se desbordan: un soplo ancho que crece y él que despega.
+    nubes: (t) => { soplo(t, 260, 0.6, 0.6, 1.5, 1.8); soplo(t + 0.4, 1100, 0.7, 0.2, 1.2, 1.8); tono(t, 65, 131, 0.4, 1.6, 1, true); },
+    planeta: (t) => { tono(t, 55, 110, 0.4, 1.9, 1.8, true); for (let i = 0; i < 16; i++) arpa(t + 0.7 + i * 0.1, CIELOS[2][i % 4] * 2 ** Math.floor(1 + i / 4) * 0.75, 0.05); tambor(t + 2.2, 0.5); colchon(t + 2.2, 2, 0.08, 4); },
+    rayos: (t, dura, cuantas = 1) => { for (let k = 0; k < cuantas; k++) trueno(t + ((dura - 0.8) * k) / Math.max(1, cuantas - 1), 0.38); },
+    ronda: TIPOS.rio.ronda,
+    golpe: (t) => { [0, 1, 2, 3].forEach((i) => arpa(t + i * 0.06, CIELOS[0][i] * 4, 0.1)); soplo(t, 800, 0.8, 0.12, 0.02, 0.6); },
+  };
   const sonido = TIPOS[tipo];
   if (!soloEntrada) sonido.inicio();
   let siguiente = null, cuenta = 0;

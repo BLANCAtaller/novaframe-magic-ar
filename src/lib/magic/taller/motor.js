@@ -25,7 +25,7 @@ const SEGUNDOS_ONDA = 2.6, SEGUNDOS_TOQUE = 2.4;
 const CON_ESTELA = ["astros", "ronda"]; // cada figura es una estrella con su estela
 const TURNO_ASTRO = 0.55; // parte del tiempo que se reparte en salidas; el resto es lo que tarda cada caída
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
-const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
+const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro", "nubes", "planeta"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
 const SEGUNDOS_RAYO = 0.8;
 const DESCARGAS = [[0, 1, 11], [0.13, 0.85, 9], [0.31, 0.75, 6]]; // cada rayo cae tres veces: cuándo, con qué brillo y qué tan rápido se apaga
@@ -865,6 +865,11 @@ const rayosDe = (capa, t, duracion) => {
 const PUNTOS_RASTRO = 24;
 const vueloDe = (capa, t, duracion) => {
   const u = Math.min(1, Math.max(0, (t / duracion - 0.1) / 0.84)), libre = suave(0, 0.16, u) * (1 - suave(0.84, 1, u)), k = (capa.params.flota / 100) * libre, w = 2 * Math.PI * u;
+  // Con dirección no da la vuelta: sube de pie, como sobre una tabla, por encima del marco, y se ladea en cada curva.
+  if (capa.params.direccion) {
+    const arriba = Math.sin(Math.PI * u) ** 2, rumbo = (capa.params.direccion * Math.PI) / 180;
+    return { libre, x: k * (0.6 * Math.cos(rumbo) * arriba - 0.34 * Math.sin(w)), y: k * (0.56 * Math.sin(rumbo) * arriba + 0.05 * Math.sin(w * 3)), z: k * (0.34 + 0.26 * Math.sin(w * 1.5)), giro: k * (0.34 * Math.cos(w) + 0.07 * Math.sin(w * 4)), escala: 1 + 0.12 * k };
+  }
   return {
     libre, x: k * (-0.42 * Math.sin(w) - 0.1), y: k * (0.2 * Math.sin(w * 2 - 0.6) + 0.1), z: k * (0.42 + 0.3 * Math.sin(w - 1.2)),
     giro: (capa.params.flota / 100) * (0.4 * Math.sin(w * 1.5) * libre + 2 * Math.PI * suave(0.3, 0.8, u)), escala: 1 - 0.2 * k,
@@ -984,7 +989,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
   // Reparte los nacimientos dentro de la zona marcada, probando puntos al azar contra su máscara.
   const sembrar = (malla, formas, codigo) => {
     const atributo = malla.geometry.attributes.seed;
-    if (CON_CENTRO.includes(codigo)) { const c = medirFormas(formas); malla.material.uniforms.centro.value.set(c.x, c.y, c.rx, 0); return; }
+    if (CON_CENTRO.includes(codigo)) { const c = medirFormas(formas); malla.material.uniforms.centro.value.set(c.x, c.y, c.rx, 0); malla.material.uniforms.muestras?.value.forEach((v, k) => { const d = medirFormas(formas.length ? [formas[k % formas.length]] : []); v.set(d.x, d.y, d.rx, d.ry); }); return; }
     if (codigo === TIPOS.guirnalda.codigo || codigo === TIPOS.rayos.codigo) return malla.tender(formas.map((f) => medirFormas([f])));
     if (codigo === TIPOS.astros.codigo || codigo === TIPOS.ronda.codigo) {
       const lista = astrosDe(formas);
@@ -1142,6 +1147,21 @@ export function crearEfecto({ piece, image, video, animacion }) {
           u.camino.value[k].set(c.x - 0.5 + v.x, (c.y - 0.5) * piece.aspect + v.y, 0.02 + v.z, v.libre);
         }
       }
+      if (capa.tipo === "nubes") {
+        const quien = zonas.find((z) => z.tipo === "salir" && z.params.flota);
+        if (!quien) u.tabla.value.w = 0;
+        else {
+          // Los pies de quien flota: ahí nace la nube que lo lleva.
+          const v = vueloDe(quien, t, actual.duracion), c = medirFormas(quien.formas), largo = c.ry * piece.aspect * v.escala;
+          u.tabla.value.set(c.x - 0.5 + v.x + Math.sin(v.giro) * largo, (c.y - 0.5) * piece.aspect + v.y - Math.cos(v.giro) * largo, 0.03 + v.z * (0.4 + 0.006 * quien.params.intensidad), v.libre * uniforms.reveal.value);
+          u.ladeo.value = v.giro;
+        }
+      }
+      if (["nubes", "planeta"].includes(capa.tipo)) {
+        // Crecen y se recogen despacio.
+        const largo = Math.min(2.4, (fin - capa.inicio) / 3), entera = capa.inicio <= 0 && fin >= actual.duracion;
+        u.fuerza.value = (entera ? 1 : suave(capa.inicio, capa.inicio + largo, t) * (1 - suave(fin - largo, fin, t))) * (capa.conjunto ? suave(0, 1, nivelConjunto) : 1);
+      }
       if (capa.tipo === "espiral") {
         // Sube y baja despacio; con el corte rápido de las demás capas parecería un brinco.
         const largo = Math.min(2.2, (fin - capa.inicio) / 3), entera = capa.inicio <= 0 && fin >= actual.duracion;
@@ -1270,7 +1290,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
         malla.userData.capa = capa;
         if (capa.tipo === "guirnalda") ponerColor(malla.children[0].material.uniforms.tinte.value, p.color);
         else if (capa.tipo !== "rayos") malla.geometry.instanceCount = CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
-        if (malla.children.length && capa.tipo !== "guirnalda") malla.children[0].visible = calidad === "plena";
+        if (malla.children.length && !["guirnalda", "planeta"].includes(capa.tipo)) malla.children[0].visible = calidad === "plena";
         if (u.sentido) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
         u.grupos.value = p.cuantas ?? 1;
         u.alcance.value = p.alcance / 100;
@@ -1332,7 +1352,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (antes < avisa && antes + segundos >= avisa && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("ola", AVISO_OLA, 0);
       const nace = OLA.nace * actual.duracion;
       if (antes < nace && antes + segundos >= nace && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("sube", 0, (OLA.rompe - OLA.nace) * actual.duracion);
-      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos", "nubes", "planeta"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
       for (const capa of zonas) if (capa.tipo === "portal" && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.("portal", 0, (capa.fin ?? actual.duracion) - capa.inicio);
       while (toques.length && uniforms.time.value - toques[0].nace > SEGUNDOS_TOQUE) toques.shift();
       nivelConjunto = Math.min(1, Math.max(0, nivelConjunto + (enConjunto ? 1 : -1) * (segundos / SEGUNDOS_CONJUNTO)));

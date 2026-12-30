@@ -189,3 +189,32 @@ export const WORMHOLE = {
     capa("orbita", "ronda", "Luces en órbita alrededor del cuadro", [[0.3, 0.72], [0.24, 0.6], [0.36, 0.55], [0.55, 0.75], [0.62, 0.68], [0.42, 0.77], [0.108, 0.693]].map(([x, y]) => ovalo(x, y, 0.03)), { tamano: 34, alcance: 78, sentido: "derecha", color: "#c9b6ff" }, { inicio: 7.6, fin: 13.6 }),
   ],
 };
+
+// ---------- Astronauta Nubes Rosas ----------
+const ASTRONAUTA_NUBES = [[0.483, 0.611], [0.442, 0.606], [0.405, 0.598], [0.412, 0.583], [0.403, 0.565], [0.402, 0.546], [0.38, 0.543], [0.363, 0.528], [0.353, 0.507], [0.333, 0.486], [0.315, 0.462], [0.312, 0.435], [0.327, 0.42], [0.343, 0.41], [0.353, 0.415], [0.352, 0.429], [0.37, 0.433], [0.393, 0.462], [0.407, 0.47], [0.403, 0.441], [0.412, 0.415], [0.42, 0.388], [0.425, 0.351], [0.437, 0.323], [0.467, 0.325], [0.493, 0.333], [0.502, 0.367], [0.51, 0.388], [0.518, 0.363], [0.512, 0.333], [0.537, 0.318], [0.568, 0.311], [0.58, 0.32], [0.573, 0.343], [0.588, 0.388], [0.595, 0.433], [0.593, 0.474], [0.597, 0.495], [0.617, 0.492], [0.647, 0.474], [0.657, 0.456], [0.65, 0.441], [0.66, 0.433], [0.672, 0.439], [0.685, 0.427], [0.7, 0.433], [0.71, 0.451], [0.707, 0.47], [0.693, 0.484], [0.667, 0.507], [0.643, 0.528], [0.623, 0.541], [0.597, 0.552], [0.597, 0.574], [0.583, 0.587], [0.567, 0.589], [0.568, 0.599], [0.53, 0.607]];
+const CIELO_NUBES = [[0.453, 1.0], [0.497, 0.967], [0.483, 0.893], [0.46, 0.86], [0.55, 0.836], [0.623, 0.785], [0.592, 0.753], [0.53, 0.712], [0.483, 0.7], [0.5, 0.684], [0.567, 0.689], [0.603, 0.647], [0.733, 0.651], [0.817, 0.684], [0.95, 0.696], [0.967, 0.753], [1.0, 0.785], [1.0, 0.869], [0.933, 0.889], [0.913, 0.93], [0.833, 0.942], [0.927, 0.959], [0.937, 0.988], [1.0, 0.993], [1.0, 1.0]];
+const NUBES_CERCA = [[0.0, 0.343], [0.1, 0.376], [0.217, 0.425], [0.333, 0.351], [0.433, 0.318], [0.583, 0.302], [0.7, 0.26], [0.8, 0.359], [1.0, 0.458], [1.0, 0.0], [0.0, 0.0]];
+const LUCERO = [0.8, 0.8];
+export const NUBES_ROSAS = {
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 10, rafaga: 0, sonido: "sueno", volumen: 75, duracion: 15,
+  capas: [
+    capa("fondo", "plano", "El cielo, muy lejos", [contorno(...CIELO_NUBES)], { profundidad: -95, suave: 70 }),
+    capa("cerca", "plano", "Las nubes de abajo, cerca", [contorno(...NUBES_CERCA)], { profundidad: 55, suave: 90 }),
+    capa("corren", "ondular", "Las nubes se mueven", [ovalo(0.15, 0.75, 0.3, 0.25), ovalo(0.15, 0.35, 0.3, 0.2), ovalo(0.85, 0.4, 0.28, 0.25)], { intensidad: 34, velocidad: 20, suave: 100 }),
+    capa("respiran", "latir", "Las nubes de abajo respiran", [ovalo(0.5, 0.12, 0.6, 0.16)], { intensidad: 30, velocidad: 30, suave: 100 }),
+    capa("noche", "anochecer", "El cielo se hace de noche", [contorno(...CIELO_NUBES)], { intensidad: 88, respeta: 15, suave: 34 }, { inicio: 1.6, fin: 14 }),
+    capa("tarde", "anochecer", "Baja la luz para que brille lo demás", [], { intensidad: 34, respeta: 80, suave: 60 }, { inicio: 1.8, fin: 14 }),
+    capa("sol", "brillar", "El sol detrás de las nubes", [ovalo(0.77, 0.625, 0.09, 0.03)], { intensidad: 62, velocidad: 32, color: "#ffc27a", orden: "juntas", halo: 45, tocar: "chispas", suave: 100 }),
+    capa("alumbra", "alumbrar", "El sol alumbra las nubes", [ovalo(0.8, 0.62, 0.05)], { intensidad: 26, velocidad: 45, alcance: 35, color: "#ffd2a0", tocar: "luz", suave: 60 }, { inicio: 2, fin: 14 }),
+    capa("casco", "destellar", "Brilla su casco", [ovalo(0.492, 0.575, 0.06, 0.033)], { intensidad: 90, velocidad: 52, direccion: 25, color: "#ffffff", suave: 20 }),
+    capa("astronauta", "salir", "El astronauta sale del cuadro sobre una nube", [contorno(...ASTRONAUTA_NUBES)], { intensidad: 70, velocidad: 24, grosor: 14, giro: 35, llama: 0, cuerpo: 60, camina: 0, direccion: 90, flota: 100, filo: 8, color: "#ffd9ec", suave: 8 }),
+    capa("nubes", "nubes", "Las nubes se desbordan del marco", [ovalo(0.17, 0.4, 0.16, 0.075), ovalo(0.17, 0.79, 0.15, 0.08), ovalo(0.82, 0.42, 0.15, 0.07)], { cantidad: 154, tamano: 46, velocidad: 28, alcance: 60, color: "#ff78b4" }, { inicio: 1.2, fin: 14.4 }),
+    capa("planeta", "planeta", "Un planeta sale del cielo", [ovalo(...LUCERO, 0.05)], { tamano: 44, alcance: 62, color: "#2fb7b5" }, { inicio: 3.4, fin: 13.8 }),
+    capa("estrellas", "estrellas", "Estrellas en el cielo", [contorno(...CIELO_NUBES)], { cantidad: 90, tamano: 22, velocidad: 45, alcance: 70, color: "#fff0d8" }),
+    capa("fugaz", "fugaz", "Estrellas fugaces", [ovalo(0.55, 0.95, 0.02)], { cuantas: 4, tamano: 36, velocidad: 50, alcance: 80, direccion: 325, color: "#ffe2f2" }, { inicio: 2.2, fin: 5 }),
+    capa("rastro", "rastro", "Polvo de estrellas tras él", [ovalo(...LUCERO, 0.03)], { cantidad: 170, tamano: 40, velocidad: 42, alcance: 60, color: "#ffd0ea" }),
+    capa("rayos", "rayos", "Relámpagos entre las nubes", [ovalo(0.1, 0.42, 0.02), ovalo(0.92, 0.36, 0.02), ovalo(0.2, 0.7, 0.02), ovalo(0.85, 0.5, 0.02)], { tamano: 58, alcance: 80, direccion: 80, color: "#ffa3f0" }, { inicio: 6, fin: 11 }),
+    capa("ronda", "ronda", "Estrellas en órbita alrededor del cuadro", [[0.6, 0.9], [0.7, 0.95], [0.84, 0.88], [0.72, 0.8], [0.62, 0.74], [0.9, 0.77], [0.78, 0.7]].map(([x, y]) => ovalo(x, y, 0.03)), { tamano: 36, alcance: 72, sentido: "izquierda", color: "#ffe6a8" }, { inicio: 7, fin: 13.4 }),
+    capa("luces", "luciernagas", "Luces que suben de las nubes", [ovalo(0.5, 0.2, 0.5, 0.2)], { cantidad: 80, tamano: 20, velocidad: 28, alcance: 75, color: "#ffd9a0" }),
+  ],
+};
