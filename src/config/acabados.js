@@ -1,10 +1,14 @@
 /**
  * Marco, luz y regalo que el cliente puede pedir en su cuadro.
  *
- * No tienen precio en la lista aprobada, así que nunca suman al total: viajan en el pedido como
- * «por cotizar» y Jesus responde por WhatsApp antes de cobrar. Cuando apruebe precios se agregan
- * aquí, no en las pantallas.
+ * El marco y la luz tienen precio fijo y se suman al total, menos en las medidas grandes
+ * (Jesus, 29-dic-2026). Esas, y el diseño del regalo, viajan en el pedido como «por cotizar» y él
+ * responde por WhatsApp antes de cobrar.
  */
+export const FRAME_PRICE = 200;
+export const LIGHT_PRICE = 200;
+export const QUOTED_FINISH_SIZES = ['80x100cm', '90x120cm', '100x140cm'];
+
 export const FRAMES = [
   { id: 'none', es: 'Sin marco', en: 'No frame' },
   { id: 'wood', es: 'Madera', en: 'Wood', color: '#8a5a33', css: 'linear-gradient(135deg,#b98352,#7a4b28 45%,#a06c3f 60%,#5f3a1e)' },
@@ -57,16 +61,27 @@ export function cleanExtras(line, isCustom) {
 
 export const hasExtras = ({ frame, light, gift }) => Boolean(frameOf(frame) || lightOf(light) || gift);
 
-/** Renglones de texto con lo que se cotiza aparte. */
-export function extrasText({ frame, light, gift }, lang = 'es') {
+const hasFinish = ({ frame, light }) => Boolean(frameOf(frame) || lightOf(light));
+
+/** El marco o la luz de este cuadro no tienen precio fijo por su medida. */
+export const isFinishQuoted = (line) => hasFinish(line) && QUOTED_FINISH_SIZES.includes(line.size);
+
+/** Lo que suman el marco y la luz a cada cuadro. */
+export const finishPrice = (line) => (isFinishQuoted(line) ? 0
+  : (frameOf(line.frame) ? FRAME_PRICE : 0) + (lightOf(line.light) ? LIGHT_PRICE : 0));
+
+/** Renglones con lo que lleva el cuadro: { text, price }. Sin precio, se cotiza aparte. */
+export function extrasRows(line, lang = 'es') {
+  const { frame, light, gift } = line;
   const en = lang === 'en';
+  const fixed = (price) => (isFinishQuoted(line) ? {} : { price });
   const rows = [];
-  if (frame) rows.push(en ? `Frame: ${frameOf(frame).en}` : `Marco: ${frameOf(frame).es}`);
-  if (light) rows.push(en ? `LED light: ${lightOf(light).en}` : `Luz LED: ${lightOf(light).es}`);
-  if (gift?.photos) rows.push(en ? `Collage of ${gift.photos} photos` : `Collage de ${gift.photos} fotos`);
-  if (gift?.names) rows.push(en ? `Names: ${gift.names}` : `Nombres: ${gift.names}`);
-  if (gift?.date) rows.push(en ? `Date: ${gift.date}` : `Fecha: ${gift.date}`);
-  if (gift?.song) rows.push(en ? `Song: ${gift.song}` : `Canción: ${gift.song}`);
-  if (gift?.video) rows.push(en ? 'Video that plays on the phone' : 'Video que se ve con el celular');
+  if (frame) rows.push({ text: en ? `Frame: ${frameOf(frame).en}` : `Marco: ${frameOf(frame).es}`, ...fixed(FRAME_PRICE) });
+  if (light) rows.push({ text: en ? `LED light: ${lightOf(light).en}` : `Luz LED: ${lightOf(light).es}`, ...fixed(LIGHT_PRICE) });
+  if (gift?.photos) rows.push({ text: en ? `Collage of ${gift.photos} photos` : `Collage de ${gift.photos} fotos` });
+  if (gift?.names) rows.push({ text: en ? `Names: ${gift.names}` : `Nombres: ${gift.names}` });
+  if (gift?.date) rows.push({ text: en ? `Date: ${gift.date}` : `Fecha: ${gift.date}` });
+  if (gift?.song) rows.push({ text: en ? `Song: ${gift.song}` : `Canción: ${gift.song}` });
+  if (gift?.video) rows.push({ text: en ? 'Video that plays on the phone' : 'Video que se ve con el celular' });
   return rows;
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Lock, RectangleHorizontal, RectangleVertical, RefreshCw, Trash2 } from 'lucide-react';
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import { DEPOSIT_SIZES } from '@/config/store';
+import { finishPrice } from '@/config/acabados';
 import { CUSTOM_PIECE, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
 import Acabados from '@/components/obra/Acabados';
 import EnvioPorCP from '@/components/obra/EnvioPorCP';
@@ -48,7 +49,7 @@ export default function TuFoto() {
     const d = dimensionsOf(piece, s);
     return ppiOf(cropOf(photo, d, position), d) < ppiGoal(d).min;
   };
-  const price = priceOf(piece, size);
+  const price = priceOf(piece, size) + finishPrice({ size, ...finish });
   const isSquare = dimensions.width === dimensions.height;
 
   // La medida elegida en el inicio llega en la dirección; se lee al montar porque el HTML es fijo.
@@ -282,7 +283,7 @@ export default function TuFoto() {
           )}
 
           <section className="border-t border-white/30 pt-8">
-            <Acabados frame={frame} light={light} onFrame={setFrame} onLight={setLight} />
+            <Acabados size={size} frame={frame} light={light} onFrame={setFrame} onLight={setLight} />
           </section>
 
           <section className="border-t border-white/30 pt-8">
@@ -296,7 +297,7 @@ export default function TuFoto() {
             <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} extras={finish} className="w-full" /></div>
 
             <h2 className="mb-2 mt-8 text-xl font-black tracking-tight">{t('Entrega', 'Delivery')}</h2>
-            <EnvioPorCP line={{ slug: CUSTOM_PIECE.slug, size, quantity: 1 }} ready={false} />
+            <EnvioPorCP line={{ slug: CUSTOM_PIECE.slug, size, quantity: 1, ...finish }} ready={false} />
 
             <h2 className="mt-8 text-xl font-black tracking-tight">{t('Cómo nos mandas la foto', 'How to send us the photo')}</h2>
             <p className="mt-2 text-base leading-relaxed text-white/80">

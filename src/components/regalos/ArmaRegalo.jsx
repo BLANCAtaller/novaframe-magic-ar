@@ -7,7 +7,7 @@ import AddToCartButton from '@/components/carrito/AddToCartButton';
 import Acabados from '@/components/obra/Acabados';
 import TituloNeon from '@/components/obras/TituloNeon';
 import { openPhoto } from '@/components/obras/foto';
-import { GIFT_LIMITS, GIFT_PHOTOS } from '@/config/acabados';
+import { GIFT_LIMITS, GIFT_PHOTOS, finishPrice, isFinishQuoted } from '@/config/acabados';
 import { useT } from '@/contexts/LanguageContext';
 import { CUSTOM_PIECE, STOCK, priceOf, sizeLabel } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
@@ -198,7 +198,7 @@ export default function ArmaRegalo() {
                 {toggle(video, setVideo, t('Quiero preguntar por el video', 'I want to ask about the video'))}
               </>
             )}
-            {tab === 'light' && <Acabados name="regalo" frame={frame} light={light} onFrame={setFrame} onLight={setLight} />}
+            {tab === 'light' && <Acabados size={size} name="regalo" frame={frame} light={light} onFrame={setFrame} onLight={setLight} />}
           </div>
 
           <section className="border-t border-white/30 pt-8">
@@ -207,8 +207,11 @@ export default function ArmaRegalo() {
                 {CUSTOM_PIECE.sizes.map((option) => <option key={option} value={option}>{sizeLabel(CUSTOM_PIECE, option)}, ${formatNumber(priceOf(CUSTOM_PIECE, option))}</option>)}
               </select>
             </label>
-            <p className="mt-6 text-5xl font-black tracking-tighter tabular-nums" aria-live="polite">${formatNumber(priceOf(CUSTOM_PIECE, size))} <span className="text-lg font-normal tracking-normal text-white/80">MXN</span></p>
-            <p className="mt-2 text-base leading-relaxed text-white/85">{t('Es el precio del cuadro impreso. El diseño, la canción, el video, el marco y la luz te los cotizamos por WhatsApp antes de cobrarte, y te enseñamos cómo queda antes de imprimir.', 'This is the price of the printed piece. Design, song, video, frame and light are quoted over WhatsApp before charging you, and we show you how it looks before printing.')}</p>
+            <p className="mt-6 text-5xl font-black tracking-tighter tabular-nums" aria-live="polite">${formatNumber(priceOf(CUSTOM_PIECE, size) + finishPrice({ size, frame, light }))} <span className="text-lg font-normal tracking-normal text-white/80">MXN</span></p>
+            <p className="mt-2 text-base leading-relaxed text-white/85">{isFinishQuoted({ size, frame, light })
+              ? t('Es el precio del cuadro impreso. En esta medida, el marco y la luz también te los cotizamos por WhatsApp.', 'This is the price of the printed piece. In this size, the frame and light are also quoted over WhatsApp.')
+              : t('Es el precio del cuadro impreso, con el marco y la luz que elijas.', 'This is the price of the printed piece, with the frame and light you choose.')}{' '}
+              {t('El diseño, la canción y el video te los cotizamos por WhatsApp antes de cobrarte, y te enseñamos cómo queda antes de imprimir.', 'Design, song and video are quoted over WhatsApp before charging you, and we show you how it looks before printing.')}</p>
             <AddToCartButton slug={CUSTOM_PIECE.slug} size={size} extras={extras} className="mt-6 min-h-[60px] w-full text-lg">{t('Agregar regalo al carrito', 'Add gift to cart')}</AddToCartButton>
           </section>
         </div>

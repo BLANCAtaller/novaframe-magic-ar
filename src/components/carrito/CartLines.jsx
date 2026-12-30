@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
-import { extrasText, hasExtras } from '@/config/acabados';
+import { extrasRows, hasExtras } from '@/config/acabados';
 import { sizeLabel } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
 
@@ -85,8 +85,9 @@ export default function CartLines({ onNavigate }) {
               </p>
               {hasExtras(line) && (
                 <ul className="mt-1 text-sm text-white/85">
-                  {extrasText(line, t('es', 'en')).map((row) => <li key={row} className="[overflow-wrap:anywhere]">+ {row}</li>)}
-                  <li className="font-bold text-[#ff7bff]">{t('Se cotiza aparte por WhatsApp', 'Quoted separately over WhatsApp')}</li>
+                  {extrasRows(line, t('es', 'en')).map(({ text, price }) => (
+                    <li key={text} className="[overflow-wrap:anywhere]">+ {text}, {price ? `$${formatNumber(price * line.quantity)}` : <strong className="text-[#ff7bff]">{t('por cotizar', 'to be quoted')}</strong>}</li>
+                  ))}
                 </ul>
               )}
               <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-x-3">

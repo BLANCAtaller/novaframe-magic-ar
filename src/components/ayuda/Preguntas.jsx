@@ -1,6 +1,7 @@
 'use client';
 
 import { Plus } from 'lucide-react';
+import { FRAME_PRICE, LIGHT_PRICE } from '@/config/acabados';
 import { SHIPPING } from '@/config/store';
 import { useT } from '@/contexts/LanguageContext';
 import { formatNumber } from '@/lib/utils';
@@ -12,7 +13,7 @@ export default function Preguntas() {
     [t('¿Qué pasa si llega con un defecto?', 'What if it arrives with a defect?'), t('Mándanos una foto por WhatsApp. Si es un defecto de impresión o de armado, lo resolvemos.', 'Send us a photo over WhatsApp. If it is a printing or assembly defect, we will fix it.')],
     [t('¿Puedo cambiar el diseño después de pedirlo?', 'Can I change the design after ordering?'), t('Sí, mientras no hayamos empezado a imprimir. Avísanos lo antes posible.', 'Yes, as long as we have not started printing. Let us know as soon as you can.')],
     [t('¿Hacen envíos a todo México?', 'Do you ship throughout Mexico?'), t(`Sí. Cuesta $${SHIPPING.perPiece} por pieza y es gratis si tus obras suman más de $${formatNumber(SHIPPING.freeOver)}.`, `Yes. It costs $${SHIPPING.perPiece} MXN per piece and is free when your pieces add up to more than $${formatNumber(SHIPPING.freeOver)} MXN.`)],
-    [t('¿Cuánto cuestan el marco y la luz LED?', 'How much are the frame and LED light?'), t('Dependen de la medida. Agrégalos a tu pedido y te damos el precio por WhatsApp antes de cobrarte.', 'It depends on the size. Add them to your order and we give you the price over WhatsApp before charging you.')],
+    [t('¿Cuánto cuestan el marco y la luz LED?', 'How much are the frame and LED light?'), t(`El marco suma $${FRAME_PRICE} y la luz LED $${LIGHT_PRICE}. En 80 x 100 cm y medidas más grandes te los cotizamos por WhatsApp antes de cobrarte.`, `The frame adds $${FRAME_PRICE} MXN and the LED light $${LIGHT_PRICE} MXN. For 80 x 100 cm and larger, we quote them over WhatsApp before charging you.`)],
   ];
   return (
     <div className="max-w-[44rem] border-t border-white/20">

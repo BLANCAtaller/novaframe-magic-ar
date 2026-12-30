@@ -1,19 +1,23 @@
 'use client';
 
-import { FRAMES, LIGHTS } from '@/config/acabados';
+import { FRAMES, FRAME_PRICE, LIGHTS, LIGHT_PRICE, QUOTED_FINISH_SIZES, finishPrice } from '@/config/acabados';
 import { useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { frameShadow } from './marco';
 
 const RING = 'peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-white';
 
-/** Marco y luz del cuadro. Lo que se elige se ve de inmediato en la obra y viaja en el pedido por cotizar. */
-export default function Acabados({ frame, light, onFrame, onLight, name = 'acabado' }) {
+/** Marco y luz del cuadro. Lo que se elige se ve de inmediato en la obra y se suma al precio, menos en las medidas grandes, que se cotizan. */
+export default function Acabados({ size, frame, light, onFrame, onLight, name = 'acabado' }) {
   const t = useT();
+  const quoted = QUOTED_FINISH_SIZES.includes(size);
+  const cost = (price) => (
+    <span className="text-base font-normal tracking-normal text-white/85">{quoted ? t('por cotizar', 'to be quoted') : `+$${price} MXN`}</span>
+  );
   return (
     <div className="space-y-7">
       <fieldset>
-        <legend className="text-xl font-black tracking-tight">{t('Marco', 'Frame')}</legend>
+        <legend className="text-xl font-black tracking-tight">{t('Marco', 'Frame')} {cost(FRAME_PRICE)}</legend>
         <div className="mt-3 grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6">
           {FRAMES.map((option) => (
             <label key={option.id} className="cursor-pointer text-center">
@@ -32,7 +36,7 @@ export default function Acabados({ frame, light, onFrame, onLight, name = 'acaba
       </fieldset>
 
       <fieldset>
-        <legend className="text-xl font-black tracking-tight">{t('Luz LED', 'LED light')}</legend>
+        <legend className="text-xl font-black tracking-tight">{t('Luz LED', 'LED light')} {cost(LIGHT_PRICE)}</legend>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {LIGHTS.map((option) => (
             <label key={option.id} className="cursor-pointer">
@@ -49,7 +53,9 @@ export default function Acabados({ frame, light, onFrame, onLight, name = 'acaba
 
       {(frame !== 'none' || light !== 'none') && (
         <p role="status" className="border-l-4 border-neon-pink pl-4 text-base text-white/85">
-          {t('Este acabado se cotiza aparte: va en tu pedido y te damos el precio por WhatsApp antes de cobrarte.', 'This finish is quoted separately: it goes in your order and we give you the price over WhatsApp before charging you.')}
+          {quoted
+            ? t('En esta medida el acabado se cotiza aparte: te damos el precio por WhatsApp antes de cobrarte.', 'In this size the finish is quoted separately: we give you the price over WhatsApp before charging you.')
+            : t(`Suma $${finishPrice({ size, frame, light })} MXN a cada cuadro. Ya está en el precio.`, `Adds $${finishPrice({ size, frame, light })} MXN to each piece. Already in the price.`)}
         </p>
       )}
     </div>

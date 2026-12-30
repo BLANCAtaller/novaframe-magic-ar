@@ -7,6 +7,7 @@ import AddToCartButton from '@/components/carrito/AddToCartButton';
 import ObraCard from '@/components/obras/ObraCard';
 import { DELIVERY, DEPOSIT_SIZES, PAYMENT } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
+import { finishPrice } from '@/config/acabados';
 import { PIECES, defaultSize, findPiece, isReady, priceOf, sizeLabel, sizesToTry } from '@/data/catalog';
 import { shareLink } from '@/lib/compartir';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
@@ -42,12 +43,12 @@ export default function Ficha({ slug }) {
   const isOrder = !isReady(piece, size);
   const otherSizes = isStock ? sizesToTry(piece).filter((s) => !s.ready) : [];
   const cropped = otherSizes.find((s) => s.size === size)?.crop;
-  const price = priceOf(piece, size);
+  const price = priceOf(piece, size) + finishPrice({ size, ...finish });
   const total = price * quantity;
   const label = sizeLabel(piece, size);
   const question = t(
-    `Hola, me interesa el cuadro "${piece.name}" (${label}, $${formatNumber(price)}). Tengo una duda: `,
-    `Hi, I'm interested in "${piece.name}" (${label}, $${formatNumber(price)} MXN). I have a question: `,
+    `Hola, me interesa el cuadro "${piece.name}" (${label}, $${formatNumber(priceOf(piece, size))}). Tengo una duda: `,
+    `Hi, I'm interested in "${piece.name}" (${label}, $${formatNumber(priceOf(piece, size))} MXN). I have a question: `,
   );
   const chooseSize = (next) => {
     setSize(next);
@@ -146,7 +147,7 @@ export default function Ficha({ slug }) {
                 <Plus size={20} aria-hidden="true" className="shrink-0 transition-transform group-open/acabados:rotate-45 motion-reduce:transition-none" />
               </summary>
               <div className="pb-6 pt-2">
-                <Acabados frame={frame} light={light} onFrame={setFrame} onLight={setLight} />
+                <Acabados size={size} frame={frame} light={light} onFrame={setFrame} onLight={setLight} />
               </div>
             </details>
 
@@ -174,7 +175,7 @@ export default function Ficha({ slug }) {
 
             <section className="mt-10 border-t border-white/20 pt-6">
               <h2 className="mb-2 text-xl font-black tracking-tight">{t('Entrega y pago', 'Delivery and payment')}</h2>
-              <EnvioPorCP line={{ slug, size, quantity }} ready={!isOrder} />
+              <EnvioPorCP line={{ slug, size, quantity, ...finish }} ready={!isOrder} />
               <dl className="mt-6 space-y-3 text-base">
                 {[DELIVERY.home, DELIVERY.shipping].map((option) => (
                   <div key={option.id}>

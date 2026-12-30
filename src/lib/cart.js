@@ -1,5 +1,5 @@
 import { findPiece, isReady, priceOf, sizeLabel } from '../data/catalog.js';
-import { cleanExtras, extrasText, hasExtras } from '../config/acabados.js';
+import { cleanExtras, extrasRows, finishPrice, hasExtras, isFinishQuoted } from '../config/acabados.js';
 import { DELIVERY, DEPOSIT_SIZES, SHIPPING } from '../config/store.js';
 
 /** Un renglón del carrito solo guarda qué pieza, qué medida y cuántas.
@@ -46,14 +46,15 @@ export function detailLines(lines) {
   return sanitizeLines(lines).map((line) => {
     const base = findPiece(line.slug);
     const piece = line.landscape ? { ...base, landscape: true } : base;
-    const unitPrice = priceOf(piece, line.size);
-    return { ...line, key: lineKey(line), piece, ready: isReady(piece, line.size), unitPrice, total: unitPrice * line.quantity };
+    const printPrice = priceOf(piece, line.size);
+    const unitPrice = printPrice + finishPrice(line);
+    return { ...line, key: lineKey(line), piece, ready: isReady(piece, line.size), printPrice, unitPrice, total: unitPrice * line.quantity };
   });
 }
 
 export const cartTotal = (lines) => detailLines(lines).reduce((sum, l) => sum + l.total, 0);
 /** Hay algo que Jesus tiene que cotizar aparte: el total que se ve todavía no lo incluye. */
-export const needsQuote = (lines) => sanitizeLines(lines).some(hasExtras);
+export const needsQuote = (lines) => sanitizeLines(lines).some((l) => Boolean(l.gift) || isFinishQuoted(l));
 export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity, 0);
 
 /** Lo que cuesta mandar el pedido; 0 si se entrega en la ciudad o la compra ya lo cubre. */
@@ -84,8 +85,8 @@ export function orderMessage({ lines, customer, folio }) {
   const shipping = shippingCost(lines, customer.delivery);
   const rows = details.flatMap((l, i) => [
     `${i + 1}. *${l.piece.name}*${l.quantity > 1 ? ` ×${l.quantity}` : ''}`,
-    `   ${sizeLabel(l.piece, l.size)} · ${availability(l)} · ${money(l.total)}`,
-    ...extrasText(l).map((row) => `   + ${row} (por cotizar)`),
+    `   ${sizeLabel(l.piece, l.size)} · ${availability(l)} · ${money(l.printPrice * l.quantity)}`,
+    ...extrasRows(l).map(({ text, price }) => `   + ${text} ${price ? `· ${money(price * l.quantity)}` : '(por cotizar)'}`),
   ]);
   return [
     `Hola, quiero hacer este pedido en NovaFrame (${folio}):`,
