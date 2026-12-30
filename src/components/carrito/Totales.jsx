@@ -1,7 +1,7 @@
 'use client';
 
 import { useT } from '@/contexts/LanguageContext';
-import { cartTotal, orderTotal, shippingCost } from '@/lib/cart';
+import { cartTotal, needsQuote, orderTotal, shippingCost } from '@/lib/cart';
 import { formatNumber } from '@/lib/utils';
 
 /** Total del pedido. Con envío a otra ciudad se desglosa, para que nadie se sorprenda en WhatsApp. */
@@ -23,6 +23,9 @@ export default function Totales({ lines, delivery }) {
           ${formatNumber(orderTotal(lines, delivery))} <span className="text-lg font-bold">MXN</span>
         </span>
       </p>
+      {needsQuote(lines) && (
+        <p className="mt-2 text-base text-white/85">{t('Falta sumar lo que se cotiza aparte. Te damos el precio por WhatsApp antes de cobrarte.', 'Items quoted separately are not included yet. We give you the price over WhatsApp before charging you.')}</p>
+      )}
     </div>
   );
 }

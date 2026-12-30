@@ -31,14 +31,26 @@ export const INSTAGRAM_URL = 'https://www.instagram.com/novaframe.art/';
 export const SHIPPING = { perPiece: 180, freeOver: 3000 };
 const freeOver = SHIPPING.freeOver.toLocaleString('en-US');
 
-/** La entrega gratis en Chihuahua está en la Lista de Precios.
- *  No agregar plazos que no estén confirmados. */
+/** Plazo en la ciudad de Chihuahua para las obras ya impresas (Jesus, 29-dic-2026). Lo que se
+ *  imprime sobre pedido y los envíos no tienen plazo confirmado: no escribir uno. */
+export const DELIVERY_DAYS = { es: '1 a 3 días', en: '1 to 3 days' };
+
+/** Formas de pago (Jesus, 29-dic-2026). En la página no se cobra nada. */
+export const PAYMENT = {
+  es: 'Transferencia, o efectivo al recibirlo en la ciudad de Chihuahua',
+  en: 'Bank transfer, or cash on delivery in Chihuahua city',
+};
+
+/** El taller. La página anterior solo tenía colonia y código postal; falta calle y número. */
+export const WORKSHOP = { name: 'Galería 611', area: 'Infonavit Nacional', postalCode: '31120', city: 'Chihuahua, Chih.' };
+
+/** La entrega gratis en Chihuahua está en la Lista de Precios. */
 export const DELIVERY = {
   pickupCity: 'Chihuahua',
   home: {
     id: 'home',
-    es: { title: 'A domicilio en Chihuahua', note: 'Gratis dentro de la ciudad' },
-    en: { title: 'Home delivery in Chihuahua', note: 'Free within the city' },
+    es: { title: 'A domicilio en Chihuahua', note: `Gratis dentro de la ciudad. Las obras ya impresas llegan en ${DELIVERY_DAYS.es}` },
+    en: { title: 'Home delivery in Chihuahua', note: `Free within the city. Printed pieces arrive in ${DELIVERY_DAYS.en}` },
   },
   shipping: {
     id: 'shipping',

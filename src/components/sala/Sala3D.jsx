@@ -43,9 +43,9 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
 
   const placed = useMemo(() => {
     const seen = {};
-    return layoutRow(items).placed.map(({ piece, size, x }) => {
+    return layoutRow(items).placed.map(({ piece, size, x, frame, light }) => {
       seen[piece.slug] = (seen[piece.slug] ?? 0) + 1;
-      return { id: `${piece.slug}|${seen[piece.slug]}`, piece, size, x: x / 100, y: 0 };
+      return { id: `${piece.slug}|${seen[piece.slug]}`, piece, size, frame, led: light, x: x / 100, y: 0 };
     });
   }, [items]);
   // id → { x, y, size, from }. `from` es la medida que tenía afuera: si allá elige otra, esa manda.

@@ -1,3 +1,4 @@
+import { extrasText } from '@/config/acabados';
 import { sizeLabel } from '@/data/catalog';
 import { detailLines, orderTotal } from './cart';
 
@@ -23,7 +24,7 @@ export async function saveOrder({ lines, customer, folio }) {
       delivery: customer.delivery,
       notes: customer.notes?.trim() || '',
       items: detailLines(lines).map((l) => ({
-        name: l.piece.name, size: sizeLabel(l.piece, l.size), quantity: l.quantity, price: l.total, imageUrl: l.piece.thumb ?? '',
+        name: l.piece.name, size: [sizeLabel(l.piece, l.size), ...extrasText(l)].join(' + '), quantity: l.quantity, price: l.total, imageUrl: l.piece.thumb ?? '',
       })),
       totalInvestment: orderTotal(lines, customer.delivery),
       createdAt: serverTimestamp(),

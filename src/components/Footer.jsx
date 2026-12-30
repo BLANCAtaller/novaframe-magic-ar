@@ -18,6 +18,7 @@ export default function Footer() {
         ['/obras/', t('Obras', 'Artwork')],
         ['/arma-tu-pared/', t('Arma tu pared', 'Build your wall')],
         ['/tu-foto/', t('Tu foto', 'Your photo')],
+        ['/regalos/', t('Regalos', 'Gifts')],
         ['/carrito/', t('Carrito', 'Cart')],
       ],
     },
@@ -26,6 +27,8 @@ export default function Footer() {
       links: [
         ['/realidad-aumentada/', CAMERA.live ? t('Cámara', 'Camera') : t('Realidad aumentada', 'Augmented reality')],
         ['/support/', t('Ayuda', 'Help')],
+        ['/#galeria-611', 'Galería 611'],
+        ['/privacidad/', t('Aviso de privacidad', 'Privacy notice')],
         [`https://wa.me/${NOVAFRAME_WHATSAPP}`, 'WhatsApp'],
         [INSTAGRAM_URL, 'Instagram'],
         [FACEBOOK, 'Facebook'],

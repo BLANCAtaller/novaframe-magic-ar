@@ -5,11 +5,11 @@ import { useEffect, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
 import { findPiece, isReady, priceOf } from '@/data/catalog';
-import { addLine, lineKey } from '@/lib/cart';
+import { addLine, extrasKey, lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
 import { setFlight } from './flight';
 
-export default function AddToCartButton({ slug, size, quantity = 1, landscape = false, className = '', children }) {
+export default function AddToCartButton({ slug, size, quantity = 1, landscape = false, extras = {}, className = '', children }) {
   const t = useT();
   const { add, lines, open } = useCart();
   const [justAdded, setJustAdded] = useState(false);
@@ -23,14 +23,15 @@ export default function AddToCartButton({ slug, size, quantity = 1, landscape = 
   const piece = findPiece(slug);
   const finalSize = size ?? piece?.sizes[0];
   const available = Boolean(piece) && priceOf(piece, finalSize) != null;
-  const alreadyIn = available && isReady(piece, finalSize) && lines.some((l) => lineKey(l) === lineKey({ slug: piece.slug, size: finalSize }));
+  const [wanted] = available ? addLine([], { slug: piece.slug, size: finalSize, quantity, landscape, ...extras }) : [];
+  const inCart = available && isReady(piece, finalSize) && lines.find((l) => lineKey(l) === lineKey(wanted));
+  const alreadyIn = Boolean(inCart) && extrasKey(inCart) === extrasKey(wanted);
 
   const handleClick = (event) => {
     if (!alreadyIn) {
-      const [line] = addLine([], { slug: piece.slug, size: finalSize, quantity, landscape });
       const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-      setFlight({ key: lineKey(line), x: left + width / 2, y: top + height / 2 });
-      add(line);
+      setFlight({ key: lineKey(wanted), x: left + width / 2, y: top + height / 2 });
+      add(wanted);
       setJustAdded(true);
     }
     open();
@@ -41,6 +42,8 @@ export default function AddToCartButton({ slug, size, quantity = 1, landscape = 
   if (!available) label = t('No disponible', 'Not available');
   else if (alreadyIn) label = t('Ver en tu carrito', 'See it in your cart');
   else if (justAdded) label = t('Agregado', 'Added');
+  // La pieza única ya está en el carrito, pero con otro marco u otra luz.
+  else if (inCart) label = t('Actualizar en mi carrito', 'Update in my cart');
 
   return (
     <button

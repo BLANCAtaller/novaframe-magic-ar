@@ -68,6 +68,15 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Las obras impresas también se piden en otras medidas de la lista que no recorten demasiado (`sizesToTry` en `src/data/catalog.js`). En el pedido salen como «otra medida, por confirmar».
 - Probado en Chromium a 360, 820 y 1440: ficha, carrito, mensaje y sala 3D. Sin probar en iPhone.
 
+## Secciones de la página anterior, rehechas (29-dic-2026, noche)
+
+- Marco y luz LED en cada ficha, «Tu foto» y regalos; se ven en la obra, en la sala y en 3D. Van en el pedido como «por cotizar» y nunca suman al total (`src/config/acabados.js`).
+- Envío por código postal (`src/lib/envio.js`), formas de pago y plazo de 1 a 3 días solo para obras ya impresas.
+- `/regalos/`: collage en capas con fotos que no salen del teléfono, nombres, fecha, canción con código real y video por cotizar.
+- Inicio: regalo en capas, dudas con partículas y Galería 611. Ayuda: dudas frecuentes. `/privacidad/`: aviso con lo que pide el artículo 15 de la ley.
+- Contador de visitas de Vercel, sin cookies: necesita activarse en el proyecto y volver a publicar.
+- Probado en Chromium a 360, 820, 1280 y 1440 px: sin desbordes ni fallas de accesibilidad de axe; pedido completo hasta el enlace de WhatsApp, sin enviarlo.
+
 ## Sin probar
 Teléfono real, Safari, HEIC, abrir la app de WhatsApp, guardado real en Firestore, cámara apuntando a un cuadro impreso.
 

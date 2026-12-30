@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import Preguntas from '@/components/ayuda/Preguntas';
 import TituloNeon from '@/components/obras/TituloNeon';
-import { CAMERA, DELIVERY, DEPOSIT_SIZES, PRICE_LIST } from '@/config/store';
+import { CAMERA, DELIVERY, DEPOSIT_SIZES, PAYMENT, PRICE_LIST } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { formatNumber } from '@/lib/utils';
@@ -29,6 +30,7 @@ export default function SupportPage() {
   const whatsapp = `https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(t('Hola, tengo una pregunta sobre los cuadros de NovaFrame.', 'Hi, I have a question about NovaFrame prints.'))}`;
 
   const topics = [
+    ['preguntas', t('Dudas frecuentes', 'Common questions')],
     ['comprar', t('Cómo compro', 'How to buy')],
     ['entrega', t('Entrega', 'Delivery')],
     ['precios', t('Medidas y precios', 'Sizes and prices')],
@@ -66,6 +68,10 @@ export default function SupportPage() {
           </nav>
 
           <div>
+            <Topic id="preguntas" title={title.preguntas}>
+              <Preguntas />
+            </Topic>
+
             <Topic id="comprar" title={title.comprar}>
               <ol className={`${body} list-decimal space-y-3 pl-6 marker:font-extrabold marker:text-neon-blue`}>
                 <li>{t('Elige una obra y su medida, y agrégala al carrito.', 'Choose a piece and its size, and add it to your cart.')}</li>
@@ -76,6 +82,7 @@ export default function SupportPage() {
                 {t('En la página no se paga nada ni se piden datos de tarjeta. Las piezas marcadas como listas ya están impresas y hay una de cada una; las demás se imprimen sobre pedido.', 'You do not pay on this site, and we never ask for card details here. Pieces marked as ready are already printed and there is one of each; the rest are printed to order.')}{' '}
                 {t('También puedes pedir una obra en otra medida: confirmamos por WhatsApp que quede bien antes de cobrarte.', 'You can also order an artwork in another size: we confirm over WhatsApp that it looks right before charging you.')}
               </p>
+              <p className={body}><strong className="text-white">{t('Formas de pago:', 'Ways to pay:')}</strong> {PAYMENT[locale]}.</p>
               <p><Link href="/obras/" className={`${link} inline-flex min-h-11 items-center text-lg`}>{t('Ver las obras', 'See the artwork')}</Link></p>
             </Topic>
 

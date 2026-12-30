@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import { Geist, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import { shareData } from '@/config/compartir';
@@ -61,6 +62,7 @@ export default function RootLayout({ children }) {
             <CustomCursor />
           </CartProvider>
         </LanguageProvider>
+        <Analytics />
       </body>
     </html>
   );

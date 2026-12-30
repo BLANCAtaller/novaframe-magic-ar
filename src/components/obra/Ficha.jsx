@@ -1,16 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, MessageCircle, Minus, Plus, Share2 } from 'lucide-react';
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import ObraCard from '@/components/obras/ObraCard';
-import { DELIVERY, DEPOSIT_SIZES } from '@/config/store';
+import { DELIVERY, DEPOSIT_SIZES, PAYMENT } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { PIECES, defaultSize, findPiece, isReady, priceOf, sizeLabel, sizesToTry } from '@/data/catalog';
 import { shareLink } from '@/lib/compartir';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
+import Acabados from './Acabados';
+import EnvioPorCP from './EnvioPorCP';
 import SizePicker from './SizePicker';
 import Visor from './Visor';
 
@@ -32,6 +34,9 @@ export default function Ficha({ slug }) {
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState('obra');
   const [shared, setShared] = useState('');
+  const [frame, setFrame] = useState('none');
+  const [light, setLight] = useState('none');
+  const finish = useMemo(() => ({ frame, light }), [frame, light]);
 
   const isStock = piece.type === 'stock';
   const isOrder = !isReady(piece, size);
@@ -72,7 +77,7 @@ export default function Ficha({ slug }) {
         </Link>
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-12 xl:gap-16">
-          <Visor piece={piece} size={size} view={view} onView={setView} onSize={setSize} />
+          <Visor piece={piece} size={size} view={view} onView={setView} onSize={setSize} finish={finish} />
 
           <div className="px-5 pt-8 sm:px-0 lg:pt-4">
             <h1
@@ -135,8 +140,18 @@ export default function Ficha({ slug }) {
               </div>
             )}
 
+            <details className="group/acabados mt-6 border-y border-white/20">
+              <summary className={cn('flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold hover:text-neon-blue [&::-webkit-details-marker]:hidden', FOCUS)}>
+                {t('Ponle marco y luz', 'Add a frame and light')}
+                <Plus size={20} aria-hidden="true" className="shrink-0 transition-transform group-open/acabados:rotate-45 motion-reduce:transition-none" />
+              </summary>
+              <div className="pb-6 pt-2">
+                <Acabados frame={frame} light={light} onFrame={setFrame} onLight={setLight} />
+              </div>
+            </details>
+
             {/* En teléfono compra la barra de abajo; dos botones iguales estorban */}
-            <AddToCartButton slug={slug} size={size} quantity={quantity} className="mt-8 hidden min-h-[60px] w-full text-lg lg:inline-flex">
+            <AddToCartButton slug={slug} size={size} quantity={quantity} extras={finish} className="mt-8 hidden min-h-[60px] w-full text-lg lg:inline-flex">
               {quantity > 1 ? t(`Agregar ${quantity} al carrito, $${formatNumber(total)}`, `Add ${quantity} to cart, $${formatNumber(total)}`) : null}
             </AddToCartButton>
             <a
@@ -158,14 +173,19 @@ export default function Ficha({ slug }) {
             </p>
 
             <section className="mt-10 border-t border-white/20 pt-6">
-              <h2 className="text-xl font-black tracking-tight">{t('Entrega', 'Delivery')}</h2>
-              <dl className="mt-3 space-y-3 text-base">
+              <h2 className="mb-2 text-xl font-black tracking-tight">{t('Entrega y pago', 'Delivery and payment')}</h2>
+              <EnvioPorCP line={{ slug, size, quantity }} ready={!isOrder} />
+              <dl className="mt-6 space-y-3 text-base">
                 {[DELIVERY.home, DELIVERY.shipping].map((option) => (
                   <div key={option.id}>
                     <dt className="font-bold">{option[l].title}</dt>
                     <dd className="text-white/80">{option[l].note}</dd>
                   </div>
                 ))}
+                <div>
+                  <dt className="font-bold">{t('Pago', 'Payment')}</dt>
+                  <dd className="text-white/80">{PAYMENT[l]}</dd>
+                </div>
               </dl>
             </section>
 
@@ -199,7 +219,7 @@ export default function Ficha({ slug }) {
           <span className="block whitespace-nowrap text-2xl font-black tracking-tighter tabular-nums">${formatNumber(total)} <span className="text-sm font-bold tracking-normal text-white/75">MXN</span></span>
           <span className="block whitespace-nowrap text-sm text-white/80">{quantity > 1 && `${quantity} × `}{label}</span>
         </p>
-        <AddToCartButton slug={slug} size={size} quantity={quantity} className="shrink-0 gap-2 px-4" />
+        <AddToCartButton slug={slug} size={size} quantity={quantity} extras={finish} className="shrink-0 gap-2 px-4" />
       </div>
     </article>
   );

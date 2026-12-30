@@ -19,6 +19,7 @@ const LINKS = [
   { href: '/arma-tu-pared/', es: 'Arma tu pared', en: 'Build your wall' },
   ...(CAMERA.live ? [] : [{ href: CAMERA_PAGE, es: 'Realidad aumentada', en: 'Augmented reality' }]),
   { href: '/tu-foto/', es: 'Tu foto', en: 'Your photo' },
+  { href: '/regalos/', es: 'Regalos', en: 'Gifts' },
   { href: '/support/', es: 'Ayuda', en: 'Help' },
 ];
 

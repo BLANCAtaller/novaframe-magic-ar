@@ -1,10 +1,24 @@
 import { findPiece, isReady, priceOf, sizeLabel } from '../data/catalog.js';
+import { cleanExtras, extrasText, hasExtras } from '../config/acabados.js';
 import { DELIVERY, DEPOSIT_SIZES, SHIPPING } from '../config/store.js';
 
 /** Un renglón del carrito solo guarda qué pieza, qué medida y cuántas.
  *  Nombre y precio se leen siempre del catálogo, así un carrito viejo
- *  guardado en el teléfono no puede cobrar un precio anterior. */
-export const lineKey = ({ slug, size, landscape }) => `${slug}|${size}${landscape ? '|h' : ''}`;
+ *  guardado en el teléfono no puede cobrar un precio anterior.
+ *
+ *  El marco, la luz y el regalo forman parte de la clave: la misma foto con y sin marco son dos
+ *  renglones. En una pieza única no, porque solo hay una y cambiarle el marco no la duplica. */
+export function lineKey({ slug, size, landscape, frame, light, gift }) {
+  const base = `${slug}|${size}${landscape ? '|h' : ''}`;
+  const piece = findPiece(slug);
+  if (!hasExtras({ frame, light, gift }) || (piece && isReady(piece, size))) return base;
+  return `${base}|${extrasKey({ frame, light, gift })}`;
+}
+
+/** Los acabados en texto, siempre en el mismo orden, para poder compararlos. */
+export const extrasKey = ({ frame, light, gift }) => JSON.stringify([
+  frame ?? '', light ?? '', ...['photos', 'names', 'date', 'song', 'video'].map((k) => gift?.[k] ?? ''),
+]);
 
 export function sanitizeLines(raw) {
   if (!Array.isArray(raw)) return [];
@@ -14,7 +28,7 @@ export function sanitizeLines(raw) {
     if (!piece || priceOf(piece, line.size) == null) continue;
     const quantity = Math.floor(Number(line.quantity));
     if (!(quantity >= 1)) continue;
-    const clean = { slug: piece.slug, size: line.size, quantity };
+    const clean = { slug: piece.slug, size: line.size, quantity, ...cleanExtras(line, piece.type === 'custom') };
     // Solo la foto del cliente puede ir acostada; en las obras lo decide el catálogo.
     if (piece.type === 'custom' && line.landscape) clean.landscape = true;
     const previous = byKey.get(lineKey(clean))?.quantity ?? 0;
@@ -38,6 +52,8 @@ export function detailLines(lines) {
 }
 
 export const cartTotal = (lines) => detailLines(lines).reduce((sum, l) => sum + l.total, 0);
+/** Hay algo que Jesus tiene que cotizar aparte: el total que se ve todavía no lo incluye. */
+export const needsQuote = (lines) => sanitizeLines(lines).some(hasExtras);
 export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity, 0);
 
 /** Lo que cuesta mandar el pedido; 0 si se entrega en la ciudad o la compra ya lo cubre. */
@@ -69,6 +85,7 @@ export function orderMessage({ lines, customer, folio }) {
   const rows = details.flatMap((l, i) => [
     `${i + 1}. *${l.piece.name}*${l.quantity > 1 ? ` ×${l.quantity}` : ''}`,
     `   ${sizeLabel(l.piece, l.size)} · ${availability(l)} · ${money(l.total)}`,
+    ...extrasText(l).map((row) => `   + ${row} (por cotizar)`),
   ]);
   return [
     `Hola, quiero hacer este pedido en NovaFrame (${folio}):`,
@@ -76,14 +93,14 @@ export function orderMessage({ lines, customer, folio }) {
     ...rows,
     '',
     ...(customer.delivery === 'shipping' ? [`Obras: ${money(cartTotal(lines))}`, `Envío: ${shipping ? money(shipping) : 'gratis'}`] : []),
-    `*Total: ${money(orderTotal(lines, customer.delivery))}*`,
+    `*Total${needsQuote(lines) ? ' sin lo que está por cotizar' : ''}: ${money(orderTotal(lines, customer.delivery))}*`,
     ...(needsDeposit(lines) ? [`Anticipo del 50% de las piezas grandes: ${money(depositAmount(lines))}`] : []),
     '',
     `Nombre: ${customer.name.trim()}`,
     `Teléfono: ${customer.phone.trim()}`,
     `Entrega: ${delivery.es.title}${customer.zone?.trim() ? ` (${customer.zone.trim()})` : ''}`,
     ...(customer.notes?.trim() ? [`Nota: ${customer.notes.trim()}`] : []),
-    ...(details.some((l) => l.piece.type === 'custom') ? ['', 'En seguida te mando mi foto por aquí.'] : []),
+    ...(details.some((l) => l.piece.type === 'custom') ? ['', details.some((l) => l.gift?.photos) ? 'En seguida te mando mis fotos por aquí.' : 'En seguida te mando mi foto por aquí.'] : []),
   ].join('\n');
 }
 

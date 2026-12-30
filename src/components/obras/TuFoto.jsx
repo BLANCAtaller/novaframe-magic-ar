@@ -6,6 +6,8 @@ import { Download, Lock, RectangleHorizontal, RectangleVertical, RefreshCw, Tras
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import { DEPOSIT_SIZES } from '@/config/store';
 import { CUSTOM_PIECE, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import Acabados from '@/components/obra/Acabados';
+import EnvioPorCP from '@/components/obra/EnvioPorCP';
 import AjustePared from '@/components/sala/AjustePared';
 import { SalaControles, useSala } from '@/components/sala/MiPared';
 import { useT } from '@/contexts/LanguageContext';
@@ -32,6 +34,9 @@ export default function TuFoto() {
   const [size, setSize] = useState('50x70cm');
   const [view, setView] = useState('editor');
   const [cropUrl, setCropUrl] = useState(null);
+  const [frame, setFrame] = useState('none');
+  const [light, setLight] = useState('none');
+  const finish = useMemo(() => ({ frame, light }), [frame, light]);
   const sala = useSala();
 
   const piece = { ...CUSTOM_PIECE, landscape };
@@ -68,9 +73,9 @@ export default function TuFoto() {
 
   // Estable entre renders para que la sala no vuelva a cargar la imagen.
   const roomItems = useMemo(
-    () => cropUrl && [{ piece: { ...CUSTOM_PIECE, name: t('Tu foto', 'Your photo'), landscape, image: cropUrl, thumb: cropUrl }, size }],
+    () => cropUrl && [{ piece: { ...CUSTOM_PIECE, name: t('Tu foto', 'Your photo'), landscape, image: cropUrl, thumb: cropUrl }, size, ...finish }],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cropUrl, landscape, size],
+    [cropUrl, landscape, size, finish],
   );
 
   const pick = () => input.current?.click();
@@ -180,7 +185,7 @@ export default function TuFoto() {
               {roomItems && <SalaControles sala={sala} items={roomItems} />}
             </div>
           ) : (
-            <EditorFoto photo={photo} dimensions={dimensions} position={position} onPosition={setPosition} onFile={load} onPick={pick} busy={busy} />
+            <EditorFoto photo={photo} dimensions={dimensions} position={position} onPosition={setPosition} onFile={load} onPick={pick} busy={busy} finish={finish} />
           )}
 
           {photo && view === 'editor' && (
@@ -277,6 +282,10 @@ export default function TuFoto() {
           )}
 
           <section className="border-t border-white/30 pt-8">
+            <Acabados frame={frame} light={light} onFrame={setFrame} onLight={setLight} />
+          </section>
+
+          <section className="border-t border-white/30 pt-8">
             <p className="text-base text-white/80">{t('Tu foto en un cuadro de', 'Your photo on a canvas of')} {sizeLabel(piece, size)}</p>
             <p className="mt-1 text-5xl font-black tracking-tighter">${formatNumber(price)} <span className="text-lg font-normal tracking-normal text-white/80">MXN</span></p>
             {DEPOSIT_SIZES.includes(size) && (
@@ -284,7 +293,10 @@ export default function TuFoto() {
                 {t(`En esta medida se pide 50% de anticipo: $${formatNumber(price / 2)} MXN.`, `This size requires a 50% deposit: $${formatNumber(price / 2)} MXN.`)}
               </p>
             )}
-            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} className="w-full" /></div>
+            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} extras={finish} className="w-full" /></div>
+
+            <h2 className="mb-2 mt-8 text-xl font-black tracking-tight">{t('Entrega', 'Delivery')}</h2>
+            <EnvioPorCP line={{ slug: CUSTOM_PIECE.slug, size, quantity: 1 }} ready={false} />
 
             <h2 className="mt-8 text-xl font-black tracking-tight">{t('Cómo nos mandas la foto', 'How to send us the photo')}</h2>
             <p className="mt-2 text-base leading-relaxed text-white/80">

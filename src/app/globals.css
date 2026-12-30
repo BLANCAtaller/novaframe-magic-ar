@@ -40,3 +40,40 @@
 ::view-transition-new(root) {
   animation-duration: 240ms;
 }
+
+/* Luz LED detrás de un cuadro. El color es una propiedad registrada: así el navegador puede
+   pasar de un tono a otro dentro de una sombra. Sin soporte, se queda fija en cian. */
+@property --led {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #00e5ff;
+}
+
+.led { --led: #00e5ff; }
+.led-rgb { animation: led-colores 9s linear infinite; }
+.led-music { animation: led-ritmo 1.1s ease-in-out infinite; }
+.led-app { animation: led-escenas 8s steps(1, end) infinite; }
+
+@keyframes led-colores {
+  0%, 100% { --led: #00e5ff; }
+  25% { --led: #7a3cff; }
+  50% { --led: #ff1fb4; }
+  75% { --led: #ff9d2e; }
+}
+
+@keyframes led-ritmo {
+  0%, 100% { --led: rgb(255 31 180 / 0.35); }
+  18% { --led: #ff1fb4; }
+  40% { --led: rgb(122 60 255 / 0.45); }
+  58% { --led: #7a3cff; }
+}
+
+@keyframes led-escenas {
+  0% { --led: #ffc873; }
+  33% { --led: #00e5ff; }
+  66% { --led: #ff1fb4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led { animation: none; }
+}

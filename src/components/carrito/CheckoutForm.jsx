@@ -1,8 +1,9 @@
 'use client';
 
 import { MessageCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DELIVERY } from '@/config/store';
+import { DELIVERY, PAYMENT } from '@/config/store';
 import { useCart } from '@/contexts/CartContext';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { depositAmount, needsDeposit, newFolio, orderMessage } from '@/lib/cart';
@@ -145,6 +146,7 @@ export default function CheckoutForm({ previous, onOpen, onPreviousSent, onForge
                 )}
               </p>
             )}
+            <p><strong className="text-white">{t('Pago:', 'Payment:')}</strong> {PAYMENT[lang]}. {t('Aquí no se cobra nada.', 'Nothing is charged here.')}</p>
             {items.some((l) => l.ready) && (
               <p>{t('Las piezas únicas pueden venderse mientras tanto. Apartamos la tuya cuando confirmemos por WhatsApp.', 'One-of-a-kind pieces can sell in the meantime. We set yours aside once we confirm over WhatsApp.')}</p>
             )}
@@ -225,7 +227,8 @@ export default function CheckoutForm({ previous, onOpen, onPreviousSent, onForge
             {t(
               'Se abre WhatsApp con tu pedido ya escrito. Lo que pones aquí se guarda solo en este dispositivo; al enviar, NovaFrame recibe también una copia del pedido.',
               'WhatsApp opens with your order already written (in Spanish). What you type stays on this device only; when you send, NovaFrame also receives a copy of the order.',
-            )}
+            )}{' '}
+            <Link href="/privacidad/" className="inline-block py-1 font-bold underline underline-offset-4 hover:text-neon-blue">{t('Aviso de privacidad', 'Privacy notice')}</Link>
           </p>
           {hasData && (
             <button type="button" onClick={forget} className={cn('mt-1 min-h-11 text-base font-bold underline underline-offset-4 hover:text-neon-blue', FOCUS)}>

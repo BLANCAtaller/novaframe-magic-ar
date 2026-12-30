@@ -10,17 +10,20 @@ import SalaPreview from '@/components/sala/SalaPreview';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { dimensionsOf } from '@/data/catalog';
 import { cn } from '@/lib/utils';
+import { finishOf } from './marco';
 import SizePicker from './SizePicker';
 import ZoomDialog from './ZoomDialog';
 
 const STAGE = 'h-[min(118vw,64svh)] min-h-[340px] w-full lg:h-[calc(100svh-17.5rem)] lg:min-h-[460px] lg:max-h-[860px]';
 
 /** Las vistas de una obra. `view` vive en la ficha: elegir medida lleva a la sala. */
-export default function Visor({ piece, size, view, onView, onSize }) {
+export default function Visor({ piece, size, view, onView, onSize, finish = {} }) {
   const t = useT();
   const { lang } = useLang();
   const sala = useSala();
-  const items = [{ piece, size }];
+  const items = [{ piece, size, ...finish }];
+  // En la foto real no se dibuja nada encima: es la pieza como es.
+  const dressed = finishOf(view === 'foto' ? {} : finish, '0 1.5rem 3.5rem rgb(0 0 0 / 0.75)');
   const [zoom, setZoom] = useState(null);
   const tabs = useRef({});
   const { width, height } = dimensionsOf(piece, size);
@@ -62,7 +65,7 @@ export default function Visor({ piece, size, view, onView, onSize }) {
           <button
             type="button"
             onClick={() => setZoom(picture)}
-            className={cn(STAGE, 'group relative flex cursor-zoom-in items-center justify-center overflow-hidden px-4 py-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-white')}
+            className={cn(STAGE, 'group relative flex cursor-zoom-in items-center justify-center overflow-hidden px-6 py-7 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-white')}
           >
             {/* La luz de la obra llena el muro donde está colgada */}
             <span
@@ -76,8 +79,8 @@ export default function Visor({ piece, size, view, onView, onSize }) {
               width={Math.round(width * scale)} height={Math.round(height * scale)}
               draggable={false}
               // La miniatura (casi siempre ya descargada en el catálogo) se ve mientras llega la imagen completa.
-              style={view !== 'foto' && piece.thumb ? { background: `url("${piece.thumb}") center / cover` } : undefined}
-              className="relative h-auto max-h-full w-auto max-w-full object-contain shadow-[0_1.5rem_3.5rem_rgb(0_0_0/0.75)] transition-transform duration-300 group-hover:scale-[1.015] motion-reduce:transition-none"
+              style={{ ...dressed.style, ...(view !== 'foto' && piece.thumb && { background: `url("${piece.thumb}") center / cover` }) }}
+              className={cn('relative h-auto max-h-full w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.015] motion-reduce:transition-none', dressed.className)}
             />
             <span className="absolute bottom-3 right-3 flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-black/75 px-4 text-base font-bold text-white transition-colors group-hover:border-neon-blue group-hover:text-neon-blue">
               <Maximize2 size={17} aria-hidden="true" /> {t('Ampliar', 'Enlarge')}

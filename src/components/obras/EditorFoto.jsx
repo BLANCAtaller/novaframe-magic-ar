@@ -4,12 +4,13 @@ import { useRef, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
+import { finishOf } from '@/components/obra/marco';
 import { cropOf } from './foto';
 
 const clamp = (n) => Math.min(1, Math.max(0, n));
 
 /** El cuadro en grande: vacío invita a elegir foto; con foto, se arrastra para encuadrarla. */
-export default function EditorFoto({ photo, dimensions, position, onPosition, onFile, onPick, busy }) {
+export default function EditorFoto({ photo, dimensions, position, onPosition, onFile, onPick, busy, finish = {} }) {
   const t = useT();
   const frame = useRef(null);
   const drag = useRef(null);
@@ -40,6 +41,10 @@ export default function EditorFoto({ photo, dimensions, position, onPosition, on
     e.preventDefault();
     move(...step);
   };
+
+  // Capas de sombra que dibujan el canto de la lona; con marco, el canto ya no se ve.
+  const edge = finish.frame && finish.frame !== 'none' ? '' : '1px 1px 0 #4a4a4a, 2px 2px 0 #444, 3px 3px 0 #3d3d3d, 4px 4px 0 #363636, 5px 5px 0 #2f2f2f, 6px 6px 0 #292929, ';
+  const dressed = finishOf(finish, `${edge}0 24px 60px rgba(0,255,255,.22)`);
 
   const shape = {
     aspectRatio: `${width} / ${height}`,
@@ -72,11 +77,10 @@ export default function EditorFoto({ photo, dimensions, position, onPosition, on
           onPointerUp={() => { drag.current = null; }}
           onPointerCancel={() => { drag.current = null; }}
           onKeyDown={onKeyDown}
-          className={cn('relative touch-none cursor-grab select-none active:cursor-grabbing', focus)}
+          className={cn('relative touch-none cursor-grab select-none active:cursor-grabbing', focus, dressed.className)}
           style={{
             ...shape,
-            // Capas de sombra que dibujan el canto de la lona.
-            boxShadow: '1px 1px 0 #4a4a4a, 2px 2px 0 #444, 3px 3px 0 #3d3d3d, 4px 4px 0 #363636, 5px 5px 0 #2f2f2f, 6px 6px 0 #292929, 0 24px 60px rgba(0,255,255,.22)',
+            ...dressed.style,
           }}
         >
           <div className="absolute inset-0 overflow-hidden">

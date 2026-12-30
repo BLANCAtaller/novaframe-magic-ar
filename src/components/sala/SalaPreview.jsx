@@ -6,6 +6,8 @@ import { Box, Loader2 } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { sizeLabel } from '@/data/catalog';
 import { useLang, useT } from '@/contexts/LanguageContext';
+import { frameShadow } from '@/components/obra/marco';
+import { lightOf } from '@/config/acabados';
 import { lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
 import { DEPTH_CM, FOCAL, PHOTO, getRoom, layoutRow } from './rooms';
@@ -60,6 +62,8 @@ function Frame({ item, room, highlighted, onSelect, label, eager, dragged, hang,
   const h = item.height * k;
   const d = DEPTH_CM * k;
   const art = item.piece.thumb;
+  // El marco mide unos 3 cm reales, a la misma escala que la obra.
+  const frame = frameShadow(item.frame, (n) => u((n * 3 * k) / 11));
   const edge = { backgroundImage: `url(${art})`, backgroundSize: `${u(w)} ${u(h)}` };
 
   return (
@@ -80,6 +84,13 @@ function Frame({ item, room, highlighted, onSelect, label, eager, dragged, hang,
           transform: 'translateZ(0.3px)',
         }}
       />
+      {/* La tira LED alumbra el muro. Aquí y en el marco, la sombra va en un hijo: los cantos parten
+          el plano en 3D y recortan lo que se sale de su caja. */}
+      {lightOf(item.light) && (
+        <div className="pointer-events-none absolute" style={{ inset: u(-190), transform: 'translateZ(0.4px)' }}>
+          <div className={`led led-${item.light} absolute`} style={{ inset: u(190), boxShadow: `0 0 ${u(26)} ${u(9)} var(--led), 0 0 ${u(110)} ${u(34)} color-mix(in srgb, var(--led) 65%, transparent)` }} />
+        </div>
+      )}
       {/* Dos sombras: la pegada dice que toca la pared; la suelta, de dónde viene la luz */}
       <div
         className="pointer-events-none absolute inset-0 bg-black/70"
@@ -101,6 +112,11 @@ function Frame({ item, room, highlighted, onSelect, label, eager, dragged, hang,
       <div className="absolute left-0 top-full w-full origin-top" style={{ height: u(d), transform: 'rotateX(90deg)', filter: `brightness(${room.light * 0.4})`, ...edge, backgroundPosition: '0 100%' }} />
 
       {/* Cara */}
+      {frame && (
+        <div className="pointer-events-none absolute" style={{ inset: u(-4 * k), transform: `translateZ(${u(d)})`, filter: `brightness(${room.light})` }}>
+          <div className="absolute" style={{ inset: u(4 * k), boxShadow: frame }} />
+        </div>
+      )}
       <div className="absolute inset-0" style={{ transform: `translateZ(${u(d)})` }}>
         <img
           src={art} alt={label} width={600} height={Math.round((600 * item.height) / item.width)}
@@ -151,7 +167,7 @@ function Measures({ row, room }) {
 /**
  * Sala con los cuadros a escala real. La vista inicial es CSS 3D (instantánea, sin WebGL).
  *
- * items: [{ piece, size }] · room: 'sala' | 'recamara' | 'oficina', o una sala hecha con la foto del cliente (escala.js)
+ * items: [{ piece, size, frame, light }] (los dos últimos, opcionales) · room: 'sala' | 'recamara' | 'oficina', o una sala hecha con la foto del cliente (escala.js)
  * onSelect(item, index): si viene, cada cuadro se puede tocar.
  * onReorder(from, to): si viene, arrastrar un cuadro de lado lo cambia de lugar.
  * onResize(piece, size): si viene, avisa la medida que se eligió dentro del 3D.
@@ -338,7 +354,8 @@ export default function SalaPreview({
         <Sala3D
           items={items} room={room} arrangement={arrangement} onResize={onResize}
           onAdd={(piece, size) => {
-            const line = { slug: piece.slug, size };
+            const { frame: marco, light } = items.find((i) => i.piece.slug === piece.slug) ?? {};
+            const line = { slug: piece.slug, size, frame: marco, light };
             if (!cart.lines.some((l) => lineKey(l) === lineKey(line))) cart.add(line);
             setMode('photo');
             cart.open();
