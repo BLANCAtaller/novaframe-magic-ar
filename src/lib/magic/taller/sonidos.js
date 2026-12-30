@@ -418,6 +418,20 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     coronaoro: (t) => { for (let i = 0; i < 5; i++) tintineo(t + 0.42 + i * 0.05, 0.03); },
     golpe: (t) => registradora(t, 0.9),
   });
+  // Cantina: la música va en musica.js; aquí, el hielo, el chorro, los barriles, las letras de metal y la flama.
+  const hielo = (t, v = 1) => { [2350, 3520, 5100].forEach((f, j) => tono(t, f * entre(0.95, 1.06), f, (0.05 * v) / (j + 1), 0.001, 0.22)); };
+  TIPOS.cantina = bajito(TIPOS.magia, DO_MAYOR, {
+    entrada: (t) => { hielo(t + 0.15, 0.8); hielo(t + 0.3, 0.6); },
+    letras: (t, _, k) => { for (let i = 0; i < Math.min(12, k || 1); i++) { const x = t + 0.55 + i * 0.08; tono(x, 700 + 60 * i, 690 + 60 * i, 0.035, 0.002, 0.4); } },
+    servida: (t) => {
+      for (let i = 0; i < 3; i++) { hielo(t + 1.15 + 0.32 * i, 1.1); tono(t + 1.16 + 0.32 * i, 300, 180, 0.08, 0.001, 0.05); }
+      // El vaso suena más agudo conforme se llena.
+      for (const [de, a, f0, f1] of [[2.0, 4.2, 420, 760], [6.2, 9.3, 700, 1250]]) { soplo(t + de, 1500, 0.8, 0.07, 0.15, a - de); for (let x = de; x < a; x += 0.075) { const f = f0 + ((f1 - f0) * (x - de)) / (a - de) + entre(-70, 70); tono(t + x, f, f * 1.35, 0.035, 0.004, 0.05); } }
+    },
+    barriles: (t) => { for (let i = 0; i < 2; i++) for (let k = 0; k < 9; k++) tono(t + 0.5 * i + 0.13 * k, 95, 70, 0.10, 0.01, 0.1); for (const [x, v] of [[1.4, 0.3], [1.9, 0.3], [2.44, 0.5]]) { tono(t + x, 130, 62, v, 0.002, 0.22, true); soplo(t + x, 480, 2, 0.25 * v, 0.001, 0.08); } },
+    llamarada: (t, _, k) => { const v = k === 3 ? 1 : 0.5; soplo(t, 420, 0.6, 0.55 * v, 0.06, k === 3 ? 2.4 : 0.7); soplo(t, 1400, 0.7, 0.16 * v, 0.05, k === 3 ? 1.8 : 0.5); if (k === 3) tono(t, 90, 38, 0.5, 0.01, 1.1, true); for (let i = 0; i < (k === 3 ? 22 : 6); i++) soplo(t + 0.2 + entre(0, k === 3 ? 2.6 : 0.7), entre(2200, 5200), 3, 0.09, 0.001, 0.02); hielo(t + 0.04, v); },
+    golpe: (t) => { hielo(t, 1.2); hielo(t + 0.07, 0.8); },
+  });
   const musica = CON_MUSICA.includes(tipo) && !soloEntrada && !sinMusica ? crearMusica(ctx, salida, tipo) : null;
   let finCompas = 0; // hasta dónde llega el último compás pedido
   const sonido = TIPOS[tipo];

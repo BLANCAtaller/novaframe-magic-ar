@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { COMPAS } from "./fiesta.js";
 import { metal } from "./juego.js";
 
-const base = (comun) => /* glsl */ `
+export const base = (comun) => /* glsl */ `
   ${comun}
   uniform float fuerza, alcance, tamano;
   uniform vec3 tinte;
@@ -240,7 +240,7 @@ const coronaVertex = (comun) => /* glsl */ `
 
 // ---------- formas ----------
 // Junta varias formas en una; cada parte lleva su color (y 1 si es piedra).
-function juntar(partes) {
+export function juntar(partes) {
   const pos = [], nor = [], tono = [], indice = [];
   for (const [g, color = [1, 1, 1, 0]] of partes) {
     const van = pos.length / 3, p = g.attributes.position, n = g.attributes.normal;

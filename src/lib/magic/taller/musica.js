@@ -138,6 +138,17 @@ const PARTITURAS = {
     golpes(n, "madera", 0.24, p, "..X.X...X..X..X.", 6); golpes(n, "platillo", 0.1, p, "X.xxX.xx", 12); golpes(n, "bombo", 0.5, p, "X...X...X...X...", 6);
     golpes(n, "caja", 0.3, p, `${".".repeat(60)}xXXX${".".repeat(28)}XxXX`);
   },
+  // Blues de cantina, compuesto para Jack Daniel's: doce compases con ritmo arrastrado, guitarra, armónica y piano.
+  cantina: (n) => {
+    const p = CICLO / 72, va = "A D A A D D A A E D A E".split(" "), raiz = { A: ["A2", "E3", "F#3", "G3"], D: ["D3", "A3", "B3", "C4"], E: ["E3", "B3", "C#4", "D4"] };
+    voz(n, "guitarra", 0.21, p, va.map((c) => { const [r, q, s, m] = raiz[c]; return `${r}+${q}:2 ${r}+${q} ${r}+${s}:2 ${r}+${m}`; }).join(" "), { largo: 0.8 });
+    voz(n, "contrabajo", 0.55, p, "A1:3 C#2:2 E2 | D2:3 F#2:2 A2 | A2:3 G2:2 E2 | A1:3 C#2:3 | D2:3 F#2:2 A2 | C3:3 B2:2 A2 | A1:3 E2:2 F#2 | G2:3 E2:3 | E2:3 G#2:2 B2 | D2:3 F#2:2 A2 | A1:3 C#2:2 E2 | E2:3 E2:2 G#1", { largo: 1 });
+    voz(n, "armonica", 0.12, p, ".:2 E5 G5:2 A5 | A5:3 G5:2 E5 | D5:2 C5 A4:3 | .:6 | .:2 A5 C6:2 A5 | G5:2 A5 G5 E5 D5 | C5:2 A4 C5:3 | A4:3 .:3 | B4:2 D5 E5:3 | A5:2 G5 E5 D5 C5 | A4:6 | .:3 G5:2 G#5", { largo: 0.9 });
+    voz(n, "piano", 0.12, p, ".:18 | A5+C5 A5+C#5 A5+C#5 A5+C#5 E5 C5 | .:18 | A5 G5 E5 D#5 D5 C5 | .:18 | B4+E5 . B4+E5 B4+D5 . E5", { largo: 0.8 });
+    voz(n, "metales", 0.05, p, ".:48 | G#4+B4+D5:2 .:4 | F#4+A4+C5:2 .:4 | A4+C#5+G5:5 . | G#4+B4+E5:2 .:4", { largo: 0.9 });
+    golpes(n, "bombo", 0.62, p, "X....x......", 6); golpes(n, "caja", 0.34, p, "...X.....X..", 6); golpes(n, "palma", 0.26, p, "...X.....X..", 6); golpes(n, "platillo", 0.13, p, "X.xX.x", 12);
+    golpes(n, "caja", 0.26, p, `${".".repeat(66)}xxxXXX`);
+  },
   // Barrio, compuesto para Mickey Grafiti: ritmo de barda con piano eléctrico, contrabajo y un gancho de metales.
   grafiti: (n) => {
     const p = CICLO / 96;
@@ -190,6 +201,7 @@ const SOSTENIDOS = {
   bambu: { onda: "triangle", desafina: [0, 4], filtro: 2600, ataque: 0.16, suelta: 0.3, vibrato: 24, aire: 0.5 },
   sinte: { onda: "sawtooth", desafina: [-6, 6], filtro: 700, abre: 3600, ataque: 0.004, suelta: 0.09, vibrato: 0 },
   bajo: { onda: "sawtooth", desafina: [0], filtro: 240, abre: 900, ataque: 0.006, suelta: 0.05, vibrato: 0 },
+  armonica: { onda: "square", desafina: [-6, 6], filtro: 2300, abre: 3400, ataque: 0.045, suelta: 0.08, vibrato: 26, aire: 0.06 },
   saxo: { onda: "sawtooth", desafina: [0, 4], filtro: 1500, abre: 2600, ataque: 0.035, suelta: 0.09, vibrato: 16, aire: 0.12 },
   pulso: { onda: "square", desafina: [0], filtro: 5200, ataque: 0.003, suelta: 0.05, vibrato: 7 },
   triangulo: { onda: "triangle", desafina: [0], filtro: 1800, ataque: 0.005, suelta: 0.06, vibrato: 0 },
@@ -197,7 +209,7 @@ const SOSTENIDOS = {
   lider: { onda: "square", desafina: [-5, 5], filtro: 1900, ataque: 0.03, suelta: 0.35, vibrato: 12 },
   pad: { onda: "sawtooth", desafina: [-12, 11], filtro: 1100, ataque: 0.7, suelta: 0.9, vibrato: 0 },
 };
-const LADO = { conga: -0.3, palma: -0.22, cencerro: 0.28, celesta: 0.35, flauta: 0.3, guitarra: -0.35, koto: -0.12, chelo: -0.25, electrico: -0.15, platillo: 0.3, madera: 0.4, pizzicato: 0.2, sinte: 0.12 };
+const LADO = { armonica: 0.14, conga: -0.3, palma: -0.22, cencerro: 0.28, celesta: 0.35, flauta: 0.3, guitarra: -0.35, koto: -0.12, chelo: -0.25, electrico: -0.15, platillo: 0.3, madera: 0.4, pizzicato: 0.2, sinte: 0.12 };
 
 const guardados = new WeakMap(); // las muestras ya calculadas de cada contexto de audio
 

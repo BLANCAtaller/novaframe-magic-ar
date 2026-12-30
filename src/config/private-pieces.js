@@ -1,14 +1,14 @@
 // Piezas que solo se abren con un enlace privado de prueba, nunca en la dirección pública. Alicia,
-// Mario y Mickey son personajes con marca y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
+// Mario, Mickey y Jack Daniel's son marcas y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
 //
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
 // Nubes Rosas y la Estatua esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
 import { ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
-import { MARILYN, MARIO, MICKEY, MONEY } from "../lib/magic/taller/aprobadas-bazar.js";
+import { JACK, MARILYN, MARIO, MICKEY, MONEY } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -201,5 +201,24 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#f2c14e", "#fff1b8", "#5fd08a"] },
     aspect: 1482 / 900,
     print: { width: 34, height: 56 },
+  },
+  {
+    id: "jack-daniels-vintage",
+    name: "Jack Daniel's Vintage",
+    title: "Enciende la cantina",
+    intro: "Apunta la cámara a tu cuadro y mira cómo se sirve el trago.",
+    // No hay archivo original: el taller lo reconstruyó sobre la foto del cuadro. La orilla gastada es inventada,
+    // así que en la de reconocer va difuminada, para que la cámara no busque manchas que el cuadro no tiene.
+    artwork: "/ar/jack-daniels-vintage/pintura.webp",
+    reference: "/ar/jack-daniels-vintage/obra.webp",
+    painting: "/ar/jack-daniels-vintage/pintura.webp",
+    lookalikes: [],
+    target: "/ar/jack-daniels-vintage/reconocimiento.mind",
+    effect: "layers",
+    // Sin acomodo: la reconstrucción ya tiene el encuadre del cuadro (438 puntos, error medio de 1.2 píxeles de 900).
+    animation: limpiarAnimacion(JACK),
+    play: { kind: "stars", colors: ["#ffc860", "#ff9a2e", "#fff0cf"] },
+    aspect: 1200 / 900,
+    print: { width: 60, height: 80 },
   },
 ];

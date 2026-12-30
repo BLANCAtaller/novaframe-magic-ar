@@ -35,3 +35,7 @@ test("las zonas de Mickey Money caen sobre el cuadro impreso, que recorta los cu
   near(moneyEdges({ x: 560 / 900, y: 1 - 850 / 1347 }), [542, 943], 1482, 6);
   assert.equal(animationOf("mickey-money").capas.length, 15, "no se pierde ninguna capa del taller");
 });
+
+test("Jack Daniel's conserva todas las capas del taller", () => {
+  assert.equal(animationOf("jack-daniels-vintage").capas.length, 12, "no se pierde ninguna capa del taller");
+});
