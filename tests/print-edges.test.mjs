@@ -49,5 +49,5 @@ test("las zonas del Pato caen sobre el cuadro impreso, que recorta los cuatro la
 test("las zonas del Astronauta Espacial caen sobre el cuadro impreso, que está estirado", () => {
   // El faro derecho del casco: en el arte limpio y en la foto del cuadro.
   near(espacialEdges({ x: 710 / 900, y: 1 - 160 / 900 }), [709, 178], 951, 5);
-  assert.equal(animationOf("astronauta-espacial").capas.length, 15, "no se pierde ninguna capa del taller");
+  assert.equal(animationOf("astronauta-espacial").capas.length, 14, "no se pierde ninguna capa del taller");
 });

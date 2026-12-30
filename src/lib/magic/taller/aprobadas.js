@@ -252,26 +252,25 @@ export const ESTATUA = {
   ],
 };
 
-// ASTRONAUTA ESPACIAL: día de lanzamiento. Sale del cuadro, su visor proyecta la cuenta regresiva, la Tierra gira junto al
-// marco y en el golpe fuerte despega un cohete que pasa por encima. Zonas medidas sobre el recorte impreso de la imagen original.
+// ASTRONAUTA ESPACIAL: horizonte de sucesos. Sale del cuadro mientras se abre un agujero negro sobre su hombro; un cometa
+// cruza por enfrente, cae dentro y todo estalla en el golpe fuerte. Zonas medidas sobre el recorte impreso de la original.
 const ASTRONAUTA_ESPACIAL = [[0.5574, 0.9961], [0.6068, 0.9944], [0.6167, 0.9747], [0.6521, 0.9648], [0.6973, 0.9418], [0.7287, 0.922], [0.727, 0.903], [0.7385, 0.8709], [0.7839, 0.8676], [0.8168, 0.8536], [0.8292, 0.8182], [0.8168, 0.7878], [0.8004, 0.7671], [0.7937, 0.7342], [0.7798, 0.7013], [0.7814, 0.6766], [0.8028, 0.642], [0.8209, 0.5941], [0.839, 0.553], [0.8522, 0.5118], [0.8539, 0.4706], [0.8703, 0.4295], [0.8802, 0.3924], [0.8753, 0.3553], [0.8885, 0.3405], [0.905, 0.3265], [0.9139, 0.2647], [0.9197, 0.2153], [0.9222, 0.1741], [0.9206, 0.1329], [0.905, 0.0835], [0.8967, 0.0423], [0.8885, 0], [0.8687, 0], [0.8621, 0.0752], [0.8498, 0.0984], [0.8333, 0.0851], [0.8275, 0.1041], [0.8333, 0.1411], [0.8225, 0.1824], [0.8127, 0.2318], [0.7921, 0.2812], [0.7757, 0.3059], [0.7699, 0.2911], [0.7798, 0.24], [0.7863, 0.1906], [0.8011, 0.1329], [0.7929, 0], [0.2542, 0], [0.2477, 0.0917], [0.2345, 0.1329], [0.2271, 0.1741], [0.2271, 0.2318], [0.2148, 0.2565], [0.2098, 0.3059], [0.2115, 0.3322], [0.2312, 0.3371], [0.2205, 0.3635], [0.2246, 0.4212], [0.2403, 0.4665], [0.2494, 0.4937], [0.2732, 0.5283], [0.2856, 0.5612], [0.3103, 0.6024], [0.3391, 0.6519], [0.3696, 0.6781], [0.3539, 0.7013], [0.3539, 0.7424], [0.3696, 0.7556], [0.335, 0.7631], [0.3383, 0.833], [0.3515, 0.8742], [0.3638, 0.8891], [0.405, 0.8824], [0.4067, 0.9154], [0.4379, 0.9178], [0.4478, 0.9088], [0.4667, 0.9319], [0.4998, 0.9566], [0.5327, 0.9714], [0.5557, 0.9747]];
 export const ESPACIAL = {
-  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "mision", volumen: 62, duracion: 15,
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "abismo", volumen: 66, duracion: 15,
   capas: [
     capa("fondo", "plano", "El espacio, muy al fondo", [ovalo(0.1508, 0.8083, 0.2807, 0.2965), ovalo(0.9273, 0.413, 0.1123, 0.3954)], { profundidad: -90, suave: 100 }),
     capa("astronauta", "salir", "El astronauta sale del cuadro", [contorno(...ASTRONAUTA_ESPACIAL)], { avanza: 100, late: 30, intensidad: 0, velocidad: 20, grosor: 16, giro: 0, llama: 0, cuerpo: 85, camina: 0, direccion: 0, flota: 0, filo: 10, color: "#9cc4ff", suave: 4 }, { inicio: 1.2, fin: 14 }),
-    capa("noche", "anochecer", "Se apaga el espacio para el despegue", [], { intensidad: 34, respeta: 70, suave: 60 }, { inicio: 1.6, fin: 14 }),
-    capa("sol", "brillar", "El sol se enciende", [ovalo(0.801, 0.6798, 0.0468, 0.0494)], { intensidad: 62, velocidad: 40, color: "#ffb070", orden: "juntas", halo: 70, tocar: "chispas", suave: 100 }),
+    capa("noche", "anochecer", "La luz se va hacia el agujero", [], { intensidad: 52, respeta: 60, suave: 60 }, { inicio: 1.4, fin: 14 }),
+    capa("sol", "brillar", "El sol arde detrás del hombro", [ovalo(0.801, 0.6798, 0.0468, 0.0494)], { intensidad: 58, velocidad: 40, color: "#ff8a45", orden: "juntas", halo: 60, tocar: "chispas", suave: 100 }),
     capa("alumbra", "alumbrar", "El sol le da en el traje", [ovalo(0.815, 0.6798, 0.0374)], { intensidad: 34, velocidad: 48, alcance: 42, color: "#ff9a5c", tocar: "luz", suave: 60 }, { inicio: 2, fin: 14 }),
     capa("visor", "destellar", "El reflejo corre por el visor", [ovalo(0.5858, 0.8281, 0.145, 0.1235)], { intensidad: 85, velocidad: 52, direccion: 25, color: "#cfe8ff", suave: 16 }),
-    capa("faros", "brillar", "Las luces del casco parpadean", [ovalo(0.3828, 0.8548, 0.0187, 0.0217), ovalo(0.366, 0.8014, 0.0122, 0.0128), ovalo(0.4006, 0.8014, 0.0122, 0.0128), ovalo(0.7046, 0.5276, 0.0122, 0.0138)], { intensidad: 85, velocidad: 96, color: "#6fe0ff", orden: "destiempo", halo: 30, tocar: "luz", suave: 50 }, { inicio: 2, fin: 14 }),
-    capa("luna", "brillar", "La luna se ilumina", [ovalo(0.1321, 0.2944, 0.1591, 0.257)], { intensidad: 26, velocidad: 24, color: "#dcecff", orden: "juntas", halo: 0, tocar: "luz", suave: 100 }),
-    capa("estrellas", "estrellas", "Estrellas que salen del cuadro", [], { cantidad: 120, tamano: 20, velocidad: 45, alcance: 95, color: "#dbe8ff" }),
-    capa("fugaz", "fugaz", "Meteoros", [ovalo(0.2256, 0.9763, 0.0187)], { cuantas: 3, tamano: 30, velocidad: 50, alcance: 75, direccion: 325, color: "#cfe0ff" }, { inicio: 0.6, fin: 2.8 }),
-    capa("tierra", "tierra", "La Tierra gira junto al cuadro", [], { alcance: 60 }),
-    capa("estacion", "estacion", "Pasa la estación espacial", [], { tamano: 45 }, { inicio: 2.6, fin: 13.6 }),
-    capa("pantallas", "pantallas", "El visor proyecta la cuenta regresiva", [ovalo(0.5858, 0.8281, 0.145, 0.1235)], { tamano: 45, alcance: 60, color: "#59d8ff" }),
-    capa("cohete", "cohete", "Despega el cohete", [], { tamano: 45, alcance: 60 }),
-    capa("velocidad", "hiper", "Luces que salen disparadas en el despegue", [ovalo(0.5858, 0.7589, 0.0281)], { cantidad: 150, tamano: 24, velocidad: 60, alcance: 80, color: "#9fd0ff" }, { inicio: 10, fin: 13.4 }),
+    capa("faros", "brillar", "Las luces del casco parpadean", [ovalo(0.3828, 0.8548, 0.0187, 0.0217), ovalo(0.7046, 0.5276, 0.0122, 0.0138)], { intensidad: 80, velocidad: 96, color: "#ff5a3c", orden: "destiempo", halo: 24, tocar: "luz", suave: 50 }, { inicio: 2, fin: 14 }),
+    capa("estrellas", "estrellas", "Estrellas que salen del cuadro", [], { cantidad: 60, tamano: 8, velocidad: 45, alcance: 95, color: "#dbe8ff" }),
+    capa("agujero", "agujero", "Se abre un agujero negro", [], { alcance: 60 }),
+    capa("escombros", "escombros", "Asteroides alrededor del cuadro", [], { tamano: 55, alcance: 65 }),
+    capa("cometa", "cometa", "Un cometa cruza y cae en el agujero", [], { tamano: 50, alcance: 60, color: "#8fd8ff" }, { inicio: 3.6, fin: 11.4 }),
+    capa("mira", "mira", "La mira del casco sigue al cometa", [ovalo(0.5858, 0.8281, 0.145, 0.1235)], { tamano: 45, alcance: 60, color: "#bfe6ff" }, { inicio: 2.8, fin: 11 }),
+    capa("velocidad", "hiper", "Esquirlas del estallido", [ovalo(0.97, 0.90, 0.0281)], { cantidad: 110, tamano: 18, velocidad: 72, alcance: 85, color: "#ffb27a" }, { inicio: 10, fin: 13 }),
+    capa("brasas", "luciernagas", "Brasas flotando", [ovalo(0.5, 0.35, 0.5, 0.35)], { cantidad: 60, tamano: 13, velocidad: 48, alcance: 80, color: "#ff7a3c" }, { inicio: 2.4, fin: 14.4 }),
   ],
 };

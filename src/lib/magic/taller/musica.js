@@ -138,19 +138,19 @@ const PARTITURAS = {
     golpes(n, "madera", 0.24, p, "..X.X...X..X..X.", 6); golpes(n, "platillo", 0.1, p, "X.xxX.xx", 12); golpes(n, "bombo", 0.5, p, "X...X...X...X...", 6);
     golpes(n, "caja", 0.3, p, `${".".repeat(60)}xXXX${".".repeat(28)}XxXX`);
   },
-  // Misión espacial, compuesto para Astronauta Espacial: himno de metales que espera la cuenta regresiva y despega.
-  mision: (n) => {
-    const p = CICLO / 96, serie = (a) => Array(4).fill(a).join(" ");
-    voz(n, "chelo", 0.13, p, `${serie("D3 A3 D3 F#3")} ${serie("D3 A3 E3 F#3")} ${serie("B2 F#3 B2 D3")} ${serie("G2 D3 G2 B2")} ${serie("D3 A3 D3 F#3")} ${"G2 D3 G2 B2 ".repeat(2)}${"A2 E3 A2 C#3 ".repeat(2)}`, { largo: 0.8 });
-    voz(n, "bajo", 0.22, p, "D2:16 | D2:16 | B1:8 B1:4 B1:4 | G1:4 G1:4 A1:4 A1:4 | D2:6 D2:6 D2:4 | G1:6 G1:2 A1:6 A1:2");
-    voz(n, "pad", 0.034, p, "D4+F#4+A4:16 | D4+E4+A4:16 | B3+D4+F#4:16 | G3+B3+D4:8 A3+C#4+E4:8 | D4+F#4+A4:16 | G3+B3+D4:8 A3+C#4+E4:8", { largo: 1.05 });
-    voz(n, "metales", 0.085, p, ".:4 D4:4 A4:6 G4:2 | F#4:4 E4:4 D4:8 | .:16 | .:16 | D5+A4+F#4:6 E5+A4:2 F#5+D5+A4:4 A5+D5+A4:4 | G5+D5+B4:6 F#5+D5:2 E5+C#5+A4:4 C#5+A4+E4:4", { largo: 0.92 });
-    voz(n, "cuerdas", 0.10, p, ".:16 | .:8 A4:4 B4:4 | D5:8 C#5:4 A4:4 | B4:4 C#5:4 D5:4 E5:4 | F#5:6 G5:2 A5:4 D6:4 | B5:6 A5:2 G5:4 E5:4");
-    voz(n, "celesta", 0.085, p, "D6:2 A5:2 F#6:2 A5:2 D6:2 A5:2 E6:2 A5:2 | F#6:2 A5:2 E6:2 A5:2 D6:2 A5:2 A6:2 F#6:2 | .:64", { largo: 1.8 });
-    voz(n, "piano", 0.17, p, ".:32 | B2+F#3+B3:8 B2+F#3+B3:8 | G2+D3+G3:8 A2+E3+A3:8 | D2+D3+A3:8 D3+F#3+A3:8 | G2+D3+G3:8 A2+E3+A3:8", { largo: 1.3 });
-    golpes(n, "taiko", 0.62, p, `${".".repeat(32)}X.......X.......X...X...X.X.X.XXX.....X...X.x...X.....X.X.X.X.xx`);
-    golpes(n, "caja", 0.22, p, `${".".repeat(48)}x.x.x.x.xxxxxxxxX...x...X...x.x.X...x...X.xxXXXX`);
-    golpes(n, "bombo", 0.5, p, `${"X.......x.......".repeat(2)}${".".repeat(32)}${"X...X...X...X...".repeat(2)}`); golpes(n, "platillo", 0.12, p, `${".".repeat(64)}X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.`);
+  // Horizonte de sucesos: acción de película en re menor. Tambores que empujan, chelos cortos, metales graves
+  // que rugen en cada golpe, un silencio antes del estallido y la melodía arriba al final.
+  abismo: (n) => {
+    const p = CICLO / 96, r = (a, v) => Array(v).fill(a).join(" ");
+    voz(n, "chelo", 0.17, p, `.:16 | ${r("D3 D3 F3 D3 A3 D3 F3 D3", 2)} | ${r("A#2 D3 F3 D3 A#3 D3 F3 D3", 2)} | ${r("G2 D3 G3 D3 A#3 D3 G3 D3", 1)} A2 C#3 E3 A3 . . . . | ${r("D3 D3 F3 D3 A3 D3 F3 D3", 2)} | A#2 D3 F3 D3 A#3 D3 F3 D3 A2 C#3 E3 C#3 A3 C#3 E3 A3`, { largo: 0.6 });
+    voz(n, "sinte", 0.10, p, ".:32 | D2:2 D2:2 F2:2 D2:2 A#1:2 A#1:2 D2:2 F2:2 | G1:2 G1:2 A#1:2 D2:2 A1:2 C#2:2 .:4 | D2 D3 D2 D3 F2 D3 D2 D3 D2 D3 D2 D3 A2 D3 F2 D3 | A#1 D3 A#1 D3 F2 D3 A#1 D3 A1 C#3 A1 C#3 E2 A2 C#3 E3", { largo: 0.7 });
+    voz(n, "bajo", 0.26, p, "D1:16 | D2:16 | A#1:8 A#1:8 | G1:8 A1:4 .:4 | D2:8 D2:4 F2:4 | A#1:8 A1:8");
+    voz(n, "pad", 0.040, p, "D3+A3+D4:16 | D3+F3+A3:16 | A#2+D3+F3:16 | G2+D3+A#3:8 A2+C#3+E3:4 .:4 | D3+A3+F4:16 | A#2+F3+D4:8 A2+E3+C#4:8", { largo: 1.02 });
+    voz(n, "metales", 0.13, p, ".:32 | D2+A2+D3:6 .:2 A#1+F2+D3:6 .:2 | G1+D2+A#2:6 .:6 .:4 | D2+A2+D3+F3:10 F2+C3+F3:6 | A#1+F2+D3+F3:8 A1+E2+C#3+E3:7 .", { largo: 1.0 });
+    voz(n, "cuerdas", 0.085, p, ".:16 | .:8 A4:4 A#4:4 | A4:6 F4:2 D4:8 | D5:4 C#5:4 A4:3 .:5 | D5:6 E5:2 F5:4 A5:4 | A#5:6 A5:2 G5:4 E5:4");
+    golpes(n, "taiko", 0.62, p, `X.......x.......X.....x.X...x.xxX...x.X.X...x.xxX..x..X.X.x.....X..x..X.x.X.X.xxX..x..X.X.xxXXXX`);
+    golpes(n, "bombo", 0.5, p, `${".".repeat(32)}X...x...X...x...X...x...X.......${"X...X...X...X...".repeat(2)}`);
+    golpes(n, "caja", 0.17, p, `${".".repeat(32)}....x.......x.x.....x..x........${"....X..x....X.xx".repeat(2)}`); golpes(n, "madera", 0.06, p, `${"x.x.x.x.x.x.x.x.".repeat(3)}x.x.x.x.x.x.....${"x.x.x.x.x.x.x.x.".repeat(2)}`);
   },
   // Golpe maestro, compuesto para Pato Millonario: swing de película de robos, con bajo que baja a escondidas y chasquidos.
   bolsa: (n) => {
