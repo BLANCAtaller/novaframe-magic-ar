@@ -1,18 +1,23 @@
-// Motor AR: une el seguimiento de MindAR con las obras animadas en Three.js.
+// Motor AR: une la cámara y el seguimiento de los cuadros con las obras animadas en Three.js.
 // No sabe nada de React; MagicScanner lo maneja con start() y dispose().
 import * as THREE from "three";
-import { PhoneMindAR } from "./phone-mindar";
 import { createBathEffect } from "./bath-effect";
 import { createBridgeEffect } from "./bridge-effect";
 import { createShootingStar } from "./shooting-star";
 import { detectCover, smoothGrid } from "./cover-detector";
+import { createCameraView, TRACKING_SIZE } from "./camera-view";
 import { createPeopleLayer } from "./people-layer";
-import { collectionsTogether, MAX_PIECES_AT_ONCE, mergeTargets, nextSharpness, printedArea, readTarget } from "./magic-rules";
+import { closeCamera, createCameraVideo, openCamera } from "./phone-camera";
+import { createPieceFinder } from "./piece-finder";
+import { adjustFocal, createFollower, createReference, project, toGray } from "./plane-tracker";
+import {
+  collectionsTogether, focalLength, MAX_PIECES_AT_ONCE, mergeTargets, nextSharpness, printedArea, readTarget, snapArea,
+} from "./magic-rules";
 import { combineReadings, detectPrint, GRID, isBestMatch, matchLight, sampleGrid } from "./print-detector";
 import { crearEfecto } from "./taller/motor.js";
 import { createFadeEffect, playVideo } from "./video-effect";
 
-// Si MindAR falla al preparar el seguimiento, su promesa nunca termina y la persona
+// Si MindAR falla al prepararse, su promesa nunca termina y la persona
 // se quedaría mirando "Preparando" para siempre.
 const START_TIMEOUT_MS = 45000;
 
@@ -24,6 +29,13 @@ const MIN_SIMILARITY = 0.12;
 const REMEASURE_EVERY = 6;
 // La cámara se reduce a este ancho para medir: así cada punto promedia varios pixeles.
 const SNAPSHOT_WIDTH = 240;
+
+// Un cuadro que resultó ser otro no se vuelve a buscar por este tiempo: se confundiría de nuevo.
+const IGNORE_MS = 2000;
+// Si la cámara no entrega imágenes nuevas (iOS la frena con poca luz), la animación sigue a este paso.
+const MAX_WAIT_MS = 45;
+// Cuánto puede apartarse la lente de lo supuesto: del gran angular al telefoto normal de un teléfono.
+const FOCAL_RANGE = [0.8, 1.35];
 
 // Cada cuánto se revisa la luz mientras no hay nada animado, y brillo (0 a 255) que ya es muy poco.
 const LIGHT_CHECK_MS = 1000;
@@ -92,6 +104,17 @@ async function loadImage(url) {
   return image;
 }
 
+// La obra en grises, para seguirla. Con 800 de ancho sobra: la cámara no la ve más grande.
+function readReference(image, aspect) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.min(800, image.naturalWidth);
+  canvas.height = Math.round(canvas.width * aspect);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return createReference(toGray(context.getImageData(0, 0, canvas.width, canvas.height)), aspect);
+}
+
 function readArtworkGrid(image) {
   const canvas = document.createElement("canvas");
   canvas.width = GRID;
@@ -115,6 +138,7 @@ async function loadPiece(piece) {
     image,
     target: readTarget(target),
     artworkGrid: readArtworkGrid(image),
+    reference: readReference(image, piece.aspect),
     lookalikeGrids: lookalikes.map(readArtworkGrid),
   };
 }
@@ -126,12 +150,20 @@ async function loadPiece(piece) {
 //   together: ids de las colecciones que se ven juntas; failed: los que no cargaron; isDark: falta luz; isUnknown: se ve un cuadro parecido, sin animación.
 // `onMoment(id, nombre, faltan, dura, cuantas)`: algo de esa obra está por sonar.
 export function createMagicEngine({ container, pieces, collections = [], videos, onStep, onStatus, onVideoBlocked, onTouched, onMoment, onFailure }) {
-  let ar;
+  const video = createCameraVideo(container);
+  const view = createCameraView(video);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.02, 200);
+  let renderer;
+  let finder;
+  let focal = focalLength(TRACKING_SIZE, TRACKING_SIZE);
+  const focalRange = FOCAL_RANGE.map((k) => k * focal);
+  let shape = "";
   let disposed = false;
   let tracks = [];
   let groups = [];
   let sharpness;
-  const people = createPeopleLayer();
+  const people = createPeopleLayer(view.texture);
   let nextCoverCheck = 0;
   let covers = [];
   let onFrame = null;
@@ -178,18 +210,17 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
   const handleVisibility = () => {
     // Al volver de otra app, iOS deja en pausa la imagen de la cámara.
-    if (!document.hidden) ar?.video?.play().catch(() => {});
+    if (!document.hidden && video.srcObject) video.play().catch(() => {});
     for (const { isPlaying, effect } of tracks) {
       if (isPlaying) effect[document.hidden ? "pause" : "play"]();
     }
   };
 
   function takeSnapshot() {
-    const { video } = ar;
     const { canvas } = snapshot;
     canvas.width = SNAPSHOT_WIDTH;
-    canvas.height = Math.round((video.videoHeight * SNAPSHOT_WIDTH) / video.videoWidth);
-    snapshot.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.height = Math.round((view.canvas.height * SNAPSHOT_WIDTH) / view.canvas.width);
+    snapshot.drawImage(view.canvas, 0, 0, canvas.width, canvas.height);
     return snapshot.getImageData(0, 0, canvas.width, canvas.height);
   }
 
@@ -209,17 +240,18 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   }
 
   // Lleva un punto de la obra (0 a 1, desde arriba a la izquierda) a una imagen de cámara de ese tamaño.
-  function cameraProjector({ anchor, piece }, width, height) {
-    const [fx, fy] = [0, 1].map((axis) => ar.controller.projectionTransform[axis][axis]);
-    const [scaleX, scaleY] = [(fx * width) / ar.video.videoWidth, (fy * height) / ar.video.videoHeight];
-    const point = new THREE.Vector3();
+  function cameraProjector({ pose, piece }, width, height) {
+    const [scaleX, scaleY] = [width / view.canvas.width, height / view.canvas.height].map(
+      (scale) => (scale * Math.max(view.canvas.width, view.canvas.height)) / TRACKING_SIZE
+    );
+    const point = [0, 0, 0];
     return (u, v) => {
-      point.set(u - 0.5, (0.5 - v) * piece.aspect, 0).applyMatrix4(anchor.group.matrix);
-      return { x: width / 2 - (scaleX * point.x) / point.z, y: height / 2 + (scaleY * point.y) / point.z };
+      project(pose, focal, u - 0.5, (0.5 - v) * piece.aspect, point);
+      return { x: width / 2 + scaleX * point[0], y: height / 2 + scaleY * point[1] };
     };
   }
 
-  // Lee la cámara justo donde MindAR dice que está la obra completa.
+  // Lee la cámara justo donde el seguimiento dice que está la obra completa.
   function readCamera(track, image = takeSnapshot()) {
     return sampleGrid(image, cameraProjector(track, image.width, image.height), { skipGlare: true });
   }
@@ -229,7 +261,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     if (people.state === "unavailable") covers = [];
     if (now < nextCoverCheck || people.state === "unavailable") return;
     nextCoverCheck = now + COVER_CHECK_MS;
-    const playing = tracks.filter((track) => track.isPlaying && ar.isTracking(track.anchor.targetIndex));
+    const playing = tracks.filter((track) => track.isPlaying && track.isSeen);
     if (playing.length > 0) {
       const image = takeSnapshot();
       for (const track of playing) {
@@ -247,24 +279,65 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       }
     }
     covers = tracks
-      .filter((track) => track.isPlaying)
+      .filter((track) => track.isPlaying && track.isSeen)
       .map((track) => ({ cells: track.cells, area: track.area, project: cameraProjector(track, 1, 1) }));
   }
 
-  // MindAR ensancha la cámara para llenar la pantalla: qué parte de ella se alcanza a ver.
-  function fitPeople() {
+  // La cámara llena la pantalla y sobra por los lados o por arriba: qué parte se alcanza a ver.
+  function fitScreen() {
     const { clientWidth: width, clientHeight: height } = container;
-    const cover = Math.max(width / ar.video.videoWidth, height / ar.video.videoHeight);
-    people.setVisible(width / (ar.video.videoWidth * cover), height / (ar.video.videoHeight * cover));
+    const cover = Math.max(width / view.canvas.width, height / view.canvas.height);
+    const [seenX, seenY] = [width / (view.canvas.width * cover), height / (view.canvas.height * cover)];
+    view.setVisible(seenX, seenY);
+    people.setVisible(seenX, seenY);
+    const trackingHeight = (view.canvas.height * TRACKING_SIZE) / Math.max(view.canvas.width, view.canvas.height);
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((trackingHeight * seenY) / 2 / focal));
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+
+    const size = `${width}x${height}`;
+    if (size === shape) return;
+    shape = size;
+    renderer.setSize(width, height);
+  }
+
+  const activeCount = () => tracks.filter((track) => track.follower.isActive).length;
+
+  // Busca cada cuadro en la imagen recién tomada y lo coloca ahí.
+  function follow(frame, now) {
+    let best = null;
+    for (const track of tracks) {
+      const { follower, group } = track;
+      const wasActive = follower.isActive;
+      const pose = follower.update(frame, focal, now);
+      // Entre que se pierde y se reencuentra no se dibuja: una animación quieta en el aire se nota más.
+      group.visible = pose !== null;
+      track.isSeen = follower.result !== null;
+      if (pose) {
+        track.pose = pose;
+        // Aquí la cámara mira hacia +z con `y` hacia abajo; en Three.js, al revés.
+        const [a, b, c, d, e, f, g, h, i, x, y, z] = pose;
+        group.matrix.set(a, b, c, x, -d, -e, -f, -y, -g, -h, -i, -z, 0, 0, 0, 1);
+        group.matrixWorldNeedsUpdate = true;
+      }
+      if (track.isSeen) {
+        if (!best || follower.result.count > best.count) best = follower.result;
+        measure(track);
+      } else {
+        track.readings = [];
+        if (wasActive && !follower.isActive && track.isPlaying) lose(track);
+      }
+    }
+    if (best) focal = adjustFocal(focal, best, focalRange);
   }
 
   // Las obras del taller reciben el toque como un punto de la pintura: 0 a 1 desde abajo a la izquierda.
-  function touchPainting({ x, y, camera, width, height }) {
+  function touchPainting({ x, y, width, height }) {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
-    const track = tracks.find(({ isPlaying, effect, anchor, piece }) => {
-      if (!isPlaying || !effect.tocar) return false;
-      const ray = raycaster.ray.clone().applyMatrix4(anchor.group.matrixWorld.clone().invert());
+    const track = tracks.find(({ isPlaying, effect, group, piece }) => {
+      if (!isPlaying || !group.visible || !effect.tocar) return false;
+      const ray = raycaster.ray.clone().applyMatrix4(group.matrixWorld.clone().invert());
       const point = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), new THREE.Vector3());
       return point && effect.tocar(point.x + 0.5, point.y / piece.aspect + 0.5);
     });
@@ -275,11 +348,11 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
   // Toques sobre la animación. `type` es "start", "move" o "end"; x, y van en pixeles de la pantalla.
   function touch(type, x, y) {
-    if (!ar?.controller) return;
+    if (!renderer) return;
     const { left, top, width, height } = container.getBoundingClientRect();
-    const pointer = { x: x - left, y: y - top, radius: TOUCH_RADIUS, camera: ar.camera, width, height };
+    const pointer = { x: x - left, y: y - top, radius: TOUCH_RADIUS, camera, width, height };
     if (type === "start") {
-      touched = tracks.find((track) => track.isPlaying && track.effect.touch?.(type, pointer)) ?? null;
+      touched = tracks.find((track) => track.isPlaying && track.group.visible && track.effect.touch?.(type, pointer)) ?? null;
       if (!touched) touchPainting(pointer);
       return;
     }
@@ -291,11 +364,6 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   // obras parecidas, y animar a Alicia sobre otro cuadro se ve como una falla.
   function measure(track) {
     if (failed.has(track.piece.id)) return;
-    // Leer la cámara en una posición vieja haría pasar por ajeno un cuadro verdadero.
-    if (!ar.isTracking(track.anchor.targetIndex)) {
-      track.readings = [];
-      return;
-    }
     if (track.isMeasured && track.isPlaying) return;
     // Ya animado solo falta afinar el borde: medir de vez en cuando basta y no frena la imagen.
     if (track.isPlaying && ++track.waiting % REMEASURE_EVERY !== 0) return;
@@ -308,15 +376,17 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     track.readings = [];
     if (similarity < MIN_SIMILARITY || !isBestMatch(camera, lastSimilarity, track.lookalikeGrids)) {
       if (track.isPlaying) return;
-      ar.ignoreForAWhile(track.anchor.targetIndex);
+      track.follower.stop();
+      track.group.visible = false;
+      track.ignoredUntil = performance.now() + IGNORE_MS;
       unknownUntil = performance.now() + UNKNOWN_NOTICE_MS;
       return;
     }
 
     if (area && !track.isMeasured) {
       track.isMeasured = true;
-      track.area = area;
-      track.effect.setArea(area);
+      track.area = snapArea(area, track.piece);
+      track.effect.setArea(track.area);
     }
     if (track.isPlaying) return;
     track.isPlaying = true;
@@ -337,13 +407,13 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   function adjustSharpness(frameMs) {
     if (!tracks.some(({ isPlaying, piece }) => isPlaying && piece.animation)) return;
     const next = nextSharpness(sharpness, frameMs);
-    if (next.ratio !== sharpness.ratio) ar.renderer.setPixelRatio(next.ratio);
+    if (next.ratio !== sharpness.ratio) renderer.setPixelRatio(next.ratio);
     sharpness = next;
   }
 
   // Enciende lo que las obras de una colección hacen juntas y lo apaga en cuanto falta alguna.
   function updateGroups(now, seconds) {
-    const playing = tracks.filter((track) => track.isPlaying && track.effect.isReady());
+    const playing = tracks.filter((track) => track.isPlaying && track.group.visible && track.effect.isReady());
     const complete = collectionsTogether(collections, playing.map((track) => track.piece.obra));
     for (const group of groups) {
       const { collection, bridge } = group;
@@ -353,15 +423,15 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       group.isOn = group.since !== null && now - group.since > TOGETHER_MS;
       for (const track of tracks.filter(isMember)) track.effect.setConjunto?.(group.isOn);
       const members = group.isOn ? playing.filter(isMember) : [];
-      bridge?.update(seconds, members.map(({ anchor, piece }) => ({ matrix: anchor.group.matrix, aspect: piece.aspect })));
+      bridge?.update(seconds, members.map(({ group: { matrix }, piece }) => ({ matrix, aspect: piece.aspect })));
     }
   }
 
   async function start() {
-    for (const video of videos.values()) {
+    for (const pieceVideo of videos.values()) {
       // Pudo fallar en la precarga, antes de que existiera este motor.
-      if (video.error) video.load();
-      video.addEventListener("error", handleVideoError);
+      if (pieceVideo.error) pieceVideo.load();
+      pieceVideo.addEventListener("error", handleVideoError);
     }
 
     const loaded = (
@@ -370,56 +440,46 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     // Si no cargó ninguna, dropPiece() ya avisó.
     if (disposed || loaded.length === 0) return;
 
-    ar = new PhoneMindAR({
-      container,
-      targetsData: mergeTargets(loaded.map(({ target }) => target)),
-      targetCount: loaded.length,
-      maxTrack: Math.min(loaded.length, MAX_PIECES_AT_ONCE),
-      uiScanning: "no",
-      uiLoading: "no",
-      uiError: "no",
-      // Los valores anteriores (0.0001 y 0.1) suavizaban tanto que la obra se quedaba atrás.
-      filterMinCF: 0.001,
-      filterBeta: 1000,
-      // Aguanta un parpadeo breve del seguimiento sin reiniciar la animación.
-      missTolerance: 10,
-    });
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.domElement.style.position = "absolute";
+    container.appendChild(renderer.domElement);
     // Un iPhone reporta 3; dibujar a 2 se ve igual y calienta mucho menos el teléfono.
     sharpness = { ratio: Math.min(window.devicePixelRatio, 2), frames: 0, slow: 0 };
-    ar.renderer.setPixelRatio(sharpness.ratio);
+    renderer.setPixelRatio(sharpness.ratio);
 
-    tracks = loaded.map(({ piece, image, artworkGrid, lookalikeGrids }, index) => {
+    tracks = loaded.map(({ piece, image, artworkGrid, lookalikeGrids, reference }) => {
       const effect = EFFECTS[piece.effect]({ piece, image, video: videos.get(piece.id), onVideoBlocked });
       effect.setArea(printedArea(piece));
       effect.object.visible = false;
       // El motor del taller avisa sus momentos fuertes para que suenen a tiempo.
       effect.alSuceso = (...moment) => onMoment(piece.id, ...moment);
 
-      const anchor = ar.addAnchor(index);
-      anchor.group.add(effect.object);
-      const track = {
-        piece, effect, anchor, artworkGrid, lookalikeGrids,
+      const group = new THREE.Group();
+      group.matrixAutoUpdate = false;
+      group.visible = false;
+      group.add(effect.object);
+      scene.add(group);
+      return {
+        piece, effect, group, artworkGrid, lookalikeGrids, follower: createFollower(reference),
+        pose: null, isSeen: false, ignoredUntil: 0,
         readings: [], waiting: 0, isMeasured: false, isPlaying: false,
         area: printedArea(piece), light: null, cells: null, coveredAt: 0,
       };
-      anchor.onTargetUpdate = () => anchor.visible && measure(track);
-      anchor.onTargetLost = () => lose(track);
-      return track;
     });
 
     groups = collections.map((collection) => {
       const { puente, duracion } = collection.animacion;
       const bridge = puente && (puente.tipo === "fugaz" ? createShootingStar(puente, duracion) : createBridgeEffect(puente));
-      if (bridge) ar.scene.add(bridge.object);
+      if (bridge) scene.add(bridge.object);
       return { collection, bridge, since: null, isOn: false };
     });
 
-    ar.scene.add(people.object);
+    scene.add(view.object, people.object);
 
     onStep("permission");
-    await ar._startVideo();
+    await openCamera(video, { isCancelled: () => disposed });
     if (disposed) return;
-    ar.video.srcObject.getVideoTracks()[0].addEventListener("ended", () => onFailure({ name: "CameraEnded" }));
+    video.srcObject.getVideoTracks()[0].addEventListener("ended", () => onFailure({ name: "CameraEnded" }));
 
     onStep("preparing");
     // El tiempo límite empieza después del permiso: responderlo puede tardar lo que sea.
@@ -427,40 +487,67 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     const timeout = new Promise((_, reject) => {
       timeoutId = setTimeout(() => reject(new Error("El seguimiento no terminó de iniciar")), START_TIMEOUT_MS);
     });
-    await Promise.race([ar._startAR(), timeout]).finally(() => clearTimeout(timeoutId));
+    finder = createPieceFinder({
+      targets: mergeTargets(loaded.map(({ target }) => target)),
+      getSearch() {
+        if (document.hidden || activeCount() >= MAX_PIECES_AT_ONCE) return null;
+        const now = performance.now();
+        const wanted = tracks.flatMap(({ follower, piece, ignoredUntil }, index) =>
+          follower.isActive || failed.has(piece.id) || now < ignoredUntil ? [] : [index]);
+        return wanted.length > 0 ? { view, wanted, isPlaying: activeCount() > 0 } : null;
+      },
+      onFound(index, poseWith, frame, time) {
+        if (!tracks[index].follower.isActive) tracks[index].follower.start(poseWith(focal), frame, focal, time);
+      },
+    });
+    view.capture(performance.now());
+    await Promise.race([finder.warmUp(view), timeout]).finally(() => clearTimeout(timeoutId));
     if (disposed) return;
+    finder.run().catch(onFailure);
 
     document.addEventListener("visibilitychange", handleVisibility);
 
-    let lastTime = performance.now();
-    ar.renderer.setAnimationLoop(() => {
+    let lastTurn = performance.now();
+    let lastTime = lastTurn;
+    renderer.setAnimationLoop(() => {
       const now = performance.now();
+      adjustSharpness(now - lastTurn);
+      lastTurn = now;
+      const frame = view.capture(now);
+      // Se dibuja al paso de la cámara: entre una imagen y otra el cuadro no cambia de lugar, y dibujar
+      // de más le quitaba tiempo al seguimiento.
+      if (!frame && now - lastTime < MAX_WAIT_MS) return;
       const seconds = (now - lastTime) / 1000;
       lastTime = now;
-      adjustSharpness(seconds * 1000);
+      if (frame) follow(frame, now);
+      fitScreen();
       for (const { effect } of tracks) effect.update(seconds);
       updateGroups(now, seconds);
       checkCovers(now);
-      fitPeople();
-      people.update(now, seconds, ar.video, covers, Boolean(onFrame));
+      people.update(now, seconds, view.canvas, covers, Boolean(onFrame));
       checkLight(now);
       reportStatus(now);
-      ar.renderer.render(ar.scene, ar.camera);
-      onFrame?.({ video: ar.video, overlay: ar.renderer.domElement });
+      renderer.render(scene, camera);
+      onFrame?.(renderer.domElement);
     });
   }
 
   function dispose() {
     disposed = true;
     document.removeEventListener("visibilitychange", handleVisibility);
-    for (const video of videos.values()) {
-      video.removeEventListener("error", handleVideoError);
-      video.pause();
+    for (const pieceVideo of videos.values()) {
+      pieceVideo.removeEventListener("error", handleVideoError);
+      pieceVideo.pause();
     }
-    ar?.dispose();
+    finder?.dispose();
+    renderer?.setAnimationLoop(null);
     for (const { effect } of tracks) effect.dispose();
     for (const { bridge } of groups) bridge?.dispose();
     people.dispose();
+    view.dispose();
+    renderer?.dispose();
+    renderer?.domElement.remove();
+    closeCamera(video);
   }
 
   return {

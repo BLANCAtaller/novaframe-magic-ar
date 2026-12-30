@@ -64,7 +64,7 @@ test("una medida ausente o imposible se ignora", () => {
 
 test("la lente se calcula con el lado largo, con el teléfono vertical u horizontal", () => {
   assert.equal(focalLength(720, 960), focalLength(960, 720));
-  assert.ok(Math.abs(focalLength(720, 960) - 799) < 1);
+  assert.ok(Math.abs(focalLength(720, 960) - 753.5) < 1);
 });
 
 test("los archivos de reconocimiento de todas las piezas se pueden unir", () => {
@@ -167,6 +167,6 @@ test("la nitidez baja por pasos solo si el teléfono va lento de forma sostenida
   assert.equal(run(start, [30, 400]).ratio, 2);
   assert.equal(run(start, [30, 25], [300, 15]).ratio, 2, "un tropiezo no cuenta");
   assert.equal(run(start, [80, 40]).ratio, 1.65);
-  assert.equal(run(start, [80, 400]).ratio, 1, "no baja de 1");
+  assert.equal(run(start, [80, 400]).ratio, 1.3, "no baja de 1.3");
   assert.equal(run({ ...start, ratio: 0.8 }, [80, 40]).ratio, 0.8, "nunca la sube");
 });

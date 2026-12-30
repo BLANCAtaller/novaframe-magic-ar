@@ -55,15 +55,11 @@ export function createRecorder({ audio, onStop }) {
   let isStarted = false;
   return {
     // Se llama justo después de dibujar cada imagen: más tarde el lienzo WebGL ya está vacío.
-    draw({ video, overlay }) {
-      const { offsetWidth: width, offsetHeight: height } = overlay.parentElement;
+    draw(view) {
+      const { offsetWidth: width, offsetHeight: height } = view.parentElement;
       const crop = recordingCrop({ width, height });
-      const place = (source, scale, offsetX, offsetY) =>
-        context.drawImage(source, (crop.x + offsetX) * scale, (crop.y + offsetY) * scale, crop.width * scale, crop.height * scale, 0, 0, WIDTH, HEIGHT);
-      // La cámara llena la pantalla y sobra por los lados o por arriba.
-      const cover = Math.max(width / video.videoWidth, height / video.videoHeight);
-      place(video, 1 / cover, (video.videoWidth * cover - width) / 2, (video.videoHeight * cover - height) / 2);
-      place(overlay, overlay.width / width, 0, 0);
+      const scale = view.width / width;
+      context.drawImage(view, crop.x * scale, crop.y * scale, crop.width * scale, crop.height * scale, 0, 0, WIDTH, HEIGHT);
       drawBrand();
       if (isStarted) return;
       isStarted = true;

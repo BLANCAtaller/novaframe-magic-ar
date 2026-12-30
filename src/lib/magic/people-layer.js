@@ -1,5 +1,5 @@
-// Pone a la persona delante de la animación. La cámara ya la muestra detrás del lienzo, así que basta
-// con borrar la animación donde está ella. Las burbujas y chispas se dibujan después: pasan por
+// Pone a la persona delante de la animación. Donde está ella se vuelve a pintar la cámara
+// encima de la animación. Las burbujas y chispas se dibujan después: pasan por
 // delante, y la persona queda en medio, como parte de la escena.
 import * as THREE from "three";
 import { GRID } from "./print-detector";
@@ -18,27 +18,27 @@ const vertexShader = /* glsl */ `
 `;
 const fragmentShader = /* glsl */ `
   uniform sampler2D mask;
+  uniform sampler2D camera;
   uniform float level;
   varying vec2 vUv;
   void main() {
-    gl_FragColor = vec4(0.0, 0.0, 0.0, level * smoothstep(0.35, 0.7, texture2D(mask, vUv).r));
+    gl_FragColor = vec4(texture2D(camera, vUv).rgb, level * smoothstep(0.35, 0.7, texture2D(mask, vUv).r));
   }
 `;
 
-export function createPeopleLayer() {
+// `camera` es la textura con la imagen de la cámara que se está mostrando.
+export function createPeopleLayer(camera) {
   const pixels = new Uint8Array(WIDTH * HEIGHT);
   const mask = new THREE.DataTexture(pixels, WIDTH, HEIGHT, THREE.RedFormat);
   mask.magFilter = mask.minFilter = THREE.LinearFilter;
   mask.unpackAlignment = 1;
 
-  const uniforms = { mask: { value: mask }, level: { value: 0 }, visible: { value: new THREE.Vector2(1, 1) } };
+  const uniforms = { mask: { value: mask }, camera: { value: camera }, level: { value: 0 }, visible: { value: new THREE.Vector2(1, 1) } };
   const object = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({
       uniforms, vertexShader, fragmentShader,
       transparent: true, depthTest: false, depthWrite: false,
-      // Resta en vez de pintar: deja transparente el lienzo y se ve la cámara.
-      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     })
   );
   object.frustumCulled = false;
@@ -122,7 +122,7 @@ export function createPeopleLayer() {
     // `covers`: los cuadros a la vista, [{ cells, area, project }]; `cells` es null si nada los tapa.
     // `project(u, v)` da el punto de la cámara en fracciones, desde arriba a la izquierda.
     // Sin nadie delante no trabaja, salvo al grabar: ahí la gente también sale a un lado.
-    update(now, seconds, video, covers, isRecording) {
+    update(now, seconds, image, covers, isRecording) {
       isWanted = covers.length > 0 && (isRecording || covers.some(({ cells }) => cells));
       if (isWanted) load();
       const isOn = state === "on" && isWanted;
@@ -131,7 +131,7 @@ export function createPeopleLayer() {
       if (!isOn || now < nextRun) return;
 
       const started = performance.now();
-      input.drawImage(video, 0, 0, WIDTH, HEIGHT);
+      input.drawImage(image, 0, 0, WIDTH, HEIGHT);
       const confidence = segmenter.segment(input.canvas, now);
       const allowed = drawGate(covers);
       for (let row = 0; row < HEIGHT; row++) {

@@ -73,6 +73,25 @@ export function printedArea({ aspect, print }) {
   return { x: (1 - width) / 2, y: (1 - height) / 2, width, height };
 }
 
+// Medidas de venta, en cm. Un cuadro puede estar girado.
+const PRINT_SIZES = [
+  [30, 36], [30, 40], [34, 56], [42, 52], [40, 60], [50, 50], [53, 56], [42, 82], [50, 70], [50, 80],
+  [60, 80], [60, 90], [70, 90], [80, 100], [90, 120], [100, 140],
+];
+// Lo que la cámara puede equivocarse al medir una orilla, en fracción de la obra.
+const EDGE_ERROR = 0.022;
+
+// La cámara mide las orillas con 1 o 2% de error, y eso se nota. Si lo medido corresponde a una medida
+// de venta, se usa el recorte exacto de esa medida.
+export function snapArea(area, piece) {
+  const sizes = [[piece.print.width, piece.print.height], ...PRINT_SIZES.flatMap(([a, b]) => [[a, b], [b, a]])];
+  const distance = (other) => Math.max(Math.abs(other.width - area.width), Math.abs(other.height - area.height));
+  const [best] = sizes
+    .map(([width, height]) => printedArea({ aspect: piece.aspect, print: { width, height } }))
+    .sort((a, b) => distance(a) - distance(b));
+  return distance(best) <= EDGE_ERROR ? best : area;
+}
+
 // En qué parte del video está la obra, en fracciones de 0 a 1. Los generadores no siempre dan la
 // proporción pedida: si sobra video a los lados o arriba, suponemos la obra completa y centrada.
 export function centeredFrame({ aspect, videoAspect }) {
@@ -93,8 +112,8 @@ export function parsePrintSize(text) {
 }
 
 // Distancia focal, en pixeles, de la cámara principal de un teléfono: su lado largo abarca unos
-// 62° (equivale a 26 mm, menos el recorte que hace el navegador al grabar video).
-const LONG_SIDE_VIEW = (62 * Math.PI) / 180;
+// 65°, medido en un iPhone con un cuadro real. Es solo el punto de partida: después se afina sola.
+const LONG_SIDE_VIEW = (65 * Math.PI) / 180;
 
 export function focalLength(width, height) {
   return Math.max(width, height) / 2 / Math.tan(LONG_SIDE_VIEW / 2);
@@ -144,13 +163,15 @@ export function nextSegmentation({ slow }, cost) {
 const SLOW_FRAME_MS = 45;
 const FRAMES_TO_DECIDE = 40;
 const SHARPNESS_STEP = 0.35;
+// La cámara se dibuja en el mismo lienzo: con menos que esto se vería borrosa.
+const MIN_SHARPNESS = 1.3;
 
 export function nextSharpness({ ratio, frames, slow }, frameMs) {
   const count = { frames: frames + 1, slow: slow + (frameMs > SLOW_FRAME_MS ? 1 : 0) };
   if (count.frames < FRAMES_TO_DECIDE) return { ratio, ...count };
   const isSlow = count.slow > FRAMES_TO_DECIDE * 0.65;
   return {
-    ratio: isSlow ? Math.max(Math.min(ratio, 1), ratio - SHARPNESS_STEP) : ratio,
+    ratio: isSlow ? Math.max(Math.min(ratio, MIN_SHARPNESS), ratio - SHARPNESS_STEP) : ratio,
     frames: 0,
     slow: 0,
   };
