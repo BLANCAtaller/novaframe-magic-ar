@@ -25,12 +25,14 @@ export const privatePieces = () => [
       superficie: "bloques", relieve: 35, movimiento: 20,
       capas: [{ id: "sueltas", tipo: "bloques", nombre: "Piezas sueltas", params: { cantidad: 60, alcance: 50 } }],
     }),
+    // Lo que le lanza a quien se pone junto al cuadro.
+    play: { kind: "bricks", colors: ["#d32020", "#1769c7", "#f5c518", "#e9e6df", "#2f8f3a"] },
     // Al cambiar el video hay que cambiarle el nombre: los teléfonos guardan el anterior.
     video: "/ar/alice-lego/animacion-2.mp4",
     // Alto entre ancho de la obra completa.
     aspect: 2730 / 1536,
     // Medida en cm que se supone mientras la cámara no alcance a ver las orillas del cuadro.
-    print: { width: 38, height: 78 },
+    print: { width: 40, height: 60 },
     // El video quedó corrido 4 px de 720 a la derecha respecto a la obra.
     videoFrame: { x: 4 / 720, y: 0, width: 1, height: 1 },
     // Franja vertical útil del video, de abajo (0) a arriba (1): fuera de ella hay barras negras.
@@ -48,6 +50,7 @@ export const privatePieces = () => [
     target: "/ar/matias-bubble-bath/reconocimiento.mind",
     // Provisional, dibujada a partir de la propia imagen. Al llegar su video: effect "fade" y `video`.
     effect: "bath",
+    play: { kind: "bubbles", colors: ["#dff6ff", "#e8fff1"] },
     hint: "Toca una burbuja para tronarla o arrástrala.",
     aspect: 1874 / 2272,
     print: { width: 50, height: 40 },

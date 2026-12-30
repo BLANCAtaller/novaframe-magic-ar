@@ -1,60 +1,49 @@
 // Separa a las personas del fondo, dentro del teléfono: ninguna imagen sale de él.
-// Modelo "selfie segmenter" de Google MediaPipe (Apache 2.0), servido desde nuestro propio sitio.
-import { FilesetResolver, ImageSegmenter } from "@mediapipe/tasks-vision";
+// Modelo "selfie segmenter" de Google MediaPipe (Apache 2.0), con nuestro propio ejecutor: ver people-net.js.
+import { createPeopleNet } from "./people-net";
 
-const MODEL_URL = "/ar/persona/selfie_segmenter.tflite";
+// Lado de la imagen que recibe y de la silueta que devuelve.
+export const PEOPLE_SIZE = 256;
 
-// Webpack copia estos archivos al sitio al compilar; así no hay que subir 10 MB al repositorio.
-const WASM = {
-  wasmLoaderPath: new URL("../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js", import.meta.url).href,
-  wasmBinaryPath: new URL("../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm", import.meta.url).href,
-};
-
-// Con su propio hilo si el teléfono puede; si no (Safari anterior a 17), en el de la pantalla.
-// `segment(imagen, hora)` promete { confidence, cost }: de 0 a 1, qué tan seguro es que cada punto sea una
-// persona, y los milisegundos que tardó.
+// Con su propio hilo si el teléfono puede; si no, en el de la pantalla.
+// `segment(rgb)` recibe un Uint8Array de 256 x 256 x 3 y promete { confidence, cost }: de 0 a 1, qué tan
+// seguro es que cada punto sea una persona, y los milisegundos que tardó.
 export async function createPeopleSegmenter() {
-  const worker = new Worker(new URL("./people-worker.js", import.meta.url));
-  const ask = (message) => new Promise((resolve, reject) => {
-    worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data));
-    worker.onerror = ({ message: cause }) => reject(new Error(cause));
-    worker.postMessage(message, message.image ? [message.image.data.buffer] : []);
-  });
+  let worker;
   try {
-    await ask({});
-    return { segment: (image, time) => ask({ image, time }), dispose: () => worker.terminate() };
+    worker = new Worker(new URL("./people-worker.js", import.meta.url));
+    const ask = (rgb) => new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data));
+      worker.onerror = ({ message }) => reject(new Error(message));
+      worker.postMessage(rgb, rgb ? [rgb.buffer] : []);
+    });
+    await ask(null);
+    return { segment: ask, dispose: () => worker.terminate() };
   } catch (cause) {
-    worker.terminate();
+    worker?.terminate();
     console.info("Las personas se separan sin hilo propio:", cause.message);
   }
-  const segmenter = await createSegmenter();
+  const segment = await createSegmenter();
   return {
-    async segment(image, time) {
+    async segment(rgb) {
       const started = performance.now();
-      return { confidence: segmenter.segment(image, time), cost: performance.now() - started, isBlocking: true };
+      return { confidence: segment(rgb), cost: performance.now() - started, isBlocking: true };
     },
-    dispose: segmenter.dispose,
+    dispose() {},
   };
 }
 
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`No se pudo cargar ${url}: ${response.status}`);
+  return response.arrayBuffer();
+}
+
 export async function createSegmenter() {
-  // Sin SIMD tardaría varias veces más que lo que aguanta la cámara: mejor no ofrecerlo.
-  if (!(await FilesetResolver.isSimdSupported())) throw new Error("Este navegador no soporta SIMD");
-  const segmenter = await ImageSegmenter.createFromOptions(WASM, {
-    // En CPU: con GPU abre otro contexto WebGL, que compite con el seguimiento de los cuadros.
-    baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
-    runningMode: "VIDEO",
-    outputConfidenceMasks: true,
-    outputCategoryMask: false,
-  });
-  return {
-    segment(image, time) {
-      let confidence;
-      segmenter.segmentForVideo(image, time, ({ confidenceMasks }) => {
-        confidence = confidenceMasks[0].getAsFloat32Array().slice();
-      });
-      return confidence;
-    },
-    dispose: () => segmenter.close(),
+  // Un navegador sin SIMD falla aquí, y la experiencia sigue sin separar personas.
+  const net = await createPeopleNet(...(await Promise.all([download("/ar/persona/persona.wasm"), download("/ar/persona/persona.bin")])));
+  return (rgb) => {
+    for (let i = 0; i < rgb.length; i++) net.input[i] = rgb[i] / 255;
+    return net.run().slice();
   };
 }

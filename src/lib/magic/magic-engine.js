@@ -10,6 +10,7 @@ import { createPeopleLayer } from "./people-layer";
 import { closeCamera, createCameraVideo, openCamera } from "./phone-camera";
 import { createPieceFinder } from "./piece-finder";
 import { createMeter } from "./meter";
+import { createPersonPlay } from "./person-play";
 import { createPieceTracking } from "./piece-tracking";
 import { adjustFocal, createReference, project, toGray } from "./plane-tracker";
 import {
@@ -59,6 +60,8 @@ const CLEAR_SIMILARITY = 0.85;
 
 // Lo más lejos, en pixeles de pantalla, que un toque puede caer de una burbuja: un dedo no es exacto.
 const TOUCH_RADIUS = 32;
+// Una mano frente al cuadro abarca más que un dedo en la pantalla.
+const HAND_RADIUS = 60;
 
 function createLayersEffect({ piece, image, video, onVideoBlocked }) {
   const effect = crearEfecto({ piece, image, video, animacion: piece.animation });
@@ -189,6 +192,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
   let groups = [];
   let sharpness;
   const people = createPeopleLayer(view.texture);
+  const play = createPersonPlay({ onContact: handleContact });
   let nextCoverCheck = 0;
   let covers = [];
   let onFrame = null;
@@ -300,7 +304,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     }
     covers = tracks
       .filter((track) => track.isPlaying && track.isSeen)
-      .map((track) => ({ cells: track.cells, area: track.area, project: cameraProjector(track, 1, 1) }));
+      .map((track) => ({ id: track.piece.id, play: track.piece.play, cells: track.cells, area: track.area, project: cameraProjector(track, 1, 1) }));
   }
 
   // La cámara llena la pantalla y sobra por los lados o por arriba: qué parte se alcanza a ver.
@@ -311,6 +315,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     const [seenX, seenY] = [width, height].map((side, i) => side / ([view.canvas.width, view.canvas.height][i] * cover * zoom));
     view.setVisible(seenX, seenY);
     people.setVisible(seenX, seenY);
+    play.setVisible(seenX, seenY);
     const trackingHeight = (view.canvas.height * TRACKING_SIZE) / Math.max(view.canvas.width, view.canvas.height);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((trackingHeight * seenY) / 2 / focal));
     camera.aspect = width / height;
@@ -368,6 +373,19 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     if (!track) return;
     navigator.vibrate?.(10);
     onTouched(track.piece.id);
+  }
+
+  // La mano de quien se pone delante hace lo mismo que un dedo en la pantalla.
+  function handleContact(id, u, v) {
+    const track = tracks.find(({ piece }) => piece.id === id);
+    if (!track?.isPlaying) return;
+    if (track.effect.tocar?.(u, v)) onTouched(id);
+    if (!track.effect.touch) return;
+    const { clientWidth: width, clientHeight: height } = container;
+    const place = new THREE.Vector3(u - 0.5, (v - 0.5) * track.piece.aspect, 0).applyMatrix4(track.group.matrixWorld).project(camera);
+    const pointer = { x: ((place.x + 1) / 2) * width, y: ((1 - place.y) / 2) * height, radius: HAND_RADIUS, camera, width, height };
+    // No le quita la burbuja a quien la está arrastrando en la pantalla.
+    if (touched !== track && track.effect.touch("start", pointer)) track.effect.touch("end", pointer);
   }
 
   // Toques sobre la animación. `type` es "start", "move" o "end"; x, y van en pixeles de la pantalla.
@@ -524,7 +542,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       return { collection, bridge, since: null, isOn: false };
     });
 
-    scene.add(view.object, people.object);
+    scene.add(view.object, people.object, play.object);
 
     onStep("permission");
     await openCamera(video, { isCancelled: () => disposed });
@@ -589,7 +607,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       for (const { effect } of tracks) effect.update(seconds);
       updateGroups(now, seconds);
       checkCovers(now);
-      people.update(now, seconds, view.pixels, covers, Boolean(onFrame));
+      people.update(now, seconds, view.pixels, covers);
+      play.update(now, seconds, people.body, covers, view.canvas.width / view.canvas.height);
       checkLight(now);
       reportStatus(now);
       meter.mark("reglas");
@@ -597,7 +616,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       meter.mark("dibujar");
       onFrame?.(renderer.domElement);
       meter.mark("grabar");
-      meter.end(now, () => `${view.canvas.width}x${view.canvas.height} nitidez ${sharpness.ratio.toFixed(2)} buscar ${Math.round(finder.cost)} ms (otro hilo) ${tracks.flatMap(({ piece, follower, isPlaying, isSeen }) => (follower.isActive ? [`${piece.id}${isPlaying ? " animado" : ""}${isSeen ? "" : " sostenido"}`] : [])).join(", ")}${sensor.isTrusted ? " con sensor" : ""}`);
+      meter.end(now, () => `${view.canvas.width}x${view.canvas.height} nitidez ${sharpness.ratio.toFixed(2)} buscar ${Math.round(finder.cost)} ms (otro hilo) ${tracks.flatMap(({ piece, follower, isPlaying, isSeen }) => (follower.isActive ? [`${piece.id}${isPlaying ? " animado" : ""}${isSeen ? "" : " sostenido"}`] : [])).join(", ")}${sensor.isTrusted ? " con sensor" : ""} persona ${people.body ? "a la vista" : people.state} ${Math.round(people.cost)} ms, ${play.count} sueltas`);
     });
   }
 
@@ -614,6 +633,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
     for (const { effect } of tracks) effect.dispose();
     for (const { bridge } of groups) bridge?.dispose();
     people.dispose();
+    play.dispose();
     view.dispose();
     renderer?.dispose();
     renderer?.domElement.remove();

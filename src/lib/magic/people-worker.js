@@ -1,16 +1,16 @@
-// El hilo que separa a las personas: en el de la pantalla, cada lectura detenía la animación.
+// El hilo que separa a las personas, para que la animación no espere.
 import { createSegmenter } from "./people-segmenter";
 
-let segmenter = null;
+let segment = null;
 
-self.onmessage = async ({ data: { image, time } }) => {
+self.onmessage = async ({ data: rgb }) => {
   try {
-    if (!image) {
-      segmenter = await createSegmenter();
+    if (!rgb) {
+      segment = await createSegmenter();
       return self.postMessage({ isReady: true });
     }
     const started = performance.now();
-    const confidence = segmenter.segment(image, time);
+    const confidence = segment(rgb);
     self.postMessage({ confidence, cost: performance.now() - started }, [confidence.buffer]);
   } catch (cause) {
     self.postMessage({ error: String(cause?.message ?? cause) });

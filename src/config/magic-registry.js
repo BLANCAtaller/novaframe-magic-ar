@@ -13,6 +13,7 @@ import { privatePieces } from "./private-pieces.js";
 //     formato del taller; con "fade" solo se funde y debe empezar idéntico a la impresión.
 // Si el video trae la obra con bandas, recortada o corrida, `videoFrame` dice dónde quedó, en
 // fracciones del video desde abajo a la izquierda. Sin él se supone completa y centrada.
+// `play` es lo que el cuadro le lanza a la persona que se pone junto a él; los tipos están en loose-pieces.js.
 // Si cambia un archivo, cámbiale el nombre: Vercel guarda los .mind un año en el teléfono.
 const PUBLIC_PIECES = [
   {
@@ -29,6 +30,7 @@ const PUBLIC_PIECES = [
     target: "/ar/astronauta-wormhole/reconocimiento.mind",
     effect: "layers",
     animation: limpiarAnimacion(WORMHOLE),
+    play: { kind: "stars", colors: ["#b9a0ff", "#ff9a3c", "#8fd0ff"] },
     aspect: 1482 / 900,
     print: { width: 34, height: 56 },
   },

@@ -4,16 +4,14 @@
 import * as THREE from "three";
 import { GRID } from "./print-detector";
 import { nextSegmentation } from "./magic-rules";
+import { fillDisc, fillQuad, readBody } from "./people-mask";
 
-const WIDTH = 192;
-const HEIGHT = 256;
-
-// Una persona de verdad nunca cabe entera dentro del cuadro: también se le ve algo fuera. El detector cree
-// ver gente en las pinturas, y de muy de lado eso le abría huecos a la animación. Medido: sin nadie delante,
-// con el video real de un iPhone, marca fuera menos de 0.02 de la imagen; con alguien, más de 0.1.
-const MIN_OUTSIDE = 0.04;
-// Con el cuadro llenando la pantalla casi no hay afuera donde buscarla, y esa prueba no sirve.
-const MIN_ROOM = 0.25;
+const SIZE = 256;
+// Más seguido que esto no se nota, y calienta el teléfono. Sin nadie a la vista basta con echar un ojo.
+const MIN_INTERVAL_MS = 70;
+const IDLE_INTERVAL_MS = 250;
+// Cuánto se confía alrededor de cada punto tapado, en puntos de la cuadrícula.
+const COVER_MARGIN = 2.5;
 
 const vertexShader = /* glsl */ `
   uniform vec2 visible; // parte de la cámara que cabe en la pantalla
@@ -35,10 +33,11 @@ const fragmentShader = /* glsl */ `
 
 // `camera` es la textura con la imagen de la cámara que se está mostrando.
 export function createPeopleLayer(camera) {
-  const pixels = new Uint8Array(WIDTH * HEIGHT);
-  const mask = new THREE.DataTexture(pixels, WIDTH, HEIGHT, THREE.RedFormat);
+  const pixels = new Uint8Array(SIZE * SIZE);
+  const mask = new THREE.DataTexture(pixels, SIZE, SIZE, THREE.RedFormat);
   mask.magFilter = mask.minFilter = THREE.LinearFilter;
-  mask.unpackAlignment = 1;
+  // La silueta como se ve, desde arriba a la izquierda. WebGL la quiere al revés.
+  const body = new Uint8Array(SIZE * SIZE);
 
   const uniforms = { mask: { value: mask }, camera: { value: camera }, level: { value: 0 }, visible: { value: new THREE.Vector2(1, 1) } };
   const object = new THREE.Mesh(
@@ -53,8 +52,8 @@ export function createPeopleLayer(camera) {
   // Después de las obras (0) y antes de burbujas, chispas y luces (1 en adelante).
   object.renderOrder = 0.5;
 
-  const gate = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  Object.assign(gate.canvas, { width: WIDTH, height: HEIGHT });
+  const outside = new Uint8Array(SIZE * SIZE);
+  const covered = new Uint8Array(SIZE * SIZE);
 
   let segmenter = null;
   let state = "off"; // off -> loading -> on; "unavailable" si no carga o el teléfono no alcanza
@@ -63,11 +62,13 @@ export function createPeopleLayer(camera) {
   let isWanted = false;
   let isBusy = false;
   let isDisposed = false;
+  let isSeen = false;
+  let version = 0;
+  let lastCost = 0;
 
   function load() {
     if (state !== "off") return;
     state = "loading";
-    // Pesa unos 3 MB: se baja solo cuando alguien va a salir en la imagen.
     import("./people-segmenter")
       .then(({ createPeopleSegmenter }) => createPeopleSegmenter())
       .then((created) => {
@@ -83,13 +84,12 @@ export function createPeopleLayer(camera) {
 
   // Reduce la imagen promediando de cuatro en cuatro puntos.
   function shrink({ data, width, height }) {
-    const small = new ImageData(WIDTH, HEIGHT);
-    for (let y = 0, to = 0; y < HEIGHT; y++) {
-      const row = Math.min(height - 2, Math.floor((y * height) / HEIGHT)) * width;
-      for (let x = 0; x < WIDTH; x++, to += 4) {
-        const at = (row + Math.min(width - 2, Math.floor((x * width) / WIDTH))) * 4;
-        for (let c = 0; c < 3; c++) small.data[to + c] = (data[at + c] + data[at + 4 + c] + data[at + width * 4 + c] + data[at + width * 4 + 4 + c]) >> 2;
-        small.data[to + 3] = 255;
+    const small = new Uint8Array(SIZE * SIZE * 3);
+    for (let y = 0, to = 0; y < SIZE; y++) {
+      const row = Math.min(height - 2, Math.floor((y * height) / SIZE)) * width;
+      for (let x = 0; x < SIZE; x++) {
+        const at = (row + Math.min(width - 2, Math.floor((x * width) / SIZE))) * 4;
+        for (let c = 0; c < 3; c++) small[to++] = (data[at + c] + data[at + 4 + c] + data[at + width * 4 + c] + data[at + width * 4 + 4 + c]) >> 2;
       }
     }
     return small;
@@ -100,23 +100,21 @@ export function createPeopleLayer(camera) {
     state = "unavailable";
     segmenter?.dispose();
     segmenter = null;
+    isSeen = false;
   }
 
   async function read(now, image, covers) {
     isBusy = true;
     try {
-      const { confidence, cost, isBlocking } = await segmenter.segment(shrink(image), now);
+      const { confidence, cost, isBlocking } = await segmenter.segment(shrink(image));
       if (isDisposed) return;
-      const allowed = drawGate(covers, confidence);
-      for (let row = 0; row < HEIGHT; row++) {
-        // WebGL cuenta las filas desde abajo.
-        const to = (HEIGHT - 1 - row) * WIDTH;
-        const from = row * WIDTH;
-        for (let x = 0; x < WIDTH; x++) pixels[to + x] = (confidence[from + x] * allowed[(from + x) * 4]) | 0;
-      }
+      isSeen = readBody(confidence, drawOutside(covers), drawCovered(covers), SIZE, body);
+      version++;
+      lastCost = cost;
+      for (let row = 0; row < SIZE; row++) pixels.set(body.subarray(row * SIZE, (row + 1) * SIZE), (SIZE - 1 - row) * SIZE);
       mask.needsUpdate = true;
       pace = nextSegmentation(pace, cost, isBlocking);
-      nextRun = now + pace.interval;
+      nextRun = now + Math.max(pace.interval, isSeen ? MIN_INTERVAL_MS : IDLE_INTERVAL_MS);
       if (pace.isTooSlow) stop();
     } catch (cause) {
       if (!isDisposed) stop(cause);
@@ -125,64 +123,51 @@ export function createPeopleLayer(camera) {
     }
   }
 
-  // Dónde se le cree al detector de personas: fuera de los cuadros, siempre; dentro, solo en los puntos
-  // tapados y con algo de margen, porque ahí también ve a las personas pintadas.
-  function drawGate(covers, confidence) {
-    gate.globalCompositeOperation = "source-over";
-    gate.fillStyle = "#fff";
-    gate.fillRect(0, 0, WIDTH, HEIGHT);
-    gate.fillStyle = "#000";
+  function drawOutside(covers) {
+    outside.fill(255);
     for (const { project, area } of covers) {
       const [left, right, top, bottom] = [area.x, area.x + area.width, 1 - area.y - area.height, 1 - area.y];
-      gate.beginPath();
-      for (const [u, v] of [[left, top], [right, top], [right, bottom], [left, bottom]]) {
+      fillQuad(outside, SIZE, [[left, top], [right, top], [right, bottom], [left, bottom]].map(([u, v]) => {
         const { x, y } = project(u, v);
-        gate.lineTo(x * WIDTH, y * HEIGHT);
-      }
-      gate.fill();
+        return [x * SIZE, y * SIZE];
+      }), 0);
     }
-    const outside = gate.getImageData(0, 0, WIDTH, HEIGHT).data;
-    let [room, seen] = [0, 0];
-    for (let i = 0; i < confidence.length; i++) {
-      if (outside[i * 4] < 128) continue;
-      room++;
-      seen += confidence[i] > 0.7;
-    }
-    if (room > confidence.length * MIN_ROOM && seen < confidence.length * MIN_OUTSIDE) return outside;
-    gate.fillStyle = "#fff";
+    return outside;
+  }
+
+  // Lo que está tapado dentro de los cuadros, con algo de margen. Null si nada los tapa.
+  function drawCovered(covers) {
+    if (!covers.some(({ cells }) => cells)) return null;
+    covered.fill(0);
     for (const { cells, project } of covers) {
       if (!cells) continue;
       const at = (row, column) => {
         const { x, y } = project((column + 0.5) / GRID, (row + 0.5) / GRID);
-        return [x * WIDTH, y * HEIGHT];
+        return [x * SIZE, y * SIZE];
       };
       const [ax, ay] = at(GRID / 2, GRID / 2);
       const [bx, by] = at(GRID / 2 + 1, GRID / 2 + 1);
-      const radius = 2.5 * Math.max(1.5, Math.hypot(bx - ax, by - ay));
-      gate.beginPath();
-      for (let i = 0; i < cells.length; i++) {
-        if (!cells[i]) continue;
-        const [x, y] = at(Math.floor(i / GRID), i % GRID);
-        gate.moveTo(x + radius, y);
-        gate.arc(x, y, radius, 0, Math.PI * 2);
-      }
-      gate.fill();
+      const radius = COVER_MARGIN * Math.max(1.5, Math.hypot(bx - ax, by - ay));
+      for (let i = 0; i < cells.length; i++) if (cells[i]) fillDisc(covered, SIZE, at(Math.floor(i / GRID), i % GRID), radius, 255);
     }
-    return gate.getImageData(0, 0, WIDTH, HEIGHT).data;
+    return covered;
   }
 
   return {
     object,
     load,
     get state() { return state; },
-    // Milisegundos entre lecturas, para las mediciones.
-    get interval() { return pace.interval; },
+    // Milisegundos que tardó la última lectura, para las mediciones.
+    get cost() { return lastCost; },
+    // La persona que se ve ahora, o null: { pixels, size, version }. `pixels` va de 0 a 255, desde arriba.
+    get body() { return isSeen && uniforms.level.value > 0 ? { pixels: body, size: SIZE, version } : null; },
     setVisible: (width, height) => uniforms.visible.value.set(width, height),
     // `covers`: los cuadros a la vista, [{ cells, area, project }]; `cells` es null si nada los tapa.
     // `project(u, v)` da el punto de la cámara en fracciones, desde arriba a la izquierda.
-    // `image` son los pixeles de la cámara. Sin nadie delante no trabaja, salvo al grabar: ahí la gente también sale a un lado.
-    update(now, seconds, image, covers, isRecording) {
-      isWanted = covers.length > 0 && (isRecording || covers.some(({ cells }) => cells));
+    // `image` son los pixeles de la cámara. Trabaja siempre que haya un cuadro animado: la gente también
+    // sale a un lado, y así ya está listo al empezar a grabar.
+    update(now, seconds, image, covers) {
+      isWanted = covers.length > 0;
       if (isWanted) load();
       const isOn = state === "on" && isWanted;
       uniforms.level.value = THREE.MathUtils.clamp(uniforms.level.value + (isOn ? seconds : -seconds) / 0.25, 0, 1);
