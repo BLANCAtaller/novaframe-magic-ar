@@ -43,9 +43,9 @@ export function createMagicSound(tunes = []) {
     }
   }
 
-  // Los instrumentos se calculan la primera vez que se tocan, y eso detenía la imagen hasta un cuarto de
-  // segundo justo al despertar el cuadro. Aquí se tocan antes, en silencio y en ratos cortos, mientras la
-  // persona apunta. Quedan guardados en el mismo contexto.
+  // Los instrumentos se calculan la primera vez que se tocan, y eso detenía la imagen justo al despertar el
+  // cuadro. Basta crear cada música para que los calcule poco a poco y queden guardados en el contexto;
+  // aquí se hace mientras la persona apunta, una por una para no amontonar el trabajo.
   function prepare() {
     if (context) return;
     create();
@@ -53,18 +53,10 @@ export function createMagicSound(tunes = []) {
     context.suspend().catch(() => {});
     const nowhere = context.createGain();
     const names = [...new Set(tunes)].filter((tune) => CON_MUSICA.includes(tune));
-    let music;
-    let part = 0;
     const next = () => {
-      if (context.state === "closed") return;
-      if (part === 0) {
-        if (!names.length) return;
-        music = crearMusica(context, nowhere, names.shift());
-      }
-      music.tramo(context.currentTime, part);
-      music.callar(context.currentTime);
-      part = (part + 1) % 6;
-      setTimeout(next, 40);
+      if (context.state === "closed" || names.length === 0) return;
+      crearMusica(context, nowhere, names.shift());
+      setTimeout(next, 400);
     };
     setTimeout(next, 40);
   }

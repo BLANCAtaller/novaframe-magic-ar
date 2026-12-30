@@ -174,27 +174,32 @@ export function crearMusica(ctx, destino, nombre) {
     f.connect(g); salidaDe(t, g, grupo, instrumento);
     f.start(t); if (dura) f.stop(t + dura + 0.7);
   };
-  function nota([instrumento, , m, dura, volumen], t, grupo) {
-    if (PERCUSION[instrumento]) {
-      const [largo, hacer] = PERCUSION[instrumento];
-      return tocarMuestra(t, muestra(instrumento, largo, (d) => { let b = 0; for (let i = 0; i < d.length; i++) { const r = Math.random() * 2 - 1; d[i] = hacer(i / RITMO, r, b); b = r; } apagar(d); }), 1, volumen, 0, grupo, instrumento);
-    }
+  const golpeada = (instrumento) => {
+    const [largo, hacer] = PERCUSION[instrumento];
+    return muestra(instrumento, largo, (d) => { let b = 0; for (let i = 0; i < d.length; i++) { const r = Math.random() * 2 - 1; d[i] = hacer(i / RITMO, r, b); b = r; } apagar(d); });
+  };
+  const pulsada = (instrumento, m) => {
     const p = PULSADOS[instrumento];
-    if (p) {
-      // Una muestra cada tres semitonos; las de en medio se afinan al tocarlas.
-      const base = Math.round(m / 3) * 3, f = hz(base), vuelta = Math.round(RITMO / f + 0.5);
-      const buffer = muestra(`${instrumento}${base}`, p.dura, (d) => {
-        if (p.cuerda) {
-          // Cuerda pulsada: un tirón de ruido que da vueltas y se va redondeando.
-          const cuerda = new Float32Array(vuelta); let v = 0, tope = 0;
-          for (let i = 0; i < vuelta; i++) { v += (Math.random() * 2 - 1 - v) * p.brillo; cuerda[i] = v; }
-          const medio = cuerda.reduce((a, b) => a + b, 0) / vuelta;
-          for (let i = 0; i < vuelta; i++) tope = Math.max(tope, Math.abs(cuerda[i] -= medio));
-          for (let i = 0, k = 0; i < d.length; i++) { const sig = k + 1 === vuelta ? 0 : k + 1; d[i] = cuerda[k] / tope; cuerda[k] = (cuerda[k] + cuerda[sig]) * 0.5 * p.cuerda ** (110 / f); k = sig; }
-        } else for (let i = 0; i < d.length; i++) d[i] = p.hacer(f, i / RITMO, Math.random() * 2 - 1);
-        apagar(d);
-      });
-      return tocarMuestra(t, buffer, hz(m) / (p.cuerda ? RITMO / (vuelta - 0.5) : f), volumen, Math.min(dura, p.dura), grupo, instrumento);
+    // Una muestra cada tres semitonos; las de en medio se afinan al tocarlas.
+    const base = Math.round(m / 3) * 3, f = hz(base), vuelta = Math.round(RITMO / f + 0.5);
+    const buffer = muestra(`${instrumento}${base}`, p.dura, (d) => {
+      if (p.cuerda) {
+        // Cuerda pulsada: un tirón de ruido que da vueltas y se va redondeando.
+        const cuerda = new Float32Array(vuelta); let v = 0, tope = 0;
+        for (let i = 0; i < vuelta; i++) { v += (Math.random() * 2 - 1 - v) * p.brillo; cuerda[i] = v; }
+        const medio = cuerda.reduce((a, b) => a + b, 0) / vuelta;
+        for (let i = 0; i < vuelta; i++) tope = Math.max(tope, Math.abs(cuerda[i] -= medio));
+        for (let i = 0, k = 0; i < d.length; i++) { const sig = k + 1 === vuelta ? 0 : k + 1; d[i] = cuerda[k] / tope; cuerda[k] = (cuerda[k] + cuerda[sig]) * 0.5 * p.cuerda ** (110 / f); k = sig; }
+      } else for (let i = 0; i < d.length; i++) d[i] = p.hacer(f, i / RITMO, Math.random() * 2 - 1);
+      apagar(d);
+    });
+    return { buffer, ritmo: hz(m) / (p.cuerda ? RITMO / (vuelta - 0.5) : f) };
+  };
+  function nota([instrumento, , m, dura, volumen], t, grupo) {
+    if (PERCUSION[instrumento]) return tocarMuestra(t, golpeada(instrumento), 1, volumen, 0, grupo, instrumento);
+    if (PULSADOS[instrumento]) {
+      const { buffer, ritmo } = pulsada(instrumento, m);
+      return tocarMuestra(t, buffer, ritmo, volumen, Math.min(dura, PULSADOS[instrumento].dura), grupo, instrumento);
     }
     const s = SOSTENIDOS[instrumento], g = ctx.createGain(), filtro = ctx.createBiquadFilter(), fin = t + Math.max(dura, s.ataque + 0.02);
     filtro.type = "lowpass";
@@ -215,6 +220,17 @@ export function crearMusica(ctx, destino, nombre) {
     }
     filtro.connect(g); salidaDe(t, g, grupo, instrumento);
   }
+
+  // Calcular los instrumentos toma tiempo y detendría la imagen: se hace de uno en uno, en el orden en que
+  // suenan y soltando el hilo entre cada uno.
+  const faltan = [...new Map([...notas].sort((a, b) => a[1] - b[1]).filter(([i]) => PERCUSION[i] || PULSADOS[i]).map((n) => [PERCUSION[n[0]] ? n[0] : n[0] + Math.round(n[2] / 3), n])).values()];
+  const preparar = () => {
+    const n = faltan.shift();
+    if (!n || ctx.state === "closed") return;
+    if (PERCUSION[n[0]]) golpeada(n[0]); else pulsada(n[0], n[2]);
+    setTimeout(preparar, 4);
+  };
+  if (!ctx.startRendering) setTimeout(preparar, 0);
 
   let grupo = null, hasta = 0;
   const callar = (t) => { if (grupo) { const g = grupo; g.gain.setTargetAtTime(0, t, 0.04); setTimeout(() => g.disconnect(), 900); grupo = null; } hasta = 0; };

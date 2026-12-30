@@ -4,7 +4,8 @@
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
 // Nubes Rosas y la Estatua esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
-import { ESTATUA, MARILYN, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
+import { ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
+import { MARILYN } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
 export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art"];
