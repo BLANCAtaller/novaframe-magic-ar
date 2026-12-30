@@ -11,8 +11,9 @@ export default function Home() {
       <HomeHero />
       <ReadyWorks />
       <YourSpace />
-      <LivingArt />
+      {/* Tu foto va antes: es lo que se puede vender muchas veces; las obras listas son únicas. */}
       <YourPhoto />
+      <LivingArt />
       <HowToBuy />
     </>
   );

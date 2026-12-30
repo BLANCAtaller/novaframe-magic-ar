@@ -95,3 +95,8 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - La pestaña enseña los cinco cuadros que reconoce antes de abrir la cámara, porque las demás obras de la tienda no se mueven.
 - Probado encendido a 360, 820 y 1440 px en español e inglés: sin desbordes, sin errores y sin fallas de axe. Sin probar: la cámara misma desde la tienda.
 - Subir a esta rama ya no crea despliegues (`git.deploymentEnabled` en `vercel.json`): cada subida gastaba unos 8 de los 100 diarios. La vista previa y la publicación se piden aparte.
+
+## Revisión completa (29-dic-2026, noche), sin publicar
+- Con la cámara encendida: icono en la barra del teléfono (desde 360 px), «Cámara» tercera en el menú y primera en «Conocer» al pie, aviso «Se mueve con la cámara» en la tarjeta de Wormhole y los cinco cuadros en el inicio.
+- «Tu foto» pasa antes de la cámara en el inicio y dice desde cuánto cuesta. Espera el sí de Jesus.
+- Falta para vender más, y depende de Jesus: arte limpio (Geisha, Espacial y City Reflection muestran reflejos o plástico), formas de pago, plazo de entrega, ejemplos reales de «Tu foto», aviso de privacidad (nombre y domicilio) y medir visitas.

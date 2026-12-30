@@ -27,6 +27,14 @@ function CameraReady({ t }) {
         <p className={cn(bodyText, 'mt-6 max-w-[38rem]')}>
           {t('Apuntas la cámara de tu teléfono y la obra se mueve. Hoy reconoce Astronauta Wormhole, tres obras de Van Gogh y La gran ola. Las demás obras de la tienda todavía no.', 'Point your phone camera and the artwork moves. Today it recognizes Wormhole Astronaut, three works by Van Gogh and The Great Wave. The other pieces in the store do not work with it yet.')}
         </p>
+        <ul className="mt-8 flex h-24 gap-2 sm:h-44 sm:gap-4">
+          {CAMERA.pieces.map(({ image, name, width, height }) => (
+            // Cada una crece según su forma: así las cinco caben en una fila sin recortarse.
+            <li key={image} style={{ flex: `${width / height} 1 0%` }} className="flex min-w-0 items-end">
+              <img src={image} alt={t(name.es, name.en)} width={width} height={height} loading="lazy" className="h-auto max-h-full w-auto max-w-full" />
+            </li>
+          ))}
+        </ul>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <a href={CAMERA.url} className={primaryButton}>{t('Abrir cámara', 'Open camera')}</a>
           <Link href="/realidad-aumentada/" className={secondaryButton}>{t('Ver qué cuadros reconoce', 'See which pictures it recognizes')}</Link>

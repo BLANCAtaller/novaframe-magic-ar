@@ -4,19 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, useMotionTemplate, useReducedMotion, useScroll, useSpring, useTransform, useVelocity } from 'framer-motion';
-import { Menu, ShoppingCart, X } from 'lucide-react';
+import { Camera, Menu, ShoppingCart, X } from 'lucide-react';
 import { CAMERA } from '@/config/store';
 import { useCart } from '@/contexts/CartContext';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 
+const CAMERA_PAGE = '/realidad-aumentada/';
+
 const LINKS = [
   { href: '/', es: 'Inicio', en: 'Home' },
   { href: '/obras/', es: 'Obras', en: 'Artwork' },
+  ...(CAMERA.live ? [{ href: CAMERA_PAGE, es: 'Cámara', en: 'Camera' }] : []),
   { href: '/arma-tu-pared/', es: 'Arma tu pared', en: 'Build your wall' },
-  CAMERA.live
-    ? { href: '/realidad-aumentada/', es: 'Cámara', en: 'Camera' }
-    : { href: '/realidad-aumentada/', es: 'Realidad aumentada', en: 'Augmented reality' },
+  ...(CAMERA.live ? [] : [{ href: CAMERA_PAGE, es: 'Realidad aumentada', en: 'Augmented reality' }]),
   { href: '/tu-foto/', es: 'Tu foto', en: 'Your photo' },
   { href: '/support/', es: 'Ayuda', en: 'Help' },
 ];
@@ -158,6 +159,14 @@ export default function Navbar() {
               </button>
             ))}
           </div>
+
+          {/* En teléfono y tableta el menú va cerrado: quien ya tiene su cuadro llega aquí con un toque.
+              En pantallas de menos de 360 px no cabe junto al logo y queda solo en el menú. */}
+          {CAMERA.live && (
+            <Link href={CAMERA_PAGE} aria-label={t('Cámara de realidad aumentada', 'Augmented reality camera')} className="hidden size-11 place-items-center text-white transition-colors hover:text-neon-blue min-[360px]:grid xl:hidden">
+              <Camera aria-hidden="true" size={22} />
+            </Link>
+          )}
 
           <button type="button" onClick={openCart} aria-label={cartLabel} aria-haspopup="dialog" className="relative grid size-11 place-items-center text-white transition-colors hover:text-neon-blue">
             <ShoppingCart aria-hidden="true" size={22} />

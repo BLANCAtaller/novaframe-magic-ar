@@ -54,6 +54,7 @@ export default function ObraCard({ piece, priority = false, className = '' }) {
           <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', isStock ? 'bg-neon-blue' : 'border-2 border-neon-pink')} />
           {isStock ? t('Lista para entregar', 'Ready to deliver') : t('Sobre pedido', 'Made to order')}
         </p>
+        {piece.ar && <p className="mt-1 pl-4 text-sm font-bold text-[#ff7bff]">{t('Se mueve con la cámara', 'Moves with the camera')}</p>}
       </div>
     </Link>
   );

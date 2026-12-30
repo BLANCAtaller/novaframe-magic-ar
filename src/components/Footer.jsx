@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useT } from '@/contexts/LanguageContext';
-import { INSTAGRAM_URL } from '@/config/store';
+import { CAMERA, INSTAGRAM_URL } from '@/config/store';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 
 const FACEBOOK = 'https://www.facebook.com/profile.php?id=61573485158694';
@@ -24,7 +24,7 @@ export default function Footer() {
     {
       title: t('Conocer', 'Learn'),
       links: [
-        ['/realidad-aumentada/', t('Realidad aumentada', 'Augmented reality')],
+        ['/realidad-aumentada/', CAMERA.live ? t('Cámara', 'Camera') : t('Realidad aumentada', 'Augmented reality')],
         ['/support/', t('Ayuda', 'Help')],
         [`https://wa.me/${NOVAFRAME_WHATSAPP}`, 'WhatsApp'],
         [INSTAGRAM_URL, 'Instagram'],
