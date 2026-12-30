@@ -4,7 +4,7 @@
 // dónde está corriendo, se construye la versión pública: equivocarse hacia ese lado no expone nada.
 // Para probar aquí la pública: SOLO_PUBLICAS=1 node scripts/construir.mjs
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const { VERCEL_ENV, CI, VERCEL, SOLO_PUBLICAS } = process.env;
@@ -35,6 +35,9 @@ try {
     if (!["magic", "globals.css"].includes(name)) rmSync(join(copy, "src/app", name), { recursive: true });
   }
   cpSync(join(root, "scripts/camara/layout.js"), join(copy, "src/app/layout.js"));
+  // Aunque no se usen, las animaciones privadas quedarían escritas en el código: aquí ni siquiera están.
+  writeFileSync(join(copy, "src/config/private-pieces.js"), "export const privatePieces = () => [];\n");
+  rmSync(join(copy, "src/lib/magic/taller/aprobadas-bazar.js"));
   // Solo lo que la cámara usa: las obras públicas, el detector de personas y el icono.
   const hidden = [...PRIVATE_IDS, "assets", "index.html", "nocturno-whistler"];
   for (const name of readdirSync(join(root, "public/ar"))) {
