@@ -1,10 +1,6 @@
 {
   "cleanUrls": true,
-  "git": {
-    "deploymentEnabled": {
-      "claude/project-thread-qbdzap": false
-    }
-  },
+  "git": { "deploymentEnabled": { "claude/project-thread-qbdzap": false } },
   "ignoreCommand": "[ \"$VERCEL_ENV\" = \"preview\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_ZWst845dpr1GNa1RIJW4ltsPIzAg\" ]",
   "redirects": [
     {
@@ -78,33 +74,63 @@
       "permanent": false
     },
     {
+      "source": "/obra/matias-bubble-bath",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
       "source": "/obra/matias-bubble-bath/",
-      "destination": "/obras/",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/obra/astronauta-wormhole",
+      "destination": "/obras",
       "permanent": false
     },
     {
       "source": "/obra/astronauta-wormhole/",
-      "destination": "/obras/",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/obra/geisha-pop-art",
+      "destination": "/obras",
       "permanent": false
     },
     {
       "source": "/obra/geisha-pop-art/",
-      "destination": "/obras/",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/obra/astronauta-espacial",
+      "destination": "/obras",
       "permanent": false
     },
     {
       "source": "/obra/astronauta-espacial/",
-      "destination": "/obras/",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/obra/city-reflection",
+      "destination": "/obras",
       "permanent": false
     },
     {
       "source": "/obra/city-reflection/",
-      "destination": "/obras/",
+      "destination": "/obras",
+      "permanent": false
+    },
+    {
+      "source": "/obra/estatua-bubblegum",
+      "destination": "/obras",
       "permanent": false
     },
     {
       "source": "/obra/estatua-bubblegum/",
-      "destination": "/obras/",
+      "destination": "/obras",
       "permanent": false
     }
   ],
