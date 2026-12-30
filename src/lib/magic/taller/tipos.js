@@ -31,6 +31,10 @@ export const PARAMS = {
   llama: { nombre: "Ondula como llama" },
   flota: { nombre: "Flota sin gravedad" },
   filo: { nombre: "Luz en el contorno" },
+  avanza: { nombre: "Sale entera del cuadro", min: 0, max: 100, ayuda: "Avanza hacia ti sin doblarse, crece más allá del marco y regresa a su lugar" },
+  aire: { nombre: "Viento en el cabello", min: 0, max: 100, ayuda: "Levanta lo marcado en la primera capa que ondula" },
+  salta: { nombre: "Salta y golpea", min: 0, max: 100, ayuda: "Cuando sale entera, brinca al compás para pegarle al bloque" },
+  cubo: { nombre: "Se vuelve caja", min: 0, max: 100, ayuda: "Se esconde mientras el bloque de verdad está afuera" },
   cuerpo: { nombre: "Forma redonda" },
   camina: { nombre: "Camina y regresa" },
   halo: { nombre: "Anillos en el aire" },
@@ -51,7 +55,7 @@ const zona = (codigo, nombre, ayuda, params) => ({ clase: "zona", codigo, nombre
 const emisor = (codigo, nombre, ayuda, params) => ({ clase: "emisor", codigo, nombre, ayuda, params: { cantidad: 60, tamano: 40, velocidad: 45, alcance: 50, ...params } });
 
 export const TIPOS = {
-  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, camina: 0, direccion: 0, flota: 0, filo: 0, color: "#9fc4ff", suave: 10 }),
+  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, camina: 0, direccion: 0, flota: 0, filo: 0, avanza: 0, aire: 0, salta: 0, cubo: 0, color: "#9fc4ff", suave: 10 }),
   levantar: zona(2, "Levantar", "La zona toma volumen sin despegarse", { intensidad: 50, velocidad: 40 }),
   mecer: zona(3, "Mecer", "Se balancea desde un punto, como una cabeza o una rama", { intensidad: 35, velocidad: 35, apoyo: "abajo", suave: 60 }),
   girar: zona(4, "Girar", "Da vueltas completas, como un engrane", { velocidad: 35, sentido: "derecha", suave: 0 }),
@@ -108,6 +112,14 @@ export const TIPOS = {
   reflectores: { clase: "emisor", codigo: 43, nombre: "Reflectores de estreno", ayuda: "Cuatro haces de luz barren el cielo detrás del cuadro y pasan sobre la obra", params: { tamano: 45, alcance: 60, color: "#fff0cf" } },
   telon: { clase: "emisor", codigo: 44, nombre: "Telón de terciopelo", ayuda: "Tapa la obra, se abre al empezar y se cierra antes de repetir", params: { color: "#a80f1e" } },
   marquesina: emisor(45, "Focos de marquesina", "Focos alrededor del marco con luz que corre al compás", { cantidad: 96, tamano: 45, color: "#ffcf73" }),
+  rejilla: { clase: "emisor", codigo: 46, nombre: "Rejilla con vapor", ayuda: "Al pie del cuadro, una rejilla de banqueta por donde sube vapor iluminado, a ráfagas", params: { tamano: 45, alcance: 60, color: "#f1f4ff" } },
+  fotos: emisor(47, "Fotos al viento", "Copias de la zona marcada, impresas con margen blanco, que suben volando entre líneas de aire", { cantidad: 14, tamano: 45, alcance: 60, color: "#eaf2ff" }),
+  seda: emisor(48, "Listones de seda", "Suben en espiral alrededor del cuadro llevados por el aire; una vez en su horario", { cantidad: 3, tamano: 45, alcance: 60, color: "#d3122c" }),
+  publico: emisor(49, "Flashazos del público", "Destellos de cámaras lejanas alrededor del cuadro", { cantidad: 46, tamano: 45, alcance: 60, color: "#cfe0ff" }),
+  bloque: { clase: "emisor", codigo: 50, nombre: "Bloque que se golpea", ayuda: "La cara marcada con cuatro esquinas se vuelve una caja que sale del cuadro, brinca con cada golpe y regresa", params: { tamano: 45, alcance: 60, color: "#ffc65c" } },
+  monedas: emisor(51, "Monedas de latón", "Brotan del bloque con cada golpe y caen girando", { cantidad: 60, tamano: 45, alcance: 60, color: "#f2b440" }),
+  engranes: { clase: "emisor", codigo: 52, nombre: "Engranes tras el marco", ayuda: "Ruedas de reloj que asoman alrededor del cuadro y avanzan un diente en cada golpe de la música", params: { color: "#d9a441" } },
+  vidrios: emisor(53, "Vitral que estalla", "Pedazos de vidrio de la obra vuelan, giran alrededor del cuadro y regresan a su lugar; una vez en su horario", { cantidad: 90, tamano: 45, alcance: 60, color: "#ffffff" }),
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -125,7 +137,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
+  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", juego: "Juego de relojería", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };

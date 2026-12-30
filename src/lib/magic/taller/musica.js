@@ -106,6 +106,24 @@ const PARTITURAS = {
     golpes(n, "chasquido", 0.42, p, "...X.....X..", 6); golpes(n, "platillo", 0.1, p, "X..x.xX..x.x", 6); golpes(n, "caja", 0.13, p, "...x.....x..", 6); golpes(n, "bombo", 0.42, p, "X.....X.....", 6);
     golpes(n, "caja", 0.24, p, ".".repeat(66) + "xxxXXX");
   },
+  // Relojería, compuesto para Mario Vitral: ragtime de caja de música y consola antigua; el tictac lleva el paso.
+  juego: (n) => {
+    const p = CICLO / 96;
+    const canto = "A4 C5 . F5:2 C5 . A4 C5 D5 . F5:2 D5 C5:2 | Bb4 D5 . G5:2 D5 . Bb4 C5 E5 . G5:2 Bb5 G5:2 | F5:3 . A5:2 F5 C5 D5:2 F5 . A5 G5 F5:2 | D5 F5 A5:2 F5 D5 . B4 C5 E5 G5 Bb5:2 A5 G5 E5 | A5:2 . C6:3 A5 F5 G5 A5 . C6 Bb5:2 G5:2 | A5:2 F5 D5 C5 . E5 G5 F5:2 C5:2 F5:4";
+    voz(n, "pulso", 0.1, p, canto, { largo: 0.7 });
+    voz(n, "celesta", 0.1, p, canto.replace(/([A-G]b?)(\d)/g, (_, l, o) => l + (Number(o) + 1)));
+    const paso = (a, b, c) => `${a}:2 .:2 ${c}:2 .:2 ${b}:2 .:2 ${c}:2 .:2`, media = (a, c) => `${a}:2 .:2 ${c}:2 .:2`;
+    const fa = "A3+C4+F4", sib = "Bb3+D4+F4", solm = "Bb3+D4+G4", do7 = "Bb3+C4+E4", rem = "A3+D4+F4", sol = "B3+D4+F4";
+    const mano = [paso("F2", "C3", fa), media("G2", solm), media("C3", do7), paso("F2", "Bb2", fa), media("D3", rem), media("C3", do7), media("F2", fa), media("Bb2", sib), media("C3", do7), "F2:2 .:2 C3:2 .:2 F2:4".replace(/ F2:4$/, "")].join(" ");
+    const [graves, acordes] = [(x) => !x.includes("+"), (x) => x.includes("+") || x.startsWith(".")].map((va) => mano.split(" ").map((x) => (va(x) ? x : x.replace(/^[^:]+/, "."))).join(" "));
+    voz(n, "triangulo", 0.34, p, graves, { largo: 1.3 }); voz(n, "contrabajo", 0.3, p, graves);
+    voz(n, "piano", 0.12, p, acordes, { largo: 1.1 });
+    voz(n, "pulso", 0.035, p, ".:32 | F4 A4 C5 F5 F4 A4 C5 F5 F4 Bb4 D5 F5 F4 Bb4 D5 F5 | F4 A4 D5 F5 F4 B4 D5 F5 E4 G4 C5 E5 E4 Bb4 C5 E5 | F4 A4 C5 F5 A4 C5 F5 A5 G4 Bb4 D5 G5 E4 G4 Bb4 E5", { largo: 0.6 });
+    golpes(n, "madera", 0.2, p, "X...x...X...x...", 6);
+    golpes(n, "platillo", 0.09, p, "..x...x...x...xx", 6);
+    golpes(n, "bombo", 0.5, p, "................X.......X.......X.....X.X.......X.....X.X...X...X.....X.X.....X.X.......X...X...");
+    golpes(n, "caja", 0.26, p, "............................xxxX....X.......X.......X.......XxxX....X.......X..x....X.......X.xX");
+  },
 };
 export const CON_MUSICA = Object.keys(PARTITURAS);
 export const notasDe = (nombre) => { const n = []; PARTITURAS[nombre](n); return n; };
@@ -139,6 +157,8 @@ const SOSTENIDOS = {
   sinte: { onda: "sawtooth", desafina: [-6, 6], filtro: 700, abre: 3600, ataque: 0.004, suelta: 0.09, vibrato: 0 },
   bajo: { onda: "sawtooth", desafina: [0], filtro: 240, abre: 900, ataque: 0.006, suelta: 0.05, vibrato: 0 },
   saxo: { onda: "sawtooth", desafina: [0, 4], filtro: 1500, abre: 2600, ataque: 0.035, suelta: 0.09, vibrato: 16, aire: 0.12 },
+  pulso: { onda: "square", desafina: [0], filtro: 5200, ataque: 0.003, suelta: 0.05, vibrato: 7 },
+  triangulo: { onda: "triangle", desafina: [0], filtro: 1800, ataque: 0.005, suelta: 0.06, vibrato: 0 },
   metales: { onda: "sawtooth", desafina: [-7, 6], filtro: 1700, abre: 4200, ataque: 0.012, suelta: 0.08, vibrato: 0 },
   lider: { onda: "square", desafina: [-5, 5], filtro: 1900, ataque: 0.03, suelta: 0.35, vibrato: 12 },
   pad: { onda: "sawtooth", desafina: [-12, 11], filtro: 1100, ataque: 0.7, suelta: 0.9, vibrato: 0 },

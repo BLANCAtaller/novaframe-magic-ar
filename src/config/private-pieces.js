@@ -1,14 +1,14 @@
-// Piezas que solo se abren con un enlace privado de prueba, nunca en la dirección pública. Alicia es un
-// personaje con marca y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
+// Piezas que solo se abren con un enlace privado de prueba, nunca en la dirección pública. Alicia y
+// Mario son personajes con marca y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
 //
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
 // Nubes Rosas y la Estatua esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
 import { ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
-import { MARILYN } from "../lib/magic/taller/aprobadas-bazar.js";
+import { MARILYN, MARIO } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -26,6 +26,10 @@ export const nubesEdges = printEdges(
 // Comparando 1,157 puntos (error medio: 1.2 píxeles de 900). El cuadro impreso muestra menos orilla que la imagen.
 export const marilynEdges = printEdges(
   [1.1559444, 4.80661403e-4, -78.505951, -0.00366166089, 1.19808618, -73.1897178, -1.02993312e-5, 8.32825482e-7], 1599.52607, 1757,
+);
+// Comparando 243 puntos (error medio: 1.2 píxeles de 900). El impreso está estirado a lo alto y recorta las orillas.
+export const marioEdges = printEdges(
+  [1.25739934, 0.00512288665, -89.4281204, 0.00141799603, 1.46864063, -144.552765, 1.08414364e-5, 1.94453148e-5], 1357, 1757,
 );
 
 function alignShape(shape, toPrint) {
@@ -136,6 +140,23 @@ export const privatePieces = () => [
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(MARILYN, marilynEdges)),
     play: { kind: "stars", colors: ["#fff0cf", "#dcecff", "#ffcf73"] },
+    aspect: 1757 / 900,
+    print: { width: 42, height: 82 },
+  },
+  {
+    id: "mario-vitral",
+    name: "Mario Vitral",
+    title: "Despierta a Mario",
+    intro: "Apunta la cámara a tu cuadro y mira cómo le pega al bloque.",
+    // La foto del cuadro está cubierta de plástico: es el arte limpio, encuadrado como quedó impreso.
+    artwork: "/ar/mario-vitral/obra.webp",
+    reference: "/ar/mario-vitral/obra.webp",
+    painting: "/ar/mario-vitral/obra.webp",
+    lookalikes: [],
+    target: "/ar/mario-vitral/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(alignAnimation(MARIO, marioEdges)),
+    play: { kind: "stars", colors: ["#f2b440", "#ffe2a0", "#6fb8ff"] },
     aspect: 1757 / 900,
     print: { width: 42, height: 82 },
   },

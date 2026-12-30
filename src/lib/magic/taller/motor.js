@@ -4,6 +4,8 @@
 import * as THREE from "three";
 import { crearMuro, geometriaSuelta, sueltaVertex, sueltaFragment, FILAS_PIEZAS } from "./piezas.js";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
+import { crearAire, ventarron } from "./aire.js";
+import { crearJuego, bloqueDe, saltoDe, GOLPES } from "./juego.js";
 import { BESO, aperturaDe, crearGlamour, disparoDe, lugarCamara } from "./glamour.js";
 import { COMPAS, TRUENA, crearFiesta, inflada } from "./fiesta.js";
 import { MAX_PINCELADAS, crearPinceladas, crearHalos, crearGuirnalda, crearRayos, crearEspacio, MAX_RAYOS } from "./volumen.js";
@@ -27,8 +29,8 @@ const SEGUNDOS_ONDA = 2.6, SEGUNDOS_TOQUE = 2.4;
 const CON_ESTELA = ["astros", "ronda"]; // cada figura es una estrella con su estela
 const TURNO_ASTRO = 0.55; // parte del tiempo que se reparte en salidas; el resto es lo que tarda cada caída
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
-const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro", "nubes", "planeta", "goma", "beso"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
-const DE_GLAMOUR = ["beso", "camaras", "diamantes", "reflectores", "telon", "marquesina"], FIJAS = { reflectores: 4, telon: 3 }; // copias que no elige la persona
+const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro", "nubes", "planeta", "goma", "beso", "fotos"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
+const DE_GLAMOUR = ["beso", "camaras", "diamantes", "reflectores", "telon", "marquesina"], DE_AIRE = ["rejilla", "fotos", "seda", "publico"], DE_JUEGO = ["bloque", "monedas", "engranes", "vidrios"], FIJAS = { reflectores: 4, telon: 3, rejilla: 1, bloque: 1 }; // copias que no elige la persona
 const DE_FIESTA = ["goma", "notas", "ecualizador"], BARRA = 4 / COMPAS; // segundos de cada compás
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
 const SEGUNDOS_RAYO = 0.8;
@@ -553,6 +555,7 @@ const recorteVertex = /* glsl */ `
   uniform vec4 andar; // cuánto se movió de su lugar, tamaño, y hacia dónde mira (1 o -1)
   uniform vec4 vuelo; // flotando: cuánto se fue de lado y de alto, cuánto giró, tamaño
   uniform vec2 suelto; // qué tan libre va, y el vaivén de piernas y brazos
+  uniform vec4 aire; // qué capa es el cabello (o -1), cuánto lo levanta el viento, en qué momento va
   varying float vFrente;
   varying vec2 vLado; // hacia dónde mira su superficie
   void main() {
@@ -579,6 +582,11 @@ const recorteVertex = /* glsl */ `
     float sube = clamp((vP.y - capaB[i].y) / max(0.01, 2.0 * capaA[i].w) + 0.5, 0.0, 1.0), crece = arder.x * sube * sube;
     d.x += crece * (sin(arder.y - sube * 4.5) + 0.4 * sin(arder.y * 1.7 - sube * 11.0));
     d.z += crece * 0.8 * cos(arder.y * 0.8 - sube * 3.5);
+    if (aire.x >= 0.0 && aire.y > 0.0) {
+      // El viento viene de abajo: levanta solo lo marcado como cabello, más en las puntas; el rostro no se mueve.
+      float pelo = mascara(vP, int(aire.x)); pelo *= pelo * aire.y;
+      d += pelo * vec3(sign(d.x) * (0.5 + 0.7 * sin(aire.z - vP.y * 26.0)) + 0.4 * sin(aire.z * 1.7 + vP.x * 21.0), 0.7 + 0.6 * sin(aire.z * 1.3 - vP.y * 19.0 + vP.x * 9.0), 1.2 + 1.2 * sin(aire.z * 0.9 + vP.x * 17.0)) * 0.032;
+    }
     if (suelto.x > 0.0) {
       // Sin peso, piernas y brazos van a su propio ritmo.
       float abajo = 1.0 - smoothstep(0.0, 0.55, sube), brazo = smoothstep(0.12, 0.42, abs(d.x)) * smoothstep(0.35, 0.6, sube);
@@ -602,17 +610,20 @@ const recorteFragment = /* glsl */ `
   ${comun}
   ${pintar}
   varying vec2 vP;
-  uniform float cuerpo, filo;
+  uniform float cuerpo, filo, corte, esconde;
   uniform vec4 vuelo;
   varying float vFrente;
   varying vec2 vLado;
   void main() {
     int i = int(indice);
+    if (esconde > 0.5) discard;
     float m = mascara(vP, i);
     float alfa = vFrente > 0.99 ? smoothstep(0.3, 0.7, m) : step(0.5, m);
     // Por dentro las copias quedan tapadas por la de enfrente: solo hace falta su orilla.
     if (alfa < 0.02 || (vFrente < 0.99 && m > 0.995)) discard;
     alfa *= tomar(vP).a * pintado(vP);
+    // Al salir se funde con el vapor donde la obra la corta.
+    alfa *= mix(1.0, smoothstep(0.0, 0.07, vP.y), corte);
     if (alfa < 0.02) discard;
     // Del grosor solo asoma el canto: con el color de la obra basta. Calcularle todas las capas a cada
     // copia era casi todo el trabajo del cuadro, y en un teléfono se nota.
@@ -960,11 +971,12 @@ export function crearEfecto({ piece, image, video, animacion }) {
     muro.armar(columnas, FILAS_PIEZAS, image, uniforms.area.value);
   };
 
-  const crearRecorte = () => {
-    const rebanadas = Float32Array.from({ length: REBANADAS[calidad] }, (_, i) => i / (REBANADAS[calidad] - 1));
+  const crearRecorte = (grosor) => {
+    // Una figura casi plana no necesita tantas copias, y si es grande cada una repasa medio cuadro.
+    const cuantas = Math.min(REBANADAS[calidad], grosor > 12 ? 99 : 4), rebanadas = Float32Array.from({ length: cuantas }, (_, i) => i / (cuantas - 1));
     const malla = agregar(new THREE.Mesh(
       instanciar(new THREE.PlaneGeometry(1, 1, 24, 48), "rebanada", rebanadas, 1),
-      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() }, cuerpo: { value: 0 }, andar: { value: new THREE.Vector4(0, 0, 1, 1) }, vuelo: { value: new THREE.Vector4(0, 0, 0, 1) }, suelto: { value: new THREE.Vector2() }, filo: { value: 0 }, caja: { value: new THREE.Vector4(0, 0, 1, 1) } })
+      material(recorteVertex, recorteFragment, { transparent: true, side: THREE.DoubleSide }, { indice: { value: 0 }, hueco: { value: 0 }, aire: { value: new THREE.Vector4(-1, 0, 0, 0) }, corte: { value: 0 }, esconde: { value: 0 }, pose: { value: new THREE.Vector4() }, arder: { value: new THREE.Vector2() }, cuerpo: { value: 0 }, andar: { value: new THREE.Vector4(0, 0, 1, 1) }, vuelo: { value: new THREE.Vector4(0, 0, 0, 1) }, suelto: { value: new THREE.Vector2() }, filo: { value: 0 }, caja: { value: new THREE.Vector4(0, 0, 1, 1) } })
     ));
     malla.renderOrder = 1;
     return malla;
@@ -983,6 +995,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
     if (codigo === TIPOS.guirnalda.codigo) return agregar(crearGuirnalda({ material, comun, mirar, propios }));
     if (codigo === TIPOS.rayos.codigo) return agregar(crearRayos({ material, comun, propios }));
     if (DE_GLAMOUR.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearGlamour({ material, comun, propios, codigo, semillas }));
+    if (DE_AIRE.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearAire({ material, comun, propios, codigo, semillas }));
+    if (DE_JUEGO.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearJuego({ material, comun, propios, codigo, semillas, aspecto: piece.aspect }));
     if (DE_FIESTA.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearFiesta({ material, comun, propios, codigo, semillas }));
     if (CON_CENTRO.includes(codigo)) return agregar(crearEspacio({ material, comun, propios, codigo, semillas }));
     const malla = agregar(codigo === TIPOS.bloques.codigo
@@ -995,6 +1009,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
   // Reparte los nacimientos dentro de la zona marcada, probando puntos al azar contra su máscara.
   const sembrar = (malla, formas, codigo) => {
     const atributo = malla.geometry.attributes.seed;
+    if (codigo === TIPOS.bloque.codigo) { formas[0]?.puntos?.slice(0, 4).forEach(([x, y], k) => malla.material.uniforms.cara.value[k].set(x, y)); return; }
+    if (codigo === TIPOS.monedas.codigo || codigo === TIPOS.engranes.codigo) return;
     if (CON_CENTRO.includes(codigo)) { const c = medirFormas(formas); malla.material.uniforms.centro.value.set(c.x, c.y, c.rx, 0); malla.material.uniforms.muestras?.value.forEach((v, k) => { const d = medirFormas(formas.length ? [formas[k % formas.length]] : []); v.set(d.x, d.y, d.rx, d.ry); }); return; }
     if (codigo === TIPOS.guirnalda.codigo || codigo === TIPOS.rayos.codigo) return malla.tender(formas.map((f) => medirFormas([f])));
     if (codigo === TIPOS.astros.codigo || codigo === TIPOS.ronda.codigo) {
@@ -1056,9 +1072,15 @@ export function crearEfecto({ piece, image, video, animacion }) {
       }
       if (capa.tipo === "camaras") {
         const cuantas = Math.min(8, Math.max(1, capa.params.cantidad)), hay = presencia(capa, t);
-        for (let k = 0; k < cuantas; k++) { const [x, y] = lugarCamara(k, piece.aspect); luz(0.5 + Math.max(-0.42, Math.min(0.42, x)), Math.max(0.1, 0.5 + y / piece.aspect), 0.5, 2.1 * disparoDe(total, k, cuantas) * hay, capa.params.color); }
+        for (let k = 0; k < cuantas; k++) { const [x, y] = lugarCamara(k, piece.aspect); luz(0.5 + Math.max(-0.42, Math.min(0.42, x)), Math.max(0.1, 0.5 + y / piece.aspect), 0.5, 2.1 * Math.min(1, 6 / cuantas) * disparoDe(total, k, cuantas) * hay, capa.params.color); }
         continue;
       }
+      if (capa.tipo === "bloque") {
+        const seg = (15 * t) / actual.duracion;
+        GOLPES.forEach((g, k) => { const hace = seg - g; if (hace >= 0) luz(0.3, 0.85, k === 3 ? 0.9 : 0.42, (k === 3 ? 1.5 : 1.1) * Math.max(0, 1 - hace * (k === 3 ? 1.1 : 1.8)) ** 2, capa.params.color); });
+        continue;
+      }
+      if (capa.tipo === "rejilla") { luz(0.5, 0.02, 0.4, 0.9 * ventarron(t) * presencia(capa, t), "#ffb86a"); continue; }
       if (capa.tipo === "reflectores") {
         for (const lado of [-1, 1]) luz(0.5 + 0.36 * Math.sin(total * 0.8 + lado * 1.3), 0.62 + 0.24 * Math.sin(total * 0.55 + lado), 0.3, 0.95 * presencia(capa, t), capa.params.color);
         continue;
@@ -1159,6 +1181,21 @@ export function crearEfecto({ piece, image, video, animacion }) {
           u.filo.value *= 0.25 + 0.75 * v.libre;
           a.y *= 1 - v.libre;
         } else u.suelto.value.x = 0;
+        u.aire.value.set(p.aire ? zonas.findIndex((z) => z.tipo === "ondular") : -1, (p.aire / 100) * ventarron(t), total * 5.2, 0);
+        const e = t / actual.duracion, k = p.avanza ? suave(0.1, 0.3, e) * (1 - suave(0.83, 0.97, e)) * sale : 0;
+        u.corte.value = k;
+        if (p.avanza) {
+          // Sale entera hacia quien mira y crece desde su base, sin doblarse: rostro y cuerpo quedan como en la obra.
+          const w = 2 * Math.PI * e, lejos = p.avanza / 100;
+          u.pose.value.set(k * lejos * (0.34 + 0.05 * Math.sin(w * 3)), k * 0.05 * Math.sin(w * 2 + 1), k * 0.16 * Math.sin(w * 2), k * (p.grosor / 100) * 0.12);
+          u.andar.value.set(k * 0.02 * Math.sin(w * 2), 0, 1 + k * lejos * (0.17 + 0.02 * Math.sin(w * 4)), 1);
+          a.y *= k;
+          // El salto levanta a la figura completa, siempre a tiempo con la música.
+          if (p.salta) { const alto = saltoDe((15 * t) / actual.duracion) * k * (p.salta / 100); u.andar.value.y += 0.15 * alto - 0.02 * k; u.pose.value.y -= 0.1 * alto; }
+        }
+        const caja = p.cubo ? [...emisores.values()].find((m) => m.userData.capa.tipo === "bloque")?.userData.capa : null;
+        u.esconde.value = caja && uniforms.reveal.value > 0.95 && bloqueDe(t, caja.inicio, caja.fin ?? actual.duracion).visible ? 1 : 0;
+        if (p.cubo) a.y = 0;
       }
     });
     for (const malla of emisores.values()) {
@@ -1192,6 +1229,21 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const largo = fin - capa.inicio, a = (t - capa.inicio) / largo;
         u.momento.value.set(a, a * largo, largo, aperturaDe(t, actual.duracion));
         if (capa.tipo !== "telon" && (a < 0 || a > 1)) u.fuerza.value = 0;
+      }
+      if (u.golpes?.value.isVector4) {
+        const seg = (15 * t) / actual.duracion;
+        u.golpes.value.set(...GOLPES.map((g) => seg - g));
+        const caja = capa.tipo === "bloque" ? capa : [...emisores.values()].find((m) => m.userData.capa.tipo === "bloque")?.userData.capa;
+        const quien = zonas.find((z) => z.tipo === "salir" && z.params.salta), c = medirFormas(quien?.formas ?? []), b = medirFormas(caja?.formas ?? []);
+        // Espera justo arriba de donde llega el puño: la figura crece desde su base y brinca.
+        const d = caja ? bloqueDe(t, caja.inicio, caja.fin ?? actual.duracion) : { fuera: 0, brinco: 0, gira: 0, visible: false }, mide = b.rx * (1 + 0.45 * d.fuera);
+        const x0 = b.x - 0.5, y0 = (b.y - 0.5) * piece.aspect, x1 = quien ? c.x - 0.5 + (b.x + 0.11 - c.x) * 1.17 : x0, y1 = quien ? 0.5 * piece.aspect - 0.055 : y0 + 0.2;
+        const x = x0 + (x1 - x0) * d.fuera, y = y0 + (y1 - y0) * d.fuera + d.brinco, z = 0.02 + d.fuera * (0.36 + 0.02 * Math.sin(total * 1.7));
+        if (capa.tipo === "bloque") {
+          malla.position.set(x, y, z); malla.scale.setScalar(Math.max(0.001, mide));
+          malla.rotation.set(0.16 * d.fuera, -0.42 * (1 - d.fuera) + d.fuera * (-0.5 + 0.18 * Math.sin(total * 0.9)) + d.gira, 0.05 * d.fuera * Math.sin(total * 1.3));
+          u.fuerza.value = d.visible && uniforms.reveal.value > 0.95 ? 1 : 0;
+        } else u.boca.value.set(x1, y1 + mide, 0.38);
       }
       if (["nubes", "planeta"].includes(capa.tipo)) {
         // Crecen y se recogen despacio.
@@ -1299,7 +1351,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
         // La ola se apoya en la base de su zona y rompe hacia un lado.
         if (capa.tipo === "crecer") uniforms.capaB.value[i].set(caja.x, caja.y - caja.ry, capa.params.sentido === "izquierda" ? -1 : 1, caja.rx);
         if (capa.tipo === "salir") {
-          if (!recortes.has(capa.id)) recortes.set(capa.id, crearRecorte());
+          if (!recortes.has(capa.id)) recortes.set(capa.id, crearRecorte(capa.params.grosor));
           const u = recortes.get(capa.id).material.uniforms, a = uniforms.area.value, aire = 0.02 + capa.params.suave * 0.001;
           u.indice.value = i;
           // La malla cubre solo la figura: extendida a toda la obra, cada copia repasaba el cuadro entero.
@@ -1325,7 +1377,7 @@ export function crearEfecto({ piece, image, video, animacion }) {
         if (JSON.stringify(malla.userData.capa?.formas) !== JSON.stringify(capa.formas)) sembrar(malla, capa.formas, codigo);
         malla.userData.capa = capa;
         if (capa.tipo === "guirnalda") ponerColor(malla.children[0].material.uniforms.tinte.value, p.color);
-        else if (capa.tipo !== "rayos") malla.geometry.instanceCount = FIJAS[capa.tipo] ?? (capa.tipo === "camaras" ? Math.min(8, Math.max(1, p.cantidad)) : CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA));
+        else if (capa.tipo !== "rayos") malla.geometry.instanceCount = FIJAS[capa.tipo] ?? malla.userData.ruedas ?? (capa.tipo === "camaras" ? Math.min(8, Math.max(1, p.cantidad)) : CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA));
         if (malla.children.length && !["guirnalda", "planeta", "goma", "camaras"].includes(capa.tipo)) malla.children[0].visible = calidad === "plena";
         if (u.sentido) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
         if (u.cuantasBarras) u.cuantasBarras.value = capa.tipo === "camaras" ? malla.geometry.instanceCount : Math.max(2, p.cantidad ?? 2);
@@ -1389,9 +1441,10 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (antes < avisa && antes + segundos >= avisa && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("ola", AVISO_OLA, 0);
       const nace = OLA.nace * actual.duracion;
       if (antes < nace && antes + segundos >= nace && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("sube", 0, (OLA.rompe - OLA.nace) * actual.duracion);
-      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos", "nubes", "planeta", "goma", "beso", "camaras", "diamantes"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos", "nubes", "planeta", "goma", "beso", "camaras", "diamantes", "rejilla", "seda", "engranes", "vidrios"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
       // La música se pide por tramos: así nunca se separa de lo que se ve.
       if (antes === 0 || Math.floor(antes / BARRA) !== Math.floor((antes + segundos) / BARRA)) efecto.alSuceso?.("compas", 0, BARRA, Math.floor(((antes === 0 ? 0 : antes + segundos) % actual.duracion) / BARRA + 1e-6));
+      if ([...emisores.values()].some((m) => m.userData.capa.tipo === "bloque")) GOLPES.forEach((g, k) => { const cuando = (g * actual.duracion) / 15; if (antes < cuando && antes + segundos >= cuando) efecto.alSuceso?.("bloque", 0, 1, k); });
       // El telón cruje al abrirse, y otra vez al cerrarse.
       if ([...emisores.values()].some((m) => m.userData.capa.tipo === "telon")) for (const cuando of [0.5, actual.duracion - 1.7]) if (antes < cuando && antes + segundos >= cuando) efecto.alSuceso?.("telon", 0, 2);
       for (const capa of zonas) if (capa.tipo === "portal" && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.("portal", 0, (capa.fin ?? actual.duracion) - capa.inicio);

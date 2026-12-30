@@ -296,7 +296,7 @@ const besoVertex = (comun) => /* glsl */ `
     } else {
       // Con el golpe salen besos chicos y corazones que se quedan flotando por fuera del cuadro.
       float t = (a - llega) * momento.z - 0.25 * azar(id + 2.0), g = azar(id) * 6.28318, queda = momento.z * (1.0 - a), sale = 1.0 - exp(-2.0 * max(0.0, t));
-      vec3 d = vec3(cos(g) * (0.4 + 0.45 * alcance * azar(id + 4.0)), sin(g) * aspect * (0.3 + 0.28 * azar(id + 6.0)), -0.3 + 0.75 * alcance * azar(id + 8.0));
+      vec3 d = vec3(sign(cos(g)) * (0.42 + 0.55 * alcance * azar(id + 4.0)), sin(g) * aspect * (0.3 + 0.28 * azar(id + 6.0)), -0.3 + 0.75 * alcance * azar(id + 8.0));
       lugar = cerca + d * sale + vec3(0.05 * sin(time * 1.4 + id * 2.0), 0.075 * t, 0.0);
       mide = tamano * (0.75 + 1.5 * azar(id + 10.0)) * smoothstep(0.0, 0.3, t) * (1.0 + 0.12 * golpe(time));
       giro = 0.45 * sin(time * 1.1 + id * 1.7); vCorazon = step(0.55, azar(id + 12.0));
