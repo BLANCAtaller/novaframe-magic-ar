@@ -2,6 +2,8 @@
 // Un sonido es un fondo continuo más sucesos sueltos que se programan por tramos. Así el mismo código
 // suena en vivo o se graba en un OfflineAudioContext, y se puede llevar al AR.
 
+import { CON_MUSICA, crearMusica } from "./musica.js";
+
 const ESCALA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]; // do mayor pentatónica
 const entre = (a, b) => a + Math.random() * (b - a);
 const alguno = (lista) => lista[Math.floor(Math.random() * lista.length)];
@@ -15,7 +17,8 @@ function crearRuido(ctx, segundos, forma) {
 
 // Arma los nodos de un tipo de sonido. `programar(desde, hasta)` agrega los sucesos de ese tramo.
 // Con `soloEntrada` calla el fondo y los sucesos: el resto lo pone la pista de un video.
-export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
+// Con `sinMusica` deja solo el ambiente: cuando se ven varios cuadros, la música la lleva uno.
+export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusica = false } = {}) {
   const salida = ctx.createGain();
   salida.connect(destino);
   const eco = ctx.createConvolver();
@@ -339,14 +342,56 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false } = {}) {
     ronda: TIPOS.rio.ronda,
     golpe: (t) => { burbuja(t); burbuja(t + 0.07); tono(t, 520, 130, 0.35, 0.002, 0.14, true); palma(t, 0.15); },
   };
+  // Obras con música propia: encima de ella quedan, más bajos, el ambiente y los momentos de la obra, afinados a su tono.
+  const campanitas = (escala) => (t, dura) => { for (let k = 0; k < 16; k++) campana(t + 0.4 + (k / 16) * (dura - 1), escala[Math.round((escala.length - 1) * (0.5 + 0.5 * Math.sin(k * 0.8)))], 0.028); };
+  const toque = (escala) => (t) => [0, 1, 2].forEach((k) => campana(t + k * 0.07, escala[k + 1], 0.12 - k * 0.02));
+  const LA_MENOR = [440, 523.25, 659.25, 880, 1046.5, 1318.5], RE_MAYOR = [587.33, 739.99, 880, 1174.7, 1480, 1760], MI_MENOR = [493.88, 659.25, 784, 987.77, 1318.5, 1568], DO_MAYOR = [523.25, 659.25, 784, 1046.5, 1318.5, 1568];
+  const bajito = (otro, escala, cambios = {}) => ({ entrada: otro.entrada, inicio: () => {}, paso: () => 2, suceso: () => {}, ronda: campanitas(escala), golpe: toque(escala), ...cambios });
+  const caen = (escala) => (t, dura, cuantas = 12) => { for (let k = 0; k < Math.min(12, cuantas); k++) { const cae = t + dura * (0.45 + (0.55 * k) / cuantas); campana(cae, escala[(k * 2) % escala.length], 0.06); soplo(cae, 1700, 0.8, 0.05, 0.01, 0.5); } };
+  TIPOS.elisa = bajito(TIPOS.noche, LA_MENOR, { inicio: () => fondo(320, 0.07, 0.08), paso: () => entre(1.2, 3), suceso: (t) => grillo(t) });
+  TIPOS.danubio = bajito(TIPOS.rio, RE_MAYOR, { inicio: () => fondo(480, 0.08, 0.14), astros: caen(RE_MAYOR) });
+  TIPOS.musette = bajito(TIPOS.cafe, LA_MENOR, { inicio: () => fondo(380, 0.06, 0.21), paso: () => entre(0.5, 1.4), suceso: (t) => { voz(t); if (Math.random() < 0.2) copa(t); }, golpe: TIPOS.cafe.golpe });
+  TIPOS.sakura = { ...TIPOS.ola, inicio: () => { fondo(360, 0.12, 0.09); fondo(1300, 0.025, 0.13); }, paso: () => entre(3, 5), sube: (t, dura) => { soplo(t + dura * 0.35, 260, 0.8, 0.35, dura * 0.6, 0.5); soplo(t + dura * 0.5, 900, 1.2, 0.12, dura * 0.46, 0.5); } };
+  TIPOS.canon = bajito(TIPOS.noche, RE_MAYOR);
+  TIPOS.cosmos = bajito(TIPOS.vacio, MI_MENOR, { inicio: () => fondo(140, 0.2, 0.07), rayos: TIPOS.vacio.rayos, portal: (t, dura) => { tono(t, 41, 82, 0.3, 1.7, 0.5, true); soplo(t, 380, 0.8, 0.3, 1.8, 0.5); tono(t + 2, 82, 41, 0.6, 0.01, 1.8, true); soplo(t + 2, 200, 0.5, 0.5, 0.02, 1.6); soplo(t + dura - 1.6, 900, 0.8, 0.2, 1.3, 0.5); }, anillos: (t, dura) => { for (let x = 0; x < dura - 1; x += 1.875) pasa(t + x, 0.12); } });
+  TIPOS.nubes = bajito(TIPOS.sueno, DO_MAYOR, { inicio: () => fondo(520, 0.05, 0.08), entrada: (t) => soplo(t, 600, 0.7, 0.2, 1.1, 1.8), nubes: (t) => { soplo(t, 260, 0.6, 0.35, 1.5, 1.8); soplo(t + 0.4, 1100, 0.7, 0.12, 1.2, 1.8); }, planeta: (t) => { tono(t, 65.4, 130.8, 0.25, 1.9, 1.4, true); campanitas(DO_MAYOR)(t + 0.6, 3); }, rayos: (t, dura, cuantas = 1) => { for (let k = 0; k < cuantas; k++) trueno(t + ((dura - 0.8) * k) / Math.max(1, cuantas - 1), 0.2); } });
+  // Estreno de cine: obturadores que caen en el compás, telón que corre, aplausos y un beso que truena.
+  const flash = (t, v) => { soplo(t, 5200, 1.4, 0.3 * v, 0.001, 0.025); soplo(t + 0.055, 3300, 1.6, 0.24 * v, 0.001, 0.03); tono(t + 0.03, 2600, 7200, 0.012 * v, 0.1, 0.5); };
+  const aplausos = (t, dura, v) => { for (let i = 0; i < dura * 38; i++) { const x = Math.random(); soplo(t + x * dura, entre(900, 2300), 1.3, v * entre(0.3, 1) * Math.sin(Math.PI * Math.min(1, x + 0.08)), 0.001, 0.035); } };
+  TIPOS.estreno = bajito(TIPOS.magia, DO_MAYOR, {
+    entrada: (t) => soplo(t, 700, 0.6, 0.16, 0.7, 0.5),
+    telon: (t, dura) => { soplo(t, 520, 0.7, 0.2, dura * 0.5, dura * 0.5); soplo(t + 0.1, 2600, 0.8, 0.05, dura * 0.4, dura * 0.4); for (let i = 0; i < 14; i++) tono(t + i * 0.12, 2100 + 90 * i, 2000 + 90 * i, 0.008, 0.002, 0.05); aplausos(t + 0.3, 2, 0.1); },
+    camaras: (t, dura) => { for (let x = 0, k = 0; x < dura - 0.4; x += 0.625, k++) flash(t + x, k % 8 === 7 ? 1 : 0.55); },
+    diamantes: (t, dura) => { for (let i = 0; i < 18; i++) campana(t + 0.1 + i * 0.09, DO_MAYOR[i % 6] * (i % 4 > 1 ? 2 : 1), 0.022); campanitas(DO_MAYOR)(t + 1.8, dura - 2); },
+    beso: (t, dura) => {
+      const pum = t + 0.36 * dura;
+      tono(t, 330, 660, 0.05, 0.25, 0.3, true);
+      soplo(pum - 0.26, 1500, 2.5, 0.14, 0.2, 0.05); tono(pum - 0.2, 240, 520, 0.16, 0.17, 0.03); // se frunce
+      soplo(pum, 2400, 1, 0.55, 0.001, 0.05); tono(pum, 900, 260, 0.3, 0.001, 0.12, true); tono(pum + 0.02, 420, 190, 0.14, 0.03, 0.3, true);
+      for (let i = 0; i < 10; i++) campana(pum + 0.12 + i * 0.07, DO_MAYOR[i % 6] * 2, 0.03);
+      aplausos(pum + 0.3, 1.8, 0.09);
+    },
+    golpe: (t) => { flash(t, 1.3); toque(DO_MAYOR)(t + 0.06); },
+  });
+  const musica = CON_MUSICA.includes(tipo) && !soloEntrada && !sinMusica ? crearMusica(ctx, salida, tipo) : null;
+  let finCompas = 0; // hasta dónde llega el último compás pedido
   const sonido = TIPOS[tipo];
   if (!soloEntrada) sonido.inicio();
   let siguiente = null, cuenta = 0;
 
   return {
-    entrada: (t) => sonido.entrada(t),
+    entrada: (t) => { musica?.callar(ctx.currentTime); finCompas = 0; sonido.entrada(t); },
     // Un momento fuerte del cuadro: cuándo ocurre, cuánto dura y cuántas figuras lo hacen.
-    momento(nombre, t, dura, cuantas) { if (!soloEntrada) sonido[nombre]?.(t, dura, cuantas); },
+    momento(nombre, t, dura, cuantas) {
+      if (soloEntrada) return;
+      if (nombre === "compas") {
+        if (musica) return musica.tramo(t, cuantas);
+        // Varios cuadros juntos piden cada uno el suyo: solo se toca el primero.
+        if (sinMusica || t < finCompas - 0.5) return;
+        finCompas = t + dura;
+      }
+      sonido[nombre]?.(t, dura, cuantas);
+    },
     golpe(t) { if (sonido.golpe) return sonido.golpe(t); const i = Math.floor(entre(2, 6)); [0, 1, 2].forEach((k) => campana(t + k * 0.07, ESCALA[i + k] * 1.5 ** (k % 2), 0.13 - k * 0.03)); },
     programar(desde, hasta) {
       if (soloEntrada) return;

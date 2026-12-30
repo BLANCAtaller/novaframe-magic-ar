@@ -13,8 +13,9 @@ const alReves = (puntos) => [...puntos].reverse();
 const cielo = (cuanto) => contorno(...subir(HORIZONTE, cuanto), [1, 1], [0, 1]);
 const conTorre = [...ARBOLEDA.slice(0, 4), ...TORRE, ...ARBOLEDA.slice(6)];
 
+const ASTROS_NOCHE = [ovalo(0.352, 0.466, 0.062), ovalo(0.095, 0.955, 0.045), ovalo(0.34, 0.96, 0.037), ovalo(0.615, 0.918, 0.045), ovalo(0.23, 0.826, 0.036), ovalo(0.713, 0.768, 0.04), ovalo(0.322, 0.673, 0.026), ovalo(0.124, 0.518, 0.028)];
 export const NOCHE_ESTRELLADA = {
-  entrada: "pintar", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 60, movimiento: 0, rafaga: 80, sonido: "noche", volumen: 35, duracion: 15,
+  entrada: "pintar", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 60, movimiento: 0, rafaga: 80, sonido: "elisa", volumen: 72, duracion: 15,
   capas: [
     capa("lejos", "plano", "Cielo, lejos", [cielo(0)], { profundidad: -60, suave: 60 }),
     capa("colinas", "plano", "Colinas, a media distancia", [contorno(...conTorre, ...alReves(HORIZONTE))], { profundidad: -20, suave: 60 }),
@@ -26,6 +27,7 @@ export const NOCHE_ESTRELLADA = {
     capa("luna", "brillar", "Halo de la luna", [ovalo(0.917, 0.825, 0.085)], { intensidad: 40, velocidad: 26, color: "#ffb52e", orden: "juntas", halo: 85, tocar: "chispas", suave: 100 }),
     capa("estrellas", "brillar", "Halos de las estrellas", [ovalo(0.352, 0.466, 0.062), ovalo(0.095, 0.955, 0.045), ovalo(0.225, 0.97, 0.025), ovalo(0.34, 0.96, 0.037), ovalo(0.405, 0.937, 0.025), ovalo(0.615, 0.918, 0.045), ovalo(0.23, 0.826, 0.036), ovalo(0.713, 0.768, 0.04), ovalo(0.322, 0.673, 0.026), ovalo(0.034, 0.546, 0.022), ovalo(0.124, 0.518, 0.028)], { intensidad: 50, velocidad: 38, color: "#ffe07a", orden: "destiempo", halo: 75, tocar: "chispas", suave: 100 }),
     capa("ventanas", "brillar", "Ventanas del pueblo", [[0.485, 0.135], [0.69, 0.135], [0.74, 0.165], [0.775, 0.117], [0.589, 0.063], [0.825, 0.08], [0.61, 0.063], [0.797, 0.118], [0.9, 0.07]].map(([x, y]) => ovalo(x, y, 0.011)), { intensidad: 70, velocidad: 45, color: "#ff9a2e", orden: "una", tocar: "nada", suave: 60 }),
+    capa("noche", "anochecer", "La noche se hace profunda", [], { intensidad: 42, respeta: 55, suave: 60 }, { inicio: 7, fin: 14 }),
     capa("cipres", "salir", "Ciprés", [
       contorno([0.18, 0], [0.145, 0.05], [0.125, 0.1], [0.114, 0.19], [0.13, 0.25], [0.147, 0.3], [0.134, 0.4], [0.138, 0.46], [0.15, 0.51], [0.141, 0.6], [0.141, 0.7], [0.157, 0.61], [0.168, 0.69], [0.179, 0.7], [0.175, 0.8], [0.176, 0.9], [0.187, 0.96], [0.2, 0.93], [0.195, 0.85], [0.192, 0.78], [0.202, 0.74], [0.216, 0.7], [0.217, 0.61], [0.228, 0.57], [0.236, 0.5], [0.245, 0.42], [0.257, 0.41], [0.264, 0.35], [0.278, 0.32], [0.284, 0.37], [0.295, 0.415], [0.301, 0.36], [0.332, 0.32], [0.36, 0.265], [0.378, 0.2], [0.382, 0.1], [0.385, 0]),
       contorno([0.385, 0], [0.383, 0.1], [0.393, 0.17], [0.41, 0.2], [0.436, 0.225], [0.416, 0.185], [0.408, 0.15], [0.42, 0.11], [0.45, 0.08], [0.465, 0.04], [0.468, 0]),
@@ -34,6 +36,9 @@ export const NOCHE_ESTRELLADA = {
     capa("espiral", "espiral", "El remolino sube", [ovalo(0.5, 0.657, 0.17)], { densidad: 26, tamano: 26, velocidad: 14, alcance: 55, sentido: "derecha", color: null }, { inicio: 5, fin: 14.5 }),
     capa("chimeneas", "humo", "Humo de las chimeneas", [ovalo(0.64, 0.115, 0.012), ovalo(0.7, 0.175, 0.012), ovalo(0.835, 0.13, 0.012)], { cantidad: 12, tamano: 14, velocidad: 24, alcance: 22, color: "#c9d6ea" }),
     capa("fugaz", "fugaz", "Estrella fugaz", [ovalo(0.46, 0.95, 0.02)], { cuantas: 3, tamano: 30, velocidad: 40, alcance: 48, direccion: 335, color: "#fff1c4" }, { inicio: 7.6, fin: 10 }),
+    // Mientras el remolino sube, las estrellas dejan el cielo, giran alrededor del cuadro y vuelven a su sitio.
+    capa("ronda", "ronda", "Las estrellas salen a girar", ASTROS_NOCHE, { tamano: 44, alcance: 80, sentido: "derecha", color: "#ffe58a" }, { inicio: 8.6, fin: 13.6 }),
+    capa("polvo", "luciernagas", "Polvo de luz en el aire", [ovalo(0.5, 0.6, 0.5, 0.4)], { cantidad: 60, tamano: 15, velocidad: 28, alcance: 75, color: "#ffe9a6" }),
   ],
 };
 
@@ -49,7 +54,7 @@ const cieloRodano = (cuanto) => contorno(...subir(AZOTEAS, cuanto), [1, 1], [0, 
 const ASTROS_RODANO = [ovalo(0.55, 0.832, 0.05), ovalo(0.385, 0.88, 0.042), ovalo(0.258, 0.835, 0.044), ovalo(0.476, 0.865, 0.038), ovalo(0.679, 0.877, 0.04), ovalo(0.692, 0.797, 0.046), ovalo(0.622, 0.772, 0.042), ovalo(0.05, 0.816, 0.04), ovalo(0.918, 0.804, 0.036), ovalo(0.863, 0.702, 0.038), ovalo(0.408, 0.658, 0.022), ovalo(0.982, 0.775, 0.036)];
 
 export const RODANO = {
-  entrada: "pintar", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 60, movimiento: 0, rafaga: 60, sonido: "rio", volumen: 35, duracion: 15,
+  entrada: "pintar", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 60, movimiento: 0, rafaga: 60, sonido: "danubio", volumen: 72, duracion: 15,
   capas: [
     capa("lejos", "plano", "Cielo, lejos", [cieloRodano(0)], { profundidad: -60, suave: 60 }),
     capa("agua", "plano", "Río y ciudad, a media distancia", [contorno(...PLAYA, ...alReves(AZOTEAS))], { profundidad: -20, suave: 60 }),
@@ -84,7 +89,7 @@ const cieloTerraza = contorno(...TEJADOS);
 const TOLDO = [[0.15, 0.862], [0.24, 0.81], [0.35, 0.755], [0.45, 0.71], [0.55, 0.672], [0.52, 0.49], [0.42, 0.52], [0.33, 0.545], [0.29, 0.6], [0.24, 0.7]];
 
 export const TERRAZA = {
-  entrada: "pintar", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 60, movimiento: 0, rafaga: 50, sonido: "cafe", volumen: 35, duracion: 15,
+  entrada: "pintar", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 60, movimiento: 0, rafaga: 50, sonido: "musette", volumen: 72, duracion: 15,
   capas: [
     capa("lejos", "plano", "Cielo, lejos", [cieloTerraza], { profundidad: -70, suave: 35 }),
     capa("calle", "plano", "La calle, a media distancia", [contorno([0.5, 0.4], [0.525, 0.5], ...TEJADOS.slice(7), [1, 1], [1, 0.4])], { profundidad: -30, suave: 45 }),
@@ -133,7 +138,7 @@ const BARCA_IZQUIERDA = [[0.03, 0.55], [0.08, 0.45], [0.16, 0.4], [0.255, 0.345]
 const cieloOla = contorno([0.68, 0.56], [0.66, 0.95], [1, 0.95], [1, 0.68], [0.9, 0.6]);
 
 export const GRAN_OLA = {
-  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "ola", volumen: 65, duracion: 15,
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "sakura", volumen: 72, duracion: 15,
   capas: [
     capa("fuji-lejos", "plano", "Cielo y Fuji, al fondo", [contorno(...VALLE.slice(14), [0.75, 0.29], [0.94, 0.51], [1, 0.59], [1, 1], [0, 1], [0, 0.7], ...CRESTA)], { profundidad: -70, suave: 60 }),
     capa("ola-cerca", "plano", "La ola, al frente", [contorno(...VALLE, [0.45, 0.2], [0.38, 0], [0, 0])], { profundidad: 40, suave: 80 }),
@@ -167,7 +172,7 @@ const ASTRONAUTA = [[0.713, 0.629], [0.711, 0.652], [0.733, 0.673], [0.778, 0.68
 const AGUJERO = [0.555, 0.64];
 
 export const WORMHOLE = {
-  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "vacio", volumen: 75, duracion: 15,
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 0, rafaga: 0, sonido: "cosmos", volumen: 75, duracion: 15,
   capas: [
     capa("fondo", "plano", "El túnel, muy al fondo", [ovalo(0.45, 0.64, 0.42, 0.26)], { profundidad: -95, suave: 100 }),
     capa("corriente", "pincelada", "La luz corre por el túnel", [], { intensidad: 62, velocidad: 42, sentido: "derecha", suave: 60 }),
@@ -196,7 +201,7 @@ const CIELO_NUBES = [[0.453, 1.0], [0.497, 0.967], [0.483, 0.893], [0.46, 0.86],
 const NUBES_CERCA = [[0.0, 0.343], [0.1, 0.376], [0.217, 0.425], [0.333, 0.351], [0.433, 0.318], [0.583, 0.302], [0.7, 0.26], [0.8, 0.359], [1.0, 0.458], [1.0, 0.0], [0.0, 0.0]];
 const LUCERO = [0.8, 0.8];
 export const NUBES_ROSAS = {
-  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 10, rafaga: 0, sonido: "sueno", volumen: 75, duracion: 15,
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 0, movimiento: 10, rafaga: 0, sonido: "nubes", volumen: 75, duracion: 15,
   capas: [
     capa("fondo", "plano", "El cielo, muy lejos", [contorno(...CIELO_NUBES)], { profundidad: -95, suave: 70 }),
     capa("cerca", "plano", "Las nubes de abajo, cerca", [contorno(...NUBES_CERCA)], { profundidad: 55, suave: 90 }),
@@ -244,5 +249,32 @@ export const ESTATUA = {
     capa("rayos", "rayos", "Descargas de los audífonos", [ovalo(0.06, 0.6, 0.02), ovalo(0.94, 0.65, 0.02), ovalo(0.06, 0.68, 0.02), ovalo(0.94, 0.72, 0.02)], { tamano: 52, alcance: 72, direccion: 80, color: "#7df3ff" }, { inicio: 7.6, fin: 12.6 }),
     capa("ronda", "ronda", "Luces de fiesta alrededor del cuadro", [[0.3, 0.9], [0.5, 0.95], [0.7, 0.9], [0.8, 0.75], [0.2, 0.75]].map(([x, y]) => ovalo(x, y, 0.03)), { tamano: 32, alcance: 78, sentido: "derecha", color: "#ffe27a" }, { inicio: 8, fin: 14 }),
     capa("brillos", "luciernagas", "Chispas de colores", [ovalo(0.5, 0.35, 0.5, 0.35)], { cantidad: 70, tamano: 20, velocidad: 36, alcance: 75, color: "#ff9ad2" }),
+  ],
+};
+
+// MARILYN: noche de estreno. El telón se abre, los flashes la buscan, sus joyas se vuelven diamantes y manda un beso.
+const FIGURA_MARILYN = [[0.12, 0.7], [0.15, 0.75], [0.15, 0.8], [0.2, 0.84], [0.18, 0.88], [0.27, 0.91], [0.3, 0.95], [0.38, 0.972], [0.5, 0.977], [0.58, 0.965], [0.64, 0.945], [0.655, 0.9], [0.7, 0.86], [0.77, 0.83], [0.81, 0.78], [0.82, 0.73], [0.81, 0.67], [0.79, 0.62], [0.74, 0.575], [0.67, 0.565], [0.7, 0.548], [0.8, 0.543], [0.87, 0.52], [0.91, 0.48], [0.9, 0.42], [0.86, 0.34], [0.81, 0.26], [0.77, 0.19], [0.72, 0.13], [0.69, 0.06], [0.67, 0], [0.12, 0], [0.12, 0.09], [0.19, 0.14], [0.18, 0.2], [0.14, 0.3], [0.125, 0.42], [0.12, 0.5], [0.14, 0.55], [0.21, 0.585], [0.23, 0.6], [0.21, 0.64], [0.17, 0.665]];
+const FONDO_MARILYN = [[[0, 1], [0.42, 1], [0.3, 0.96], [0.18, 0.89], [0.14, 0.8], [0.1, 0.7], [0.18, 0.62], [0.12, 0.54], [0.1, 0.3], [0.12, 0], [0, 0]], [[0.5, 1], [1, 1], [1, 0], [0.72, 0], [0.8, 0.2], [0.92, 0.42], [0.9, 0.53], [0.78, 0.57], [0.84, 0.72], [0.76, 0.86], [0.67, 0.93]]];
+const CABELLO_IZQ = [[0.12, 0.7], [0.15, 0.78], [0.2, 0.84], [0.18, 0.88], [0.27, 0.91], [0.31, 0.94], [0.33, 0.86], [0.29, 0.77], [0.29, 0.66], [0.21, 0.64]], CABELLO_DER = [[0.66, 0.89], [0.77, 0.83], [0.82, 0.76], [0.82, 0.68], [0.79, 0.61], [0.73, 0.575], [0.71, 0.66], [0.74, 0.74], [0.69, 0.82]];
+const JOYAS = [[0.72, 0.665, 0.035, 0.03], [0.36, 0.63, 0.035, 0.025], [0.6, 0.445, 0.03, 0.02], [0.645, 0.455, 0.035, 0.028]];
+export const MARILYN = {
+  entrada: "aparecer", superficie: "lisa", levanta: "claro", relieve: 0, oleo: 24, movimiento: 0, rafaga: 0, sonido: "estreno", volumen: 76, duracion: 15,
+  capas: [
+    capa("fondo", "plano", "El muro pintado, lejos", FONDO_MARILYN.map((f) => contorno(...f)), { profundidad: -30, suave: 90 }),
+    capa("figura", "plano", "Marilyn, cerca", [contorno(...FIGURA_MARILYN)], { profundidad: 14, suave: 90 }),
+    capa("cabello", "ondular", "El cabello se mueve con el aire", [contorno(...CABELLO_IZQ), contorno(...CABELLO_DER)], { intensidad: 18, velocidad: 42, suave: 40 }),
+    capa("pintura", "pincelada", "La pintura del muro escurre", FONDO_MARILYN.map((f) => contorno(...f)), { intensidad: 46, velocidad: 34, suave: 22 }),
+    capa("noche", "anochecer", "Se apagan las luces de la sala", [], { intensidad: 46, respeta: 55, suave: 60 }, { inicio: 1.2, fin: 14.2 }),
+    capa("rojo", "brillar", "Los rojos del muro se encienden", [ovalo(0.25, 0.94, 0.12, 0.06), ovalo(0.84, 0.59, 0.08, 0.05), ovalo(0.08, 0.3, 0.09, 0.14)], { intensidad: 48, velocidad: 80, color: "#ff2438", orden: "destiempo", halo: 0, suave: 80 }, { inicio: 2, fin: 14.2 }),
+    capa("turquesa", "brillar", "El turquesa se enciende", [ovalo(0.86, 0.13, 0.14, 0.08)], { intensidad: 45, velocidad: 60, color: "#19d8dc", orden: "juntas", halo: 0, tocar: "luz", suave: 80 }, { inicio: 2, fin: 14.2 }),
+    capa("labios", "destellar", "Brilla el labial", [ovalo(0.505, 0.728, 0.075, 0.026)], { intensidad: 80, velocidad: 56, direccion: 20, color: "#ffffff", suave: 30 }),
+    capa("joyas", "brillar", "Las joyas centellean", JOYAS.map((j) => ovalo(...j)), { intensidad: 82, velocidad: 92, color: "#eaf4ff", orden: "destiempo", halo: 34, tocar: "chispas", suave: 60 }),
+    capa("telon", "telon", "El telón se abre y se cierra", [], { color: "#a80f1e" }),
+    capa("reflectores", "reflectores", "Reflectores de estreno", [], { tamano: 46, alcance: 66, color: "#fff0cf" }, { inicio: 1.4, fin: 14 }),
+    capa("marquesina", "marquesina", "Focos de marquesina alrededor", [], { cantidad: 96, tamano: 46, color: "#ffcf73" }, { inicio: 1.2, fin: 14.6 }),
+    capa("camaras", "camaras", "Los fotógrafos disparan al compás", [], { cantidad: 6, tamano: 46, alcance: 62, color: "#dfe8ff" }, { inicio: 2.5, fin: 14 }),
+    capa("diamantes", "diamantes", "Diamantes que salen de sus joyas", JOYAS.map((j) => ovalo(...j)), { cantidad: 38, tamano: 48, alcance: 64, color: "#dcecff" }, { inicio: 3.75, fin: 13.6 }),
+    capa("beso", "beso", "Manda un beso hacia ti", [ovalo(0.505, 0.728, 0.075, 0.026)], { cantidad: 28, tamano: 50, alcance: 62, color: "#d3122c" }, { inicio: 6.2, fin: 13.4 }),
+    capa("polvo", "luciernagas", "Brillo dorado en el aire", [ovalo(0.5, 0.45, 0.5, 0.45)], { cantidad: 70, tamano: 16, velocidad: 30, alcance: 75, color: "#ffe0a0" }),
   ],
 };

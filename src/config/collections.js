@@ -22,8 +22,8 @@ export const COLLECTIONS = [
     minimo: 2,
     animacion: {
       duracion: 15,
-      sonido: "noche",
-      volumen: 35,
+      sonido: "canon",
+      volumen: 72,
       capas: [],
       puente: { tipo: "fugaz", cuantas: 1, tamano: 22, velocidad: 40, alcance: 62, direccion: 352, color: "#fff1c4", inicio: 1.9, fin: 14.8 },
     },

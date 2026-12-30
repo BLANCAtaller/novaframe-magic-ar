@@ -8,6 +8,7 @@ import {
   describeCameraError,
   focalLength,
   limitZoom,
+  musicLeader,
   nextSegmentation,
   nextSharpness,
   parsePrintSize,
@@ -166,4 +167,16 @@ test("la nitidez baja por pasos solo si el teléfono va lento de forma sostenida
   assert.equal(run(start, [80, 40]).ratio, 1.65);
   assert.equal(run(start, [80, 400]).ratio, 1.3, "no baja de 1.3");
   assert.equal(run({ ...start, ratio: 0.8 }, [80, 40]).ratio, 0.8, "nunca la sube");
+});
+
+test("con varios cuadros, la música la lleva uno solo", () => {
+  const wormhole = { id: "wormhole" }, statue = { id: "estatua" };
+  const first = musicLeader(null, [wormhole]);
+  assert.deepEqual(first, { id: "wormhole", clock: "wormhole" });
+  assert.equal(musicLeader(first, [statue, wormhole]).id, "wormhole", "no salta al entrar otro cuadro");
+  assert.equal(musicLeader(first, [statue]).id, "estatua", "la toma otro cuando el primero sale");
+  const group = musicLeader(first, [wormhole, statue, { id: "van-gogh-noche", members: ["noche", "rodano"] }]);
+  assert.deepEqual(group, { id: "van-gogh-noche", clock: "noche" }, "la colección va antes que sus cuadros");
+  assert.equal(musicLeader(group, [{ id: "van-gogh-noche", members: ["terraza", "noche"] }]).clock, "noche", "el compás no cambia de cuadro sin motivo");
+  assert.equal(musicLeader(group, []), null);
 });

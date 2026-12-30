@@ -198,3 +198,13 @@ export function scanningMessage({ status, pieces, hasFound, isTakingLong }) {
   if (hasFound) return "Vuelve a apuntar a tu cuadro.";
   return pieces.length === 1 ? "Encuadra el cuadro completo." : "Apunta hasta ver tus cuadros completos.";
 }
+
+// Quién lleva la música entre lo que suena. Una colección va antes que sus cuadros; si no hay, sigue quien
+// ya la llevaba, para que no salte de un cuadro a otro cada vez que la cámara pierde uno.
+export function musicLeader(current, sounds) {
+  const group = sounds.find(({ members }) => members?.length);
+  const next = group ?? sounds.find(({ id }) => id === current?.id) ?? sounds[0];
+  if (!next) return null;
+  const clocks = next.members ?? [next.id];
+  return { id: next.id, clock: next.id === current?.id && clocks.includes(current.clock) ? current.clock : clocks[0] };
+}

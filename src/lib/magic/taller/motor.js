@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { crearMuro, geometriaSuelta, sueltaVertex, sueltaFragment, FILAS_PIEZAS } from "./piezas.js";
 import { MAX_ZONAS, MAX_PARTICULAS, TIPOS } from "./tipos.js";
+import { BESO, aperturaDe, crearGlamour, disparoDe, lugarCamara } from "./glamour.js";
 import { COMPAS, TRUENA, crearFiesta, inflada } from "./fiesta.js";
 import { MAX_PINCELADAS, crearPinceladas, crearHalos, crearGuirnalda, crearRayos, crearEspacio, MAX_RAYOS } from "./volumen.js";
 
@@ -26,8 +27,9 @@ const SEGUNDOS_ONDA = 2.6, SEGUNDOS_TOQUE = 2.4;
 const CON_ESTELA = ["astros", "ronda"]; // cada figura es una estrella con su estela
 const TURNO_ASTRO = 0.55; // parte del tiempo que se reparte en salidas; el resto es lo que tarda cada caída
 const CHISPAS = 130, SEGUNDOS_CHISPAS = 1.7; // al tocar una estrella
-const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro", "nubes", "planeta", "goma"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
-const CON_MUSICA = ["goma", "notas", "ecualizador"], BARRA = 4 / COMPAS; // segundos de cada compás
+const CON_CENTRO = ["anillos", "hiper", "rocas", "rastro", "nubes", "planeta", "goma", "beso"].map((n) => TIPOS[n].codigo); // salen todos de un mismo punto
+const DE_GLAMOUR = ["beso", "camaras", "diamantes", "reflectores", "telon", "marquesina"], FIJAS = { reflectores: 4, telon: 3 }; // copias que no elige la persona
+const DE_FIESTA = ["goma", "notas", "ecualizador"], BARRA = 4 / COMPAS; // segundos de cada compás
 const SEGUNDOS_CONJUNTO = 1.2; // lo que tardan en entrar o salir las capas de conjunto
 const SEGUNDOS_RAYO = 0.8;
 const DESCARGAS = [[0, 1, 11], [0.13, 0.85, 9], [0.31, 0.75, 6]]; // cada rayo cae tres veces: cuándo, con qué brillo y qué tan rápido se apaga
@@ -980,7 +982,8 @@ export function crearEfecto({ piece, image, video, animacion }) {
     }
     if (codigo === TIPOS.guirnalda.codigo) return agregar(crearGuirnalda({ material, comun, mirar, propios }));
     if (codigo === TIPOS.rayos.codigo) return agregar(crearRayos({ material, comun, propios }));
-    if (CON_MUSICA.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearFiesta({ material, comun, propios, codigo, semillas }));
+    if (DE_GLAMOUR.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearGlamour({ material, comun, propios, codigo, semillas }));
+    if (DE_FIESTA.some((n) => TIPOS[n].codigo === codigo)) return agregar(crearFiesta({ material, comun, propios, codigo, semillas }));
     if (CON_CENTRO.includes(codigo)) return agregar(crearEspacio({ material, comun, propios, codigo, semillas }));
     const malla = agregar(codigo === TIPOS.bloques.codigo
       ? new THREE.Mesh(geometriaSuelta(semillas), material(sueltaVertex(comun, particulaComun), sueltaFragment, {}, propios))
@@ -1049,6 +1052,20 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const c = medirFormas(capa.formas), a = (t - capa.inicio) / ((capa.fin ?? actual.duracion) - capa.inicio), hace = a - TRUENA;
         if (a > 0 && hace < 0) luz(c.x, c.y, 0.2 + 0.3 * inflada(a), 0.9 * inflada(a), capa.params.color);
         else if (hace > 0) luz(c.x, c.y, 0.8, 3 * Math.max(0, 1 - hace * 14) ** 2 * presencia(capa, t), "#ffd9ee");
+        continue;
+      }
+      if (capa.tipo === "camaras") {
+        const cuantas = Math.min(8, Math.max(1, capa.params.cantidad)), hay = presencia(capa, t);
+        for (let k = 0; k < cuantas; k++) { const [x, y] = lugarCamara(k, piece.aspect); luz(0.5 + Math.max(-0.42, Math.min(0.42, x)), Math.max(0.1, 0.5 + y / piece.aspect), 0.5, 2.1 * disparoDe(total, k, cuantas) * hay, capa.params.color); }
+        continue;
+      }
+      if (capa.tipo === "reflectores") {
+        for (const lado of [-1, 1]) luz(0.5 + 0.36 * Math.sin(total * 0.8 + lado * 1.3), 0.62 + 0.24 * Math.sin(total * 0.55 + lado), 0.3, 0.95 * presencia(capa, t), capa.params.color);
+        continue;
+      }
+      if (capa.tipo === "beso") {
+        const c = medirFormas(capa.formas), a = (t - capa.inicio) / ((capa.fin ?? actual.duracion) - capa.inicio), hace = (a - BESO) * ((capa.fin ?? actual.duracion) - capa.inicio);
+        if (hace > 0) luz(0.5, 0.58, 0.8, 2 * Math.max(0, 1 - hace * 1.6) ** 2 * presencia(capa, t), "#ffb3c1"); else if (a > 0) luz(c.x, c.y, 0.16, 0.8 * presencia(capa, t), "#ff6f86");
         continue;
       }
       if (!["astros", "ronda", "farolillos", "guirnalda"].includes(capa.tipo) || !capa.formas.length) continue;
@@ -1170,6 +1187,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
         const largo = fin - capa.inicio, a = (t - capa.inicio) / largo, hay = capa.conjunto ? nivelConjunto : 1, sopla = inflada(a), chica = u.centro.value.z;
         const viva = a > 0 && a < TRUENA && hay > 0.5 && uniforms.reveal.value > 0.95;
         u.goma.value.set(viva ? chica * 1.04 + Math.max(0, 0.14 + 0.5 * u.alcance.value - chica) * sopla : 0, hay > 0.5 && a < 1 ? (a - TRUENA) * largo : -1, (1 - TRUENA) * largo, sopla);
+      }
+      if (u.momento) {
+        const largo = fin - capa.inicio, a = (t - capa.inicio) / largo;
+        u.momento.value.set(a, a * largo, largo, aperturaDe(t, actual.duracion));
+        if (capa.tipo !== "telon" && (a < 0 || a > 1)) u.fuerza.value = 0;
       }
       if (["nubes", "planeta"].includes(capa.tipo)) {
         // Crecen y se recogen despacio.
@@ -1303,10 +1325,10 @@ export function crearEfecto({ piece, image, video, animacion }) {
         if (JSON.stringify(malla.userData.capa?.formas) !== JSON.stringify(capa.formas)) sembrar(malla, capa.formas, codigo);
         malla.userData.capa = capa;
         if (capa.tipo === "guirnalda") ponerColor(malla.children[0].material.uniforms.tinte.value, p.color);
-        else if (capa.tipo !== "rayos") malla.geometry.instanceCount = CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA);
-        if (malla.children.length && !["guirnalda", "planeta", "goma"].includes(capa.tipo)) malla.children[0].visible = calidad === "plena";
+        else if (capa.tipo !== "rayos") malla.geometry.instanceCount = FIJAS[capa.tipo] ?? (capa.tipo === "camaras" ? Math.min(8, Math.max(1, p.cantidad)) : CON_ESTELA.includes(capa.tipo) ? PUNTOS_ASTRO * Math.min(capa.formas.length, MAX_PARTICULAS / PUNTOS_ASTRO) : p.densidad ? Math.round((p.densidad / 100) * MAX_PINCELADAS * (calidad === "ligera" ? 0.5 : 1)) : Math.min(MAX_PARTICULAS, p.cantidad ?? p.cuantas * ESTELA));
+        if (malla.children.length && !["guirnalda", "planeta", "goma", "camaras"].includes(capa.tipo)) malla.children[0].visible = calidad === "plena";
         if (u.sentido) { const c = medirFormas(capa.formas); u.centro.value.set(c.x, c.y, c.rx, 0); u.sentido.value = p.sentido === "izquierda" ? 1 : -1; }
-        if (u.cuantasBarras) u.cuantasBarras.value = Math.max(2, p.cantidad);
+        if (u.cuantasBarras) u.cuantasBarras.value = capa.tipo === "camaras" ? malla.geometry.instanceCount : Math.max(2, p.cantidad ?? 2);
         u.grupos.value = p.cuantas ?? 1;
         u.alcance.value = p.alcance / 100;
         u.horizonte.value = (p.horizonte ?? 0) / 100;
@@ -1367,9 +1389,11 @@ export function crearEfecto({ piece, image, video, animacion }) {
       if (antes < avisa && antes + segundos >= avisa && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("ola", AVISO_OLA, 0);
       const nace = OLA.nace * actual.duracion;
       if (antes < nace && antes + segundos >= nace && zonas.some((c) => c.tipo === "crecer")) efecto.alSuceso?.("sube", 0, (OLA.rompe - OLA.nace) * actual.duracion);
-      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos", "nubes", "planeta", "goma"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
-      // La música se pide compás por compás: así nunca se separa de lo que baila.
-      if ([...emisores.values()].some((m) => CON_MUSICA.includes(m.userData.capa.tipo)) && (antes === 0 || Math.floor(antes / BARRA) !== Math.floor((antes + segundos) / BARRA))) efecto.alSuceso?.("compas", 0, BARRA, Math.floor(((antes === 0 ? 0 : antes + segundos) % actual.duracion) / BARRA + 1e-6));
+      for (const { userData: { capa } } of emisores.values()) if (["astros", "ronda", "farolillos", "guirnalda", "rayos", "espiral", "anillos", "nubes", "planeta", "goma", "beso", "camaras", "diamantes"].includes(capa.tipo) && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.(capa.tipo, 0, (capa.fin ?? actual.duracion) - capa.inicio, capa.formas.length);
+      // La música se pide por tramos: así nunca se separa de lo que se ve.
+      if (antes === 0 || Math.floor(antes / BARRA) !== Math.floor((antes + segundos) / BARRA)) efecto.alSuceso?.("compas", 0, BARRA, Math.floor(((antes === 0 ? 0 : antes + segundos) % actual.duracion) / BARRA + 1e-6));
+      // El telón cruje al abrirse, y otra vez al cerrarse.
+      if ([...emisores.values()].some((m) => m.userData.capa.tipo === "telon")) for (const cuando of [0.5, actual.duracion - 1.7]) if (antes < cuando && antes + segundos >= cuando) efecto.alSuceso?.("telon", 0, 2);
       for (const capa of zonas) if (capa.tipo === "portal" && antes < capa.inicio && antes + segundos >= capa.inicio) efecto.alSuceso?.("portal", 0, (capa.fin ?? actual.duracion) - capa.inicio);
       while (toques.length && uniforms.time.value - toques[0].nace > SEGUNDOS_TOQUE) toques.shift();
       nivelConjunto = Math.min(1, Math.max(0, nivelConjunto + (enConjunto ? 1 : -1) * (segundos / SEGUNDOS_CONJUNTO)));

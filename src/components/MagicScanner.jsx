@@ -79,6 +79,9 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
   // Al grabar no se tapa la imagen con la guía, aunque el cuadro se pierda un momento.
   const isScanning = phase === "camera" && !isPlaying && !isRecording;
 
+  // Solo importan las colecciones que se pueden completar con estos cuadros.
+  const [collections] = useState(() => COLLECTIONS.filter(({ obras, minimo }) => pieces.filter((piece) => obras.includes(piece.obra)).length >= minimo));
+
   useEffect(() => {
     // Adelanta la descarga mientras la persona lee la entrada. Si falla no importa:
     // se vuelve a intentar al tocar el botón, y ahí sí se muestra el error.
@@ -86,13 +89,15 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    soundRef.current = createMagicSound();
+    soundRef.current = createMagicSound([...pieces.map(({ animation }) => animation?.sonido), ...collections.map(({ animacion }) => animacion.sonido)]);
     return () => {
       soundRef.current.dispose();
       document.body.style.overflow = previousOverflow;
       engineRef.current?.dispose();
       engineRef.current = null;
     };
+    // Las piezas no cambian mientras la cámara está abierta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -150,15 +155,17 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     setPhase("error");
   };
 
-  // Solo importan las colecciones que se pueden completar con estos cuadros.
-  const [collections] = useState(() => COLLECTIONS.filter(({ obras, minimo }) => pieces.filter((piece) => obras.includes(piece.obra)).length >= minimo));
   const togetherNames = collections.filter(({ id: collectionId }) => status.together.includes(collectionId)).map(({ nombre }) => nombre);
 
   const handleStatus = (next) => {
     setStatus(next);
     soundRef.current?.setPlaying([
       ...pieces.filter((piece) => piece.animation && next.playing.includes(piece.id)).map((piece) => ({ id: piece.id, ...piece.animation })),
-      ...collections.filter((collection) => next.together.includes(collection.id)).map(({ id: collectionId, animacion }) => ({ id: collectionId, ...animacion })),
+      ...collections.filter((collection) => next.together.includes(collection.id)).map(({ id: collectionId, animacion, obras }) => ({
+        id: collectionId,
+        ...animacion,
+        members: pieces.filter((piece) => obras.includes(piece.obra) && next.playing.includes(piece.id)).map((piece) => piece.id),
+      })),
     ]);
     if (next.playing.length === 0) return;
     setHasFound(true);
@@ -172,6 +179,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
     setZoom(1);
     setStep("downloading");
     setPhase("starting");
+    soundRef.current.prepare();
 
     // El sensor de giro ayuda a que la animación no se suelte. También se pide dentro del toque; diga lo que
     // diga la persona, la cámara sigue.
