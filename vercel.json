@@ -1,5 +1,6 @@
 {
   "cleanUrls": true,
+  "git": { "deploymentEnabled": { "claude/project-thread-qbdzap": false } },
   "ignoreCommand": "[ \"$VERCEL_ENV\" = \"preview\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_ZWst845dpr1GNa1RIJW4ltsPIzAg\" ]",
   "redirects": [
     {

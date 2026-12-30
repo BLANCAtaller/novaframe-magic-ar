@@ -94,3 +94,4 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Listo y apagado: `CAMERA.live` en `src/config/store.js`. Se cambia a `true` solo cuando https://novaframe-magic-ar.vercel.app/magic/ funcione en vivo. Al encenderlo cambian el menú, el inicio, la pestaña, la ayuda y la ficha de Astronauta Wormhole.
 - La pestaña enseña los cinco cuadros que reconoce antes de abrir la cámara, porque las demás obras de la tienda no se mueven.
 - Probado encendido a 360, 820 y 1440 px en español e inglés: sin desbordes, sin errores y sin fallas de axe. Sin probar: la cámara misma desde la tienda.
+- Subir a esta rama ya no crea despliegues (`git.deploymentEnabled` en `vercel.json`): cada subida gastaba unos 8 de los 100 diarios. La vista previa y la publicación se piden aparte.
