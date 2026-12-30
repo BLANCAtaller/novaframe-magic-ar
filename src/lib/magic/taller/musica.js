@@ -124,6 +124,35 @@ const PARTITURAS = {
     golpes(n, "bombo", 0.5, p, "................X.......X.......X.....X.X.......X.....X.X...X...X.....X.X.....X.X.......X...X...");
     golpes(n, "caja", 0.26, p, "............................xxxX....X.......X.......X.......XxxX....X.......X..x....X.......X.xX");
   },
+  // Mambo, compuesto para Mickey Money: piano que no para, bajo a contratiempo, congas, cencerro y trompetas.
+  lujo: (n) => {
+    const p = CICLO / 96, acorde = { Cm: ["C", "Eb", "G"], Fm: ["F", "Ab", "C"], G7: ["G", "B", "F"], Ab: ["Ab", "C", "Eb"] }, va = "Cm Fm G7 G7 Cm Fm G7 G7 Ab G7 Fm G7".split(" ");
+    const sobre = { C: 5, Eb: 5, F: 5, G: 4, Ab: 4, B: 4 }, grave = { C: 2, Eb: 2, F: 2, G: 2, Ab: 2, B: 1 }, en = (l, o = 0) => l + (sobre[l] + o), par = (l) => `${en(l)}+${en(l, -1)}`;
+    voz(n, "piano", 0.15, p, va.map((c, k) => { const [a, b, d] = acorde[c]; return k % 2 ? `. ${par(a)} ${en(b)} ${par(d)} . ${par(b)} ${en(a)} ${par(d)}` : `${par(a)} ${en(b)} ${par(d)} . ${par(a)} ${en(b)} . ${par(d)}`; }).join(" "), { largo: 0.8 });
+    voz(n, "contrabajo", 0.55, p, va.map((c, k) => { const s = acorde[va[(k + 1) % 12]][0], q = acorde[c][c === "G7" ? 1 : 2]; return `.:3 ${q}${grave[q]}:3 ${s}${grave[s]}:2`; }).join(" "), { largo: 1.1 });
+    const trompeta = ". C5 Eb5 G5:2 Eb5 . G5 | F5:2 . Ab5:2 F5 .:2 | . D5 F5 Ab5:2 F5 . D5 | B4:2 . D5 G4:2 .:2 | . C5 Eb5 G5:2 Eb5 . C6 | Ab5:2 . F5 Ab5:2 . C6 | B5:2 G5 F5:2 D5 . F5 | G5:3 . F5 D5 B4 G4 | C6:2 . Ab5 C6:2 Eb6:2 | D6:2 . B5 G5:2 .:2 | F5 . Ab5 . C6 . Ab5 . | B5 . D6 . B5 G5 F5 D5";
+    voz(n, "metales", 0.085, p, trompeta, { largo: 0.72 });
+    voz(n, "metales", 0.05, p, "G4+C5+Eb5 .:7 | Ab4+C5+F5 .:5 Ab4+C5+F5 . | G4+B4+F5 .:7 | .:6 G4+B4+F5 . | G4+C5+Eb5 .:7 | Ab4+C5+F5 .:7 | G4+B4+F5 .:7 | .:4 G4+B4+F5 G4+B4+F5 G4+B4+F5 . | Ab4+C5+Eb5:3 .:5 | G4+B4+F5:3 .:5 | F4 . Ab4 . C5 . Ab4 . | G4+B4 . B4+D5 . G4+B4+F5 .:3", { largo: 0.75 });
+    voz(n, "saxo", 0.075, p, "C4:3 .:5 | F4:3 .:5 | G4:3 .:5 | .:4 G4 F4 D4 . | C4:3 .:5 | F4:3 .:5 | G4:3 .:5 | .:8 | Ab3 . C4 . Eb4 . C4 . | G3 . B3 . D4 . F4 . | .:16", { largo: 0.7 });
+    golpes(n, "conga", 0.5, p, "x...x.XXx..xx.XX", 6); golpes(n, "palma", 0.36, p, "..X..x....X..x..", 6); golpes(n, "cencerro", 0.17, p, "X.x.X.x.X.xxX.x.", 6);
+    golpes(n, "madera", 0.24, p, "..X.X...X..X..X.", 6); golpes(n, "platillo", 0.1, p, "X.xxX.xx", 12); golpes(n, "bombo", 0.5, p, "X...X...X...X...", 6);
+    golpes(n, "caja", 0.3, p, `${".".repeat(60)}xXXX${".".repeat(28)}XxXX`);
+  },
+  // Barrio, compuesto para Mickey Grafiti: ritmo de barda con piano eléctrico, contrabajo y un gancho de metales.
+  grafiti: (n) => {
+    const p = CICLO / 96;
+    const re = "D3+F3+A3+C4", si = "Bb2+D3+F3+A3", sol = "Bb2+D3+F3+G3", la = "C#3+E3+G3+Bb3";
+    const toca = (a, b = a) => `${a}:3 .:3 ${a}:2 .:2 ${b}:3 .:3`;
+    voz(n, "electrico", 0.13, p, [toca(re), toca(si), toca(sol), toca(la), toca(re), toca(sol, la)].join(" "), { largo: 1.2 });
+    const grave = "D2:3 .:3 D2 . A1:2 C2:2 D2:2 .:2 | Bb1:3 .:3 Bb1 . F2:2 D2:2 Bb1:2 .:2 | G1:3 .:3 G1 . D2:2 F2:2 G2:2 .:2 | A1:3 .:3 A1 . E2:2 G2:2 A2 G2 E2 C#2 | D2:3 .:3 D2 . A1:2 C2:2 D2:2 .:2 | G1:3 .:3 G1 . A1:2 C#2:2 E2:2 A1:2";
+    voz(n, "contrabajo", 0.5, p, grave); voz(n, "triangulo", 0.3, p, grave, { largo: 1.05 });
+    const gancho = "D5:2 . D5 F5:2 D5 . C5 D5 . A4:3 .:2 | .:2 F4 A4 C5:2 D5 . F5 E5 . C5:3 .:2 | D5:2 . D5 G5:2 F5 . D5 F5 . D5:3 .:2 | E5:2 . C#5 G5:2 E5 . Bb5 A5 G5 E5 C#5 A4 . . | D5:2 . D5 F5:2 D5 . A5 G5 . F5:3 .:2 | G5:2 F5 D5 Bb4:2 D5 . C#5 E5 G5 Bb5 A5:2 .:2";
+    voz(n, "metales", 0.062, p, gancho, { largo: 0.7 }); voz(n, "celesta", 0.07, p, gancho);
+    voz(n, "metales", 0.05, p, ".:64 | F5+A5:2 .:4 F5 . .:2 F5+A5 .:5 | .:16", { largo: 0.6 });
+    golpes(n, "bombo", 0.72, p, "X.....xX..X.....", 6); golpes(n, "caja", 0.42, p, "....X.......X..x", 5); golpes(n, "caja", 0.42, p, `${".".repeat(80)}....X.......XxxX`);
+    golpes(n, "platillo", 0.13, p, "X.x.X.xxX.x.X.x.", 6); golpes(n, "chasquido", 0.3, p, "....X.......X...", 6);
+    golpes(n, "rasguno", 0.26, p, `${".".repeat(12)}X.x.${".".repeat(28)}Xx.X${".".repeat(28)}x.Xx${".".repeat(12)}`);
+  },
 };
 export const CON_MUSICA = Object.keys(PARTITURAS);
 export const notasDe = (nombre) => { const n = []; PARTITURAS[nombre](n); return n; };
@@ -145,6 +174,11 @@ const PERCUSION = {
   chasquido: [0.12, (i, r) => (r * 0.5 + Math.sin(14500 * i) * 0.6) * Math.exp(-i * 70)],
   platillo: [0.14, (i, r, b) => (r - b) * 0.55 * Math.exp(-i * 38)],
   taiko: [1.3, (i, r) => (Math.sin(6.2832 * (62 * i + 1.7 * (1 - Math.exp(-i * 24)))) * Math.exp(-i * 3.6) + 0.35 * Math.sin(6.2832 * 101 * i) * Math.exp(-i * 9) + r * 0.3 * Math.exp(-i * 60))],
+  // Disco que se frena y regresa bajo la aguja.
+  rasguno: [0.17, (i, r) => { const v = Math.sin(18.5 * i * 2); return (Math.sin(260 * Math.cos(37 * i)) * 0.5 + r * 0.5 * Math.abs(v)) * Math.sin(Math.PI * Math.min(1, i / 0.17)) * 0.8; }],
+  conga: [0.32, (i, r) => (Math.sin(6.2832 * (205 * i + 0.9 * (1 - Math.exp(-i * 40)))) * Math.exp(-i * 14) + r * 0.22 * Math.exp(-i * 130))],
+  palma: [0.1, (i, r) => (Math.sin(6.2832 * 330 * i) * 0.6 + r * 0.6) * Math.exp(-i * 52)],
+  cencerro: [0.24, (i) => (Math.sign(Math.sin(6.2832 * 562 * i)) + Math.sign(Math.sin(6.2832 * 845 * i))) * 0.3 * Math.exp(-i * 21)],
   madera: [0.1, (i) => (Math.sin(6200 * i) + 0.6 * Math.sin(9900 * i)) * Math.exp(-i * 62)],
 };
 // Instrumentos que se sostienen: ondas de sierra filtradas, con su ataque y su vibrato.
@@ -163,7 +197,7 @@ const SOSTENIDOS = {
   lider: { onda: "square", desafina: [-5, 5], filtro: 1900, ataque: 0.03, suelta: 0.35, vibrato: 12 },
   pad: { onda: "sawtooth", desafina: [-12, 11], filtro: 1100, ataque: 0.7, suelta: 0.9, vibrato: 0 },
 };
-const LADO = { celesta: 0.35, flauta: 0.3, guitarra: -0.35, koto: -0.12, chelo: -0.25, electrico: -0.15, platillo: 0.3, madera: 0.4, pizzicato: 0.2, sinte: 0.12 };
+const LADO = { conga: -0.3, palma: -0.22, cencerro: 0.28, celesta: 0.35, flauta: 0.3, guitarra: -0.35, koto: -0.12, chelo: -0.25, electrico: -0.15, platillo: 0.3, madera: 0.4, pizzicato: 0.2, sinte: 0.12 };
 
 const guardados = new WeakMap(); // las muestras ya calculadas de cada contexto de audio
 

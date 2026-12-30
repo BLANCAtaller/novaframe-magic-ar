@@ -23,6 +23,8 @@ import { createFadeEffect, playVideo } from "./video-effect";
 
 // Si el buscador falla al prepararse, la persona se quedaría mirando "Preparando" para siempre.
 const START_TIMEOUT_MS = 45000;
+// Lo que se le da a un hallazgo para confirmarse antes de soltarlo.
+const CONFIRM_MS = 700;
 
 // Lecturas que se comparan antes de animar un cuadro, y parecido mínimo para aceptarlo. En las
 // pruebas, un cuadro correcto dio 0.54 o más (0.15 con un reflejo enorme) y uno ajeno, 0.05 o menos.
@@ -355,6 +357,11 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
         track.readings = [];
         // Fuera de la imagen o borroso, la animación sigue corriendo donde está el cuadro.
         if (!follower.isActive && track.isPlaying) lose(track);
+        // Un parecido que no se pudo confirmar no es un cuadro: sostenerlo le quitaría su lugar a uno de verdad.
+        if (follower.isActive && !track.isPlaying && now - track.foundAt > CONFIRM_MS) {
+          follower.stop();
+          group.visible = false;
+        }
       }
     }
     if (best) focal = adjustFocal(focal, best, focalRange);
@@ -531,7 +538,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
         piece, effect, group, artworkGrid, lookalikeGrids, follower: tracking.followers[i],
         pose: null, isSeen: false, ignoredUntil: 0,
         readings: [], waiting: 0, isMeasured: false, isPlaying: false,
-        area: printedArea(piece), light: null, cells: null, coveredAt: 0, lostAt: 0,
+        area: printedArea(piece), light: null, cells: null, coveredAt: 0, lostAt: 0, foundAt: 0,
       };
     });
 
@@ -577,6 +584,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
           away.group.visible = false;
           if (away.isPlaying) lose(away);
         }
+        track.foundAt = performance.now();
         tracking.found(index, pose, time);
       },
     });

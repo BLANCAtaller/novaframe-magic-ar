@@ -1,14 +1,14 @@
-// Piezas que solo se abren con un enlace privado de prueba, nunca en la dirección pública. Alicia y
-// Mario son personajes con marca y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
+// Piezas que solo se abren con un enlace privado de prueba, nunca en la dirección pública. Alicia,
+// Mario y Mickey son personajes con marca y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
 //
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
 // Nubes Rosas y la Estatua esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
 import { ESTATUA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
-import { MARILYN, MARIO } from "../lib/magic/taller/aprobadas-bazar.js";
+import { MARILYN, MARIO, MICKEY, MONEY } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -30,6 +30,14 @@ export const marilynEdges = printEdges(
 // Comparando 243 puntos (error medio: 1.2 píxeles de 900). El impreso está estirado a lo alto y recorta las orillas.
 export const marioEdges = printEdges(
   [1.25739934, 0.00512288665, -89.4281204, 0.00141799603, 1.46864063, -144.552765, 1.08414364e-5, 1.94453148e-5], 1357, 1757,
+);
+// Comparando 2,041 puntos (error medio: 1 píxel de 900). El impreso de 30x36 recorta la obra arriba y abajo.
+export const mickeyEdges = printEdges(
+  [1.0090578, 0.00419276309, -4.20880974, -0.00280864276, 1.00053599, -99.0367383, 1.23864778e-6, -1.22298106e-5], 1205, 1080,
+);
+// Comparando 1,436 puntos (error medio: 1.2 píxeles de 900). El impreso recorta los cuatro lados: corta las puntas de la corona.
+export const moneyEdges = printEdges(
+  [1.1997637, 0.00833649661, -125.714596, 0.0131336866, 1.40674026, -239.071531, 9.38488537e-6, 1.68353494e-5], 1347, 1482,
 );
 
 function alignShape(shape, toPrint) {
@@ -159,5 +167,39 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#f2b440", "#ffe2a0", "#6fb8ff"] },
     aspect: 1757 / 900,
     print: { width: 42, height: 82 },
+  },
+  {
+    id: "mickey-grafiti",
+    name: "Mickey Grafiti",
+    title: "Despierta a Mickey",
+    intro: "Apunta la cámara a tu cuadro y mira cómo la barda cobra vida.",
+    // El arte limpio, encuadrado como quedó impreso: la foto del cuadro trae reflejos.
+    artwork: "/ar/mickey-grafiti/obra.webp",
+    reference: "/ar/mickey-grafiti/obra.webp",
+    painting: "/ar/mickey-grafiti/obra.webp",
+    lookalikes: [],
+    target: "/ar/mickey-grafiti/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(alignAnimation(MICKEY, mickeyEdges)),
+    play: { kind: "stars", colors: ["#ff5fa2", "#ffe14d", "#4db8ff"] },
+    aspect: 1080 / 900,
+    print: { width: 30, height: 36 },
+  },
+  {
+    id: "mickey-money",
+    name: "Mickey Money",
+    title: "Despierta a Mickey",
+    intro: "Apunta la cámara a tu cuadro y mira cómo llueve el dinero.",
+    // El arte limpio, encuadrado como quedó impreso.
+    artwork: "/ar/mickey-money/obra.webp",
+    reference: "/ar/mickey-money/obra.webp",
+    painting: "/ar/mickey-money/obra.webp",
+    lookalikes: [],
+    target: "/ar/mickey-money/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(alignAnimation(MONEY, moneyEdges)),
+    play: { kind: "stars", colors: ["#f2c14e", "#fff1b8", "#5fd08a"] },
+    aspect: 1482 / 900,
+    print: { width: 34, height: 56 },
   },
 ];

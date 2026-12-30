@@ -394,6 +394,30 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     },
     golpe: (t) => { tono(t, 520, 300, 0.12, 0.002, 0.12); for (let i = 0; i < 6; i++) tintineo(t + i * 0.05, 0.04); },
   });
+  // Barrio: la música va en musica.js; aquí, la bolita de la lata, el aerosol, la pintura que revienta y el neón.
+  const sonaja = (t, veces) => { for (let i = 0; i < veces; i++) { const x = t + i * 0.085 + entre(0, 0.015); tono(x, entre(2300, 2900), 2100, 0.05, 0.001, 0.035); soplo(x, 3600, 3, 0.12, 0.001, 0.02); } };
+  const aerosol = (t, dura, v = 1) => { soplo(t, 6200, 0.7, 0.13 * v, 0.03, dura); soplo(t, 3400, 1.1, 0.06 * v, 0.02, dura * 0.8); };
+  TIPOS.grafiti = bajito(TIPOS.magia, DO_MAYOR, {
+    entrada: (t) => { sonaja(t, 7); aerosol(t + 0.75, 0.7); },
+    latas: (t, dura) => { sonaja(t + 0.8, 15); for (let x = 2.6; x < dura - 0.8; x += 1.65) aerosol(t + x, entre(0.5, 0.9), 0.8); },
+    manchas: (t, _, k) => {
+      const v = k === 3 ? 1 : 0.65;
+      tono(t, 170, 48, 0.6 * v, 0.002, k === 3 ? 0.8 : 0.25, true); soplo(t, 700, 0.9, 0.5 * v, 0.002, 0.13); soplo(t + 0.03, 2100, 1.2, 0.25 * v, 0.004, 0.2);
+      for (let i = 0; i < (k === 3 ? 16 : 6); i++) { const x = t + 0.12 + entre(0, 0.8), f = entre(500, 1100); tono(x, f, f * 1.7, 0.04 * v, 0.003, 0.05); }
+    },
+    neones: (t) => { for (let k = 0; k < 6; k++) { const x = t + 0.38 * k; for (let i = 0; i < 4; i++) soplo(x + 0.2 + i * 0.13 + entre(0, 0.05), 4200, 4, 0.10, 0.001, 0.03); tono(x + 0.3, 120, 120, 0.035, 0.02, 0.9); tono(x + 0.3, 240, 240, 0.018, 0.02, 0.9); } },
+    golpe: (t) => { aerosol(t, 0.35); tono(t, 420, 160, 0.14, 0.002, 0.12); },
+  });
+  // Lujo: la música va en musica.js; aquí, la caja registradora, el corcho, la espuma, los lingotes y la corona.
+  const registradora = (t, v) => { soplo(t, 1900, 3, 0.3 * v, 0.001, 0.03); soplo(t + 0.07, 900, 2, 0.3 * v, 0.001, 0.06); for (const f of [2093, 2637, 4186]) tono(t + 0.12, f, f, 0.075 * v, 0.001, 0.75); };
+  TIPOS.lujo = bajito(TIPOS.magia, DO_MAYOR, {
+    entrada: (t) => registradora(t + 0.2, 1),
+    ojos: (t, _, k) => { const v = k === 3 ? 1 : 0.7; tono(t, 240, 980, 0.14 * v, 0.004, 0.22); registradora(t + 0.05, v); for (let i = 0; i < (k === 3 ? 26 : 9); i++) tintineo(t + 0.25 + entre(0, k === 3 ? 1.8 : 0.8), entre(0.012, 0.03)); },
+    champana: (t, _, k) => { if (k === 0 || k === 3) { tono(t, 620, 110, 0.6, 0.001, 0.11, true); soplo(t, 1300, 1.2, 0.5, 0.001, 0.05); } soplo(t + 0.03, 5200, 0.6, k === 3 ? 0.26 : 0.16, 0.02, k === 3 ? 1.9 : 0.7); for (let i = 0; i < 12; i++) { const f = entre(1500, 3600); tono(t + entre(0.2, 1.4), f, f * 1.4, 0.012, 0.002, 0.03); } },
+    lingotes: (t) => { for (let i = 0; i < 15; i++) { const x = t + 0.42 + i * 0.3125; tono(x, 170, 90, 0.16, 0.001, 0.07, true); [1180, 1777, 2930].forEach((f, j) => tono(x, f * (1 + 0.02 * (i % 4)), f, 0.035 / (j + 1), 0.001, 0.34)); } },
+    coronaoro: (t) => { for (let i = 0; i < 5; i++) tintineo(t + 0.42 + i * 0.05, 0.03); },
+    golpe: (t) => registradora(t, 0.9),
+  });
   const musica = CON_MUSICA.includes(tipo) && !soloEntrada && !sinMusica ? crearMusica(ctx, salida, tipo) : null;
   let finCompas = 0; // hasta dónde llega el último compás pedido
   const sonido = TIPOS[tipo];

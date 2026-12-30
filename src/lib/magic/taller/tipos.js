@@ -34,6 +34,7 @@ export const PARAMS = {
   avanza: { nombre: "Sale entera del cuadro", min: 0, max: 100, ayuda: "Avanza hacia ti sin doblarse, crece más allá del marco y regresa a su lugar" },
   aire: { nombre: "Viento en el cabello", min: 0, max: 100, ayuda: "Levanta lo marcado en la primera capa que ondula" },
   salta: { nombre: "Salta y golpea", min: 0, max: 100, ayuda: "Cuando sale entera, brinca al compás para pegarle al bloque" },
+  late: { nombre: "Baila con la música", min: 0, max: 100, ayuda: "Asiente en cada golpe y se ladea de un lado al otro" },
   cubo: { nombre: "Se vuelve caja", min: 0, max: 100, ayuda: "Se esconde mientras el bloque de verdad está afuera" },
   cuerpo: { nombre: "Forma redonda" },
   camina: { nombre: "Camina y regresa" },
@@ -55,7 +56,7 @@ const zona = (codigo, nombre, ayuda, params) => ({ clase: "zona", codigo, nombre
 const emisor = (codigo, nombre, ayuda, params) => ({ clase: "emisor", codigo, nombre, ayuda, params: { cantidad: 60, tamano: 40, velocidad: 45, alcance: 50, ...params } });
 
 export const TIPOS = {
-  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, camina: 0, direccion: 0, flota: 0, filo: 0, avanza: 0, aire: 0, salta: 0, cubo: 0, color: "#9fc4ff", suave: 10 }),
+  salir: zona(1, "Salir del cuadro", "La figura se despega y flota al frente", { intensidad: 45, velocidad: 45, grosor: 40, giro: 30, llama: 0, cuerpo: 0, camina: 0, direccion: 0, flota: 0, filo: 0, avanza: 0, aire: 0, salta: 0, late: 0, cubo: 0, color: "#9fc4ff", suave: 10 }),
   levantar: zona(2, "Levantar", "La zona toma volumen sin despegarse", { intensidad: 50, velocidad: 40 }),
   mecer: zona(3, "Mecer", "Se balancea desde un punto, como una cabeza o una rama", { intensidad: 35, velocidad: 35, apoyo: "abajo", suave: 60 }),
   girar: zona(4, "Girar", "Da vueltas completas, como un engrane", { velocidad: 35, sentido: "derecha", suave: 0 }),
@@ -120,6 +121,16 @@ export const TIPOS = {
   monedas: emisor(51, "Monedas de latón", "Brotan del bloque con cada golpe y caen girando", { cantidad: 60, tamano: 45, alcance: 60, color: "#f2b440" }),
   engranes: { clase: "emisor", codigo: 52, nombre: "Engranes tras el marco", ayuda: "Ruedas de reloj que asoman alrededor del cuadro y avanzan un diente en cada golpe de la música", params: { color: "#d9a441" } },
   vidrios: emisor(53, "Vitral que estalla", "Pedazos de vidrio de la obra vuelan, giran alrededor del cuadro y regresan a su lugar; una vez en su horario", { cantidad: 90, tamano: 45, alcance: 60, color: "#ffffff" }),
+  latas: { clase: "emisor", codigo: 54, nombre: "Latas de aerosol", ayuda: "Tres latas se agitan y pintan solas alrededor del cuadro", params: { tamano: 45, alcance: 60 } },
+  manchas: emisor(55, "Manchas en la pared", "Pintura que revienta detrás del marco en cada golpe de la música y escurre", { cantidad: 34, tamano: 45, alcance: 60 }),
+  goterones: emisor(56, "Goterones del marco", "Pintura fresca que cuelga y baja de la orilla de abajo", { cantidad: 26, tamano: 45, alcance: 60 }),
+  chorros: emisor(57, "Pintura que salta", "Gotas que salen disparadas hacia ti en cada golpe", { cantidad: 120, tamano: 45, alcance: 60 }),
+  neones: { clase: "emisor", codigo: 58, nombre: "Dibujos de neón", ayuda: "Corona, corazón, rayo, estrella, espiral y flecha que se trazan solos alrededor del marco", params: { tamano: 45, alcance: 60 } },
+  ojos: emisor(59, "Signos de oro en los ojos", "De cada ojo marcado salta un signo de pesos de oro, da vueltas como tragamonedas y suelta otros más chicos en cada golpe", { cantidad: 60, tamano: 45, alcance: 60, color: "#ffb52e" }),
+  billetes: emisor(60, "Lluvia de billetes", "Billetes de fantasía que llueven alrededor y estallan hacia ti en cada golpe", { cantidad: 90, tamano: 45, alcance: 60 }),
+  champana: { clase: "emisor", codigo: 61, nombre: "Botella que descorcha", ayuda: "Se agita, vuela el corcho y la espuma sale disparada en cada golpe", params: { tamano: 45, alcance: 60 } },
+  lingotes: { clase: "emisor", codigo: 62, nombre: "Lingotes de oro", ayuda: "Caen uno por uno y se apilan al pie del cuadro", params: {} },
+  coronaoro: { clase: "emisor", codigo: 63, nombre: "Corona con piedras", ayuda: "Cae sobre el marco, gira y brinca con la música", params: { tamano: 45 } },
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -137,7 +148,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", juego: "Juego de relojería", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
+  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", juego: "Juego de relojería", grafiti: "Ritmo de barrio", lujo: "Mambo de lujo", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };

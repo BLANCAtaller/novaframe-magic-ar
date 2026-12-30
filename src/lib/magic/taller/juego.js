@@ -38,7 +38,7 @@ const base = (comun) => /* glsl */ `
   mat3 gira(vec3 e, float a) { float c = cos(a), s = sin(a), o = 1.0 - c; return mat3(c + e.x * e.x * o, e.x * e.y * o + e.z * s, e.x * e.z * o - e.y * s, e.x * e.y * o - e.z * s, c + e.y * e.y * o, e.y * e.z * o + e.x * s, e.x * e.z * o + e.y * s, e.y * e.z * o - e.x * s, c + e.z * e.z * o); }
 `;
 // Metal pulido: refleja un taller oscuro con dos ventanas.
-const metal = /* glsl */ `
+export const metal = /* glsl */ `
   vec3 pulido(vec3 tono, vec3 n, vec3 ojo) {
     vec3 r = reflect(-ojo, n);
     float cielo = smoothstep(-0.5, 0.9, r.y), ventana = smoothstep(0.75, 0.93, dot(r, normalize(vec3(-0.5, 0.6, 0.65)))) + 0.55 * smoothstep(0.82, 0.96, dot(r, normalize(vec3(0.8, 0.15, 0.55))));

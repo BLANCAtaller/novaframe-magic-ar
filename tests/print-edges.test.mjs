@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { marilynEdges, marioEdges, nubesEdges, privatePieces } from "../src/config/private-pieces.js";
+import { marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, privatePieces } from "../src/config/private-pieces.js";
 
 const near = ({ x, y }, [px, py], height, slack = 8) =>
   assert.ok(Math.abs(x * 900 - px) < slack && Math.abs((1 - y) * height - py) < slack, JSON.stringify([x * 900, (1 - y) * height]));
@@ -22,4 +22,16 @@ test("las zonas de Mario caen sobre el cuadro impreso, que está estirado", () =
   // La punta de abajo de la eme de la gorra, en el arte limpio y en la foto del cuadro.
   near(marioEdges({ x: 544.6 / 900, y: 1 - 471.5 / 1357 }), [588, 544], 1757, 12);
   assert.equal(animationOf("mario-vitral").capas.length, 19, "no se pierde ninguna capa del taller");
+});
+
+test("las zonas de Mickey caen sobre el cuadro impreso, que recorta arriba y abajo", () => {
+  // La mano izquierda: en la obra completa y en la foto del cuadro.
+  near(mickeyEdges({ x: 250 / 900, y: 1 - 700 / 1205 }), [255, 605], 1080, 4);
+  assert.equal(animationOf("mickey-grafiti").capas.length, 17, "no se pierde ninguna capa del taller");
+});
+
+test("las zonas de Mickey Money caen sobre el cuadro impreso, que recorta los cuatro lados", () => {
+  // La boca, junto a la lengua: en la obra completa y en la foto del cuadro.
+  near(moneyEdges({ x: 560 / 900, y: 1 - 850 / 1347 }), [542, 943], 1482, 6);
+  assert.equal(animationOf("mickey-money").capas.length, 15, "no se pierde ninguna capa del taller");
 });
