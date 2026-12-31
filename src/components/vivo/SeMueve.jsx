@@ -28,11 +28,11 @@ export default function SeMueve() {
     >
       <div className={cn(container, 'grid items-center gap-x-14 gap-y-8 lg:grid-cols-[1fr_1.45fr]')}>
         <div className="lg:self-end">
-          <h2 id="titulo-ar" className="max-w-[12ch] text-balance text-[3.4rem] font-black leading-[0.88] tracking-tighter sm:max-w-none sm:text-7xl">
-            {t('Un solo QR despierta todos tus cuadros', 'One QR wakes up all your pictures')}
+          <h2 id="titulo-ar" className="text-balance text-[3rem] font-black leading-[0.88] tracking-tighter sm:max-w-none sm:text-7xl">
+            {t('Abre la cámara y mira tus cuadros cobrar vida', 'Open the camera and watch your pictures come alive')}
           </h2>
           <p className={cn(bodyText, 'mt-5')}>
-            {t('Escanéalo, apunta a la pared y la obra se sale del marco. Elige una y arrastra el teléfono.', 'Scan it, point at the wall and the artwork spills out of its frame. Pick one and drag the phone.')}
+            {t('Apunta tu teléfono al cuadro y la obra se sale del marco. Pruébalo aquí: elige una y arrastra el teléfono.', 'Point your phone at the picture and the artwork spills out of its frame. Try it here: pick one and drag the phone.')}
           </p>
           {/* En el teléfono va arriba del cuadro: cada obra tiene otra altura y los botones se moverían bajo el dedo. */}
           <div role="group" aria-label={t('Elige un cuadro', 'Choose a picture')} className="mt-7 grid grid-cols-6 gap-2 sm:max-w-md sm:gap-3">

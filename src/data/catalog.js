@@ -12,10 +12,23 @@ import { AVAILABLE_STOCK } from './stockPieces.js';
  */
 
 // Obras con imagen limpia: su foto vieja, con el plástico puesto, ya no se enseña (Jesus, 31-dic-2026).
-const CLEAN_ART = new Set(['astronauta-nubes-rosas', 'astronauta-wormhole', 'astronauta-espacial', 'geisha-pop-art', 'estatua-bubblegum']);
+const CLEAN_ART = new Set(['astronauta-nubes-rosas', 'astronauta-wormhole', 'astronauta-espacial', 'geisha-pop-art', 'estatua-bubblegum',
+  'alicia-lego', 'matias-banera', 'mickey-money', 'pato-millonario', 'mickey-grafiti']);
+
+// Medidas extra que aguanta su archivo de impresión; una lista vacía deja solo la ya impresa.
+// Las que no están aquí ofrecen toda la lista de precios.
+const OTHER_SIZES = {
+  'alicia-lego': ['34x56cm'],
+  'matias-banera': ['30x36cm', '42x52cm'],
+  'mickey-money': [],
+  'pato-millonario': [],
+  'mickey-grafiti': [],
+};
 
 // Color dominante de cada obra: tiñe la luz de su ficha y su tarjeta.
 const ACCENTS = {
+  'alicia-lego': '#3f9bff',
+  'matias-banera': '#2fd6a8',
   'astronauta-wormhole': '#8b7cff',
   'geisha-pop-art': '#ff3b4e',
   'astronauta-espacial': '#ff9a5c',
@@ -33,6 +46,8 @@ const ACCENTS = {
 };
 
 const EN = {
+  'alicia-lego': 'Alice built from colorful bricks, among mushrooms, gears and the grinning cat.',
+  'matias-banera': 'A pug with a cigar, bubbles up to the chest and zero worries.',
   'astronauta-wormhole': 'An astronaut crossing a wormhole of blue and violet light.',
   'geisha-pop-art': 'A tattooed geisha in sunglasses, in black, cream and red.',
   'astronauta-espacial': 'An astronaut facing the sunlight. Almost square format.',
@@ -42,7 +57,7 @@ const EN = {
   'marilyn-pop-art': 'A pop portrait in intense reds with paint strokes.',
   'mario-vitral': 'Mario mid-jump, in a colorful stained-glass style.',
   'pato-millonario': 'A tycoon duck in a top hat over finance clippings.',
-  'mickey-grafiti': 'An irreverent character over a graffiti background.',
+  'mickey-grafiti': 'A character covering its eyes with a rude gesture, over a graffiti background.',
   'jack-daniels-vintage': 'A classic whiskey label in black and white.',
   'cyberpunk-rojo': 'A futuristic urban figure on a red background.',
   'mickey-money': 'A crowned character with dollar-sign eyes, over bills.',
@@ -60,6 +75,8 @@ const stock = VISIBLE_STOCK.filter((slug) => !PAUSED_PIECES.includes(slug)).flat
     description: { es: p.description, en: EN[slug] },
     category: p.category,
     sizes: [p.size],
+    otherSizes: OTHER_SIZES[slug],
+    landscape: slug === 'matias-banera',
     image: `/images/obras/${slug}.webp`,
     thumb: `/images/obras/${slug}-600.webp`,
     photo: CLEAN_ART.has(slug) ? undefined : p.imageUrl, // foto real de la pieza, sin enderezar
@@ -71,7 +88,6 @@ const stock = VISIBLE_STOCK.filter((slug) => !PAUSED_PIECES.includes(slug)).flat
 // `ratio` es la proporción real de la imagen: con ella se sabe qué medida la recorta.
 // Los clásicos son de dominio público (Jesus, 28-dic-2026). Solo llevan medidas en las que su
 // archivo de impresión da 100 puntos por pulgada o más y casi no se recorta.
-// Alicia y las piezas con personajes o marcas se venden solo en persona (Jesus, 28-dic-2026).
 const onOrder = [
   {
     slug: 'la-noche-estrellada',
@@ -141,6 +157,24 @@ const onOrder = [
     accent: '#f2b632',
     ar: worksWithCamera('terraza-de-cafe'),
   },
+  {
+    slug: 'mona-lisa-gangster',
+    type: 'order',
+    name: 'Mona Lisa Gangster',
+    description: {
+      es: 'La Mona Lisa con lentes oscuros y puro, sobre un muro de grafiti.',
+      en: 'The Mona Lisa in dark glasses with a cigar, over a graffiti wall.',
+    },
+    category: 'Fantasía',
+    ratio: 0.833,
+    // Archivo chico (588 px de ancho): solo la medida menor, y con prueba de impresión antes de entregar.
+    // Va recortada: abajo a la derecha el diseño trae el nombre de una empresa.
+    sizes: ['30x36cm'],
+    image: '/images/obras/mona-lisa-gangster.webp',
+    thumb: '/images/obras/mona-lisa-gangster-600.webp',
+    accent: '#ff6a2b',
+    ar: false,
+  },
   // Diseños propios. Su archivo mide unos 768 x 1289 px, lo mismo que el de Wormhole, que Jesus ya
   // imprimió en 34 x 56: no ofrecerlos más grandes sin un archivo mejor.
   ...[
@@ -161,22 +195,6 @@ const onOrder = [
     ar: worksWithCamera(slug),
   })),
   ...CLASSICS,
-  {
-    slug: 'matias-bubble-bath',
-    type: 'order',
-    name: 'Matías en la Bañera',
-    description: {
-      es: 'Un pug con puro, espuma hasta el pecho y cero preocupaciones.',
-      en: 'A pug with a cigar, bubbles up to the chest and zero worries.',
-    },
-    category: 'Mascotas',
-    landscape: true,
-    sizes: ['30x36cm', '42x52cm', '60x80cm', '80x100cm'],
-    image: '/images/obras/matias-bubble-bath.webp',
-    thumb: '/images/obras/matias-bubble-bath-600.webp',
-    accent: '#2fd6a8',
-    ar: true,
-  },
 ].filter((piece) => !PAUSED_PIECES.includes(piece.slug));
 
 export const CUSTOM_PIECE = {
@@ -250,7 +268,7 @@ export function sizesToTry(piece) {
   const own = dimensionsOf(piece, piece.sizes[0]);
   const shape = Math.log(piece.ratio ?? own.width / own.height);
   // Sobre pedido ya trae escogidas las medidas que su imagen aguanta.
-  return (piece.type === 'order' ? piece.sizes : Object.keys(PRICE_LIST))
+  return (piece.type === 'order' ? piece.sizes : piece.otherSizes ? [...piece.sizes, ...piece.otherSizes] : Object.keys(PRICE_LIST))
     .map((size) => {
       const { width, height } = dimensionsOf(piece, size);
       const change = Math.abs(Math.log(width / height) - shape);

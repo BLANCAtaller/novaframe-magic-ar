@@ -1,7 +1,7 @@
 /**
  * Corre solo después de `npm run build` y toca únicamente `out/`, que se vuelve a crear
  * en cada compilación. El repositorio guarda imágenes de piezas con personajes o marcas,
- * que Jesus vende solo en persona: aunque nadie las enlace, todo lo que esté en
+ * que en su mayoría Jesus vende solo en persona: aunque nadie las enlace, todo lo que esté en
  * `public/` queda abierto en la web. Aquí se sacan de lo que se publica.
  */
 import { readdirSync, rmSync, existsSync } from 'node:fs';
@@ -11,10 +11,11 @@ import { PIECES } from '../src/data/catalog.js';
 const OUT = new URL('../out/images/', import.meta.url);
 const slugs = PIECES.map((piece) => piece.slug);
 const rules = {
-  stock: (file) => slugs.includes(file.replace('.webp', '')),
+  // Fotos viejas de la pieza armada: solo las que la tienda todavía enseña.
+  stock: (file) => PIECES.some((piece) => piece.photo?.endsWith(`/${file}`)),
   obras: (file) => slugs.includes(file.replace(/(-600)?\.webp$/, '')),
   camara: (file) => !PAUSED_PIECES.includes(file.replace('.webp', '')),
-  compartir: (file) => !PAUSED_PIECES.includes(file.replace('.jpg', '')),
+  compartir: (file) => file.startsWith('tu-foto') || slugs.includes(file.replace('.jpg', '')),
 };
 
 let removed = 0;

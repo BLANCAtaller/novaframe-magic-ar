@@ -10,13 +10,15 @@ import { PUBLIC_CATALOG } from './catalogo-publico.js';
  * viven los textos. Con `units` en 0 la pieza sale de la página.
  */
 const TEXTS = [
+  ['alicia-lego', 'Personajes', 'Alicia armada con bloques de colores, entre hongos, engranes y el gato sonriente.'],
+  ['matias-banera', 'Mascotas', 'Un pug con puro, espuma hasta el pecho y cero preocupaciones.'],
   ['astronauta-wormhole', 'Espacio', 'Astronauta cruzando un agujero de gusano de luz azul y violeta.'],
   ['marilyn-pop-art', 'Pop Art', 'Retrato pop en rojos intensos con trazos de pintura.'],
   ['estatua-bubblegum', 'Pop Art', 'Escultura clásica con lentes rosas, audífonos y globo de chicle.'],
   ['mario-vitral', 'Personajes', 'Mario en salto, con estilo de vitral de colores.'],
   ['pato-millonario', 'Personajes', 'Pato magnate con sombrero de copa sobre recortes de finanzas.'],
   ['geisha-pop-art', 'Pop Art', 'Geisha tatuada con lentes, en negro, crema y rojo.'],
-  ['mickey-grafiti', 'Personajes', 'Personaje irreverente sobre un fondo lleno de grafiti.'],
+  ['mickey-grafiti', 'Personajes', 'Personaje que se tapa los ojos con una seña grosera, sobre un fondo lleno de grafiti.'],
   ['jack-daniels-vintage', 'Vintage', 'Etiqueta clásica de whiskey en blanco y negro, para bar o sala.'],
   ['cyberpunk-rojo', 'Urbano', 'Figura urbana futurista sobre fondo rojo.'],
   ['mickey-money', 'Personajes', 'Personaje con corona y signos de pesos en los ojos, sobre billetes.'],
@@ -26,8 +28,17 @@ const TEXTS = [
   ['city-reflection', 'Urbano', 'Una ciudad reflejada en los lentes de un rostro en rosa.'],
 ];
 
+// Aprobadas para la web el 31-dic-2026. El taller todavía las exporta como de solo bazar; en
+// cuanto las mande en catalogo.json, manda ese dato y su renglón de aquí se puede quitar.
+const APPROVED = [
+  { slug: 'alicia-lego', name: 'Alicia Lego', size: '40x60cm', units: 1 },
+  { slug: 'mickey-money', name: 'Mickey Money', size: '34x56cm', units: 1 },
+  { slug: 'pato-millonario', name: 'Pato Millonario', size: '42x52cm', units: 1 },
+  { slug: 'mickey-grafiti', name: 'Mickey Grafiti', size: '30x36cm', units: 1 },
+];
+
 export const STOCK_PIECES = TEXTS.flatMap(([slug, category, description]) => {
-  const data = PUBLIC_CATALOG.pieces.find((piece) => piece.slug === slug);
+  const data = [...PUBLIC_CATALOG.pieces, ...APPROVED].find((piece) => piece.slug === slug);
   if (!data) return [];
   return [{
     id: `stock-${slug}`,

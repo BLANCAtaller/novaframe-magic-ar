@@ -15,7 +15,7 @@ const primary = 'inline-flex min-h-14 items-center justify-center rounded-2xl bg
 
 export default function RealidadAumentada() {
   const t = useT();
-  const piece = findPiece('matias-bubble-bath');
+  const piece = findPiece('matias-banera');
 
   const steps = [
     [

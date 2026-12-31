@@ -49,6 +49,6 @@ test('las medidas para probar salen de la lista de precios, con su precio, y tra
     const sizes = sizesToTry(piece);
     sizes.forEach((s) => assert.equal(s.price, PRICE_LIST[s.size]));
     piece.sizes.forEach((size) => assert.ok(sizes.some((s) => s.size === size && s.ready)));
-    if (piece.type === 'stock') assert.ok(sizes.length >= 2, piece.slug);
+    if (piece.type === 'stock') assert.equal(sizes.length >= 2, piece.otherSizes?.length !== 0, piece.slug);
   });
 });

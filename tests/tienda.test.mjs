@@ -2,19 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { AVAILABLE_STOCK, STOCK_PIECES } from '../src/data/stockPieces.js';
+import { PIECES } from '../src/data/catalog.js';
 import { PUBLIC_CATALOG } from '../src/data/catalogo-publico.js';
 import { problemsOf } from '../scripts/actualizar-catalogo.mjs';
 import { toWhatsAppNumber } from '../src/lib/phone.js';
 
-test('las 6 piezas impresas suman el total de la lista', () => {
-  assert.equal(AVAILABLE_STOCK.length, 6);
-  assert.equal(new Set(STOCK_PIECES.map((p) => p.id)).size, 6);
+test('las 11 piezas impresas suman el total de la lista', () => {
+  assert.equal(AVAILABLE_STOCK.length, 11);
+  assert.equal(new Set(STOCK_PIECES.map((p) => p.id)).size, 11);
   assert.ok(STOCK_PIECES.every((p) => p.unitsInStock === 1));
-  assert.equal(STOCK_PIECES.reduce((sum, p) => sum + p.price, 0), 4374);
+  assert.equal(STOCK_PIECES.reduce((sum, p) => sum + p.price, 0), 7649);
 });
 
 test('cada pieza tiene su foto', () => {
-  for (const p of STOCK_PIECES) assert.ok(existsSync(`public${p.imageUrl}`), p.imageUrl);
+  for (const p of PIECES) assert.ok(existsSync(`public${p.photo ?? p.image}`), p.slug);
 });
 
 test('el teléfono siempre queda como 52 + 10 dígitos', () => {

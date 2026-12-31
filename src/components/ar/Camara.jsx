@@ -26,7 +26,7 @@ export default function Camara() {
       <section className="bg-[radial-gradient(60rem_40rem_at_80%_30%,rgb(0_255_255/0.16),transparent_70%),radial-gradient(50rem_36rem_at_10%_90%,rgb(255_0_255/0.16),transparent_70%)] pb-16 pt-8 lg:pb-24 lg:pt-14">
         <div className={container}>
           <TituloNeon className="text-[clamp(2.7rem,12vw,5.5rem)] leading-[0.9] lg:text-[clamp(4rem,6.4vw,6.5rem)] lg:leading-[0.9]">
-            {t('Un QR para todos tus cuadros', 'One QR for all your pictures')}
+            {t('Mira tus cuadros cobrar vida', 'Watch your pictures come alive')}
           </TituloNeon>
           <p className="mt-6 max-w-[40rem] text-lg text-white/85">
             {t('Abre la cámara, apúntale al cuadro y míralo moverse. Hoy reconoce estos; las demás obras de la tienda todavía no.', 'Open the camera, point it at the picture and watch it move. Today it recognizes these; the other pieces in the store do not work with it yet.')}

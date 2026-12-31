@@ -18,10 +18,9 @@ export default function ReadyWorks() {
         <p className={cn(bodyText, 'mt-5')}>
           {t('Unas ya están impresas y otras las imprimimos en la medida que escojas. Toca la que te guste para verla de cerca.', 'Some are already printed and others we print in the size you choose. Tap the one you like for a closer look.')}
         </p>
-        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-5">
-          {FEATURED.map((piece, i) => (
-            // En teléfono bastan cuatro: seis eran casi dos pantallas.
-            <li key={piece.slug} className={cn('min-w-0', i > 3 && 'hidden sm:block')}><ObraCard piece={piece} className="h-full" /></li>
+        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 lg:gap-x-8">
+          {FEATURED.map((piece) => (
+            <li key={piece.slug} className="min-w-0"><ObraCard piece={piece} className="h-full" /></li>
           ))}
         </ul>
         <Link href="/obras/" className={cn(primaryButton, 'mt-10 w-full sm:w-auto')}>

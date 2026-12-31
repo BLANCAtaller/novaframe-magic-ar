@@ -11,7 +11,8 @@ ALTO_MAX, ANCHO_MAX = 556, 690
 PIEZAS = {
     'astronauta-wormhole': (34, 56), 'geisha-pop-art': (42, 82), 'astronauta-espacial': (53, 56),
     'astronauta-nubes-rosas': (42, 82), 'city-reflection': (42, 82), 'estatua-bubblegum': (42, 82),
-    'matias-bubble-bath': (52, 42),
+    'alicia-lego': (40, 60), 'matias-banera': (60, 40), 'mickey-money': (34, 56),
+    'pato-millonario': (42, 52), 'mickey-grafiti': (30, 36),
     'la-noche-estrellada': (52, 42), 'la-gran-ola': (90, 60),
     'noche-sobre-el-rodano': (52, 42), 'terraza-de-cafe': (42, 52),
     'puerta-purpura': (34, 56),
@@ -37,6 +38,7 @@ PIEZAS = {
     'la-dama-de-shalott': (80, 60),
     'nocturno-en-negro-y-oro': (50, 70),
     'la-lechera': (53, 56),
+    'mona-lisa-gangster': (30, 36),
 }
 
 sala = Image.open('public/images/environments/sala_minimalista.webp').convert('RGB')

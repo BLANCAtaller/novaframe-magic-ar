@@ -7,9 +7,9 @@ import { PAUSED_PIECES } from '../src/config/store.js';
 import { STOCK_PIECES } from '../src/data/stockPieces.js';
 import { addLine, cartTotal, needsDeposit, orderMessage, orderTotal, sanitizeLines, shippingCost } from '../src/lib/cart.js';
 
-test('cinco piezas impresas y el resto sobre pedido, cada una con sus tres imágenes y precio', () => {
-  assert.deepEqual(STOCK.map((p) => p.slug), ['astronauta-wormhole', 'geisha-pop-art', 'astronauta-espacial', 'astronauta-nubes-rosas', 'estatua-bubblegum']);
-  assert.equal(ON_ORDER.length, 27);
+test('diez piezas impresas y el resto sobre pedido, cada una con sus tres imágenes y precio', () => {
+  assert.deepEqual(STOCK.map((p) => p.slug), ['alicia-lego', 'matias-banera', 'mickey-money', 'pato-millonario', 'mickey-grafiti', 'astronauta-wormhole', 'geisha-pop-art', 'astronauta-espacial', 'astronauta-nubes-rosas', 'estatua-bubblegum']);
+  assert.equal(ON_ORDER.length, 28);
   assert.equal(new Set(PIECES.map((p) => p.slug)).size, PIECES.length);
   for (const p of PIECES) {
     assert.ok(existsSync(`public${p.image}`) && existsSync(`public${p.thumb}`) && existsSync(`public/images/compartir/${p.slug}.jpg`), p.slug);
@@ -51,7 +51,7 @@ test('sobre pedido sí acumula cantidad', () => {
 
 test('un carrito viejo o dañado no rompe ni cobra precios anteriores', () => {
   for (const bad of [null, {}, 'x', [null], [{ slug: 'boss-bunny', size: '45x60cm', quantity: 1, price: 2450 }],
-    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'astronauta-nubes-rosas', size: '100x140cm', quantity: 1 }], [{ slug: 'city-reflection', size: '42x82cm', quantity: 1 }], [{ slug: 'el-beso', size: '60x90cm', quantity: 1 }], [{ slug: 'la-noche-estrellada', size: '100x140cm', quantity: 1 }], [{ slug: 'tu-foto', size: '30x36cm', quantity: 'NaN' }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 1 }]]) {
+    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'astronauta-nubes-rosas', size: '100x140cm', quantity: 1 }], [{ slug: 'city-reflection', size: '42x82cm', quantity: 1 }], [{ slug: 'el-beso', size: '60x90cm', quantity: 1 }], [{ slug: 'la-noche-estrellada', size: '100x140cm', quantity: 1 }], [{ slug: 'tu-foto', size: '30x36cm', quantity: 'NaN' }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 1 }], [{ slug: 'mickey-money', size: '60x90cm', quantity: 1 }], [{ slug: 'mario-vitral', size: '34x56cm', quantity: 1 }]]) {
     assert.deepEqual(sanitizeLines(bad), []);
   }
   assert.equal(cartTotal([{ slug: 'astronauta-nubes-rosas', size: '42x82cm', quantity: 1, price: 1 }]), 749);

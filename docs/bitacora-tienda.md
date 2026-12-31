@@ -146,3 +146,9 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 ## 31-dic-2026: secciones debajo de la portada
 - «Un solo QR despierta todos tus cuadros»: 6 obras para probar con el teléfono (antes 3). Tres también salen en la portada: solo hay nueve animadas.
 - Probada del catálogo: 6 obras (4 en teléfono) y botón a /obras/. En teléfono bajó de 2,856 a unos 1,180 px.
+
+## 31-dic-2026: piezas principales y textos sin QR
+- El título de la sección del teléfono ya no habla de un QR: basta abrir la cámara desde la página.
+- Por decisión de Jesus entran a la venta Alicia Lego, Matías en la bañera, Mickey Money, Pato Millonario y Mickey Grafiti. Las cuatro primeras son la probada del catálogo en el inicio. Para quitar una: agregar su slug a `PAUSED_PIECES` y publicar; sus imágenes tampoco salen.
+- Los archivos de los dos Mickey y de Pato son chicos: solo se vende la pieza ya impresa (`OTHER_SIZES` en `catalog.js`). Alicia también en 34x56; Matías también en 30x36 y 42x52.
+- Mona Lisa Gangster solo en 30x36 y sobre pedido: su archivo es chico, imprimir una prueba antes de entregar.

@@ -7,7 +7,8 @@ import { clipOf } from '../src/data/vivas.js';
 
 test('solo se mueven las obras que la cámara publicada reconoce', () => {
   for (const { slug } of PIECES) {
-    assert.equal(Boolean(clipOf(slug)), CAMERA.pieces.some((piece) => piece.slug === slug), slug);
+    // Al revés no: la cámara reconoce obras que todavía no tienen video para la tienda.
+    if (clipOf(slug)) assert.ok(CAMERA.pieces.some((piece) => piece.slug === slug), slug);
   }
   assert.equal(clipOf('el-beso'), null, 'los clásicos sin animación no la prometen');
   assert.equal(clipOf('city-reflection'), null, 'una obra en pausa no se enseña');

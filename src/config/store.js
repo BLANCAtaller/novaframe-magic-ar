@@ -8,9 +8,17 @@ import { PUBLIC_CATALOG } from '../data/catalogo-publico.js';
  */
 export const SITE_URL = 'https://novaframe-one.vercel.app';
 
-/** Piezas ya impresas que se muestran en línea. Las que llevan personajes o marcas
- *  registradas se venden solo en el bazar o en persona (Jesus, 28-dic-2026). */
+/** Piezas ya impresas que se venden en línea. Alicia, Matías, los dos Mickey y Pato entraron por
+ *  decisión de Jesus (31-dic-2026), ya avisado de que podrían reclamar por ellas: si pasa, basta
+ *  agregar su slug a PAUSED_PIECES y volver a publicar. Sus textos no deben decir ni dar a entender
+ *  que son oficiales, con licencia o exclusivas. Las demás con personajes o marcas (Mario, Joker,
+ *  Marilyn, Jack Daniel's, Cyberpunk Rojo) siguen solo en el bazar. */
 export const VISIBLE_STOCK = [
+  'alicia-lego',
+  'matias-banera',
+  'mickey-money',
+  'pato-millonario',
+  'mickey-grafiti',
   'astronauta-wormhole',
   'geisha-pop-art',
   'astronauta-espacial',
@@ -21,11 +29,9 @@ export const VISIBLE_STOCK = [
 
 /** Piezas en pausa: siguen en el repositorio, pero no salen en la tienda, en la experiencia de
  *  cámara ni en los archivos que se publican. Para reactivar una, se quita de esta lista.
- *  Matías: la imagen trae una firma que no es de Jesus (29-dic-2026); falta saber de quién es.
  *  City Reflection: solo hay foto del cuadro con el plástico puesto; vuelve cuando haya imagen limpia.
  *  Wormhole, Geisha, Espacial y Bubblegum volvieron a la venta (Jesus, 31-dic-2026). */
 export const PAUSED_PIECES = [
-  'matias-bubble-bath',
   'city-reflection',
 ];
 
@@ -111,6 +117,11 @@ export const CAMERA = {
     { slug: 'geisha-pop-art', name: { es: 'Geisha Pop Art', en: 'Pop Art Geisha' }, image: '/images/obras/geisha-pop-art-600.webp', width: 307, height: 600 },
     { slug: 'estatua-bubblegum', name: { es: 'Estatua Bubblegum', en: 'Bubblegum Statue' }, image: '/images/obras/estatua-bubblegum-600.webp', width: 307, height: 600 },
     { slug: 'astronauta-espacial', name: { es: 'Astronauta Espacial', en: 'Space Astronaut' }, image: '/images/obras/astronauta-espacial-600.webp', width: 568, height: 600 },
+    { slug: 'alicia-lego', name: { es: 'Alicia Lego', en: 'Alicia Lego' }, image: '/images/obras/alicia-lego-600.webp', width: 400, height: 600 },
+    { slug: 'matias-banera', name: { es: 'Matías en la bañera', en: 'Matías in the bathtub' }, image: '/images/obras/matias-banera-600.webp', width: 600, height: 400 },
+    { slug: 'mickey-money', name: { es: 'Mickey Money', en: 'Mickey Money' }, image: '/images/obras/mickey-money-600.webp', width: 364, height: 600 },
+    { slug: 'pato-millonario', name: { es: 'Pato Millonario', en: 'Pato Millonario' }, image: '/images/obras/pato-millonario-600.webp', width: 485, height: 600 },
+    { slug: 'mickey-grafiti', name: { es: 'Mickey Grafiti', en: 'Mickey Grafiti' }, image: '/images/obras/mickey-grafiti-600.webp', width: 500, height: 600 },
   ].filter((piece) => !PAUSED_PIECES.includes(piece.slug)),
 };
 
@@ -118,5 +129,5 @@ export const CAMERA = {
 export const worksWithCamera = (slug) => CAMERA.live && CAMERA.pieces.some((piece) => piece.slug === slug);
 
 /** Experiencia de cámara que ya se probó en teléfono con los cuadros reales.
- *  Abre solo Matías: el QR general `/magic/` también reconoce Alicia, que no se vende en línea. */
+ *  Abre solo Matías. */
 export const AR_PATH = '/magic/matias-bubble-bath/';

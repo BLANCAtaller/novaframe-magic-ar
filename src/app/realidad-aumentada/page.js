@@ -4,7 +4,7 @@ import RealidadAumentada from '@/components/ar/RealidadAumentada';
 import { CAMERA } from '@/config/store';
 import { findPiece } from '@/data/catalog';
 
-const piece = findPiece('matias-bubble-bath');
+const piece = findPiece('matias-banera');
 
 export const metadata = {
   title: CAMERA.live ? 'Cámara de realidad aumentada' : 'Realidad aumentada',

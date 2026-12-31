@@ -75,12 +75,12 @@
     },
     {
       "source": "/obra/matias-bubble-bath",
-      "destination": "/obras",
+      "destination": "/obra/matias-banera",
       "permanent": false
     },
     {
       "source": "/obra/matias-bubble-bath/",
-      "destination": "/obras",
+      "destination": "/obra/matias-banera",
       "permanent": false
     },
     {
