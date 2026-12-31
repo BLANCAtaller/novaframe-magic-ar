@@ -19,7 +19,7 @@ const classic = ({ id, obra, animation, ...piece }) => ({
   artwork: `/ar/${id}/obra.webp`,
   reference: `/ar/${id}/obra.webp`,
   lookalikes: [],
-  target: `/ar/${id}/reconocimiento.mind`,
+  target: `/ar/${id}/puntos.mind`,
   effect: "layers",
   animation: limpiarAnimacion({ duracion: 12, ...animation, capas: [...animation.capas, ...groupLayers(obra)] }),
   ...piece,

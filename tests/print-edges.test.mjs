@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AMBITION } from "../src/lib/magic/taller/aprobadas-bazar.js";
-import { espacialEdges, marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, privateCollections, privatePieces } from "../src/config/private-pieces.js";
+import { espacialEdges, marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, WORKSHOP_COLLECTIONS, WORKSHOP_PIECES } from "../src/config/workshop-pieces.js";
 
 const near = ({ x, y }, [px, py], height, slack = 8) =>
   assert.ok(Math.abs(x * 900 - px) < slack && Math.abs((1 - y) * height - py) < slack, JSON.stringify([x * 900, (1 - y) * height]));
-const animationOf = (wanted) => privatePieces().find(({ id }) => id === wanted).animation;
+const animationOf = (wanted) => WORKSHOP_PIECES.find(({ id }) => id === wanted).animation;
 
 test("las zonas de Nubes Rosas caen sobre el cuadro enderezado", () => {
   // El casco: medido en la foto del taller y en la del cuadro.
@@ -62,8 +62,8 @@ test("Cyberpunk Rojo conserva todas las capas del taller", () => {
 });
 
 test("la Geisha y Cyberpunk Rojo forman un juego: piezas que existen y una puerta entre las dos", () => {
-  const [juego] = privateCollections();
-  const works = privatePieces().map(({ obra }) => obra);
+  const [juego] = WORKSHOP_COLLECTIONS;
+  const works = WORKSHOP_PIECES.map(({ obra }) => obra);
   for (const obra of juego.obras) assert.ok(works.includes(obra), obra);
   assert.deepEqual(juego.animacion.puente, { tipo: "puerta", tamano: 50, alcance: 60, color: "#e0202a" });
   assert.equal(juego.animacion.sonido, "destino");
@@ -76,8 +76,8 @@ test("Llamada al Cielo y Matías rosa conservan todas las capas del taller", () 
 
 test("Ambition conserva sus capas y el juego Money une piezas que existen con la tragamonedas", () => {
   assert.equal(animationOf("ambition-money-bunny").capas.length, AMBITION.capas.length);
-  const money = privateCollections().find(({ id }) => id === "money");
-  const works = privatePieces().map(({ obra }) => obra);
+  const money = WORKSHOP_COLLECTIONS.find(({ id }) => id === "money");
+  const works = WORKSHOP_PIECES.map(({ obra }) => obra);
   for (const obra of money.obras) assert.ok(works.includes(obra), obra);
   assert.deepEqual(money.animacion.puente, { tipo: "jackpot", tamano: 50, alcance: 60, color: "#ffc23a" });
   assert.equal(money.animacion.sonido, "fortuna");

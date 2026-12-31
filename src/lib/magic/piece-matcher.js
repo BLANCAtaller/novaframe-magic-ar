@@ -3,6 +3,7 @@
 //
 // El de MindAR supone que el cuadro se ve de frente, solo girado o más chico: de lado casi nunca lo
 // reconocía. Aquí se acepta cualquier inclinación.
+import { unpackPoints } from "./packed-points.js";
 import { fitPose, project } from "./plane-tracker.js";
 
 const WORDS = 21;
@@ -32,7 +33,7 @@ function pack(points, place) {
   return { words, places: points.map(place) };
 }
 
-// `keyframes` es lo que guardó MindAR: los puntos de la obra a varios tamaños.
+// `keyframes` son los puntos de la obra a varios tamaños: los hizo MindAR y los apretó aligerar-reconocimiento.
 export function preparePiece({ targetImage: { width, height }, matchingData: keyframes }) {
   // Los puntos quedan en las medidas del seguimiento: la obra mide 1 de ancho y su centro es (0, 0).
   const placeIn = ({ scale }) => (point) => ({
@@ -44,8 +45,8 @@ export function preparePiece({ targetImage: { width, height }, matchingData: key
   return {
     aspect: height / width,
     sizes: keyframes.map((keyframe) => ({
-      max: pack(keyframe.maximaPoints, placeIn(keyframe)),
-      min: pack(keyframe.minimaPoints, placeIn(keyframe)),
+      max: pack(unpackPoints(keyframe.maximaPoints), placeIn(keyframe)),
+      min: pack(unpackPoints(keyframe.minimaPoints), placeIn(keyframe)),
     })),
   };
 }

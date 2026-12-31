@@ -1,15 +1,12 @@
-// Piezas que solo se abren con un enlace privado de prueba, nunca en la dirección pública. Alicia,
-// Mario, Mickey y Jack Daniel's son marcas y Marilyn, una persona famosa: solo bazar. De Matías falta aclarar de dónde salió la imagen.
+// Los cuadros propios de Jesus. Los clásicos de dominio público están en classic-pieces.js.
 //
-// Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
-// Nubes Rosas, la Estatua, Astronauta Espacial y Geisha esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
-// magic-registry.js.
+// Todos salen en la cámara pública: Jesus lo pidió el 31 de diciembre de 2026, para que quien le compre vea
+// toda su colección con el mismo enlace. Eso no los pone a la venta: los de personajes, marcas y famosos se
+// venden solo en bazar, y qué se vende en línea lo decide la tienda, que es otro proyecto.
 import { ESPACIAL, ESTATUA, GEISHA, LLAMADA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
 import { AMBITION, CYBERPUNK, JACK, JUEGO_MONEY, MARILYN, MARIO, MATIAS, MICKEY, MONEY, PATO, ROJO_JAPON } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { LUNA_PAPER } from "./paper-luna.js";
-
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo", "cuadro-luna", "llamada-al-cielo", "matias-banera-rosa", "ambition-money-bunny"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -60,7 +57,7 @@ const alignAnimation = (animation, toPrint) => ({
   ...animation, capas: animation.capas.map((layer) => ({ ...layer, formas: layer.formas.map((shape) => alignShape(shape, toPrint)) })),
 });
 
-export const privatePieces = () => [
+export const WORKSHOP_PIECES = [
   {
     id: "alice-lego",
     name: "Alicia Lego",
@@ -72,7 +69,7 @@ export const privatePieces = () => [
     // Otras versiones en venta con el mismo dibujo. Sin compararlas, el video azul se armaría
     // sobre un cuadro naranja. Bastan copias de 256 px.
     lookalikes: ["v2", "v3", "guide"].map((version) => `/ar/alice-lego/parecida-${version}.webp`),
-    target: "/ar/alice-lego/reconocimiento.mind",
+    target: "/ar/alice-lego/puntos.mind",
     effect: "layers",
     // El sonido lo trae el video.
     animation: limpiarAnimacion({
@@ -101,7 +98,7 @@ export const privatePieces = () => [
     artwork: "/images/products/matias-bubble-bath/color/matias-bubble-bath-v1.webp",
     reference: "/ar/matias-bubble-bath/obra.webp",
     lookalikes: ["v2", "v3"].map((version) => `/ar/matias-bubble-bath/parecida-${version}.webp`),
-    target: "/ar/matias-bubble-bath/reconocimiento.mind",
+    target: "/ar/matias-bubble-bath/puntos.mind",
     // Provisional, dibujada a partir de la propia imagen. Al llegar su video: effect "fade" y `video`.
     effect: "bath",
     play: { kind: "bubbles", colors: ["#dff6ff", "#e8fff1"] },
@@ -120,7 +117,7 @@ export const privatePieces = () => [
     reference: "/ar/astronauta-nubes-rosas/obra.webp",
     painting: "/ar/astronauta-nubes-rosas/pintura.webp",
     lookalikes: [],
-    target: "/ar/astronauta-nubes-rosas/reconocimiento.mind",
+    target: "/ar/astronauta-nubes-rosas/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(NUBES_ROSAS, nubesEdges)),
     play: { kind: "stars", colors: ["#ffb3dc", "#ffd9a0", "#9fe3e0"] },
@@ -137,7 +134,7 @@ export const privatePieces = () => [
     reference: "/ar/estatua-bubblegum/obra.webp",
     painting: "/ar/estatua-bubblegum/pintura.webp",
     lookalikes: [],
-    target: "/ar/estatua-bubblegum/reconocimiento.mind",
+    target: "/ar/estatua-bubblegum/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(ESTATUA),
     play: { kind: "bubbles", colors: ["#ff6fb5", "#ffb3da"] },
@@ -153,7 +150,7 @@ export const privatePieces = () => [
     reference: "/ar/marilyn-pop-art/obra.webp",
     painting: "/ar/marilyn-pop-art/pintura.webp",
     lookalikes: [],
-    target: "/ar/marilyn-pop-art/reconocimiento.mind",
+    target: "/ar/marilyn-pop-art/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(MARILYN, marilynEdges)),
     play: { kind: "stars", colors: ["#fff0cf", "#dcecff", "#ffcf73"] },
@@ -170,7 +167,7 @@ export const privatePieces = () => [
     reference: "/ar/mario-vitral/obra.webp",
     painting: "/ar/mario-vitral/obra.webp",
     lookalikes: [],
-    target: "/ar/mario-vitral/reconocimiento.mind",
+    target: "/ar/mario-vitral/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(MARIO, marioEdges)),
     play: { kind: "stars", colors: ["#f2b440", "#ffe2a0", "#6fb8ff"] },
@@ -187,7 +184,7 @@ export const privatePieces = () => [
     reference: "/ar/mickey-grafiti/obra.webp",
     painting: "/ar/mickey-grafiti/obra.webp",
     lookalikes: [],
-    target: "/ar/mickey-grafiti/reconocimiento.mind",
+    target: "/ar/mickey-grafiti/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(MICKEY, mickeyEdges)),
     play: { kind: "stars", colors: ["#ff5fa2", "#ffe14d", "#4db8ff"] },
@@ -205,7 +202,7 @@ export const privatePieces = () => [
     reference: "/ar/mickey-money/obra.webp",
     painting: "/ar/mickey-money/obra.webp",
     lookalikes: [],
-    target: "/ar/mickey-money/reconocimiento.mind",
+    target: "/ar/mickey-money/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(MONEY, moneyEdges)),
     play: { kind: "stars", colors: ["#f2c14e", "#fff1b8", "#5fd08a"] },
@@ -223,7 +220,7 @@ export const privatePieces = () => [
     reference: "/ar/jack-daniels-vintage/obra.webp",
     painting: "/ar/jack-daniels-vintage/pintura.webp",
     lookalikes: [],
-    target: "/ar/jack-daniels-vintage/reconocimiento.mind",
+    target: "/ar/jack-daniels-vintage/puntos.mind",
     effect: "layers",
     // Sin acomodo: la reconstrucción ya tiene el encuadre del cuadro (438 puntos, error medio de 1.2 píxeles de 900).
     animation: limpiarAnimacion(JACK),
@@ -242,7 +239,7 @@ export const privatePieces = () => [
     reference: "/ar/pato-millonario/obra.webp",
     painting: "/ar/pato-millonario/obra.webp",
     lookalikes: [],
-    target: "/ar/pato-millonario/reconocimiento.mind",
+    target: "/ar/pato-millonario/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(PATO, patoEdges)),
     play: { kind: "stars", colors: ["#ffbf3f", "#fff1b8", "#3fa37a"] },
@@ -259,7 +256,7 @@ export const privatePieces = () => [
     reference: "/ar/astronauta-espacial/obra.webp",
     painting: "/ar/astronauta-espacial/obra.webp",
     lookalikes: [],
-    target: "/ar/astronauta-espacial/reconocimiento.mind",
+    target: "/ar/astronauta-espacial/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(alignAnimation(ESPACIAL, espacialEdges)),
     play: { kind: "stars", colors: ["#dbe8ff", "#59d8ff", "#ffb070"] },
@@ -277,7 +274,7 @@ export const privatePieces = () => [
     reference: "/ar/geisha-pop-art/obra.webp",
     painting: "/ar/geisha-pop-art/obra.webp",
     lookalikes: [],
-    target: "/ar/geisha-pop-art/reconocimiento.mind",
+    target: "/ar/geisha-pop-art/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(GEISHA),
     play: { kind: "stars", colors: ["#ff3a2c", "#ffd08a", "#ffffff"] },
@@ -295,7 +292,7 @@ export const privatePieces = () => [
     reference: "/ar/cyberpunk-rojo/obra.webp",
     painting: "/ar/cyberpunk-rojo/obra.webp",
     lookalikes: [],
-    target: "/ar/cyberpunk-rojo/reconocimiento.mind",
+    target: "/ar/cyberpunk-rojo/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(CYBERPUNK),
     play: { kind: "stars", colors: ["#ff2a30", "#ffffff", "#ff8a6a"] },
@@ -311,7 +308,7 @@ export const privatePieces = () => [
     artwork: "/ar/cuadro-luna/obra.webp",
     reference: "/ar/cuadro-luna/obra.webp",
     lookalikes: [],
-    target: "/ar/cuadro-luna/reconocimiento.mind",
+    target: "/ar/cuadro-luna/puntos.mind",
     effect: "paper",
     paper: LUNA_PAPER,
     // Solo dice qué suena: las capas las mueve paper-effect.js.
@@ -329,7 +326,7 @@ export const privatePieces = () => [
     reference: "/ar/llamada-al-cielo/obra.webp",
     painting: "/ar/llamada-al-cielo/obra.webp",
     lookalikes: [],
-    target: "/ar/llamada-al-cielo/reconocimiento.mind",
+    target: "/ar/llamada-al-cielo/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(LLAMADA),
     play: { kind: "stars", colors: ["#ffd98a", "#ffffff", "#ff9a4c"] },
@@ -347,7 +344,7 @@ export const privatePieces = () => [
     painting: "/ar/matias-banera-rosa/obra.webp",
     // Misma pose que la verde y su versión para colorear. La parecida-v3 es esta misma: no va aquí.
     lookalikes: ["/ar/matias-bubble-bath/obra.webp", "/ar/matias-bubble-bath/parecida-v2.webp"],
-    target: "/ar/matias-banera-rosa/reconocimiento.mind",
+    target: "/ar/matias-banera-rosa/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(MATIAS),
     play: { kind: "bubbles", colors: ["#ffe3ea", "#fff6e6"] },
@@ -365,7 +362,7 @@ export const privatePieces = () => [
     reference: "/ar/ambition-money-bunny/obra.webp",
     painting: "/ar/ambition-money-bunny/obra.webp",
     lookalikes: [],
-    target: "/ar/ambition-money-bunny/reconocimiento.mind",
+    target: "/ar/ambition-money-bunny/puntos.mind",
     effect: "layers",
     animation: limpiarAnimacion(AMBITION),
     play: { kind: "stars", colors: ["#ffbf3f", "#fff1b8", "#e2571e"] },
@@ -375,7 +372,7 @@ export const privatePieces = () => [
   },
 ];
 
-// Los juegos que incluyen algún cuadro privado. Mismo formato que collections.js; en el taller el puente se
+// Los juegos de estos cuadros. Mismo formato que collections.js; en el taller el puente se
 // guarda como una capa, y aquí es lo que se dibuja entre los cuadros.
 const juego = (id, nombre, obras, receta) => {
   const [{ tipo, params }] = receta.capas;
@@ -383,7 +380,7 @@ const juego = (id, nombre, obras, receta) => {
   return { id, nombre, obras, minimo: 2, animacion: { duracion, sonido, volumen, capas: [], puente: { tipo, ...params } } };
 };
 
-export const privateCollections = () => [
+export const WORKSHOP_COLLECTIONS = [
   juego("rojo-japon", "Rojo Japón", ["geisha-pop-art", "cyberpunk-rojo"], ROJO_JAPON),
   juego("money", "Money", ["mickey-money", "pato-millonario", "ambition-money-bunny"], JUEGO_MONEY),
 ];
