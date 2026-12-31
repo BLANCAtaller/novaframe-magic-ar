@@ -85,6 +85,8 @@
   perspective: 1100px;
   touch-action: pan-y;
   user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
 }
 .slot { position: absolute; inset: 0; display: grid; place-items: center; transform-style: preserve-3d; }
 
@@ -130,8 +132,28 @@
   filter: brightness(0.5);
 }
 
-/* Un poco al frente del lienzo, para que lo que sale del cuadro pase por delante del canto. */
-.alive { transform: translateZ(3px); }
+/* La obra que se gira ocupa más que su espacio: ahí cabe lo que se sale del cuadro. */
+.alive { position: absolute; inset: -56px -20px; pointer-events: none; transform: translate3d(0, calc(var(--scroll) * -6cqh), 0); transition: opacity 350ms; }
+.hidden { opacity: 0; transition: none; }
+/* La imagen quieta sigue ahí para tocarla y abrir la obra. */
+.still > .canvas { opacity: 0; }
+.hint {
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.72);
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
 
 /* Mutación: la obra que sale se rompe en franjas y la que entra se arma con ellas. */
 .mutation { position: absolute; inset: 0; transform: translateZ(2px); }
@@ -199,6 +221,8 @@
     text-align: left;
   }
   .stage { margin: 12px 0 0; perspective: 1500px; }
+  .alive { inset: -40px -90px -30px; }
+  .hint { bottom: 10px; }
   .lead { max-width: 30rem; font-size: 1.25rem; }
   .actions { grid-template-columns: max-content max-content; gap: 14px; }
   .caption { max-width: 20rem; width: 100%; margin: 0 auto; }

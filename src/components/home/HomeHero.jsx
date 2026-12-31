@@ -3,11 +3,10 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
-import { Pause, Play } from 'lucide-react';
+import { Pause, Play, Rotate3d } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { PIECES, defaultSize, dimensionsOf, lowestPrice, sizeLabel } from '@/data/catalog';
-import ObraViva from '@/components/vivo/ObraViva';
-import { clipOf } from '@/data/vivas';
+import Obra3D from '@/components/vivo/Obra3D';
 import { cn, formatNumber } from '@/lib/utils';
 import { useInView } from './hooks';
 import { focusRing, primaryButton, secondaryButton } from './ui';
@@ -18,8 +17,7 @@ const OPENING = 'la-noche-estrellada';
 const WORKS = [...PIECES].sort((a, b) => (b.slug === OPENING) - (a.slug === OPENING));
 const FROM_PRICE = Math.min(...PIECES.map(lowestPrice));
 
-const HOLD_MS = 4200;
-const HOLD_ALIVE_MS = 11000; // Tiempo para que se vea lo que sale del cuadro.
+const HOLD_MS = 13000; // Casi un ciclo de la animación, para que se vea lo que sale del cuadro.
 const MUTATION_MS = 760;
 
 // Franjas en que se rompe la obra: [inicio %, fin %, salto en % del ancho, retraso ms].
@@ -74,11 +72,13 @@ export default function HomeHero() {
   const [moving, setMoving] = useState(true);
   const [hovering, setHovering] = useState(false);
   const request = useRef(0);
-  const swipe = useRef(null);
+  const drag = useRef(null);
+  const art = useRef(null);
+  const alive = useRef(null);
+  const [live, setLive] = useState(false);
+  const [turned, setTurned] = useState(false);
 
   const piece = WORKS[index];
-  const clip = clipOf(piece.slug);
-  const hold = clip ? HOLD_ALIVE_MS : HOLD_MS;
   const behind = [1, 2, 3, 4].map((step) => WORKS[(index + step) % WORKS.length]).slice(0, WORKS.length - 1);
 
   const mutateTo = useCallback((next) => {
@@ -113,9 +113,9 @@ export default function HomeHero() {
     if (!playing || !inView || hovering || WORKS.length < 2) return undefined;
     const timer = setInterval(() => {
       if (!document.hidden) mutateTo((index + 1) % WORKS.length);
-    }, hold);
+    }, HOLD_MS);
     return () => clearInterval(timer);
-  }, [playing, inView, hovering, index, hold, mutateTo]);
+  }, [playing, inView, hovering, index, mutateTo]);
 
   // Profundidad: cursor y desplazamiento mueven variables CSS, sin volver a dibujar React.
   useEffect(() => {
@@ -155,12 +155,33 @@ export default function HomeHero() {
     };
   }, [inView]);
 
-  const onPointerDown = (e) => { swipe.current = { x: e.clientX, moved: false }; };
-  const onPointerUp = (e) => {
-    const start = swipe.current;
-    if (!start || Math.abs(e.clientX - start.x) < 40) return;
-    start.moved = true;
-    choose(index + (e.clientX < start.x ? 1 : -1));
+  const turn = (dx, dy) => {
+    alive.current?.turn(dx, dy);
+    setTurned(true);
+    setPlaying(false); // Quien gira una obra la está viendo: no se le cambia.
+  };
+  const onPointerDown = (e) => {
+    if (e.isPrimary && e.button === 0) drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  };
+  // De lado gira la obra; hacia abajo el navegador se queda el gesto (touch-action) y la página baja.
+  const onPointerMove = (e) => {
+    const from = drag.current;
+    if (!from || from.done || from.id !== e.pointerId) return;
+    if (!from.moved) {
+      if (Math.abs(e.clientX - from.x) < 7) return;
+      from.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    turn(e.clientX - from.x, e.clientY - from.y);
+    from.x = e.clientX;
+    from.y = e.clientY;
+  };
+  const onPointerEnd = () => { if (drag.current) drag.current.done = true; };
+  const onKeyDown = (e) => {
+    const step = { ArrowLeft: -40, ArrowRight: 40 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    turn(step, 0);
   };
 
   // Va en el HTML: el navegador pide la miniatura antes de leer los estilos.
@@ -193,7 +214,9 @@ export default function HomeHero() {
           onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering(true)}
           onPointerLeave={() => setHovering(false)}
           onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
         >
           {behind.map((work, i) => (
             <div key={i} aria-hidden="true" className={cn(s.slot, s[`slot${i}`])}>
@@ -206,12 +229,13 @@ export default function HomeHero() {
           <Link
             href={`/obra/${piece.slug}/`}
             draggable={false}
-            onClick={(e) => { if (swipe.current?.moved) e.preventDefault(); swipe.current = null; }}
+            onClick={(e) => { if (e.detail && drag.current?.moved) e.preventDefault(); drag.current = null; }}
+            onKeyDown={onKeyDown}
             className={cn(s.slot, s.main)}
             aria-label={`${piece.name}, ${detail}, $${formatNumber(lowestPrice(piece))} MXN`}
           >
-            <span className={s.float}>
-              <span className={s.canvas} style={{ ...shapeOf(piece), '--accent': piece.accent }}>
+            <span className={cn(s.float, live && !mutating && s.still)}>
+              <span ref={art} className={s.canvas} style={{ ...shapeOf(piece), '--accent': piece.accent }}>
                 <Art
                   key={piece.slug}
                   piece={piece}
@@ -220,7 +244,6 @@ export default function HomeHero() {
                   style={{ background: `url("${piece.thumb}") center / cover` }}
                   className={cn(s.face, mutating && s.faceMutating)}
                 />
-                {clip && <ObraViva key={clip.src} clip={clip} active={moving && inView && previous === null} className={s.alive} />}
                 <span aria-hidden="true" className={s.edge} style={{ backgroundImage: `url(${piece.thumb})` }} />
               </span>
               {mutating && (
@@ -231,6 +254,11 @@ export default function HomeHero() {
               )}
             </span>
           </Link>
+
+          <Obra3D ref={alive} piece={piece} art={art} playing={moving} visible={inView} onLive={setLive} className={cn(s.alive, mutating && s.hidden)} />
+          {live && !turned && (
+            <p className={s.hint}><Rotate3d size={18} aria-hidden="true" /> {t('Arrastra para girarlo', 'Drag to turn it')}</p>
+          )}
         </div>
 
         <div className={s.caption}>
@@ -241,17 +269,15 @@ export default function HomeHero() {
             </span>
             <span className="shrink-0 text-xl font-black tabular-nums">${formatNumber(lowestPrice(piece))}</span>
           </Link>
-          {(WORKS.length > 1 || clip) && (
-            <button
-              type="button"
-              // Un solo botón detiene todo: el cambio de obras y la obra que se mueve.
-              onClick={() => { setPlaying(!moving); setMoving(!moving); }}
-              aria-label={moving ? t('Pausar el movimiento', 'Pause the motion') : t('Reanudar el movimiento', 'Resume the motion')}
-              className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/30 bg-black/40 hover:border-white', focusRing)}
-            >
-              {moving ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            </button>
-          )}
+          <button
+            type="button"
+            // Un solo botón detiene todo: el cambio de obras y la obra que se mueve.
+            onClick={() => { setPlaying(!moving); setMoving(!moving); }}
+            aria-label={moving ? t('Pausar el movimiento', 'Pause the motion') : t('Reanudar el movimiento', 'Resume the motion')}
+            className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/30 bg-black/40 hover:border-white', focusRing)}
+          >
+            {moving ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+          </button>
         </div>
 
         <p className={s.lead}>

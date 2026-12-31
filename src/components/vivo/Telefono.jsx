@@ -19,6 +19,9 @@ export default function Telefono({ piece, clip }) {
   const phone = useRef(null);
   const at = useRef({ ...START });
   const touched = useRef(false);
+  const drag = useRef(null);
+  const goal = useRef(null);
+  const gliding = useRef(0);
   const inView = useInView(box);
   const reduced = useReducedMotion();
   const inset = `${((1 - 1 / MARGIN) / 2) * 100}%`;
@@ -49,11 +52,57 @@ export default function Telefono({ piece, clip }) {
     return () => cancelAnimationFrame(frame);
   }, [inView, reduced]);
 
-  const follow = (e) => {
-    if (!box.current.hasPointerCapture(e.pointerId)) return;
-    const rect = box.current.getBoundingClientRect();
-    place(((e.clientX - rect.left) / rect.width) * 100, ((e.clientY - rect.top) / rect.height) * 100);
+  // El teléfono va hacia el dedo en vez de aparecer debajo: así nunca brinca.
+  const glideTo = (x, y) => {
+    goal.current = { x: clamp(x, 14, 86), y: clamp(y, 34, 66) };
+    if (gliding.current) return;
+    const step = () => {
+      const { x: gx, y: gy } = goal.current;
+      const dx = gx - at.current.x;
+      const dy = gy - at.current.y;
+      const near = Math.hypot(dx, dy) < 0.1;
+      place(near ? gx : at.current.x + dx * 0.4, near ? gy : at.current.y + dy * 0.4);
+      gliding.current = near ? 0 : requestAnimationFrame(step);
+    };
+    gliding.current = requestAnimationFrame(step);
   };
+  useEffect(() => () => cancelAnimationFrame(gliding.current), []);
+
+  const pointAt = (e) => {
+    const rect = box.current.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 };
+  };
+  const onPointerDown = (e) => {
+    if (drag.current || e.button !== 0) return;
+    const point = pointAt(e);
+    const held = phone.current.contains(e.target);
+    // Tomado del teléfono, conserva el punto de donde se agarró. Desde fuera, espera a saber si es
+    // un arrastre de lado o si la persona solo quiere bajar por la página.
+    drag.current = { id: e.pointerId, held, startX: e.clientX, dx: held ? at.current.x - point.x : 0, dy: held ? at.current.y - point.y : 0 };
+    if (held) touched.current = true;
+    box.current.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e) => {
+    const from = drag.current;
+    if (from?.id !== e.pointerId) return;
+    if (!from.held) {
+      if (Math.abs(e.clientX - from.startX) < 7) return;
+      from.held = true;
+      touched.current = true;
+    }
+    const point = pointAt(e);
+    glideTo(point.x + from.dx, point.y + from.dy);
+  };
+  const onPointerUp = (e) => {
+    const from = drag.current;
+    if (from?.id !== e.pointerId) return;
+    drag.current = null;
+    if (from.held) return;
+    touched.current = true; // un toque fuera del teléfono lo llama
+    const point = pointAt(e);
+    glideTo(point.x, point.y);
+  };
+  const onPointerLost = (e) => { if (drag.current?.id === e.pointerId) drag.current = null; };
 
   const onKeyDown = (e) => {
     const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
@@ -68,8 +117,11 @@ export default function Telefono({ piece, clip }) {
       ref={box}
       className={cn(s.box, clip.aspect > 1 && s.wide)}
       style={{ '--aspect': clip.aspect }}
-      onPointerDown={(e) => { touched.current = true; box.current.setPointerCapture(e.pointerId); follow(e); }}
-      onPointerMove={follow}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerLost}
+      onLostPointerCapture={onPointerLost}
     >
       <div className={s.art} style={{ inset }}>
         <img src={piece.image} alt={piece.name} loading="lazy" draggable={false} className={s.still} />

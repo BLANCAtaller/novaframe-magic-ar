@@ -130,3 +130,8 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Nubes Rosas usa la imagen limpia (`scripts/arte-nubes-rosas.py`). Está reconstruida desde la foto: sirve para pantalla, no para imprimir más grande.
 - Botones redondeados en toda la tienda. Los cuadros siguen con esquinas rectas, como son.
 - «Tu foto» se prueba en una pared clara desde la portada. Entrega, pago y pasos para comprar quedaron en una sola sección.
+
+## 31-dic-2026: obras que se giran en la portada
+- La portada usa el motor del taller (`src/lib/magic/taller`, copia sin cambios) en vez de grabaciones: las cinco obras se animan y se giran con el dedo. Se descarga aparte, después de la página. Si el teléfono no puede, se queda la imagen quieta.
+- De lado gira la obra; hacia arriba o abajo, la página se desplaza.
+- El teléfono que se arrastra ya no se suelta: antes Safari podía tomar el gesto como desplazamiento. Conserva el punto de donde se agarra. El cuadro quieto se ve más claro.
