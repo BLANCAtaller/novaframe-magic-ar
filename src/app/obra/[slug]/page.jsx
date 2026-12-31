@@ -12,9 +12,10 @@ export async function generateMetadata({ params }) {
   const piece = findPiece((await params).slug);
   if (!piece) return {};
   const many = piece.sizes.length > 1;
+  const sold = piece.type === 'stock' ? 'pieza única lista para entregar' : 'se imprime sobre pedido';
   const price = `${many ? 'desde ' : ''}$${formatNumber(lowestPrice(piece))} MXN`;
   const title = `${piece.name}, ${price}`;
-  const description = `${piece.description.es} ${many ? `${piece.sizes.length} medidas, se imprime sobre pedido.` : `${sizeLabel(piece)}, pieza única lista para entregar.`}`;
+  const description = `${piece.description.es} ${many ? `${piece.sizes.length} medidas, se imprime sobre pedido.` : `${sizeLabel(piece)}, ${sold}.`}`;
   const url = `/obra/${piece.slug}/`;
   // JPG y no WebP: es lo que toda app de mensajes sabe mostrar al compartir el enlace.
   const image = { url: `/images/compartir/${piece.slug}.jpg`, width: 1200, height: 630, alt: piece.name };

@@ -1,4 +1,5 @@
 import { PAUSED_PIECES, PHOTO_PRICE_LIST, PRICE_LIST, VISIBLE_STOCK, worksWithCamera } from '../config/store.js';
+import { CLASSICS } from './clasicos.js';
 import { AVAILABLE_STOCK } from './stockPieces.js';
 
 /**
@@ -11,7 +12,7 @@ import { AVAILABLE_STOCK } from './stockPieces.js';
  */
 
 // Obras con imagen limpia: su foto vieja, con el plástico puesto, ya no se enseña (Jesus, 31-dic-2026).
-const CLEAN_ART = new Set(['astronauta-nubes-rosas']);
+const CLEAN_ART = new Set(['astronauta-nubes-rosas', 'astronauta-wormhole', 'astronauta-espacial', 'geisha-pop-art', 'estatua-bubblegum']);
 
 // Color dominante de cada obra: tiñe la luz de su ficha y su tarjeta.
 const ACCENTS = {
@@ -80,7 +81,7 @@ const onOrder = [
       es: 'El cielo en remolinos que Van Gogh pintó en 1889, impreso en lona.',
       en: 'The swirling sky Van Gogh painted in 1889, printed on vinyl.',
     },
-    category: 'Arte clásico',
+    category: 'Van Gogh',
     landscape: true,
     ratio: 1.25,
     sizes: ['30x36cm', '42x52cm', '60x80cm'],
@@ -97,7 +98,7 @@ const onOrder = [
       es: 'La ola de Hokusai a punto de romper, con el monte Fuji al fondo.',
       en: 'Hokusai’s wave about to break, with Mount Fuji in the distance.',
     },
-    category: 'Arte clásico',
+    category: 'Japón',
     landscape: true,
     ratio: 1.47,
     sizes: ['40x60cm', '50x70cm', '60x90cm', '100x140cm'],
@@ -114,7 +115,7 @@ const onOrder = [
       es: 'Las luces de Arlés sobre el río, pintadas por Van Gogh en 1888.',
       en: 'The lights of Arles on the river, painted by Van Gogh in 1888.',
     },
-    category: 'Arte clásico',
+    category: 'Van Gogh',
     landscape: true,
     ratio: 1.29,
     sizes: ['30x36cm', '42x52cm', '60x80cm', '80x100cm', '90x120cm'],
@@ -131,7 +132,7 @@ const onOrder = [
       es: 'El café iluminado de Arlés que Van Gogh pintó en 1888, bajo un cielo con estrellas.',
       en: 'The glowing café in Arles Van Gogh painted in 1888, under a starry sky.',
     },
-    category: 'Arte clásico',
+    category: 'Van Gogh',
     ratio: 0.797,
     // Su archivo no da para más: en 60x80 baja de 100 puntos por pulgada.
     sizes: ['30x36cm', '42x52cm'],
@@ -140,6 +141,26 @@ const onOrder = [
     accent: '#f2b632',
     ar: worksWithCamera('terraza-de-cafe'),
   },
+  // Diseños propios. Su archivo mide unos 768 x 1289 px, lo mismo que el de Wormhole, que Jesus ya
+  // imprimió en 34 x 56: no ofrecerlos más grandes sin un archivo mejor.
+  ...[
+    ['puerta-purpura', 'Puerta púrpura', '#ff4fd0', 'Una escalera hacia una puerta de luz rosa entre nubes.', 'A stairway to a doorway of pink light among the clouds.'],
+    ['kronos-en-el-universo', 'Kronos en el universo', '#7a8cff', 'Una escultura pensativa hecha de estrellas y cristal.', 'A pensive sculpture made of stars and crystal.'],
+    ['llamada-al-cielo', 'Llamada al Cielo', '#ffb347', 'El cielo se abre en un anillo de luz sobre la montaña.', 'The sky opens in a ring of light above the mountain.'],
+  ].map(([slug, name, accent, es, en]) => ({
+    slug,
+    type: 'order',
+    name,
+    description: { es, en },
+    category: 'Fantasía',
+    ratio: 34 / 56,
+    sizes: ['34x56cm'],
+    image: `/images/obras/${slug}.webp`,
+    thumb: `/images/obras/${slug}-600.webp`,
+    accent,
+    ar: worksWithCamera(slug),
+  })),
+  ...CLASSICS,
   {
     slug: 'matias-bubble-bath',
     type: 'order',

@@ -18,7 +18,7 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const spaceGrotesk = Space_Grotesk({ variable: '--font-space-grotesk', subsets: ['latin'], preload: false });
 
 const title = 'NovaFrame — Cuadros en lona impresa';
-const description = 'Cuadros impresos en lona: Van Gogh, Hokusai y tu foto en la medida que elijas. Entrega en Chihuahua.';
+const description = 'Cuadros impresos en lona: astronautas, arte pop, Van Gogh, Klimt y tu foto. Entrega en Chihuahua.';
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),

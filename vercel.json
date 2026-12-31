@@ -84,52 +84,12 @@
       "permanent": false
     },
     {
-      "source": "/obra/astronauta-wormhole",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
-      "source": "/obra/astronauta-wormhole/",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
-      "source": "/obra/geisha-pop-art",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
-      "source": "/obra/geisha-pop-art/",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
-      "source": "/obra/astronauta-espacial",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
-      "source": "/obra/astronauta-espacial/",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
       "source": "/obra/city-reflection",
       "destination": "/obras",
       "permanent": false
     },
     {
       "source": "/obra/city-reflection/",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
-      "source": "/obra/estatua-bubblegum",
-      "destination": "/obras",
-      "permanent": false
-    },
-    {
-      "source": "/obra/estatua-bubblegum/",
       "destination": "/obras",
       "permanent": false
     }

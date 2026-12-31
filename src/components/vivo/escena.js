@@ -1,18 +1,23 @@
 // Se carga aparte, con import(): three y el motor pesan demasiado para la primera carga.
 import * as THREE from 'three';
-import { GRAN_OLA, NOCHE_ESTRELLADA, NUBES_ROSAS, RODANO, TERRAZA } from '@/lib/magic/taller/aprobadas';
+import { ESPACIAL, ESTATUA, GEISHA, GRAN_OLA, NOCHE_ESTRELLADA, NUBES_ROSAS, RODANO, TERRAZA, WORMHOLE } from '@/lib/magic/taller/aprobadas';
 import { crearEfecto } from '@/lib/magic/taller/motor';
 import { limpiarAnimacion } from '@/lib/magic/taller/tipos';
 import { MARGIN } from '@/data/vivas';
 
-// Animaciones aprobadas en el taller, sin cambios. Nubes Rosas usa la imagen completa con la que se
-// animó: la de la tienda está recortada a la medida impresa y movería las zonas.
+// Animaciones aprobadas en el taller, sin cambios. Las piezas impresas usan la imagen completa con la que se
+// animaron: la de la tienda está recortada a la medida impresa y movería las zonas.
+// `yaw`: hasta dónde se gira. En estas la figura se levanta mucho y vista muy de lado se deforma.
 const ANIMATIONS = {
   'la-noche-estrellada': { animation: NOCHE_ESTRELLADA },
   'la-gran-ola': { animation: GRAN_OLA },
   'noche-sobre-el-rodano': { animation: RODANO },
   'terraza-de-cafe': { animation: TERRAZA },
   'astronauta-nubes-rosas': { animation: NUBES_ROSAS, image: '/images/animadas/astronauta-nubes-rosas.webp' },
+  'astronauta-wormhole': { animation: WORMHOLE, image: '/images/animadas/astronauta-wormhole.webp', yaw: 0.85 },
+  'astronauta-espacial': { animation: ESPACIAL, image: '/images/animadas/astronauta-espacial.webp', yaw: 0.62 },
+  'geisha-pop-art': { animation: GEISHA, image: '/images/animadas/geisha-pop-art.webp', yaw: 0.85 },
+  'estatua-bubblegum': { animation: ESTATUA, image: '/images/animadas/estatua-bubblegum.webp', yaw: 0.62 },
 };
 
 const FOV = 30;
@@ -46,6 +51,7 @@ export function createScene(canvas) {
   let box = null;
   let ratio = Math.min(2, window.devicePixelRatio);
   let light = false;
+  let maxYaw = LIMIT.yaw;
   let request = 0;
   let clock = 0;
   let slow = 0;
@@ -69,6 +75,8 @@ export function createScene(canvas) {
     const { distance } = camera.userData;
     camera.position.set(Math.sin(now.yaw) * Math.cos(now.pitch) * distance, Math.sin(now.pitch) * distance, Math.cos(now.yaw) * Math.cos(now.pitch) * distance);
     camera.lookAt(0, 0, 0);
+    // De lado se aplana lo que flota, igual que en la cámara.
+    if (effect) effect.object.scale.z = 1 - 0.35 * clamp((Math.abs(now.yaw) - 0.35) / 0.5, 0, 1);
     renderer.render(scene, camera);
   };
 
@@ -87,6 +95,9 @@ export function createScene(canvas) {
       const image = await loadImage(own ?? fallbackImage);
       if (id !== request) return false;
       clear();
+      maxYaw = ANIMATIONS[slug].yaw ?? LIMIT.yaw;
+      goal.yaw = clamp(goal.yaw, -maxYaw, maxYaw);
+      now.yaw = clamp(now.yaw, -maxYaw, maxYaw);
       aspect = image.naturalHeight / image.naturalWidth;
       effect = crearEfecto({ piece: { aspect }, image, animacion: limpiarAnimacion({ duracion: 12, ...animation }) });
       if (light) effect.setCalidad('ligera');
@@ -107,7 +118,7 @@ export function createScene(canvas) {
     /** `width` y `height`: el lienzo; `art`: el ancho de la obra quieta. Todo en px. */
     resize(next) { box = next; frame(); if (effect) draw(); },
     turn(dx, dy) {
-      goal.yaw = clamp(goal.yaw - dx * 0.007, -LIMIT.yaw, LIMIT.yaw);
+      goal.yaw = clamp(goal.yaw - dx * 0.007, -maxYaw, maxYaw);
       goal.pitch = clamp(goal.pitch + dy * 0.005, LIMIT.down, LIMIT.up);
       touchedAt = performance.now();
     },

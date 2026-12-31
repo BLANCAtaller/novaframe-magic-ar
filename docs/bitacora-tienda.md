@@ -135,3 +135,10 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - La portada usa el motor del taller (`src/lib/magic/taller`, copia sin cambios) en vez de grabaciones: las cinco obras se animan y se giran con el dedo. Se descarga aparte, después de la página. Si el teléfono no puede, se queda la imagen quieta.
 - De lado gira la obra; hacia arriba o abajo, la página se desplaza.
 - El teléfono que se arrastra ya no se suelta: antes Safari podía tomar el gesto como desplazamiento. Conserva el punto de donde se agarra. El cuadro quieto se ve más claro.
+
+## 31-dic-2026: 32 obras y portada sin repetidas
+- Regresan Wormhole, Geisha, Espacial y Bubblegum con arte limpio. City Reflection sigue en pausa: solo hay foto con plástico.
+- 20 clásicos de dominio público sobre pedido (`src/data/clasicos.js`), solo en medidas con 100 ppp o más.
+- Kronos, Llamada al Cielo y Puerta púrpura solo en 34x56: sus archivos son chicos, imprimir una prueba antes de entregar.
+- `src/data/portada.js` reparte las obras por sección para que ninguna se repita; lo cuida `tests/portada.test.mjs`.
+- En la portada cada animación tiene su giro máximo (`yaw` en `escena.js`): vistas muy de lado, las figuras que salen del cuadro se deforman.

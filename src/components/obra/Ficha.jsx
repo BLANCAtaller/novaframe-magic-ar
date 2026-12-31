@@ -98,7 +98,9 @@ export default function Ficha({ slug }) {
             <p className="mt-3 flex items-start gap-2.5 text-base text-white/85">
               <span aria-hidden="true" className={cn('mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full', isOrder ? 'border-2 border-neon-pink' : 'bg-neon-blue')} />
               {isOrder && isStock && t('En esta medida se imprime sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien.', 'In this size it is printed to order. Before charging you, we confirm over WhatsApp that the image looks right.')}
-              {isOrder && !isStock && t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on vinyl in the size you choose.')}
+              {isOrder && !isStock && (piece.sizes.length > 1
+                ? t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on vinyl in the size you choose.')
+                : t('Sobre pedido: se imprime en lona en esta medida.', 'Made to order: printed on vinyl in this size.'))}
               {isOrder && cropped && t(' La imagen se recorta para llenar la medida: mírala en «En tu espacio».', ' The image is cropped to fill the size: see it under “In your room”.')}
               {!isOrder && t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on vinyl.')}
             </p>
@@ -123,7 +125,7 @@ export default function Ficha({ slug }) {
             {isOrder && (
               <div className="mt-8">
                 {/* Con la sala abierta en teléfono, el selector ya está junto a ella */}
-                <div className={cn(view === 'espacio' && 'max-lg:hidden', isStock && 'hidden')}>
+                <div className={cn(view === 'espacio' && 'max-lg:hidden', (isStock || piece.sizes.length < 2) && 'hidden')}>
                   <h2 className="mb-3 text-xl font-black tracking-tight">{t('Elige la medida', 'Choose a size')}</h2>
                   <SizePicker piece={piece} value={size} onChange={chooseSize} />
                 </div>

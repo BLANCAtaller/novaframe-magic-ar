@@ -4,7 +4,8 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/contexts/LanguageContext';
-import { PIECES, defaultSize, findPiece, sizeLabel } from '@/data/catalog';
+import { defaultSize, findPiece, sizeLabel } from '@/data/catalog';
+import { ROOM } from '@/data/portada';
 import { cn } from '@/lib/utils';
 import { useInView } from './hooks';
 import { bodyText, container, focusRing, primaryButton, sectionTitle } from './ui';
@@ -13,14 +14,14 @@ const Loading = () => <div className="h-full w-full animate-pulse bg-white/5 mot
 const SalaPreview = dynamic(() => import('@/components/sala/SalaPreview'), { ssr: false, loading: Loading });
 
 const MAX_ON_WALL = 3;
-const SUGGESTED = ['astronauta-nubes-rosas', 'la-noche-estrellada'].filter((slug) => findPiece(slug));
+const SUGGESTED = ROOM.slice(0, 2).map((piece) => piece.slug);
 
 export default function YourSpace() {
   const t = useT();
   const roomRef = useRef(null);
   const near = useInView(roomRef, { margin: '500px', once: true });
   const [saveData, setSaveData] = useState(false);
-  const [chosen, setChosen] = useState(SUGGESTED.length ? SUGGESTED : [PIECES[0].slug]);
+  const [chosen, setChosen] = useState(SUGGESTED);
 
   // Con ahorro de datos activado, la sala se carga solo si la persona la pide.
   useEffect(() => setSaveData(Boolean(navigator.connection?.saveData)), []);
@@ -58,7 +59,7 @@ export default function YourSpace() {
 
       <div className={cn(container, 'mt-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between')}>
         <div role="group" aria-label={t('Obras en la pared', 'Artworks on the wall')} className="flex flex-wrap gap-2 sm:gap-3">
-          {PIECES.map((piece) => {
+          {ROOM.map((piece) => {
             const on = chosen.includes(piece.slug);
             return (
               <button

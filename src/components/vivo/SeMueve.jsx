@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { bodyText, container, focusRing, primaryButton, secondaryButton, sectionTitle } from '@/components/home/ui';
 import { CAMERA } from '@/config/store';
 import { useT } from '@/contexts/LanguageContext';
-import { PIECES, lowestPrice } from '@/data/catalog';
+import { lowestPrice } from '@/data/catalog';
+import { PHONE } from '@/data/portada';
 import { clipOf } from '@/data/vivas';
 import { cn, formatNumber } from '@/lib/utils';
 import Telefono from './Telefono';
 
-const ALIVE = PIECES.filter((piece) => clipOf(piece.slug));
+const ALIVE = PHONE.filter((piece) => clipOf(piece.slug));
 
 /** Lo que distingue a NovaFrame, enseñado en vez de contado. */
 export default function SeMueve() {
@@ -52,7 +53,7 @@ export default function SeMueve() {
             <a href={CAMERA.url} className={secondaryButton}>{t('Abrir cámara', 'Open camera')}</a>
           </div>
           <p className="mt-5 max-w-[34rem] text-base text-white/75">
-            {t('Grabación de la animación real. Hoy la cámara reconoce tres obras de Van Gogh y La gran ola; las demás de la tienda todavía no.', 'Recording of the real animation. Today the camera recognizes three works by Van Gogh and The Great Wave; the other pieces in the store do not work with it yet.')}
+            {t('Grabación de la animación real. La cámara reconoce las obras que en la tienda dicen «Se mueve con la cámara».', 'Recording of the real animation. The camera recognizes the works marked “Moves with the camera” in the store.')}
           </p>
         </div>
       </div>

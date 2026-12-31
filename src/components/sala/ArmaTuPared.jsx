@@ -278,7 +278,7 @@ function Rack({ wall, onToggle }) {
   const t = useT();
   return (
     <div className="relative">
-      <ul aria-label={t('Obras para colgar', 'Artworks to hang')} className="flex items-end gap-4 overflow-x-auto px-4 pb-0 pt-6 [--cm:1.4px] [scrollbar-width:none] sm:px-0 lg:justify-between lg:[--cm:1.7px]">
+      <ul aria-label={t('Obras para colgar', 'Artworks to hang')} className="flex items-end gap-4 overflow-x-auto px-4 pb-0 pt-6 [--cm:1.4px] [scrollbar-width:none] sm:px-0 lg:[scrollbar-color:#fff6_transparent] lg:[scrollbar-width:thin] lg:[--cm:1.7px]">
         {PIECES.map((piece) => {
           const on = wall.some((w) => w.slug === piece.slug);
           const { width, height } = dimensionsOf(piece, defaultSize(piece));

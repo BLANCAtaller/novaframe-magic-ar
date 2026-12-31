@@ -6,15 +6,14 @@ import { preload } from 'react-dom';
 import { Pause, Play, Rotate3d } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { PIECES, defaultSize, dimensionsOf, lowestPrice, sizeLabel } from '@/data/catalog';
+import { HERO } from '@/data/portada';
 import Obra3D from '@/components/vivo/Obra3D';
 import { cn, formatNumber } from '@/lib/utils';
 import { useInView } from './hooks';
 import { focusRing, primaryButton, secondaryButton } from './ui';
 import s from './hero.module.css';
 
-// Abre Van Gogh: se reconoce al instante y se puede pedir las veces que sea.
-const OPENING = 'la-noche-estrellada';
-const WORKS = [...PIECES].sort((a, b) => (b.slug === OPENING) - (a.slug === OPENING));
+const WORKS = HERO;
 const FROM_PRICE = Math.min(...PIECES.map(lowestPrice));
 
 const HOLD_MS = 13000; // Casi un ciclo de la animación, para que se vea lo que sale del cuadro.

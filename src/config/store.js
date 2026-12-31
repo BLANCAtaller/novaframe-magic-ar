@@ -22,14 +22,11 @@ export const VISIBLE_STOCK = [
 /** Piezas en pausa: siguen en el repositorio, pero no salen en la tienda, en la experiencia de
  *  cámara ni en los archivos que se publican. Para reactivar una, se quita de esta lista.
  *  Matías: la imagen trae una firma que no es de Jesus (29-dic-2026); falta saber de quién es.
- *  Las otras cinco: la misma imagen ya circula en internet y no se sabe de quién es (30-dic-2026). */
+ *  City Reflection: solo hay foto del cuadro con el plástico puesto; vuelve cuando haya imagen limpia.
+ *  Wormhole, Geisha, Espacial y Bubblegum volvieron a la venta (Jesus, 31-dic-2026). */
 export const PAUSED_PIECES = [
   'matias-bubble-bath',
-  'astronauta-wormhole',
-  'geisha-pop-art',
-  'astronauta-espacial',
   'city-reflection',
-  'estatua-bubblegum',
 ];
 
 export const INSTAGRAM_URL = 'https://www.instagram.com/novaframe.art/';
@@ -105,11 +102,15 @@ export const CAMERA = {
   live: true,
   url: 'https://novaframe-magic-ar.vercel.app/magic/',
   pieces: [
-    { slug: 'astronauta-wormhole', name: { es: 'Astronauta Wormhole', en: 'Wormhole Astronaut' }, image: '/images/camara/astronauta-wormhole.webp', width: 900, height: 1482 },
     { slug: 'la-noche-estrellada', name: { es: 'La noche estrellada', en: 'The Starry Night' }, author: 'Van Gogh', image: '/images/camara/la-noche-estrellada.webp', width: 900, height: 720 },
     { slug: 'noche-sobre-el-rodano', name: { es: 'Noche estrellada sobre el Ródano', en: 'Starry Night Over the Rhône' }, author: 'Van Gogh', image: '/images/camara/noche-sobre-el-rodano.webp', width: 900, height: 698 },
     { slug: 'terraza-de-cafe', name: { es: 'Terraza de café por la noche', en: 'Café Terrace at Night' }, author: 'Van Gogh', image: '/images/camara/terraza-de-cafe.webp', width: 718, height: 900 },
     { slug: 'la-gran-ola', name: { es: 'La gran ola', en: 'The Great Wave' }, author: 'Hokusai', image: '/images/camara/la-gran-ola.webp', width: 900, height: 612 },
+    { slug: 'astronauta-wormhole', name: { es: 'Astronauta Wormhole', en: 'Wormhole Astronaut' }, image: '/images/obras/astronauta-wormhole-600.webp', width: 364, height: 600 },
+    { slug: 'astronauta-nubes-rosas', name: { es: 'Astronauta Nubes Rosas', en: 'Pink Clouds Astronaut' }, image: '/images/obras/astronauta-nubes-rosas-600.webp', width: 307, height: 600 },
+    { slug: 'geisha-pop-art', name: { es: 'Geisha Pop Art', en: 'Pop Art Geisha' }, image: '/images/obras/geisha-pop-art-600.webp', width: 307, height: 600 },
+    { slug: 'estatua-bubblegum', name: { es: 'Estatua Bubblegum', en: 'Bubblegum Statue' }, image: '/images/obras/estatua-bubblegum-600.webp', width: 307, height: 600 },
+    { slug: 'astronauta-espacial', name: { es: 'Astronauta Espacial', en: 'Space Astronaut' }, image: '/images/obras/astronauta-espacial-600.webp', width: 568, height: 600 },
   ].filter((piece) => !PAUSED_PIECES.includes(piece.slug)),
 };
 

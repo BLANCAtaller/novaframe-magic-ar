@@ -9,8 +9,8 @@ test('solo se mueven las obras que la cámara publicada reconoce', () => {
   for (const { slug } of PIECES) {
     assert.equal(Boolean(clipOf(slug)), CAMERA.pieces.some((piece) => piece.slug === slug), slug);
   }
-  assert.equal(clipOf('astronauta-nubes-rosas'), null);
-  assert.equal(clipOf('astronauta-wormhole'), null, 'una obra en pausa no se enseña');
+  assert.equal(clipOf('el-beso'), null, 'los clásicos sin animación no la prometen');
+  assert.equal(clipOf('city-reflection'), null, 'una obra en pausa no se enseña');
 });
 
 test('cada video existe y es ligero para datos de teléfono', () => {
