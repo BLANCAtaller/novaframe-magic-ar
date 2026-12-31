@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, MessageCircle, Minus, Plus, Share2 } from 'lucide-react';
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import ObraCard from '@/components/obras/ObraCard';
-import { DELIVERY, DEPOSIT_SIZES, PAYMENT } from '@/config/store';
+import { DELIVERY, DEPOSIT_SIZES, ORDER_DAYS, PAYMENT } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { finishPrice } from '@/config/acabados';
 import { PIECES, defaultSize, findPiece, isReady, priceOf, sizeLabel, sizesToTry } from '@/data/catalog';
@@ -99,8 +99,8 @@ export default function Ficha({ slug }) {
               <span aria-hidden="true" className={cn('mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full', isOrder ? 'border-2 border-neon-pink' : 'bg-neon-blue')} />
               {isOrder && isStock && t('En esta medida se imprime sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien.', 'In this size it is printed to order. Before charging you, we confirm over WhatsApp that the image looks right.')}
               {isOrder && !isStock && (piece.sizes.length > 1
-                ? t('Sobre pedido: se imprime en lona en la medida que elijas.', 'Made to order: printed on vinyl in the size you choose.')
-                : t('Sobre pedido: se imprime en lona en esta medida.', 'Made to order: printed on vinyl in this size.'))}
+                ? t(`Sobre pedido: se imprime en lona en la medida que elijas y está lista en ${ORDER_DAYS.es}.`, `Made to order: printed on vinyl in the size you choose and ready in ${ORDER_DAYS.en}.`)
+                : t(`Sobre pedido: se imprime en lona en esta medida y está lista en ${ORDER_DAYS.es}.`, `Made to order: printed on vinyl in this size and ready in ${ORDER_DAYS.en}.`))}
               {isOrder && cropped && t(' La imagen se recorta para llenar la medida: mírala en «En tu espacio».', ' The image is cropped to fill the size: see it under “In your room”.')}
               {!isOrder && t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on vinyl.')}
             </p>

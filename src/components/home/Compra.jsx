@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { DELIVERY_DAYS, SHIPPING } from '@/config/store';
+import { DELIVERY_DAYS, ORDER_DAYS, SHIPPING } from '@/config/store';
 import { useT } from '@/contexts/LanguageContext';
 import { cn, formatNumber } from '@/lib/utils';
 import Particulas from './Particulas';
@@ -21,7 +21,7 @@ export default function Compra() {
       t('Se abre WhatsApp con el mensaje ya escrito. Por ahí acordamos el pago: transferencia, o efectivo al recibirlo en la ciudad de Chihuahua.', 'WhatsApp opens with the message already written. We agree on payment there: bank transfer, or cash on delivery in Chihuahua city.'),
       '/support/', t('Resolver una duda', 'Get an answer')],
     ['truck', t('Llega hasta tu puerta', 'It comes to your door'),
-      t(`En la ciudad de Chihuahua, en ${DELIVERY_DAYS.es} si la obra ya está impresa. Lo que va sobre pedido se imprime en tu medida y te decimos la fecha por WhatsApp.`, `In Chihuahua city, in ${DELIVERY_DAYS.en} if the piece is already printed. Made-to-order pieces are printed in your size and we tell you the date on WhatsApp.`),
+      t(`En la ciudad de Chihuahua, en ${DELIVERY_DAYS.es} si la obra ya está impresa. Las que van sobre pedido se imprimen en tu medida y están listas en ${ORDER_DAYS.es}.`, `In Chihuahua city, in ${DELIVERY_DAYS.en} if the piece is already printed. Made-to-order pieces are printed in your size and ready in ${ORDER_DAYS.en}.`),
       '/support/#entrega', t('Cómo entregamos', 'How we deliver')],
   ];
 

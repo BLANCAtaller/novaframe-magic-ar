@@ -14,6 +14,7 @@ const rules = {
   // Fotos viejas de la pieza armada: solo las que la tienda todavía enseña.
   stock: (file) => PIECES.some((piece) => piece.photo?.endsWith(`/${file}`)),
   obras: (file) => slugs.includes(file.replace(/(-600)?\.webp$/, '')),
+  animadas: (file) => slugs.includes(file.replace('.webp', '')),
   camara: (file) => !PAUSED_PIECES.includes(file.replace('.webp', '')),
   compartir: (file) => file.startsWith('tu-foto') || slugs.includes(file.replace('.jpg', '')),
 };

@@ -13,7 +13,7 @@ import { AVAILABLE_STOCK } from './stockPieces.js';
 
 // Obras con imagen limpia: su foto vieja, con el plástico puesto, ya no se enseña (Jesus, 31-dic-2026).
 const CLEAN_ART = new Set(['astronauta-nubes-rosas', 'astronauta-wormhole', 'astronauta-espacial', 'geisha-pop-art', 'estatua-bubblegum',
-  'alicia-lego', 'matias-banera', 'mickey-money', 'pato-millonario', 'mickey-grafiti']);
+  'alicia-lego', 'matias-banera', 'mickey-money', 'pato-millonario', 'mickey-grafiti', 'cyberpunk-rojo']);
 
 // Medidas extra que aguanta su archivo de impresión; una lista vacía deja solo la ya impresa.
 // Las que no están aquí ofrecen toda la lista de precios.
@@ -23,6 +23,7 @@ const OTHER_SIZES = {
   'mickey-money': [],
   'pato-millonario': [],
   'mickey-grafiti': [],
+  'cyberpunk-rojo': [],
 };
 
 // Color dominante de cada obra: tiñe la luz de su ficha y su tarjeta.
@@ -195,6 +196,24 @@ const onOrder = [
     ar: worksWithCamera(slug),
   })),
   ...CLASSICS,
+  // Completa el juego Money. No está impreso (31-dic-2026). Su archivo mide 1443 x 1600 px: en 30 x 36 da 113 puntos
+  // por pulgada y en 42 x 52 ya baja de 80.
+  {
+    slug: 'ambition',
+    type: 'order',
+    name: 'Ambition',
+    description: {
+      es: 'Un conejo de bata roja, con puro y moneda, sobre una montaña de oro.',
+      en: 'A rabbit in a red robe, with a cigar and a coin, on a mountain of gold.',
+    },
+    category: 'Personajes',
+    ratio: 0.902,
+    sizes: ['30x36cm'],
+    image: '/images/obras/ambition.webp',
+    thumb: '/images/obras/ambition-600.webp',
+    accent: '#e0a32e',
+    ar: worksWithCamera('ambition'),
+  },
   // Va sobre pedido: Jesus ya imprimió uno y le gustó (31-dic-2026), pero falta saber en qué medida y si lo vende. Su archivo da 100 puntos por pulgada hasta 52 cm por lado y es casi
   // cuadrado: en las demás medidas se cortaría la firma o la espuma.
   {

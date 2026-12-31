@@ -1,5 +1,6 @@
 import { findPiece, isReady, priceOf, sizeLabel } from '../data/catalog.js';
 import { cleanExtras, extrasRows, finishPrice, hasExtras, isFinishQuoted } from '../config/acabados.js';
+import { GAMES, discountOf } from '../data/colecciones.js';
 import { DELIVERY, DEPOSIT_SIZES, SHIPPING } from '../config/store.js';
 
 /** Un renglón del carrito solo guarda qué pieza, qué medida y cuántas.
@@ -52,7 +53,25 @@ export function detailLines(lines) {
   });
 }
 
-export const cartTotal = (lines) => detailLines(lines).reduce((sum, l) => sum + l.total, 0);
+/** Juegos completos que hay en el carrito y lo que descuentan. Cada juego toma una de cada obra; si de una
+ *  hay varias medidas, cuenta la de mayor precio. Marco, luz y regalo no entran: se usa `printPrice`. */
+export function gameDiscounts(lines) {
+  const details = detailLines(lines);
+  return GAMES.flatMap((game) => {
+    const units = game.pieces.map((piece) => details
+      .filter((l) => l.slug === piece.slug)
+      .flatMap((l) => Array(l.quantity).fill(l.printPrice))
+      .sort((a, b) => b - a));
+    const sets = Math.min(...units.map((prices) => prices.length));
+    if (!sets) return [];
+    const amount = units.flatMap((prices) => prices.slice(0, sets)).reduce((sum, price) => sum + discountOf(price), 0);
+    return amount ? [{ id: game.id, name: game.name, sets, amount }] : [];
+  });
+}
+
+/** Lo que suman las obras antes del descuento. */
+export const piecesTotal = (lines) => detailLines(lines).reduce((sum, l) => sum + l.total, 0);
+export const cartTotal = (lines) => piecesTotal(lines) - gameDiscounts(lines).reduce((sum, d) => sum + d.amount, 0);
 /** Hay algo que Jesus tiene que cotizar aparte: el total que se ve todavía no lo incluye. */
 export const needsQuote = (lines) => sanitizeLines(lines).some((l) => Boolean(l.gift) || isFinishQuoted(l));
 export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity, 0);
@@ -83,6 +102,7 @@ export function orderMessage({ lines, customer, folio }) {
   const details = detailLines(lines);
   const delivery = customer.delivery === 'shipping' ? DELIVERY.shipping : DELIVERY.home;
   const shipping = shippingCost(lines, customer.delivery);
+  const discounts = gameDiscounts(lines);
   const rows = details.flatMap((l, i) => [
     `${i + 1}. *${l.piece.name}*${l.quantity > 1 ? ` ×${l.quantity}` : ''}`,
     `   ${sizeLabel(l.piece, l.size)} · ${availability(l)} · ${money(l.printPrice * l.quantity)}`,
@@ -93,6 +113,10 @@ export function orderMessage({ lines, customer, folio }) {
     '',
     ...rows,
     '',
+    ...(discounts.length ? [
+      `Por separado: ${money(piecesTotal(lines))}`,
+      ...discounts.map((d) => `Descuento juego ${d.name}${d.sets > 1 ? ` ×${d.sets}` : ''}: -${money(d.amount)}`),
+    ] : []),
     ...(customer.delivery === 'shipping' ? [`Obras: ${money(cartTotal(lines))}`, `Envío: ${shipping ? money(shipping) : 'gratis'}`] : []),
     `*Total${needsQuote(lines) ? ' sin lo que está por cotizar' : ''}: ${money(orderTotal(lines, customer.delivery))}*`,
     ...(needsDeposit(lines) ? [`Anticipo del 50% de las piezas grandes: ${money(depositAmount(lines))}`] : []),

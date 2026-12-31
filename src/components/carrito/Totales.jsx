@@ -3,6 +3,7 @@
 import { useT } from '@/contexts/LanguageContext';
 import { cartTotal, needsQuote, orderTotal, shippingCost } from '@/lib/cart';
 import { formatNumber } from '@/lib/utils';
+import Descuentos from './Descuentos';
 
 /** Total del pedido. Con envío a otra ciudad se desglosa, para que nadie se sorprenda en WhatsApp. */
 export default function Totales({ lines, delivery }) {
@@ -11,6 +12,7 @@ export default function Totales({ lines, delivery }) {
   const row = 'flex items-baseline justify-between gap-4';
   return (
     <div aria-live="polite">
+      <Descuentos lines={lines} />
       {delivery === 'shipping' && (
         <div className="mb-3 space-y-1 text-base tabular-nums text-white/85">
           <p className={row}><span>{t('Obras', 'Pieces')}</span><span>${formatNumber(cartTotal(lines))}</span></p>

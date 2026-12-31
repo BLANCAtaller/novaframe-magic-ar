@@ -1,20 +1,33 @@
 'use client';
 
-import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { useState } from 'react';
+import { Expand, Sparkles } from 'lucide-react';
+import JuegoCard from '@/components/obras/JuegoCard';
 import TituloNeon from '@/components/obras/TituloNeon';
 import { CAMERA } from '@/config/store';
-import { useLang, useT } from '@/contexts/LanguageContext';
-import { findPiece } from '@/data/catalog';
+import { useT } from '@/contexts/LanguageContext';
+import { lowestPrice } from '@/data/catalog';
+import { ANIMATED, GAMES } from '@/data/colecciones';
+import { cn, formatNumber } from '@/lib/utils';
 
+// Solo se baja al abrir una obra: trae el motor de animación.
+const EnGrande = dynamic(() => import('@/components/vivo/EnGrande'), { ssr: false });
+
+const JOINT = GAMES.filter((game) => game.joint);
+const ITEMS = [...JOINT.map((game) => ({ id: `juego-${game.id}`, game })), ...ANIMATED.map((piece) => ({ id: piece.slug, piece }))];
+// Primero las que Jesus escogió como principales.
+const FIRST = ['mickey-money', 'matias-rosa', 'la-noche-estrellada', 'geisha-pop-art'];
+const WALL = [...ANIMATED].sort((a, b) => ((FIRST.indexOf(a.slug) + 1 || 99) - (FIRST.indexOf(b.slug) + 1 || 99)));
 const container = 'mx-auto max-w-[90rem] px-4 sm:px-6';
 const heading = 'text-3xl font-black tracking-tight sm:text-4xl';
 const button = 'inline-flex min-h-14 items-center justify-center rounded-2xl px-7 text-lg font-extrabold transition-colors';
 
-/** La pestaña con la cámara ya publicada. Enseña qué cuadros reconoce antes de abrirla: quien
- *  apunte a otra obra de la tienda no vería nada y pensaría que está descompuesta. */
+/** La pestaña con la cámara ya publicada. Las obras que reconoce se abren en grande con su animación,
+ *  como en el taller (Jesus, 31-dic-2026), y así se sabe cuáles se mueven antes de apuntarle a otra. */
 export default function Camara() {
   const t = useT();
-  const { lang } = useLang();
+  const [open, setOpen] = useState(null);
   const steps = [
     [t('Abre la cámara', 'Open the camera'), t('Tu teléfono te pide permiso: toca Permitir. Se abre en Safari o Chrome, sin instalar nada.', 'Your phone asks for permission: tap Allow. It opens in Safari or Chrome, with nothing to install.')],
     [t('Encuadra el cuadro completo', 'Fit the whole picture in the frame'), t('De frente, con buena luz y sin reflejos. Sostén firme un par de segundos.', 'Face it straight on, with good light and no glare. Hold steady for a couple of seconds.')],
@@ -29,31 +42,41 @@ export default function Camara() {
             {t('Mira tus cuadros cobrar vida', 'Watch your pictures come alive')}
           </TituloNeon>
           <p className="mt-6 max-w-[40rem] text-lg text-white/85">
-            {t('Abre la cámara, apúntale al cuadro y míralo moverse. Hoy reconoce estos; las demás obras de la tienda todavía no.', 'Open the camera, point it at the picture and watch it move. Today it recognizes these; the other pieces in the store do not work with it yet.')}
+            {t('¿Todavía no tienes el tuyo? Toca una obra y mírala en grande con su animación. Si ya lo tienes en la pared, abre la cámara y apúntale.', 'Don’t have yours yet? Tap a work to see it full screen with its animation. If it is already on your wall, open the camera and point at it.')}
           </p>
-          <a href={CAMERA.url} className={`${button} mt-8 w-full bg-neon-blue text-black hover:bg-white sm:w-auto`}>{t('Abrir cámara', 'Open camera')}</a>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <button type="button" onClick={() => setOpen(WALL[0].slug)} className={`${button} gap-3 bg-neon-blue text-black hover:bg-white`}>
+              <Expand size={22} aria-hidden="true" /> {t('Ver en grande', 'Full screen')}
+            </button>
+            <a href={CAMERA.url} className={`${button} border-2 border-white/50 hover:border-white`}>{t('Abrir cámara', 'Open camera')}</a>
+          </div>
 
-          <h2 className={`${heading} mt-16`}>{t('Los cuadros que reconoce', 'The pictures it recognizes')}</h2>
-          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-5 lg:gap-x-8">
-            {CAMERA.pieces.map(({ slug, name, author, image, width, height }) => {
-              const label = lang === 'EN' ? name.en : name.es;
-              return (
-                <li key={image} className="flex flex-col">
-                  <div className="relative aspect-[4/5]">
-                    <img src={image} alt="" width={width} height={height} loading="lazy" className="absolute bottom-0 left-0 h-auto max-h-full w-auto max-w-full" />
-                  </div>
-                  <h3 className="mt-4 text-lg font-extrabold leading-tight">{label}</h3>
-                  {author && <p className="mt-1 text-base text-white/75">{author}</p>}
-                  {/* Una pieza única desaparece del catálogo al venderse: el enlace se va con ella. */}
-                  {slug && findPiece(slug) && (
-                    <Link href={`/obra/${slug}/`} className="inline-flex min-h-11 items-center self-start text-base font-bold underline underline-offset-4 hover:text-neon-blue">
-                      {t('Ver en la tienda', 'See it in the store')}
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
+          <h2 className={`${heading} mt-16`}>{t('Cuadros que cobran vida', 'Pictures that come alive')}</h2>
+          <p className="mt-3 max-w-[40rem] text-base text-white/80">{t('Estos son los que la cámara reconoce. Las demás obras de la tienda todavía no se mueven.', 'These are the ones the camera recognizes. The other works in the store do not move yet.')}</p>
+          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-6 lg:gap-x-6">
+            {WALL.map((piece) => (
+              <li key={piece.slug}>
+                <button type="button" onClick={() => setOpen(piece.slug)} aria-label={t(`Ver ${piece.name} en grande`, `See ${piece.name} full screen`)} className="group block w-full rounded-2xl text-left">
+                  <span className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl p-4" style={{ background: `radial-gradient(circle at 50% 45%, ${piece.accent}99, ${piece.accent}22 75%)` }}>
+                    <img src={piece.thumb} alt="" loading="lazy" className="max-h-full min-h-0 max-w-full object-contain shadow-[0_14px_28px_rgb(0_0_0/0.5)] transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />
+                    <span aria-hidden="true" className="absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-black/75 text-neon-blue"><Expand size={18} /></span>
+                  </span>
+                  <span className="mt-3 block text-lg font-extrabold leading-tight decoration-2 underline-offset-4 group-hover:underline">{piece.name}</span>
+                  <span className="mt-1 block text-base text-white/80">{piece.sizes.length > 1 && t('Desde ', 'From ')}${formatNumber(lowestPrice(piece))} MXN</span>
+                </button>
+              </li>
+            ))}
           </ul>
+
+          {JOINT.length > 0 && (
+            <>
+              <h2 className={cn(heading, 'mt-20 flex items-center gap-3')}><Sparkles size={30} aria-hidden="true" className="shrink-0 text-neon-blue" /> {t('Juntos hacen algo más', 'Together they do more')}</h2>
+              <p className="mt-3 max-w-[40rem] text-base text-white/80">{t('Cuelga el juego completo y sus animaciones pasan de un cuadro a otro.', 'Hang the full set and the animations pass from one picture to the next.')}</p>
+              <ul className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {JOINT.map((game) => <li key={game.id}><JuegoCard game={game} onOpen={(g) => setOpen(`juego-${g.id}`)} /></li>)}
+              </ul>
+            </>
+          )}
         </div>
       </section>
 
@@ -76,6 +99,7 @@ export default function Camara() {
           </p>
         </div>
       </section>
+      {open && <EnGrande items={ITEMS} start={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

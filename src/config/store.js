@@ -8,11 +8,11 @@ import { PUBLIC_CATALOG } from '../data/catalogo-publico.js';
  */
 export const SITE_URL = 'https://novaframe-one.vercel.app';
 
-/** Piezas ya impresas que se venden en línea. Alicia, Matías (el verde y el rosa), los dos Mickey y Pato entraron por
+/** Piezas ya impresas que se venden en línea. Alicia, Matías (el verde y el rosa), los dos Mickey, Pato, Cyberpunk Rojo y Ambition entraron por
  *  decisión de Jesus (31-dic-2026), ya avisado de que podrían reclamar por ellas: si pasa, basta
  *  agregar su slug a PAUSED_PIECES y volver a publicar. Sus textos no deben decir ni dar a entender
  *  que son oficiales, con licencia o exclusivas. Las demás con personajes o marcas (Mario, Joker,
- *  Marilyn, Jack Daniel's, Cyberpunk Rojo) siguen solo en el bazar. */
+ *  Marilyn, Jack Daniel's) siguen solo en el bazar. */
 export const VISIBLE_STOCK = [
   'alicia-lego',
   'matias-banera',
@@ -21,6 +21,7 @@ export const VISIBLE_STOCK = [
   'mickey-grafiti',
   'astronauta-wormhole',
   'geisha-pop-art',
+  'cyberpunk-rojo',
   'astronauta-espacial',
   'astronauta-nubes-rosas',
   'city-reflection',
@@ -42,9 +43,11 @@ export const INSTAGRAM_URL = 'https://www.instagram.com/novaframe.art/';
 export const SHIPPING = { perPiece: 180, freeOver: 3000 };
 const freeOver = SHIPPING.freeOver.toLocaleString('en-US');
 
-/** Plazo en la ciudad de Chihuahua para las obras ya impresas (Jesus, 29-dic-2026). Lo que se
- *  imprime sobre pedido y los envíos no tienen plazo confirmado: no escribir uno. */
+/** Plazo en la ciudad de Chihuahua para las obras ya impresas (Jesus, 29-dic-2026) y para las que
+ *  van sobre pedido: imprimir, armar y comprobar la realidad aumentada (Jesus, 31-dic-2026). El viaje a otra
+ *  ciudad se suma aparte, y «Tu foto» y los regalos no tienen plazo confirmado: no escribir uno. */
 export const DELIVERY_DAYS = { es: '1 a 3 días', en: '1 to 3 days' };
+export const ORDER_DAYS = { es: '3 a 5 días', en: '3 to 5 days' };
 
 /** Formas de pago (Jesus, 29-dic-2026). En la página no se cobra nada. */
 export const PAYMENT = {
@@ -60,8 +63,8 @@ export const DELIVERY = {
   pickupCity: 'Chihuahua',
   home: {
     id: 'home',
-    es: { title: 'A domicilio en Chihuahua', note: `Gratis dentro de la ciudad. Las obras ya impresas llegan en ${DELIVERY_DAYS.es}` },
-    en: { title: 'Home delivery in Chihuahua', note: `Free within the city. Printed pieces arrive in ${DELIVERY_DAYS.en}` },
+    es: { title: 'A domicilio en Chihuahua', note: `Gratis dentro de la ciudad. Las obras ya impresas llegan en ${DELIVERY_DAYS.es}; las que van sobre pedido, en ${ORDER_DAYS.es}` },
+    en: { title: 'Home delivery in Chihuahua', note: `Free within the city. Printed pieces arrive in ${DELIVERY_DAYS.en}; made-to-order pieces, in ${ORDER_DAYS.en}` },
   },
   shipping: {
     id: 'shipping',
@@ -94,6 +97,11 @@ export const PHOTO_PRICE_LIST = {
   '100x140cm': 2190,
 };
 
+/** Descuento al llevarse completo un juego de src/data/colecciones.js (Jesus, 31-dic-2026): 10% de lo que
+ *  suman sus obras, en la medida que sea. Suelta o con el juego incompleto, ninguna obra lleva descuento;
+ *  marco, luz y envío quedan fuera. No cambiar sin su sí. */
+export const GAME_DISCOUNT = 0.1;
+
 /** Desde esta medida se pide 50% de anticipo, según la misma lista. */
 export const DEPOSIT_SIZES = ['90x120cm', '100x140cm'];
 
@@ -115,6 +123,7 @@ export const CAMERA = {
     { slug: 'astronauta-wormhole', name: { es: 'Astronauta Wormhole', en: 'Wormhole Astronaut' }, image: '/images/obras/astronauta-wormhole-600.webp', width: 364, height: 600 },
     { slug: 'astronauta-nubes-rosas', name: { es: 'Astronauta Nubes Rosas', en: 'Pink Clouds Astronaut' }, image: '/images/obras/astronauta-nubes-rosas-600.webp', width: 307, height: 600 },
     { slug: 'geisha-pop-art', name: { es: 'Geisha Pop Art', en: 'Pop Art Geisha' }, image: '/images/obras/geisha-pop-art-600.webp', width: 307, height: 600 },
+    { slug: 'cyberpunk-rojo', name: { es: 'Cyberpunk Rojo', en: 'Cyberpunk Rojo' }, image: '/images/obras/cyberpunk-rojo-600.webp', width: 307, height: 600 },
     { slug: 'estatua-bubblegum', name: { es: 'Estatua Bubblegum', en: 'Bubblegum Statue' }, image: '/images/obras/estatua-bubblegum-600.webp', width: 307, height: 600 },
     { slug: 'astronauta-espacial', name: { es: 'Astronauta Espacial', en: 'Space Astronaut' }, image: '/images/obras/astronauta-espacial-600.webp', width: 568, height: 600 },
     { slug: 'alicia-lego', name: { es: 'Alicia Lego', en: 'Alicia Lego' }, image: '/images/obras/alicia-lego-600.webp', width: 400, height: 600 },
@@ -123,6 +132,7 @@ export const CAMERA = {
     { slug: 'llamada-al-cielo', name: { es: 'Llamada al Cielo', en: 'Llamada al Cielo' }, image: '/images/obras/llamada-al-cielo-600.webp', width: 364, height: 600 },
     { slug: 'mickey-money', name: { es: 'Mickey Money', en: 'Mickey Money' }, image: '/images/obras/mickey-money-600.webp', width: 364, height: 600 },
     { slug: 'pato-millonario', name: { es: 'Pato Millonario', en: 'Pato Millonario' }, image: '/images/obras/pato-millonario-600.webp', width: 485, height: 600 },
+    { slug: 'ambition', name: { es: 'Ambition', en: 'Ambition' }, image: '/images/obras/ambition-600.webp', width: 500, height: 600 },
     { slug: 'mickey-grafiti', name: { es: 'Mickey Grafiti', en: 'Mickey Grafiti' }, image: '/images/obras/mickey-grafiti-600.webp', width: 500, height: 600 },
   ].filter((piece) => !PAUSED_PIECES.includes(piece.slug)),
 };

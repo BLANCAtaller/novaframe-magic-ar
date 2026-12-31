@@ -153,3 +153,12 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Los archivos de los dos Mickey y de Pato son chicos: solo se vende la pieza ya impresa (`OTHER_SIZES` en `catalog.js`). Alicia también en 34x56; Matías también en 30x36 y 42x52.
 - El Matías del inicio es el rosa (pedido de Jesus): sobre pedido en 50x50. Él ya imprimió uno; falta saber la medida y si se vende. El verde, ya impreso, sigue en el catálogo.
 - Mona Lisa Gangster solo en 30x36 y sobre pedido: su archivo es chico, imprimir una prueba antes de entregar.
+
+## 31-dic-2026: ver en grande, colecciones y juegos
+- `vivo/EnGrande.jsx`: visor a pantalla completa con el motor del taller. Recibe obras o juegos; se abre en Cámara y en Obras. `Obra3D` con `free` y `escena.js` arman también los juegos (`crearJuntos`).
+- `data/colecciones.js`: secciones, juegos y su acomodo. Una obra que sale de la tienda se quita sola de su sección y desarma su juego.
+- Juego completo: 10% menos (`GAME_DISCOUNT`), calculado en `lib/cart.js`. No toca marco, luz ni envío, y se quita si falta una obra. El envío gratis cuenta el total ya con descuento.
+- Alicia necesita su video y también su imagen: de ella salen los colores de las piezas sueltas.
+- Las animaciones no se sueltan de memoria mientras three compila: hacía fallar el cambio rápido de obra.
+- Plazo sobre pedido: 3 a 5 días (`ORDER_DAYS`). «Tu foto» y regalos siguen sin plazo.
+- Chromium de prueba no lee H.264: para ver a Alicia hay que darle una copia WebM.

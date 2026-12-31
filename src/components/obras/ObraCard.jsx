@@ -50,11 +50,10 @@ export default function ObraCard({ piece, priority = false, className = '' }) {
           {many && <span className="text-sm font-normal text-white/70 sm:text-base">{t('Desde ', 'From ')}</span>}
           ${formatNumber(cheapest)} <span className="text-sm font-normal text-white/70">MXN</span>
         </p>
-        <p className="mt-2 flex items-start gap-2 text-sm text-white/80">
-          <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', isStock ? 'bg-neon-blue' : 'border-2 border-neon-pink')} />
+        <p className={cn('mt-2.5 w-fit rounded-full px-2.5 py-1 text-sm leading-tight', isStock ? 'bg-neon-blue font-bold text-black' : 'border border-white/40 text-white/85')}>
           {isStock ? t('Lista para entregar', 'Ready to deliver') : t('Sobre pedido', 'Made to order')}
         </p>
-        {piece.ar && <p className="mt-1 pl-4 text-sm font-bold text-[#ff7bff]">{t('Se mueve con la cámara', 'Moves with the camera')}</p>}
+        {piece.ar && <p className="mt-2 text-sm font-bold text-[#ff7bff]">{t('Se mueve con la cámara', 'Moves with the camera')}</p>}
       </div>
     </Link>
   );

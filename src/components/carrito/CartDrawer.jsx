@@ -10,6 +10,7 @@ import { useLang, useT } from '@/contexts/LanguageContext';
 import { cn, formatNumber } from '@/lib/utils';
 import { depositAmount, needsDeposit } from '@/lib/cart';
 import CartLines, { FOCUS } from './CartLines';
+import Descuentos from './Descuentos';
 import { takeFlight } from './flight';
 
 const CLOSE_MS = 260;
@@ -157,12 +158,13 @@ export default function CartDrawer() {
         <footer className="border-t border-white/20 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7">
           {items.length > 0 ? (
             <>
+              <Descuentos lines={lines} />
               <p className="flex items-baseline justify-between gap-4">
                 <span className="text-base">Total</span>
                 <span className="text-3xl font-black tabular-nums tracking-tight">${formatNumber(total)} <span className="text-base font-bold">MXN</span></span>
               </p>
               <p className="mt-1 text-sm text-white/75">
-                {DELIVERY.home[lang].title}: {DELIVERY.home[lang].note.toLowerCase()}. {DELIVERY.shipping[lang].title}: {DELIVERY.shipping[lang].note}.
+                {DELIVERY.home[lang].title}. {DELIVERY.home[lang].note}. {DELIVERY.shipping[lang].title}: {DELIVERY.shipping[lang].note}.
               </p>
               {needsDeposit(lines) && (
                 <p className="mt-2 text-base font-bold">

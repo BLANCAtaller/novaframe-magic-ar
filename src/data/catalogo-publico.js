@@ -52,6 +52,12 @@ export const PUBLIC_CATALOG = {
       "units": 1
     },
     {
+      "slug": "cyberpunk-rojo",
+      "name": "Cyberpunk Rojo",
+      "size": "42x82cm",
+      "units": 1
+    },
+    {
       "slug": "estatua-bubblegum",
       "name": "Estatua Bubblegum",
       "size": "42x82cm",
