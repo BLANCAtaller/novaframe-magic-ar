@@ -5,7 +5,7 @@ import { createBathEffect } from "./bath-effect";
 import { createBridgeEffect } from "./bridge-effect";
 import { createPaperEffect } from "./paper-effect";
 import { createShootingStar } from "./shooting-star";
-import { crearPuerta } from "./taller/puerta";
+import { PUENTES, crearPuente } from "./taller/puente";
 import { detectCover, smoothGrid } from "./cover-detector";
 import { createCameraView, TRACKING_SIZE } from "./camera-view";
 import { createPeopleLayer } from "./people-layer";
@@ -55,7 +55,10 @@ const UNKNOWN_NOTICE_MS = 5000;
 // cámara de uno a otro se encendería por un instante.
 const TOGETHER_MS = 700;
 // Lo que une a los cuadros, según su `tipo`; sin él son luces viajeras. Y un momento en que ya se ve completo.
-const BRIDGES = { fugaz: createShootingStar, puerta: crearPuerta };
+const createBridge = (puente, duracion) => {
+  if (PUENTES.includes(puente.tipo)) return crearPuente(puente, duracion);
+  return (puente.tipo === "fugaz" ? createShootingStar : createBridgeEffect)(puente, duracion);
+};
 const WARM_UP_SECONDS = 5;
 
 // Cada cuánto se revisa si alguien se puso delante de un cuadro, y cuánto se espera para creer que ya
@@ -562,7 +565,7 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
     groups = collections.map((collection) => {
       const { puente, duracion } = collection.animacion;
-      const bridge = puente && (BRIDGES[puente.tipo] ?? createBridgeEffect)(puente, duracion);
+      const bridge = puente && createBridge(puente, duracion);
       if (bridge) scene.add(bridge.object);
       return { collection, bridge, clock: null, since: null, isOn: false };
     });

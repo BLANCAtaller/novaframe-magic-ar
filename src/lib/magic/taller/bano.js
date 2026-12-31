@@ -3,11 +3,11 @@
 import * as THREE from "three";
 import { base, conFigura, juntar } from "./lujo.js";
 
-const escena = /* glsl */ `
+const escena = (brasa = "vec2(0.712, 0.722)") => /* glsl */ `
   float seg() { return golpes.x + 5.0; }
   float sacude() { float s = 0.0; for (int k = 0; k < 4; k++) if (golpes[k] > 0.0) s += (k == 3 ? 1.0 : 0.45) * exp(-(k == 3 ? 1.3 : 2.8) * golpes[k]); return s; }
   float sube() { return smoothstep(0.2, 3.6, momento.y) * smoothstep(0.0, 1.3, momento.z - momento.y) * step(0.95, reveal); }
-  const vec2 CORONILLA = vec2(0.420, 0.845), BRASA = vec2(0.712, 0.722);
+  const vec2 CORONILLA = vec2(0.420, 0.845), BRASA = ${brasa};
   // Brinco con rebote cuando toca golpe.
   float brinca(float retraso, float alto) { float s = 0.0; for (int k = 0; k < 4; k++) { float g = golpes[k] - retraso; if (g > 0.0) s += (k == 3 ? 1.0 : 0.42) * alto * abs(sin(g * 5.2)) * exp(-1.9 * g); } return s; }
 `;
@@ -22,7 +22,7 @@ const ORILLA = 64, FRENTE = 150, LADOS = 64, SALPICA = 90, GORRO = 26, BOLAS = O
 const espumaVertex = (comun) => /* glsl */ `
   ${base(comun)}
   ${conFigura}
-  ${escena}
+  ${escena()}
   varying vec2 vU; varying float vId, vHondo, vLuz;
   void main() {
     float id = float(gl_InstanceID), a1 = azar(id + 0.4), a2 = azar(id + 1.9), a3 = azar(id + 3.3), s = sube(), mide = 0.0, k = id; vec4 o = orillas(); float ancho = o.z - o.x; vec3 p = vec3(0.0); vHondo = 0.0;
@@ -71,7 +71,7 @@ const espumaFragment = /* glsl */ `
 const POMPAS = 30, LLUVIA = 34;
 const pompaVertex = (comun) => /* glsl */ `
   ${base(comun)}
-  ${escena}
+  ${escena()}
   varying vec2 vU; varying float vId, vV, vRevienta, vRetrato, vT;
   void main() {
     float id = float(gl_InstanceID), a1 = azar(id + 0.7), a2 = azar(id + 2.2), a3 = azar(id + 4.1), mide, vida, t; vec4 o = orillas(); float alto = o.w - o.y, ancho = o.z - o.x; vec3 p; vRetrato = 0.0;
@@ -109,7 +109,7 @@ const patoVertex = (comun) => /* glsl */ `
   attribute vec4 tono;
   ${base(comun)}
   ${conFigura}
-  ${escena}
+  ${escena()}
   varying vec3 vN, vOjo; varying vec4 vTono; varying float vLuz;
   void main() {
     float id = float(gl_InstanceID), a1 = azar(id + 0.3), a2 = azar(id + 1.6), mide, giro, lado = 0.0, cabecea; vec3 p; vec4 o = orillas(); float alto = o.w - o.y, ancho = o.z - o.x;
@@ -152,7 +152,7 @@ const AROS = 8, HILO = 22;
 const aroVertex = (comun) => /* glsl */ `
   ${base(comun)}
   ${conFigura}
-  ${escena}
+  ${escena()}
   varying vec3 vN, vOjo; varying vec2 vU; varying float vV, vId;
   void main() {
     // Uno cada dos tiempos; uno sí y uno no se vuelve corazón al subir.
@@ -172,38 +172,39 @@ const aroFragment = /* glsl */ `
     float cara = abs(dot(normalize(vN), normalize(vOjo))), a = vU.x * 6.283185, n = fb2(vec2(cos(a), sin(a)) * 2.6 + vec2(vId * 3.0 + time * 0.12, vU.y * 2.0 - time * 0.5)); float al = pow(cara, 1.5) * (0.45 + 1.0 * n) * vV; vec3 c = mix(vec3(0.80, 0.76, 0.79), vec3(1.0, 0.985, 0.98), smoothstep(-0.7, 0.8, normalize(vN).y) * 0.7 + 0.5 * n); gl_FragColor = vec4(c, min(0.95, al));
   }
 `;
-const hiloVertex = (comun) => /* glsl */ `
+export const hiloVertex = (comun, brasa) => /* glsl */ `
   ${base(comun)}
   ${conFigura}
-  ${escena}
+  ${escena(brasa)}
   varying vec2 vU; varying float vV, vId, vT;
   void main() {
     float id = float(gl_InstanceID), a1 = azar(id + 0.9), f = fract(time * 0.26 + id / ${HILO.toFixed(1)}); vec3 p = pegado(BRASA) + vec3(0.012 + 0.05 * f * sin(time * 1.1 - f * 7.0) + 0.05 * f, 0.02 + 0.34 * f, 0.01 + 0.20 * f * alcance);
     vU = position.xy; vId = id; vT = time; vV = fuerza * seRecoge() * step(0.95, reveal) * smoothstep(0.0, 0.10, f) * (1.0 - f) * (1.0 - f) * 0.62; vec4 v = modelViewMatrix * vec4(p, 1.0); v.xy += position.xy * (0.014 + 0.060 * f * (0.7 + a1)) * length(modelViewMatrix[0].xyz); gl_Position = vV > 0.01 ? projectionMatrix * v : FUERA;
   }
 `;
-const hiloFragment = /* glsl */ `
+export const hiloFragment = /* glsl */ `
   varying vec2 vU; varying float vV, vId, vT;
   ${ruido}
   void main() { float d = length(vU); if (d > 1.0) discard; float n = fb2(vU * 2.2 + vId * 3.1 + vec2(0.0, -vT * 0.35)); gl_FragColor = vec4(mix(vec3(0.84, 0.81, 0.84), vec3(1.0), n), smoothstep(1.0, 0.1, d + 0.8 * (n - 0.45)) * vV); }
 `;
-const brasaVertex = (comun) => /* glsl */ `
+export const brasaVertex = (comun, brasa) => /* glsl */ `
   ${base(comun)}
   ${conFigura}
-  ${escena}
+  ${escena(brasa)}
   varying vec2 vU; varying float vV;
   void main() {
     // Le da una calada justo antes de cada anillo.
     float c = fract((seg() - 1.6) / 1.25), jala = smoothstep(0.55, 0.96, c) + exp(-7.0 * c); vV = fuerza * seRecoge() * step(0.95, reveal) * (0.35 + 0.75 * jala + 0.5 * sacude()); vU = position.xy; vec4 v = modelViewMatrix * vec4(pegado(BRASA) + vec3(0.0, 0.0, 0.012), 1.0); v.xy += position.xy * (0.050 + 0.020 * jala) * length(modelViewMatrix[0].xyz); gl_Position = vV > 0.01 ? projectionMatrix * v : FUERA;
   }
 `;
-const brasaFragment = /* glsl */ `
+export const brasaFragment = /* glsl */ `
   uniform float time; uniform vec3 tinte; varying vec2 vU; varying float vV;
   ${ruido}
   void main() { float d = length(vU); if (d > 1.0) discard; float g = smoothstep(0.38, 0.0, d) * smoothstep(0.35, 0.75, gr2(vU * 9.0 + time * 0.9)); gl_FragColor = vec4((tinte * (exp(-7.0 * d * d) * 0.55 + g) + vec3(1.0, 0.85, 0.45) * g * 0.6) * vV * (1.0 - d), 1.0); }
 `;
 
 export const COPIAS_BANO = { desborde: BOLAS, pompas: POMPAS + LLUVIA, patitos: PATOS, aroshumo: AROS };
+export { HILO };
 export function crearBano({ material, comun, propios, codigo }) {
   const vec4 = (...v) => ({ value: new THREE.Vector4(...v) }), suma = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, nube = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
   const suyos = { ...propios, momento: vec4(0, 0, 1, 0), golpes: vec4(-1, -1, -1, -1), pose: vec4(0, 0, 0, 0), andar: vec4(0, 0, 1, 1), base0: vec4(0, 0, 0, 0) };

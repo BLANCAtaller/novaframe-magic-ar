@@ -5,11 +5,11 @@
 // Nubes Rosas, la Estatua, Astronauta Espacial y Geisha esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
 import { ESPACIAL, ESTATUA, GEISHA, LLAMADA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
-import { CYBERPUNK, JACK, MARILYN, MARIO, MATIAS, MICKEY, MONEY, PATO, ROJO_JAPON } from "../lib/magic/taller/aprobadas-bazar.js";
+import { AMBITION, CYBERPUNK, JACK, JUEGO_MONEY, MARILYN, MARIO, MATIAS, MICKEY, MONEY, PATO, ROJO_JAPON } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { LUNA_PAPER } from "./paper-luna.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo", "cuadro-luna", "llamada-al-cielo", "matias-banera-rosa"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo", "cuadro-luna", "llamada-al-cielo", "matias-banera-rosa", "ambition-money-bunny"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -196,6 +196,7 @@ export const privatePieces = () => [
   },
   {
     id: "mickey-money",
+    obra: "mickey-money",
     name: "Mickey Money",
     title: "Despierta a Mickey",
     intro: "Apunta la cámara a tu cuadro y mira cómo llueve el dinero.",
@@ -232,6 +233,7 @@ export const privatePieces = () => [
   },
   {
     id: "pato-millonario",
+    obra: "pato-millonario",
     name: "Pato Millonario",
     title: "Abre la bóveda",
     intro: "Apunta la cámara a tu cuadro y mira cómo se derrama el tesoro.",
@@ -353,22 +355,35 @@ export const privatePieces = () => [
     // Tampoco está impreso: es la proporción de la imagen completa.
     print: { width: 50, height: (50 * 888) / 900 },
   },
+  {
+    id: "ambition-money-bunny",
+    obra: "ambition-money-bunny",
+    name: "Ambition",
+    title: "Sube la apuesta",
+    intro: "Apunta la cámara a tu cuadro y mira cómo sale del marco.",
+    artwork: "/ar/ambition-money-bunny/obra.webp",
+    reference: "/ar/ambition-money-bunny/obra.webp",
+    painting: "/ar/ambition-money-bunny/obra.webp",
+    lookalikes: [],
+    target: "/ar/ambition-money-bunny/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(AMBITION),
+    play: { kind: "stars", colors: ["#ffbf3f", "#fff1b8", "#e2571e"] },
+    aspect: 998 / 900,
+    // Aún no se imprime: es la proporción de la imagen, no una medida real.
+    print: { width: 45, height: (45 * 998) / 900 },
+  },
 ];
 
 // Los juegos que incluyen algún cuadro privado. Mismo formato que collections.js; en el taller el puente se
 // guarda como una capa, y aquí es lo que se dibuja entre los cuadros.
+const juego = (id, nombre, obras, receta) => {
+  const [{ tipo, params }] = receta.capas;
+  const { duracion, sonido, volumen } = receta;
+  return { id, nombre, obras, minimo: 2, animacion: { duracion, sonido, volumen, capas: [], puente: { tipo, ...params } } };
+};
+
 export const privateCollections = () => [
-  {
-    id: "rojo-japon",
-    nombre: "Rojo Japón",
-    obras: ["geisha-pop-art", "cyberpunk-rojo"],
-    minimo: 2,
-    animacion: {
-      duracion: ROJO_JAPON.duracion,
-      sonido: ROJO_JAPON.sonido,
-      volumen: ROJO_JAPON.volumen,
-      capas: [],
-      puente: { tipo: "puerta", ...ROJO_JAPON.capas.find(({ tipo }) => tipo === "puerta").params },
-    },
-  },
+  juego("rojo-japon", "Rojo Japón", ["geisha-pop-art", "cyberpunk-rojo"], ROJO_JAPON),
+  juego("money", "Money", ["mickey-money", "pato-millonario", "ambition-money-bunny"], JUEGO_MONEY),
 ];

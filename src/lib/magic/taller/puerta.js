@@ -8,7 +8,7 @@ import { juntar } from "./lujo.js";
 const APAGA = 0.8; // segundos que tarda en irse si un cuadro deja de verse
 
 // Todo se mide con la altura del conjunto: y va de 0 a 1, x parte del centro y `medio` es la mitad del ancho.
-const comun = /* glsl */ `
+export const comun = /* glsl */ `
   uniform float t, nivel, medio, tamano, alcance, vivo; uniform vec3 color, izq, der;
   const vec4 FUERA = vec4(2.0, 2.0, 2.0, 1.0);
   float azar(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }
@@ -156,7 +156,8 @@ const chispaVertex = /* glsl */ `
 `;
 const chispaFragment = /* glsl */ `${comun} varying vec2 vU; varying float vV; void main() { float g = max(0.0, 1.0 - length(vU)); gl_FragColor = vec4(mix(color, vec3(1.0, 0.8, 0.6), g) * g * g * vV * 1.6, 1.0); }`;
 
-export function crearPuerta({ tamano = 50, alcance = 60, color = "#e0202a" } = {}, duracion = 15) {
+// Lo que comparte todo lo que une cuadros: su marco común, su reloj y cómo aparece y se va. `armar` pone las mallas.
+export function montarPuente(armar, { tamano, alcance, color }, duracion) {
   const n = (v) => ({ value: v }), [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
   const uniforms = { t: n(0), nivel: n(0), medio: n(1), tamano: n(tamano / 100), alcance: n(alcance / 100), color: n(new THREE.Vector3(r, g, b)), izq: n(new THREE.Vector3()), der: n(new THREE.Vector3()) };
   const object = new THREE.Group(); object.matrixAutoUpdate = false; object.visible = false;
@@ -164,13 +165,7 @@ export function crearPuerta({ tamano = 50, alcance = 60, color = "#e0202a" } = {
     const f = new THREE.InstancedBufferGeometry(); f.index = forma.index; for (const k in forma.attributes) f.setAttribute(k, forma.attributes[k]); f.instanceCount = cuantas;
     const m = new THREE.Mesh(f, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide, ...opciones })); m.frustumCulled = false; m.renderOrder = orden; object.add(m);
   };
-  const clara = { transparent: true, depthWrite: false }, hoja = () => new THREE.PlaneGeometry(2, 2), hilo = new THREE.PlaneGeometry(1, 1, 260, 7);
-  // El sol va antes que las pinturas para quedar siempre atrás de ellas.
-  poner(hoja(), 1, solVertex, solFragment, clara, -2);
-  poner(torii(), 1, toriiVertex, toriiFragment, {}, 0);
-  poner(hilo, 1, hiloVertex, hiloFragment, {}, 0);
-  poner(hoja(), PETALOS, petaloVertex, petaloFragment, { transparent: true }, 3);
-  poner(hoja(), CHISPAS, chispaVertex, chispaFragment, { ...clara, blending: THREE.AdditiveBlending }, 3);
+  armar(poner);
 
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), C = new THREE.Vector3(), q = new THREE.Vector3(), base = new THREE.Matrix4(), inversa = new THREE.Matrix4();
   let reloj = 0;
@@ -207,3 +202,13 @@ export function crearPuerta({ tamano = 50, alcance = 60, color = "#e0202a" } = {
     dispose() { for (const m of object.children) { m.geometry.dispose(); m.material.dispose(); } },
   };
 }
+
+export const crearPuerta = ({ tamano = 50, alcance = 60, color = "#e0202a" } = {}, duracion = 15) => montarPuente((poner) => {
+  const clara = { transparent: true, depthWrite: false }, hoja = () => new THREE.PlaneGeometry(2, 2), hilo = new THREE.PlaneGeometry(1, 1, 260, 7);
+  // El sol va antes que las pinturas para quedar siempre atrás de ellas.
+  poner(hoja(), 1, solVertex, solFragment, clara, -2);
+  poner(torii(), 1, toriiVertex, toriiFragment, {}, 0);
+  poner(hilo, 1, hiloVertex, hiloFragment, {}, 0);
+  poner(hoja(), PETALOS, petaloVertex, petaloFragment, { transparent: true }, 3);
+  poner(hoja(), CHISPAS, chispaVertex, chispaFragment, { ...clara, blending: THREE.AdditiveBlending }, 3);
+}, { tamano, alcance, color }, duracion);

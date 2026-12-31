@@ -454,6 +454,16 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     },
     golpe: (t) => { cuac(t); burbuja(t + 0.08); burbuja(t + 0.15); },
   });
+  // Ambición: moneda que tintinea al salir volando, cohetes que silban y truenan arriba, y tierra que se abre con la huerta.
+  const tin = (t, f = 1, v = 0.07) => { for (const h of [2093, 3322, 5274]) tono(t, h * f, h * f * 0.997, v * (2093 / h), 0.002, 0.7); };
+  const silba = (t, v = 0.05) => { tono(t, 520, 2300, v, 0.25, 1.25, true); soplo(t, 700, 0.6, v * 4, 0.05, 1.4); const x = t + 1.55; tono(x, 170, 52, v * 5, 0.003, 0.4, true); soplo(x, 1500, 0.5, v * 5, 0.003, 0.5); for (let i = 0; i < 14; i++) soplo(x + entre(0.1, 1), entre(3000, 7000), 4, v * 0.8, 0.002, 0.03); };
+  TIPOS.ambicion = bajito(TIPOS.magia, DO_MAYOR, {
+    inicio: () => {},
+    volado: (t, _, k) => { if (_ !== 1) return; tin(t, 1 + 0.06 * k, k === 3 ? 0.1 : 0.07); if (k === 3) { tono(t, 110, 36, 0.6, 0.003, 1.1, true); soplo(t, 420, 0.5, 0.35, 0.003, 0.9); for (let i = 0; i < 18; i++) tin(t + 0.3 + entre(0, 1.6), entre(0.8, 1.4), 0.022); } else tin(t + 1.12, 0.94, 0.05); },
+    zanahorias: (t, _, k) => { if (_ !== 1) return; for (let i = 0; i < (k === 3 ? 5 : 2); i++) silba(t + 0.16 * i, k === 3 ? 0.04 : 0.045); },
+    huerta: (t) => { for (let i = 0; i < 7; i++) { tono(t + 0.4 + 0.11 * i, 150 + 30 * i, 330 + 50 * i, 0.09, 0.01, 0.09, true); soplo(t + 0.4 + 0.11 * i, 700, 1, 0.07, 0.003, 0.05); } },
+    golpe: (t) => { tin(t); silba(t, 0.03); },
+  });
   // Cielo: viento alto, un coro de aire, aves que despegan y el trueno de luz en cada golpe.
   TIPOS.cielo = bajito(TIPOS.magia, DO_MAYOR, {
     inicio: () => { fondo(420, 0.07, 0.09); fondo(1500, 0.015, 0.05); },
@@ -468,6 +478,8 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     golpe: (t) => { tono(t, 98, 49, 0.35, 0.004, 0.7, true); [587.33, 880, 1174.66].forEach((h, i) => tono(t + 0.05 * i, h, h, 0.05, 0.004, 0.9, true)); },
   });
   // Destino: lo que suena cuando la Geisha y el guerrero se ven juntos.
+  // Premio mayor: la palanca truena, los rodillos se clavan con campana y al final cae el dinero.
+  TIPOS.fortuna = bajito(TIPOS.magia, DO_MAYOR, { golpe: (t, _, k) => { tin(t, 1.12); tono(t, 90, 44, 0.35, 0.003, 0.5, true); if (k === 3) for (let i = 0; i < 34; i++) tin(t + entre(0, 2.6), entre(0.8, 1.5), 0.024); } });
   TIPOS.destino = bajito(TIPOS.magia, DO_MAYOR, { golpe: (t) => { tono(t, 70, 38, 0.4, 0.003, 0.9, true); soplo(t, 900, 0.7, 0.16, 0.004, 0.5); } });
   // Abismo: la música va en musica.js; aquí, el rugido del agujero, el paso del cometa y el estallido.
   const bip = (t, f, v, largo = 0.09) => tono(t, f, f, v, 0.003, largo);

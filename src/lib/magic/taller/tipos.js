@@ -158,6 +158,9 @@ export const TIPOS = {
   pompas: { clase: "emisor", codigo: 93, nombre: "Pompas con retrato", ayuda: "Pompas de jabón que suben y revientan; las grandes llevan el retrato adentro", params: { tamano: 50, alcance: 60, color: "#ffffff" } },
   patitos: { clase: "emisor", codigo: 94, nombre: "Patitos de hule", ayuda: "Navegan por la espuma y brincan con la música; uno le cae en la cabeza", params: { tamano: 50, alcance: 60, color: "#ffcc1f" } },
   aroshumo: { clase: "emisor", codigo: 95, nombre: "Anillos y corazones de humo", ayuda: "Salen de la brasa y crecen hacia ti", params: { tamano: 50, alcance: 60, color: "#ff6a1c" } },
+  volado: { clase: "emisor", codigo: 96, nombre: "Volado", ayuda: "La moneda de la mano da vueltas en el aire en cada golpe y crece hasta el frente en el fuerte", params: { tamano: 50, alcance: 60, color: "#ff6a1c" } },
+  zanahorias: { clase: "emisor", codigo: 97, nombre: "Cohetes de zanahoria", ayuda: "Despegan del pie del cuadro en cada golpe y revientan en luces", params: { tamano: 50, alcance: 60, color: "#ff8a1c" } },
+  huerta: { clase: "emisor", codigo: 98, nombre: "Huerta de oro", ayuda: "Zanahorias de oro que brotan al pie del cuadro y bailan con la música", params: { tamano: 50, alcance: 60, color: "#ffb52e" } },
   cohetes: emisor(12, "Fuegos artificiales", "Estallan y sus chispas caen hacia ti", { cantidad: 200, tamano: 20, velocidad: 40, color: "#ffc65c" }),
   fugaz: { clase: "emisor", codigo: 14, nombre: "Estrella fugaz", ayuda: "Cruza con su estela; con horario pasa una vez, en ese momento", params: { cuantas: 1, tamano: 35, velocidad: 40, alcance: 60, direccion: 335, color: "#fff1c4" } },
   pinceladas: { clase: "emisor", codigo: 17, nombre: "Pinceladas vivas", ayuda: "Los trazos de la obra se despegan, vuelan y dejan sombra", params: { densidad: 50, tamano: 22, velocidad: 25, alcance: 45, color: null } },
@@ -165,6 +168,7 @@ export const TIPOS = {
   // Solo en colecciones: necesita otro cuadro al cual llegar.
   viajar: { ...emisor(13, "Luces viajeras", "Cruzan de un cuadro a otro", { cantidad: 140, tamano: 25, velocidad: 35, color: "#ffe9a3" }), soloJuntas: true },
   puerta: { clase: "emisor", codigo: 87, nombre: "Puerta roja", ayuda: "Un sol, un torii y un hilo rojo que unen los dos cuadros", params: { tamano: 50, alcance: 60, color: "#e0202a" }, soloJuntas: true },
+  jackpot: { clase: "emisor", codigo: 99, nombre: "Tragamonedas", ayuda: "Los cuadros juntos se vuelven una máquina de premios: palanca, rodillos y lluvia de monedas", params: { tamano: 50, alcance: 60, color: "#ffc23a" }, soloJuntas: true },
   bloques: emisor(10, "Bloques", "Piezas con botón que salen y regresan", { velocidad: 35, color: null }),
 };
 
@@ -176,7 +180,7 @@ export const OBRA = {
   oleo: { nombre: "Grosor del óleo" },
   movimiento: { nombre: "Movimiento general" },
   rafaga: { nombre: "Ráfaga de viento" },
-  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", juego: "Juego de relojería", grafiti: "Ritmo de barrio", lujo: "Mambo de lujo", cantina: "Blues de cantina", bolsa: "Golpe maestro", abismo: "Horizonte de sucesos", tinta: "Tokio de tinta", filo: "Filo rojo", destino: "Hilo del destino", cielo: "Llamada al cielo", bano: "La hora del baño", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
+  sonido: { nombre: "Sonido", opciones: { estreno: "Noche de estreno", juego: "Juego de relojería", grafiti: "Ritmo de barrio", lujo: "Mambo de lujo", cantina: "Blues de cantina", bolsa: "Golpe maestro", abismo: "Horizonte de sucesos", tinta: "Tokio de tinta", filo: "Filo rojo", destino: "Hilo del destino", cielo: "Llamada al cielo", bano: "La hora del baño", ambicion: "Funk de la ambición", fortuna: "Premio mayor", ninguno: "Ninguno", burbujas: "Burbujas", magia: "Campanas", mecanico: "Reloj", lluvia: "Lluvia", fuego: "Fuego", viento: "Viento", corazon: "Latido", mar: "Mar", ola: "Ola que rompe", cohetes: "Cohetes", noche: "Noche", rio: "Río", cafe: "Café", vacio: "Espacio profundo", sueno: "Entre nubes", chicle: "Ritmo con bajo", elisa: "Para Elisa, al piano", danubio: "El Danubio azul", musette: "Vals de café", sakura: "Sakura, koto y tambores", canon: "Canon de Pachelbel", cosmos: "Viaje espacial", nubes: "Sobre las nubes" } },
   volumen: { nombre: "Volumen" },
   duracion: { nombre: "Duración del ciclo", min: 3, max: 20, unidad: " s" },
 };

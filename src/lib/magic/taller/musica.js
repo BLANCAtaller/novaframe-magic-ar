@@ -183,6 +183,33 @@ const PARTITURAS = {
     golpes(n, "chasquido", 0.10, p, `${".".repeat(16)}${"..x...x...x...x.".repeat(3)}${".".repeat(16)}..x...x...x...x.`); golpes(n, "madera", 0.055, p, `........x.x.x.x.${"x.xxx.x.x.xxx.x.".repeat(3)}........x...x.x.x.xxx.x.x.xxx.x.`);
     golpes(n, "platillo", 0.12, p, `${".".repeat(16)}X...............${".".repeat(32)}X...............X...............`);
   },
+  // Premio mayor: boogie de doce compases a toda velocidad. Cada rodillo se clava al entrar un compás; el premio cae en el noveno.
+  fortuna: (n) => {
+    const p = CICLO / 96, C = "C2 E2 G2 A2 A#2 A2 G2 E2", F = "F2 A2 C3 D3 D#3 D3 C3 A2", G = "G1 B1 D2 E2 F2 E2 D2 B1", va = [C, C, C, "C2 .:7", F, F, C, "C2 .:7", G, F, C, G];
+    voz(n, "contrabajo", 0.62, p, va.join(" "), { largo: 0.85 }); voz(n, "piano", 0.15, p, va.map((c) => c.replace(/(\d)/g, (o) => +o + 1)).join(" "), { largo: 0.7 });
+    const canto = "G4 C5 D5 E5:2 C5:2 . | G4 C5 D5 E5 G5:2 . . | G4 C5 D5 E5:2 C5 A4 . | C5:2 .:6 | F5:2 . C5 D5 F5:2 . | F5 . F5 D#5 D5 C5:2 . | G5:2 . E5 C5 D5:2 . | E5 .:7 | G5:3 D5 F5 G5:2 . | A5:2 F5 C5 F5:2 A5 . | C6:3 G5 E5 C5:2 . | B4 D5 F5 G5:2 B5:2 .";
+    voz(n, "metales", 0.13, p, canto, { largo: 0.85 }); voz(n, "saxo", 0.12, p, canto.replace(/(\d)(?=[ :]|$)/g, (o) => o).replace(/([A-G]#?)(\d)/g, (_, l, o) => l + (o - 1)), { largo: 0.85 });
+    voz(n, "metales", 0.07, p, "C4+E4+G4+A4 .:7 | .:4 C4+E4+G4+A4 .:3 | .:8 | C4+E4+G4+A#4:2 .:6 | F4+A4+C5+D#5:2 .:4 F4+A4+C5 . | F4+A4+C5+D#5:2 .:6 | E4+G4+C5:2 .:4 E4+G4+C5 . | E4+G4+A#4 .:7 | G4+B4+D5+F5:4 .:2 G4+B4+D5 . | F4+A4+C5+D#5:3 .:5 | E4+G4+C5+E5:4 .:4 | G4+B4+D5+F5:3 .:2 G4+B4+F5:2 .", { largo: 0.9 });
+    voz(n, "celesta", 0.10, p, ".:32 | C6 E6 G6 C7 .:4 | D#6 F6 A6 C7 .:4 | E6 G6 C7 E7 .:4 | .:8 | G6 B6 D7 G6 B6 D7 G6 B6 | A6 C7 F6 A6 C7 F6 A6 C7 | G6 C7 E7 G6 C7 E7 G6 C7 | .:8");
+    golpes(n, "bombo", 0.6, p, `${"X...X...".repeat(3)}X.......${"X...X...".repeat(3)}X.......${"X...X...".repeat(4)}`); golpes(n, "caja", 0.36, p, `${"..X...X.".repeat(3)}x.xxxxxx${"..X...X.".repeat(3)}xxxxxxXX${"..X...X.".repeat(3)}..X.XXXX`);
+    golpes(n, "platillo", 0.14, p, `${"X.xXX.xX".repeat(7)}X.......${"X.xXX.xX".repeat(4)}`); golpes(n, "madera", 0.09, p, `${".".repeat(24)}${"x".repeat(24)}........${"x".repeat(8)}${".".repeat(32)}`); golpes(n, "palma", 0.3, p, `${".".repeat(64)}${"..X...X.".repeat(4)}`);
+  },
+  // Funk de la ambición: bajo que camina con flow, guitarra seca a contratiempo y metales que contestan. Calla en 9.4 y revienta a los 10.
+  ambicion: (n) => {
+    const p = CICLO / 96, r = (a, v) => Array(v).fill(a).join(" "), em = "E1:2 .:1 E2 .:2 D2 E2 | .:2 G1 G#1 A1:2 B1 D2", am = "A1:2 .:1 A2 .:2 G2 A2 | .:2 C2 C#2 D2:2 E2 G2";
+    voz(n, "bajo", 0.50, p, `${em} ${em} ${am} ${"E1:2 .:1 E2 .:2 D2 E2 | C2:2 . C2 B1:2 .:2"} ${em} ${"A1:2 .:1 A2 .:2 G2 A2 | C2:2 . C2 D2:2 D#2:2"}`, { largo: 0.72 });
+    voz(n, "electrico", 0.17, p, `.:16 | ${r(".:2 G3+B3+D4+F#4 .:3 G3+B3+D4+F#4 .", 2)} | ${r(".:2 G3+C4+E4+F#4 .:3 G3+C4+E4+F#4 .", 2)} | .:2 G3+B3+D4 .:3 G3+B3+D4 . E3+G3+C4:3 D#3+A3+B3:3 .:2 | ${r(".:2 G3+B3+D4+F#4 .:3 G3+B3+D4+F#4 .", 2)} | .:2 G3+C4+E4 .:3 G3+C4+E4 . E3+G3+C4:3 F#3+A3+D4:3 D#3+A3+B3:2`, { largo: 0.8 });
+    voz(n, "guitarra", 0.10, p, `${r(". B4+E5 .:2 . B4+E5 B4+E5 .", 4)} ${r(". C5+E5 .:2 . C5+E5 C5+E5 .", 2)} ${". B4+E5 .:2 . B4+E5 B4+E5 ."} .:8 ${r(". B4+E5 .:2 . B4+E5 B4+E5 .", 2)} ${r(". C5+E5 .:2 . C5+E5 C5+E5 .", 2)}`, { largo: 0.35 });
+    const gancho = "E5 . G5 A5 .:2 B5:2 A5 G5 . E5 .:4";
+    voz(n, "metales", 0.10, p, `.:32 | E4+G4+B4+E5:2 .:6 D4+G4+B4:2 .:4 C4+E4+A4+C5 . | E4+G4+B4+D5:2 .:6 C4+E4+G4+C5:3 B3+D#4+A4+B4:3 .:2 | ${gancho} | A5 . G5 A5 .:2 C6:2 B5 A5 G5 A5 B5:2 D6:2`, { largo: 0.7 });
+    voz(n, "metales", 0.07, p, `.:64 | B4 . D5 E5 .:2 G5:2 E5 D5 . B4 .:4 | E5 . E5 E5 .:2 G5:2 G5 E5 D5 E5 F#5:2 A5:2`, { largo: 0.7 });
+    voz(n, "saxo", 0.13, p, ".:16 | E4:2 G4 A4:3 B4:2 D5:2 B4 A4 G4:2 E4:2 | A4:2 C5 D5:3 E5:2 G5:2 E5 D5 C5:2 A4:2 | B4:3 A4 G4:2 E4:2 .:8 | .:32", { largo: 0.85 });
+    voz(n, "celesta", 0.06, p, `.:64 | ${gancho.replaceAll("5", "6")} | .:16`);
+    golpes(n, "bombo", 0.72, p, `X..x..X...x.X...${"X..x..X...x.X..x".repeat(2)}X..x..X.X.....x.${"X..x..X...x.X..x".repeat(2)}`);
+    golpes(n, "caja", 0.40, p, `${"....X..x.x..X...".repeat(3)}....X..x....XXXX${"....X..x.x..X..x".repeat(2)}`);
+    golpes(n, "platillo", 0.13, p, `${"X.xXX.x.X.xXX.x.".repeat(3)}X.xXX.x.X.......${"X.xXX.x.X.xXX.x.".repeat(2)}`);
+    golpes(n, "conga", 0.24, p, `${".".repeat(16)}${"..x..xX...x..xX.".repeat(2)}..x..xX.........${"..x..xX...x..xX.".repeat(2)}`); golpes(n, "palma", 0.30, p, `${".".repeat(32)}${"....X.......X...".repeat(4)}`); golpes(n, "cencerro", 0.08, p, `${".".repeat(64)}${"X...X...X...X...".repeat(2)}`);
+  },
   // La hora del baño, compuesto para Matías: doo-wop perezoso con silbido, contrabajo que camina, chasquidos y un puente
   // que se detiene justo antes de los 10 para que caiga el patito.
   bano: (n) => {

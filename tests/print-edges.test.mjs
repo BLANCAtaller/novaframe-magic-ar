@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AMBITION } from "../src/lib/magic/taller/aprobadas-bazar.js";
 import { espacialEdges, marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, privateCollections, privatePieces } from "../src/config/private-pieces.js";
 
 const near = ({ x, y }, [px, py], height, slack = 8) =>
@@ -71,4 +72,13 @@ test("la Geisha y Cyberpunk Rojo forman un juego: piezas que existen y una puert
 test("Llamada al Cielo y Matías rosa conservan todas las capas del taller", () => {
   assert.equal(animationOf("llamada-al-cielo").capas.length, 12);
   assert.equal(animationOf("matias-banera-rosa").capas.length, 8);
+});
+
+test("Ambition conserva sus capas y el juego Money une piezas que existen con la tragamonedas", () => {
+  assert.equal(animationOf("ambition-money-bunny").capas.length, AMBITION.capas.length);
+  const money = privateCollections().find(({ id }) => id === "money");
+  const works = privatePieces().map(({ obra }) => obra);
+  for (const obra of money.obras) assert.ok(works.includes(obra), obra);
+  assert.deepEqual(money.animacion.puente, { tipo: "jackpot", tamano: 50, alcance: 60, color: "#ffc23a" });
+  assert.equal(money.animacion.sonido, "fortuna");
 });
