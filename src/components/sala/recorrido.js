@@ -1,4 +1,4 @@
-import { CEILING, DEPTH, FLOOR, HALF_WIDTH } from './salaHorneada.js';
+import { CEILING, DEPTH, FLOOR, HALF_WIDTH } from './medidas.js';
 
 /**
  * Cómo se mueve el cliente por la sala, sin nada de pantalla ni de three: así se puede probar.

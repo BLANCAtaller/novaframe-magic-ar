@@ -173,3 +173,10 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Las obras propias (`own` en `catalog.js`) se ofrecen en todas las medidas de la lista que respetan su forma. Las que no son la suya van por confirmar (`needsCheck`) y nunca prometen fecha. No se rehace ningún archivo hasta que alguien pida la medida. `NEVER_SIZES` cuida la firma de los dos Matías.
 - La fila de un juego se calcula con las medidas de ese momento y los cuadros nunca se enciman; una prueba recorre todas las combinaciones. Si no cabe en la foto, se avisa y se ofrece el 3D.
 - En la computadora del dueño no se veían las animaciones: Windows tenía apagados los efectos de animación y el sitio lo respetaba en todo. Ahora solo se respeta en adornos y transiciones; la obra viva sí corre y se puede pausar.
+
+## 31-dic, cuarto 3D: temas y realismo
+- Botón «Decorar» (`sala/Decorar.jsx`): seis temas, y pared, acabado, sillón y luz por separado. Las opciones viven en `sala/cuarto.js` y se guardan en el teléfono.
+- Los tres cuartos se modelaron de nuevo en `scripts/salas3d/`. La luz se calcula en cuatro capas (día, focos y dos tiras) que se combinan en el navegador, así que cambiar de tema no descarga otro cuarto.
+- La luz de cada tema se ajusta para que el cuadro se vea casi igual de claro en todos: hay una prueba que lo cuida (`tests/cuarto.test.mjs`).
+- Probado en Chromium: 3 cuartos x 6 temas girando a seis lados, teléfono, tablet, teclado, versión ligera y compra hasta el carrito. Falta un iPhone real.
+- Pendiente menor: de muy cerca, las puertas muestran una línea fina cortada en sus molduras.

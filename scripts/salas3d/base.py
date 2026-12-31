@@ -11,6 +11,7 @@ from mathutils import Vector, noise
 MATS = {}      # nombre -> datos para la web
 STATIC = []    # muebles
 SHELL = []     # muros, piso y techo
+LAYERS = ('dia', 'focos', 'led', 'led2')  # cada una se hornea aparte; la web las suma y les da color
 
 
 def reset():
@@ -33,20 +34,21 @@ def lin(hexa):
     return [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in v]
 
 
-def mat(name, color, tile=None, scale=1.0, rough=.9, metal=0.0, emit=0.0, spec=.5, bump=1.0):
-    """`tile` es la textura que se repite en la web; `scale`, sus repeticiones por metro."""
+def mat(name, color, tile=None, scale=1.0, rough=.9, metal=0.0, emit=0.0, spec=.5, bump=1.0, bake=None, glow='focos'):
+    """`tile` es la textura que se repite en la web; `scale`, sus repeticiones por metro.
+    `bake` es el color con que rebota la luz: neutro en lo que el cliente puede pintar de otro color."""
     if name in MATS:
         return MATS[name]['bl']
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    b.inputs['Base Color'].default_value = (*lin(color), 1)
+    b.inputs['Base Color'].default_value = (*lin(bake or color), 1)
     b.inputs['Roughness'].default_value = rough
     b.inputs['Metallic'].default_value = metal
     if emit:
         b.inputs['Emission Color'].default_value = (*lin(color), 1)
         b.inputs['Emission Strength'].default_value = emit
-    MATS[name] = dict(bl=m, color=color, tile=tile, scale=scale, rough=rough, metal=metal, emit=emit, bump=bump)
+    MATS[name] = dict(bl=m, color=color, tile=tile, scale=scale, rough=rough, metal=metal, emit=emit, bump=bump, glow=glow)
     return m
 
 
@@ -240,7 +242,7 @@ def curtain(x, y0, y1, z0, z1, material, waves=9, depth=.05, seed=0):
     return finish(new('c', me), material, smooth=80)
 
 
-def light(kind, at, color, power, size=.1, to=None, spot=None, sy=None, angle=None):
+def light(kind, at, color, power, size=.1, to=None, spot=None, sy=None, angle=None, layer='focos'):
     L = bpy.data.lights.new('l', kind); L.color = lin(color); L.energy = power
     if kind == 'AREA':
         L.shape = 'RECTANGLE'; L.size = size; L.size_y = sy or size
@@ -250,10 +252,21 @@ def light(kind, at, color, power, size=.1, to=None, spot=None, sy=None, angle=No
         L.shadow_soft_size = size
     if spot:
         L.spot_size = math.radians(spot); L.spot_blend = .9
-    ob = bpy.data.objects.new('l', L); bpy.context.scene.collection.objects.link(ob); ob.location = at
+    ob = bpy.data.objects.new('l', L); bpy.context.scene.collection.objects.link(ob); ob.location = at; ob['layer'] = layer
     if to is not None:
         ob.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
     return ob
+
+
+def only(layer):
+    """Deja prendida una sola capa de luz."""
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT': o.hide_render = layer is not None and o['layer'] != layer
+    w = bpy.context.scene.world; b = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND')
+    if 'power' not in w: w['power'] = b.inputs[1].default_value
+    b.inputs[1].default_value = w['power'] if layer in (None, 'dia') else 0
+    for m in MATS.values():
+        if m['emit']: next(n for n in m['bl'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = m['emit'] if layer in (None, m['glow']) else 0
 
 
 def sky(color, power):

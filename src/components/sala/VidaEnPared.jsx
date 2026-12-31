@@ -169,7 +169,8 @@ function VidaEnPared({ frames, playing, level, onSource }) {
 }
 
 /** Va dentro del lienzo: mide sus cuadros por segundo aunque la animación todavía no arranque. */
-export function Vida({ started, ...rest }) {
+export function Vida({ started, onSlow, ...rest }) {
   const level = useRitmo();
+  useEffect(() => { if (level > 0) onSlow?.(); }, [level, onSlow]);
   return started && <VidaEnPared {...rest} level={level} />;
 }

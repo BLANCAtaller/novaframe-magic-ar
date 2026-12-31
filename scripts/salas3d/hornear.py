@@ -62,32 +62,36 @@ for o in STATIC + SHELL: box_uv(o)
 for m in base.MATS.values():
     b = next(n for n in m['bl'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Metallic'].default_value = 0
 
-maps = {}
 veils = [o for o in STATIC if not o.visible_shadow and o.data.materials[0].name == 'velo']
 JOBS = [('muebles', [join([o for o in STATIC if o not in veils], 'muebles'), *veils]), ('cuarto', [join(SHELL, 'cuarto')])]
 TEXELS = SIDE, SPP
 for name, obs in JOBS:
     # Los muebles tienen pliegues finos: van al doble de detalle, con menos muestras porque luego se limpia el ruido.
-    SIDE, SPP = (TEXELS[0] * 2, TEXELS[1] // 2) if name == 'muebles' else TEXELS
+    SIDE, SPP = (TEXELS[0] * 2, TEXELS[1] // 2) if name == 'muebles' else (TEXELS[0] * 3 // 2, TEXELS[1])
     atlas(obs); log('atlas', name)
     img = bpy.data.images.new(name, SIDE, SIDE, float_buffer=True, alpha=True); img.colorspace_settings.name = 'Non-Color'
     for m in base.MATS.values():
         nt = m['bl'].node_tree; n = nt.nodes.get('bake') or nt.nodes.new('ShaderNodeTexImage'); n.name = 'bake'; n.image = img; nt.nodes.active = n
+    # Una pasada por capa de luz, todas sobre el mismo atlas
     scene.cycles.samples = SPP
     bpy.ops.object.select_all(action='DESELECT')
     for o in obs: o.select_set(True)
     bpy.context.view_layer.objects.active = obs[0]
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=6, margin_type='ADJACENT_FACES', use_clear=True)
-    a = np.empty(SIDE * SIDE * 4, 'f'); img.pixels.foreach_get(a); a = a.reshape(SIDE, SIDE, 4)[::-1]
-    np.save(f'{out}/{rid}-{name}.npy', a[..., :3].astype('float32')); maps[name] = a
-    log('luz', name, float(np.percentile(a, 99.8)))
+    for layer in LAYERS:
+        only(layer)
+        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=6, margin_type='ADJACENT_FACES', use_clear=True)
+        a = np.empty(SIDE * SIDE * 4, 'f'); img.pixels.foreach_get(a); a = a.reshape(SIDE, SIDE, 4)[::-1]
+        np.save(f'{out}/{rid}-{name}-{layer}.npy', a[..., :3].astype('float32'))
+        log('luz', name, layer, float(np.percentile(a, 99.8)))
 
 # Panorama del propio cuarto para los reflejos de metal, vidrio y piso pulido
 c = bpy.data.cameras.new('p'); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'
 o = bpy.data.objects.new('p', c); scene.collection.objects.link(o); o.location = (0, -2.6, 1.3); o.rotation_euler = (math.pi / 2, 0, 0)
-scene.camera = o; r = scene.render; r.resolution_x, r.resolution_y = 512, 256; scene.cycles.samples = 64
-r.image_settings.file_format = 'OPEN_EXR'; r.filepath = f'{out}/{rid}-pano.exr'; bpy.ops.render.render(write_still=True)
-im = bpy.data.images.load(r.filepath); a = np.empty(512 * 256 * 4, 'f'); im.pixels.foreach_get(a); np.save(f'{out}/{rid}-pano.npy', a.reshape(256, 512, 4)[::-1, :, :3])
+scene.camera = o; r = scene.render; r.resolution_x, r.resolution_y = 1024, 512; scene.cycles.samples = 48
+r.image_settings.file_format = 'OPEN_EXR'
+for layer in LAYERS:
+    only(layer); r.filepath = f'{out}/{rid}-pano-{layer}.exr'; bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(r.filepath); a = np.empty(1024 * 512 * 4, 'f'); im.pixels.foreach_get(a); np.save(f'{out}/{rid}-pano-{layer}.npy', a.reshape(512, 1024, 4)[::-1, :, :3])
 log('panorama')
 
 # Geometría compacta: enteros de 16 bits, un grupo por material
@@ -120,7 +124,7 @@ for name, obs in JOBS:
         _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
         idx = inv.reshape(-1)
         d = base.MATS[mname]
-        groups.append(dict(mat=mname, map=name, color=d['color'], tile=d['tile'], rough=d['rough'], metal=d['metal'], emit=d['emit'],
+        groups.append(dict(mat=mname, map=name, color=d['color'], tile=d['tile'], rough=d['rough'], metal=d['metal'], emit=d['emit'], scale=d['scale'], glow=d['glow'],
                            min=[round(float(x), 5) for x in lo], size=[round(float(x), 5) for x in size], uv0=[round(float(x), 5) for x in (*ua, *us)],
                            verts=len(first), index=len(idx),
                            pos=put(np.pad(p[first], ((0, 0), (0, 1)))), nor=put(np.pad(q[first], ((0, 0), (0, 1)))), uvA=put(a[first]), uvB=put(b[first]),

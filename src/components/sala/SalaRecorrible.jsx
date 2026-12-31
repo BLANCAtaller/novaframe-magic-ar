@@ -5,30 +5,39 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import CuadroEnSala from './CuadroEnSala';
 import { FOV, cameraAt, hangFree, startView, turn, walk, zoom } from './recorrido';
-import { EXTRAS, disposeRoom, loadRoom } from './salaHorneada';
+import { EXTRAS, buildRoom } from './salaHorneada';
 import { Vida } from './VidaEnPared';
 
 const TAP = 8; // pixeles que puede temblar un dedo y seguir siendo un toque
 
-function Room({ id, onReady, onError }) {
-  const { gl, scene, invalidate } = useThree();
+/** Teléfonos con poca memoria o pocos núcleos: la misma sala, con la mitad de detalle en la luz. */
+const isLean = () => matchMedia('(pointer: coarse)').matches && ((navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4);
+
+function Room({ id, look, slow, onReady, onError, onBusy }) {
+  const { gl, invalidate } = useThree();
   const [room, setRoom] = useState(null);
+  const latest = useRef({});
+  latest.current = { look, slow };
 
   useEffect(() => {
     let alive = true;
-    let env;
-    loadRoom(id).then((loaded) => {
-      if (!alive) return;
-      const pmrem = new THREE.PMREMGenerator(gl);
-      env = pmrem.fromEquirectangular(loaded.reflejo);
-      pmrem.dispose();
-      scene.environment = env.texture;
-      setRoom(loaded.group);
+    let made = null;
+    buildRoom(id, { gl, look: latest.current.look, light: isLean() }).then((next) => {
+      if (!alive) { next.dispose(); return; }
+      made = next;
+      setRoom(next);
     }, (error) => alive && onError(error));
-    return () => { alive = false; scene.environment = null; env?.dispose(); disposeRoom(id); };
-  }, [id, gl, scene, onError]);
+    return () => { alive = false; setRoom(null); made?.dispose(); };
+  }, [id, gl, onError]);
   useEffect(() => { if (room) { onReady(); invalidate(); } }, [room, onReady, invalidate]);
-  return room && <primitive object={room} />;
+  useEffect(() => {
+    if (!room || room.asked === look) return;
+    onBusy(true);
+    // Si no hay señal para bajar el tema, el cuarto se queda como estaba.
+    room.wear(look).catch(() => { room.asked = room.look; }).then(() => { if (latest.current.look === look) onBusy(false); invalidate(); });
+  }, [room, look, invalidate, onBusy]);
+  useFrame(({ camera }, delta) => { if (room?.tick(Math.min(delta, 0.05), camera, latest.current.slow)) invalidate(); });
+  return room && <primitive object={room.group} dispose={null} />;
 }
 
 /** Lleva la cámara a donde pide el cliente, con un poco de inercia, y escucha los dedos. */
@@ -172,7 +181,7 @@ function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
 }
 
 /** frames: [{ id, art, x, y, width, height, selected }] en metros. */
-export default function SalaRecorrible({ room, frames, api, onSelect, onMove, onTouch, onReady, onError, vida }) {
+export default function SalaRecorrible({ room, frames, api, onSelect, onMove, onTouch, onReady, onError, onBusy, look, vida }) {
   const extra = EXTRAS[room.id];
   const start = useCallback(() => {
     const left = Math.min(...frames.map((f) => f.x - f.width / 2));
@@ -180,6 +189,8 @@ export default function SalaRecorrible({ room, frames, api, onSelect, onMove, on
     const top = Math.max(...frames.map((f) => f.y + f.height / 2));
     return { ...startView({ width: right - left, height: top * 2, focus: extra.focus, aspect: window.innerWidth / window.innerHeight, close: frames.length === 1 && Boolean(frames[0].piece.ar) }), x: (left + right) / 2 };
   }, [frames, extra]);
+  const [slow, setSlow] = useState(false);
+  const onSlow = useCallback(() => setSlow(true), []);
   const view = useRef(null);
   view.current ??= start();
   const walker = useRef(null);
@@ -199,14 +210,14 @@ export default function SalaRecorrible({ room, frames, api, onSelect, onMove, on
   return (
     <Canvas
       frameloop="demand" dpr={[1, 2]}
-      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: extra.exposure, powerPreference: 'high-performance' }}
-      camera={{ fov: FOV, near: 0.04, far: 16 }}
+      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: look.exposure, powerPreference: 'high-performance' }}
+      camera={{ fov: FOV, near: 0.04, far: 18 }}
       style={{ touchAction: 'none' }}
     >
-      <Room id={room.id} onReady={onReady} onError={onError} />
+      <Room id={room.id} look={look} slow={slow} onReady={onReady} onError={onError} onBusy={onBusy} />
       {/* Cada cuadro espera su imagen por su cuenta: si cambia una, no parpadea todo el cuarto */}
-      {frames.map((f) => <Suspense key={f.id} fallback={null}><CuadroEnSala {...f} light={extra.art} /></Suspense>)}
-      <Vida frames={frames} {...vida} />
+      {frames.map((f) => <Suspense key={f.id} fallback={null}><CuadroEnSala {...f} light={look.arte} /></Suspense>)}
+      <Vida frames={frames} {...vida} onSlow={onSlow} />
       <Walker view={view} solid={extra.solid} frames={frames} api={walker} onTap={onSelect} onDrag={drag} onTouch={onTouch} />
     </Canvas>
   );

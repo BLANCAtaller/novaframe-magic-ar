@@ -3,15 +3,17 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTexture } from '@react-three/drei';
-import { Check, Loader2, Minus, Plus, RotateCcw, Ruler, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Loader2, Minus, PaintRoller, Plus, RotateCcw, Ruler, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
 import { useSonido } from '@/components/vivo/useSonido';
 import { cn, formatNumber } from '@/lib/utils';
+import Decorar from './Decorar';
 import ObraMedidas from './ObraMedidas';
 import SalaFoto from './SalaFoto';
 import SalaRecorrible from './SalaRecorrible';
 import { anyTouch, hangFree, pushApart, rowHeight } from './recorrido';
+import { lookOf, readRoom, saveRoom } from './cuarto';
 import { isModeled, layoutRow } from './rooms';
 import { EXTRAS } from './salaHorneada';
 
@@ -41,6 +43,13 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
   const [hint, setHint] = useState(true);
   const [selected, setSelected] = useState(null);
   const modeled = isModeled(room);
+
+  // Lo que se decora es del cuarto, no del cuadro: se queda al cambiar de obra, de medida, de juego o de espacio.
+  const [decor, setDecor] = useState(readRoom);
+  const [decorating, setDecorating] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const look = useMemo(() => lookOf(decor, room.id), [decor, room.id]);
+  useEffect(() => saveRoom(decor), [decor]);
 
   const placed = useMemo(() => {
     const seen = {};
@@ -107,8 +116,8 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
 
   // Al cerrar el panel se va el botón que tenía el foco: sin esto, Escape y las flechas dejan de responder.
   useEffect(() => {
-    if (!selected && !box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true });
-  }, [selected]);
+    if (!selected && !decorating && !box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true });
+  }, [selected, decorating]);
 
   // Sin limpiar, la imagen que falló por mala señal queda en memoria como error y reintentar no sirve.
   const fail = useCallback(() => {
@@ -133,6 +142,7 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
     else api.current?.turn(0, dy * 0.1);
   };
   const onKeyDown = (e) => {
+    if (e.target.type === 'color' && e.key !== 'Tab') return;
     if (e.key === 'Tab') {
       const stops = [...box.current.querySelectorAll('button:not(:disabled), a[href], input')];
       const edge = e.shiftKey ? stops[0] : stops.at(-1);
@@ -147,7 +157,7 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
       ArrowLeft: () => nudge(-1, 0), ArrowRight: () => nudge(1, 0), ArrowUp: () => nudge(0, 1), ArrowDown: () => nudge(0, -1),
       w: walk(0.3, 0), s: walk(-0.3, 0), a: walk(0, -0.3), d: walk(0, 0.3),
       '+': () => api.current?.zoom(0.85), '-': () => api.current?.zoom(1.18),
-      Escape: () => (current ? setSelected(null) : onClose()),
+      Escape: () => { if (decorating) setDecorating(false); else if (current) setSelected(null); else onClose(); },
     }[e.key];
     if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
@@ -169,7 +179,7 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
       <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing">
         <Boundary onError={fail}>
           {modeled
-            ? <SalaRecorrible room={room} frames={frames} api={api} onSelect={(id) => { setSelected(id); setHint(false); }} onMove={move} onTouch={onTouch} onReady={onReady} onError={fail} vida={vida} />
+            ? <SalaRecorrible room={room} frames={frames} api={api} onSelect={(id) => { setSelected(id); setDecorating(false); setHint(false); }} onMove={move} onTouch={onTouch} onReady={onReady} onError={fail} onBusy={setBusy} look={look} vida={vida} />
             : <SalaFoto items={items} frames={frames} room={room} api={api} onReady={onReady} vida={vida} />}
         </Boundary>
       </div>
@@ -218,7 +228,8 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
         </div>
       )}
 
-      {current ? (
+      {decorating && <Decorar room={room.id} choice={decor} onChange={setDecor} busy={busy} onDone={() => setDecorating(false)} />}
+      {decorating ? null : current ? (
         <Panel
           key={current.id} frame={current} frames={frames} onPick={setSelected} t={t}
           onSize={resize} onDone={() => setSelected(null)}
@@ -238,7 +249,12 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
               <Ruler size={20} aria-hidden="true" /> {t('Cambiar medidas', 'Change sizes')}
             </button>
           )}
-          <div>
+          <div className="flex flex-wrap-reverse gap-2">
+            {ready && modeled && (
+              <button type="button" onClick={() => { setDecorating(true); setHint(false); }} className={cn('flex min-h-12 items-center gap-2 rounded-full border border-white/25 bg-black/75 px-5 text-base font-bold transition-colors hover:border-neon-blue hover:text-neon-blue', FOCUS)}>
+                <PaintRoller size={20} aria-hidden="true" /> {t('Decorar', 'Decorate')}
+              </button>
+            )}
             {modeled && (moved || frames.some((f) => f.size !== f.own)) && (
               <button type="button" onClick={() => setChanges({})} className={cn('min-h-12 rounded-full border border-white/25 bg-black/75 px-5 text-base font-bold hover:border-neon-blue hover:text-neon-blue', FOCUS)}>
                 {t('Deshacer acomodo', 'Undo layout')}

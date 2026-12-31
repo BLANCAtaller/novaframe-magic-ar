@@ -45,4 +45,4 @@ service-account.json.json
 *.json.json
 firebase-key.json
 
-certificates
+certificates__pycache__/
