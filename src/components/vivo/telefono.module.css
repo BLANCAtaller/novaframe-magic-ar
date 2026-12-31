@@ -1,0 +1,48 @@
+/* Todo se mide en % de la caja del video, que es más grande que la obra para que quepa lo que se sale. */
+.box {
+  --x: 62;
+  --y: 50;
+  --phone: 27;
+  --tall: calc(var(--phone) * var(--aspect) * 2.02);
+  --room: min(84svh, 760px);
+  position: relative;
+  width: min(100%, calc(var(--room) * var(--aspect)));
+  aspect-ratio: var(--aspect);
+  margin-inline: auto;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+.box:active { cursor: grabbing; }
+.wide { --phone: 25; }
+.art { position: absolute; }
+.still { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.5) saturate(0.75); box-shadow: 0 30px 60px rgb(0 0 0 / 0.7); }
+.screen {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(
+    calc((var(--y) - var(--tall) / 2) * 1%)
+    calc((100 - var(--x) - var(--phone) / 2) * 1%)
+    calc((100 - var(--y) - var(--tall) / 2) * 1%)
+    calc((var(--x) - var(--phone) / 2) * 1%)
+    round 22px
+  );
+}
+/* La obra dentro de la pantalla, a plena luz aunque el video todavía no llegue. */
+.lit { display: block; width: 100%; height: 100%; object-fit: cover; }
+.phone {
+  position: absolute;
+  left: calc((var(--x) - var(--phone) / 2) * 1%);
+  top: calc((var(--y) - var(--tall) / 2) * 1%);
+  width: calc(var(--phone) * 1%);
+  height: calc(var(--tall) * 1%);
+  border-radius: 22px;
+  box-shadow: 0 0 0 2px #000, 0 0 0 7px #23262b, 0 0 0 9px #7d8590, 0 26px 60px 6px rgb(0 0 0 / 0.75);
+}
+.phone::before { content: ''; position: absolute; top: 8px; left: 50%; width: 30%; height: 9px; border-radius: 9px; background: #000; transform: translateX(-50%); }
+.phone:focus-visible { outline: 3px solid #fff; outline-offset: 12px; }
+
+@media (max-width: 1023px) {
+  .box { --phone: 34; --room: min(62svh, 520px); }
+  .wide { --phone: 36; }
+}

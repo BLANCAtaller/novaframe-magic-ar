@@ -6,6 +6,8 @@ import { preload } from 'react-dom';
 import { Pause, Play } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { PIECES, defaultSize, dimensionsOf, lowestPrice, sizeLabel } from '@/data/catalog';
+import ObraViva from '@/components/vivo/ObraViva';
+import { clipOf } from '@/data/vivas';
 import { cn, formatNumber } from '@/lib/utils';
 import { useInView } from './hooks';
 import { focusRing, primaryButton, secondaryButton } from './ui';
@@ -17,6 +19,7 @@ const WORKS = [...PIECES].sort((a, b) => (b.slug === OPENING) - (a.slug === OPEN
 const FROM_PRICE = Math.min(...PIECES.map(lowestPrice));
 
 const HOLD_MS = 4200;
+const HOLD_ALIVE_MS = 11000; // Tiempo para que se vea lo que sale del cuadro.
 const MUTATION_MS = 760;
 
 // Franjas en que se rompe la obra: [inicio %, fin %, salto en % del ancho, retraso ms].
@@ -68,11 +71,14 @@ export default function HomeHero() {
   const inView = useInView(sectionRef);
   const [{ index, previous, run }, setScene] = useState({ index: 0, previous: null, run: 0 });
   const [playing, setPlaying] = useState(true);
+  const [moving, setMoving] = useState(true);
   const [hovering, setHovering] = useState(false);
   const request = useRef(0);
   const swipe = useRef(null);
 
   const piece = WORKS[index];
+  const clip = clipOf(piece.slug);
+  const hold = clip ? HOLD_ALIVE_MS : HOLD_MS;
   const behind = [1, 2, 3, 4].map((step) => WORKS[(index + step) % WORKS.length]).slice(0, WORKS.length - 1);
 
   const mutateTo = useCallback((next) => {
@@ -93,7 +99,7 @@ export default function HomeHero() {
   };
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlaying(false); setMoving(false); }
     return () => { request.current += 1; };
   }, []);
 
@@ -107,9 +113,9 @@ export default function HomeHero() {
     if (!playing || !inView || hovering || WORKS.length < 2) return undefined;
     const timer = setInterval(() => {
       if (!document.hidden) mutateTo((index + 1) % WORKS.length);
-    }, HOLD_MS);
+    }, hold);
     return () => clearInterval(timer);
-  }, [playing, inView, hovering, index, mutateTo]);
+  }, [playing, inView, hovering, index, hold, mutateTo]);
 
   // Profundidad: cursor y desplazamiento mueven variables CSS, sin volver a dibujar React.
   useEffect(() => {
@@ -214,6 +220,7 @@ export default function HomeHero() {
                   style={{ background: `url("${piece.thumb}") center / cover` }}
                   className={cn(s.face, mutating && s.faceMutating)}
                 />
+                {clip && <ObraViva key={clip.src} clip={clip} active={moving && inView && previous === null} className={s.alive} />}
                 <span aria-hidden="true" className={s.edge} style={{ backgroundImage: `url(${piece.thumb})` }} />
               </span>
               {mutating && (
@@ -227,21 +234,22 @@ export default function HomeHero() {
         </div>
 
         <div className={s.caption}>
-          <Link href={`/obra/${piece.slug}/`} className={cn('flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3 rounded-sm', focusRing)}>
+          <Link href={`/obra/${piece.slug}/`} className={cn('flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl', focusRing)}>
             <span className="min-w-0">
               <span className="block truncate text-base font-bold leading-tight">{piece.name}</span>
               <span className="block text-sm leading-tight text-white/75">{detail}</span>
             </span>
             <span className="shrink-0 text-xl font-black tabular-nums">${formatNumber(lowestPrice(piece))}</span>
           </Link>
-          {WORKS.length > 1 && (
+          {(WORKS.length > 1 || clip) && (
             <button
               type="button"
-              onClick={() => setPlaying((value) => !value)}
-              aria-label={playing ? t('Pausar el cambio de obras', 'Pause the artwork change') : t('Reanudar el cambio de obras', 'Resume the artwork change')}
+              // Un solo botón detiene todo: el cambio de obras y la obra que se mueve.
+              onClick={() => { setPlaying(!moving); setMoving(!moving); }}
+              aria-label={moving ? t('Pausar el movimiento', 'Pause the motion') : t('Reanudar el movimiento', 'Resume the motion')}
               className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/30 bg-black/40 hover:border-white', focusRing)}
             >
-              {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+              {moving ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
             </button>
           )}
         </div>

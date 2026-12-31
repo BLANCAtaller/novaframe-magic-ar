@@ -11,7 +11,7 @@ import QrPrueba from './QrPrueba';
 
 const container = 'mx-auto max-w-[90rem] px-4 sm:px-6';
 const heading = 'text-[clamp(2.25rem,6vw,4.5rem)] font-black uppercase leading-[0.9] tracking-tighter text-balance';
-const primary = 'inline-flex min-h-14 items-center justify-center rounded-lg bg-neon-blue px-7 text-lg font-extrabold text-black transition-colors hover:bg-white';
+const primary = 'inline-flex min-h-14 items-center justify-center rounded-2xl bg-neon-blue px-7 text-lg font-extrabold text-black transition-colors hover:bg-white';
 
 export default function RealidadAumentada() {
   const t = useT();

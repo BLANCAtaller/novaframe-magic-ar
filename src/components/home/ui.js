@@ -1,6 +1,6 @@
 // Clases que comparten las secciones del inicio, para que botones y títulos sean iguales.
 const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-white';
-const BUTTON = `inline-flex min-h-[52px] items-center justify-center rounded-sm px-6 text-center text-base font-black leading-tight transition-transform duration-200 active:scale-[0.97] motion-reduce:transition-none ${FOCUS}`;
+const BUTTON = `inline-flex min-h-[52px] items-center justify-center rounded-2xl px-6 text-center text-base font-black leading-tight transition-transform duration-200 active:scale-[0.97] motion-reduce:transition-none ${FOCUS}`;
 
 export const focusRing = FOCUS;
 export const primaryButton = `${BUTTON} bg-[#00ffff] text-black hover:-translate-y-0.5`;

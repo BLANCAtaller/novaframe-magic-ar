@@ -16,10 +16,10 @@ export default function NotFound() {
         )}
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/obras/" className="inline-flex min-h-12 items-center rounded-lg bg-neon-blue px-6 text-base font-extrabold text-black hover:bg-white">
+        <Link href="/obras/" className="inline-flex min-h-12 items-center rounded-2xl bg-neon-blue px-6 text-base font-extrabold text-black hover:bg-white">
           {t('Ver las obras', 'See the artwork')}
         </Link>
-        <Link href="/" className="inline-flex min-h-12 items-center rounded-lg border border-white/40 px-6 text-base font-bold text-white hover:border-white">
+        <Link href="/" className="inline-flex min-h-12 items-center rounded-2xl border border-white/40 px-6 text-base font-bold text-white hover:border-white">
           {t('Ir al inicio', 'Go to home')}
         </Link>
       </div>

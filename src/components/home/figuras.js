@@ -9,11 +9,10 @@ const SHAPES = {
     c.beginPath(); c.moveTo(130, 68); c.lineTo(153, 68); c.lineTo(168, 84); c.lineTo(130, 84); c.closePath(); c.stroke();
     for (const x of [48, 152]) { c.beginPath(); c.arc(x, 112, 14, 0, 7); c.fill(); }
   },
-  canvas(c) {
-    c.strokeRect(52, 10, 96, 128);
-    c.lineWidth = 2; c.strokeRect(61, 19, 78, 110);
-    c.beginPath(); c.arc(116, 50, 12, 0, 7); c.fill();
-    c.beginPath(); c.moveTo(62, 128); c.lineTo(62, 104); c.lineTo(88, 70); c.lineTo(106, 96); c.lineTo(118, 84); c.lineTo(138, 108); c.lineTo(138, 128); c.closePath(); c.fill();
+  chat(c) {
+    c.beginPath(); c.roundRect(24, 14, 152, 92, 22); c.stroke();
+    c.beginPath(); c.moveTo(52, 104); c.lineTo(46, 138); c.lineTo(86, 106); c.fill();
+    for (const x of [66, 100, 134]) { c.beginPath(); c.arc(x, 60, 9, 0, 7); c.fill(); }
   },
   eye(c) {
     c.beginPath(); c.moveTo(12, 75); c.quadraticCurveTo(100, -22, 188, 75); c.quadraticCurveTo(100, 172, 12, 75); c.stroke();

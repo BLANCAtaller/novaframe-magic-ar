@@ -42,9 +42,9 @@ export default function EnvioPorCP({ line, ready }) {
             id="codigo-postal" name="codigo-postal" value={value} inputMode="numeric" autoComplete="postal-code" maxLength={5} placeholder="31120"
             aria-invalid={asked && !zone ? true : undefined} aria-describedby="envio-resultado"
             onChange={(e) => { setValue(e.target.value.replace(/\D/g, '')); setAsked(null); }}
-            className="min-h-[52px] w-full min-w-0 rounded-sm border-2 border-white/30 bg-black px-4 text-lg tabular-nums outline-none placeholder:text-white/45 focus:border-neon-blue"
+            className="min-h-[52px] w-full min-w-0 rounded-2xl border-2 border-white/30 bg-black px-4 text-lg tabular-nums outline-none placeholder:text-white/45 focus:border-neon-blue"
           />
-          <button type="submit" className="min-h-[52px] shrink-0 rounded-sm border-2 border-neon-blue px-5 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-white">
+          <button type="submit" className="min-h-[52px] shrink-0 rounded-2xl border-2 border-neon-blue px-5 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-white">
             {t('Calcular', 'Calculate')}
           </button>
         </div>

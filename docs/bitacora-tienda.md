@@ -123,3 +123,10 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 ## Dos Van Gogh más (sin publicar)
 - Noche sobre el Ródano (30x36 a 90x120) y Terraza de café (30x36 y 42x52), sobre pedido y con la lista del 30-dic. La Terraza no llega a 60x80: su archivo baja de 100 puntos por pulgada.
 - Probado en Chromium a 390, 820 y 1440 px: 13 páginas, compra hasta WhatsApp sin enviarla, sala 3D y axe.
+
+## 31-dic-2026: primeros cambios de diseño (pedidos por Jesus)
+
+- La portada abre con La noche estrellada en movimiento; debajo, un teléfono que se arrastra sobre el cuadro y enseña la realidad aumentada. Son grabaciones de las animaciones aprobadas (`scripts/grabar-animaciones.cjs`), sin cambiarlas, y solo de las obras que la cámara pública reconoce.
+- Nubes Rosas usa la imagen limpia (`scripts/arte-nubes-rosas.py`). Está reconstruida desde la foto: sirve para pantalla, no para imprimir más grande.
+- Botones redondeados en toda la tienda. Los cuadros siguen con esquinas rectas, como son.
+- «Tu foto» se prueba en una pared clara desde la portada. Entrega, pago y pasos para comprar quedaron en una sola sección.

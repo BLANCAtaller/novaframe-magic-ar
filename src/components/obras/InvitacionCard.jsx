@@ -14,7 +14,7 @@ export default function InvitacionCard({ className }) {
   const t = useT();
   return (
     <div className={className}>
-      <Link href="/tu-foto/" className={`group block rounded-sm ${focus}`}>
+      <Link href="/tu-foto/" className={`group block rounded-2xl ${focus}`}>
         <Cuadro accent={CUSTOM_PIECE.accent} dimensions={dimensionsOf(CUSTOM_PIECE, '50x70cm')}>
           <span className="absolute inset-0 grid place-items-center border-2 border-dashed border-neon-blue bg-black/70 text-neon-blue">
             <ImagePlus aria-hidden="true" className="h-1/3 w-1/3" strokeWidth={1.25} />
@@ -31,7 +31,7 @@ export default function InvitacionCard({ className }) {
           </p>
         </div>
       </Link>
-      <Link href="/arma-tu-pared/" className={`mx-2 mt-1 flex min-h-11 items-center gap-2 rounded-sm text-sm font-bold text-neon-blue underline-offset-4 hover:underline sm:mx-4 sm:text-base ${focus}`}>
+      <Link href="/arma-tu-pared/" className={`mx-2 mt-1 flex min-h-11 items-center gap-2 rounded-2xl text-sm font-bold text-neon-blue underline-offset-4 hover:underline sm:mx-4 sm:text-base ${focus}`}>
         <LayoutGrid aria-hidden="true" className="h-4 w-4 shrink-0" />
         <span>{t('O arma tu pared', 'Or build your wall')}</span>
         <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />

@@ -69,7 +69,7 @@ export default function CuadroVivo({ piece, className = '' }) {
         />
         <span
           className={cn(
-            'relative z-10 mt-4 flex min-h-14 w-full items-center justify-center rounded-lg px-6 text-lg font-extrabold transition-colors',
+            'relative z-10 mt-4 flex min-h-14 w-full items-center justify-center rounded-2xl px-6 text-lg font-extrabold transition-colors',
             state === 'alive' ? 'border border-white/40 bg-black text-white group-hover:border-white' : 'bg-neon-blue text-black group-hover:bg-white',
           )}
         >

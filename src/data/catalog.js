@@ -10,6 +10,9 @@ import { AVAILABLE_STOCK } from './stockPieces.js';
  *       'custom' = foto o idea del cliente
  */
 
+// Obras con imagen limpia: su foto vieja, con el plástico puesto, ya no se enseña (Jesus, 31-dic-2026).
+const CLEAN_ART = new Set(['astronauta-nubes-rosas']);
+
 // Color dominante de cada obra: tiñe la luz de su ficha y su tarjeta.
 const ACCENTS = {
   'astronauta-wormhole': '#8b7cff',
@@ -58,7 +61,7 @@ const stock = VISIBLE_STOCK.filter((slug) => !PAUSED_PIECES.includes(slug)).flat
     sizes: [p.size],
     image: `/images/obras/${slug}.webp`,
     thumb: `/images/obras/${slug}-600.webp`,
-    photo: p.imageUrl, // foto real de la pieza, sin enderezar
+    photo: CLEAN_ART.has(slug) ? undefined : p.imageUrl, // foto real de la pieza, sin enderezar
     accent: ACCENTS[slug],
     ar: worksWithCamera(slug),
   }];

@@ -132,7 +132,7 @@ export default function Ficha({ slug }) {
                 )}
                 <div className="mt-6 flex items-center justify-between gap-4">
                   <span id="cantidad" className="text-xl font-black tracking-tight">{t('Cantidad', 'Quantity')}</span>
-                  <div role="group" aria-labelledby="cantidad" className="flex items-center rounded-sm border-2 border-white/20">
+                  <div role="group" aria-labelledby="cantidad" className="flex items-center rounded-2xl border-2 border-white/20">
                     <button type="button" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)} aria-label={t('Quitar uno', 'Remove one')} className={cn('grid h-12 w-12 place-items-center hover:text-neon-blue disabled:text-white/40', FOCUS)}><Minus size={18} aria-hidden="true" /></button>
                     <output className="w-9 text-center text-lg font-bold tabular-nums">{quantity}</output>
                     <button type="button" disabled={quantity >= MAX_QUANTITY} onClick={() => setQuantity(quantity + 1)} aria-label={t('Agregar uno', 'Add one')} className={cn('grid h-12 w-12 place-items-center hover:text-neon-blue disabled:text-white/40', FOCUS)}><Plus size={18} aria-hidden="true" /></button>

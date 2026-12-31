@@ -8,7 +8,7 @@ import { findPiece } from '@/data/catalog';
 
 const container = 'mx-auto max-w-[90rem] px-4 sm:px-6';
 const heading = 'text-3xl font-black tracking-tight sm:text-4xl';
-const button = 'inline-flex min-h-14 items-center justify-center rounded-lg px-7 text-lg font-extrabold transition-colors';
+const button = 'inline-flex min-h-14 items-center justify-center rounded-2xl px-7 text-lg font-extrabold transition-colors';
 
 /** La pestaña con la cámara ya publicada. Enseña qué cuadros reconoce antes de abrirla: quien
  *  apunte a otra obra de la tienda no vería nada y pensaría que está descompuesta. */

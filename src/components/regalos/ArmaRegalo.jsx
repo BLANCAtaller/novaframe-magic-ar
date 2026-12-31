@@ -18,7 +18,7 @@ import { songLink } from './onda';
 const QRCodeSVG = dynamic(() => import('qrcode.react').then((m) => m.QRCodeSVG), { ssr: false });
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white';
-const INPUT = 'mt-2 block min-h-[52px] w-full rounded-sm border-2 border-white/30 bg-black px-4 text-lg outline-none placeholder:text-white/45 focus:border-neon-blue';
+const INPUT = 'mt-2 block min-h-[52px] w-full rounded-2xl border-2 border-white/30 bg-black px-4 text-lg outline-none placeholder:text-white/45 focus:border-neon-blue';
 
 // Obras de la tienda como relleno mientras el cliente pone sus fotos: nunca personas inventadas.
 export const SAMPLES = [...PIECES.map((piece) => piece.thumb), ...CAMERA.pieces.filter(({ slug }) => !slug).map(({ image }) => image)].slice(0, GIFT_PHOTOS);
@@ -110,7 +110,7 @@ export default function ArmaRegalo() {
             label={t(`Muestra del regalo: collage de ${count} fotos${apart ? ' con sus capas separadas' : ''}`, `Gift preview: collage of ${count} photos${apart ? ' with its layers apart' : ''}`)}
           />
           <div className="flex flex-col items-center gap-2 text-center">
-            <button type="button" aria-pressed={apart} onClick={() => setApart(!apart)} className={cn('inline-flex min-h-[52px] items-center gap-3 rounded-sm border-2 border-neon-blue px-6 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black', FOCUS)}>
+            <button type="button" aria-pressed={apart} onClick={() => setApart(!apart)} className={cn('inline-flex min-h-[52px] items-center gap-3 rounded-2xl border-2 border-neon-blue px-6 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black', FOCUS)}>
               <Layers size={20} aria-hidden="true" /> {apart ? t('Ver terminado', 'See it finished') : t('Separar capas', 'Pull the layers apart')}
             </button>
             <p className="text-base text-white/75">{t('Arrastra de lado para girarlo.', 'Drag sideways to turn it.')}</p>
@@ -138,7 +138,7 @@ export default function ArmaRegalo() {
                     {[2, 3, 4].map((n) => (
                       <label key={n} className="cursor-pointer">
                         <input type="radio" name="fotos" checked={count === n} onChange={() => setCount(n)} disabled={n < photos.length} className="peer sr-only" />
-                        <span className="grid min-h-14 place-items-center rounded-sm border-2 border-white/20 text-xl font-black peer-checked:border-neon-blue peer-checked:bg-neon-blue/10 peer-disabled:text-white/40 peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-white">{n}</span>
+                        <span className="grid min-h-14 place-items-center rounded-2xl border-2 border-white/20 text-xl font-black peer-checked:border-neon-blue peer-checked:bg-neon-blue/10 peer-disabled:text-white/40 peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-white">{n}</span>
                       </label>
                     ))}
                   </div>
@@ -153,7 +153,7 @@ export default function ArmaRegalo() {
                       </div>
                     ))}
                     {photos.length < GIFT_PHOTOS && (
-                      <button type="button" onClick={() => input.current.click()} className={cn('flex min-h-20 flex-1 items-center justify-center gap-3 rounded-sm border-2 border-dashed border-neon-blue px-4 text-lg font-bold text-neon-blue hover:bg-neon-blue/10', FOCUS)}>
+                      <button type="button" onClick={() => input.current.click()} className={cn('flex min-h-20 flex-1 items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-neon-blue px-4 text-lg font-bold text-neon-blue hover:bg-neon-blue/10', FOCUS)}>
                         <ImagePlus size={24} aria-hidden="true" /> {photos.length ? t('Agregar otra', 'Add another') : t('Poner mis fotos', 'Add my photos')}
                       </button>
                     )}

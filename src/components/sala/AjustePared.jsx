@@ -88,7 +88,7 @@ export default function AjustePared({ photo, onDone, onCancel, stacked = false }
         <input
           id="ancho-cm" value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" autoComplete="off" maxLength={8}
           aria-invalid={tried && !cm} aria-describedby="ancho-ayuda"
-          className={cn('mt-2 min-h-[52px] w-full max-w-[14rem] rounded-sm border-2 bg-black px-4 text-lg tabular-nums', tried && !cm ? 'border-[#ff9aa5]' : 'border-white/40', FOCUS)}
+          className={cn('mt-2 min-h-[52px] w-full max-w-[14rem] rounded-2xl border-2 bg-black px-4 text-lg tabular-nums', tried && !cm ? 'border-[#ff9aa5]' : 'border-white/40', FOCUS)}
         />
         <p id="ancho-ayuda" role={tried && !cm ? 'alert' : undefined} className={cn('mt-2 text-base', tried && !cm ? 'text-[#ff9aa5]' : 'text-white/80')}>
           {tried && !cm

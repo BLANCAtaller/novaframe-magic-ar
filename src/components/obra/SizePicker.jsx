@@ -24,7 +24,7 @@ export default function SizePicker({ piece, value, onChange, compact = false, si
             aria-pressed={on}
             onClick={() => onChange(size)}
             className={cn(
-              'flex min-h-14 gap-2.5 rounded-sm border-2 p-2.5 sm:gap-3 sm:p-3 text-left transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white',
+              'flex min-h-14 gap-2.5 rounded-2xl border-2 p-2.5 sm:gap-3 sm:p-3 text-left transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white',
               compact ? 'items-center p-2' : 'flex-col items-start lg:flex-row lg:items-center xl:flex-col xl:items-start',
               on ? 'border-neon-blue bg-neon-blue/10' : 'border-white/20 hover:border-white/60',
             )}

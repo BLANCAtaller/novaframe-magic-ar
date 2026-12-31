@@ -16,7 +16,7 @@ export default function RoomPicker({ value, onChange, className }) {
           aria-pressed={room.id === value}
           onClick={() => onChange(room.id)}
           className={cn(
-            'relative h-14 min-w-0 overflow-hidden rounded-sm border-2 text-base font-bold text-white transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white',
+            'relative h-14 min-w-0 overflow-hidden rounded-2xl border-2 text-base font-bold text-white transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white',
             room.id === value ? 'border-neon-blue' : 'border-white/20 hover:border-white/60',
           )}
         >

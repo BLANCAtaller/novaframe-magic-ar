@@ -5,7 +5,7 @@ import TituloNeon from '@/components/obras/TituloNeon';
 import { useT } from '@/contexts/LanguageContext';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 
-const button = 'inline-flex min-h-14 items-center justify-center rounded-lg px-7 text-lg font-extrabold transition-colors';
+const button = 'inline-flex min-h-14 items-center justify-center rounded-2xl px-7 text-lg font-extrabold transition-colors';
 
 /** La pestaña mientras ninguna obra de la tienda tiene realidad aumentada: explica qué es
  *  (con la frase que eligió Jesus, 29-dic-2026) y deja pedir aviso, sin prometer fecha ni enseñar una pieza que no se vende aquí. */

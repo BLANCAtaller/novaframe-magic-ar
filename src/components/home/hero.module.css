@@ -130,6 +130,9 @@
   filter: brightness(0.5);
 }
 
+/* Un poco al frente del lienzo, para que lo que sale del cuadro pase por delante del canto. */
+.alive { transform: translateZ(3px); }
+
 /* Mutación: la obra que sale se rompe en franjas y la que entra se arma con ellas. */
 .mutation { position: absolute; inset: 0; transform: translateZ(2px); }
 .slices { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }

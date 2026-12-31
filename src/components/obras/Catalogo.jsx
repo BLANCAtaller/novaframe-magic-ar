@@ -35,7 +35,7 @@ function Selector({ label, value, onChange, children }) {
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`h-12 w-full cursor-pointer appearance-none truncate rounded-lg border border-white/30 bg-black pl-3 pr-9 text-base text-white hover:border-white/60 ${focus}`}
+          className={`h-12 w-full cursor-pointer appearance-none truncate rounded-2xl border border-white/30 bg-black pl-3 pr-9 text-base text-white hover:border-white/60 ${focus}`}
         >
           {children}
         </select>

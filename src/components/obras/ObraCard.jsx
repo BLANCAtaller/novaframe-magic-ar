@@ -26,7 +26,7 @@ export default function ObraCard({ piece, priority = false, className = '' }) {
         if (flyToWork(router, href, e.currentTarget.querySelector('img'))) e.preventDefault();
       }}
       className={cn(
-        'group block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-neon-blue focus-visible:ring-offset-4 focus-visible:ring-offset-black',
+        'group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-neon-blue focus-visible:ring-offset-4 focus-visible:ring-offset-black',
         className,
       )}
     >

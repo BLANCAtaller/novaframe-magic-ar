@@ -19,7 +19,7 @@ import { ROOMS, fitsInRoom, getRoom } from './rooms';
 
 const MAX = 3;
 const FOCUS = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white';
-const ICON = `grid h-11 w-11 shrink-0 place-items-center rounded-sm text-white/85 transition-colors hover:text-neon-blue disabled:text-white/30 ${FOCUS}`;
+const ICON = `grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white/85 transition-colors hover:text-neon-blue disabled:text-white/30 ${FOCUS}`;
 
 const START = ['astronauta-nubes-rosas', 'la-noche-estrellada']
   .map((slug) => PIECES.find((p) => p.slug === slug)).filter(Boolean)
@@ -216,10 +216,10 @@ export default function ArmaTuPared() {
             <div className="mt-4 flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-0">
               <RoomPicker value={room} onChange={changeRoom} className="sm:w-[24rem]" />
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={surprise} className={cn('inline-flex min-h-[52px] items-center justify-center gap-2 rounded-sm border-2 border-neon-pink px-4 text-base font-bold text-[#ff8bff] transition-colors hover:bg-neon-pink hover:text-black', FOCUS)}>
+                <button type="button" onClick={surprise} className={cn('inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-2 border-neon-pink px-4 text-base font-bold text-[#ff8bff] transition-colors hover:bg-neon-pink hover:text-black', FOCUS)}>
                   <Shuffle size={18} aria-hidden="true" /> {t('Sorpréndeme', 'Surprise me')}
                 </button>
-                <button type="button" onClick={share} disabled={n === 0} className={cn('inline-flex min-h-[52px] items-center justify-center gap-2 rounded-sm border-2 border-white/30 px-4 text-base font-bold transition-colors hover:border-white disabled:text-white/40', FOCUS)}>
+                <button type="button" onClick={share} disabled={n === 0} className={cn('inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-2 border-white/30 px-4 text-base font-bold transition-colors hover:border-white disabled:text-white/40', FOCUS)}>
                   <Share2 size={18} aria-hidden="true" /> {t('Compartir', 'Share')}
                 </button>
               </div>

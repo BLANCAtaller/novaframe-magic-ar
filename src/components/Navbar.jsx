@@ -92,7 +92,7 @@ export default function Navbar() {
     <>
     <a
       href="#contenido"
-      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-5 focus:py-3 focus:text-base focus:font-extrabold focus:text-black"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[70] focus:rounded-2xl focus:bg-white focus:px-5 focus:py-3 focus:text-base focus:font-extrabold focus:text-black"
     >
       {t('Saltar al contenido', 'Skip to content')}
     </a>

@@ -9,6 +9,9 @@ import { SalaControles, useSala } from '@/components/sala/MiPared';
 import SalaPreview from '@/components/sala/SalaPreview';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { dimensionsOf } from '@/data/catalog';
+import Telefono from '@/components/vivo/Telefono';
+import { CAMERA } from '@/config/store';
+import { clipOf } from '@/data/vivas';
 import { cn } from '@/lib/utils';
 import { finishOf } from './marco';
 import SizePicker from './SizePicker';
@@ -30,9 +33,11 @@ export default function Visor({ piece, size, view, onView, onSize, finish = {} }
   const scale = 1400 / Math.max(width, height);
   const alt = piece.description[lang === 'EN' ? 'en' : 'es'];
 
+  const clip = clipOf(piece.slug);
   const views = [
     { id: 'obra', label: t('La obra', 'Artwork') },
     { id: 'espacio', label: t('En tu espacio', 'In your room') },
+    clip && { id: 'mueve', label: t('En movimiento', 'In motion') },
     piece.photo && { id: 'foto', label: t('Foto real', 'Real photo') },
   ].filter(Boolean);
 
@@ -61,6 +66,8 @@ export default function Visor({ piece, size, view, onView, onSize, finish = {} }
             items={items} room={sala.place} measures priority onResize={(_, next) => onSize(next)}
             className={cn(STAGE, 'aspect-auto sm:aspect-auto')}
           />
+        ) : view === 'mueve' ? (
+          <div className={cn(STAGE, 'flex items-center justify-center overflow-hidden')}><div className="w-full"><Telefono piece={piece} clip={clip} /></div></div>
         ) : (
           <button
             type="button"
@@ -107,7 +114,7 @@ export default function Visor({ piece, size, view, onView, onSize, finish = {} }
             </button>
           ))}
         </div>
-        {piece.ar && (
+        {piece.ar && !clip && (
           <Link href="/realidad-aumentada/" className="flex min-h-12 items-center gap-2 whitespace-nowrap px-2.5 text-base font-bold text-[#ff7bff] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-4">
             <ScanLine size={18} aria-hidden="true" /> {t('Realidad aumentada', 'Augmented reality')}
           </Link>
@@ -120,6 +127,12 @@ export default function Visor({ piece, size, view, onView, onSize, finish = {} }
           {/* En teléfono el selector principal queda lejos de la sala: aquí se ve el cambio */}
           {piece.type === 'order' && <div className="lg:hidden"><SizePicker compact piece={piece} value={size} onChange={onSize} /></div>}
         </div>
+      )}
+      {view === 'mueve' && (
+        <p className="mt-4 px-5 text-base text-white/80 sm:px-0">
+          {t('Arrastra el teléfono sobre el cuadro. Es una grabación de la animación real.', 'Drag the phone over the picture. This is a recording of the real animation.')}{' '}
+          <a href={CAMERA.url} className="font-bold text-[#ff7bff] underline underline-offset-4">{t('Abrir cámara', 'Open camera')}</a>
+        </p>
       )}
       {view === 'foto' && (
         <p className="mt-4 px-5 text-base text-white/75 sm:px-0">

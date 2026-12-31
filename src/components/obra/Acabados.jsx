@@ -22,7 +22,7 @@ export default function Acabados({ size, frame, light, onFrame, onLight, name = 
           {FRAMES.map((option) => (
             <label key={option.id} className="cursor-pointer text-center">
               <input type="radio" name={`${name}-marco`} value={option.id} checked={frame === option.id} onChange={() => onFrame(option.id)} className="peer sr-only" />
-              <span className={cn('grid h-[4.5rem] place-items-center rounded-sm border-2 transition-colors', RING, frame === option.id ? 'border-neon-blue bg-neon-blue/10' : 'border-white/20 hover:border-white/60')}>
+              <span className={cn('grid h-[4.5rem] place-items-center rounded-2xl border-2 transition-colors', RING, frame === option.id ? 'border-neon-blue bg-neon-blue/10' : 'border-white/20 hover:border-white/60')}>
                 <span
                   aria-hidden="true"
                   className={cn('h-8 w-6', option.id === 'none' ? 'border-2 border-dashed border-white/60' : 'bg-black')}
@@ -41,7 +41,7 @@ export default function Acabados({ size, frame, light, onFrame, onLight, name = 
           {LIGHTS.map((option) => (
             <label key={option.id} className="cursor-pointer">
               <input type="radio" name={`${name}-luz`} value={option.id} checked={light === option.id} onChange={() => onLight(option.id)} className="peer sr-only" />
-              <span className={cn('flex h-full min-h-[5.5rem] flex-col justify-center rounded-sm border-2 px-3 py-2.5 transition-colors', RING, light === option.id ? 'border-neon-blue bg-neon-blue/10' : 'border-white/20 hover:border-white/60')}>
+              <span className={cn('flex h-full min-h-[5.5rem] flex-col justify-center rounded-2xl border-2 px-3 py-2.5 transition-colors', RING, light === option.id ? 'border-neon-blue bg-neon-blue/10' : 'border-white/20 hover:border-white/60')}>
                 <span aria-hidden="true" className={cn('mb-2 block h-1.5 w-10 rounded-full', option.id === 'none' ? 'bg-white/25' : `led led-${option.id} bg-[var(--led)] shadow-[0_0_14px_3px_var(--led)]`)} />
                 <span className="text-base font-bold leading-tight">{t(option.es, option.en)}</span>
                 <span className="mt-0.5 text-base leading-tight text-white/75">{t(option.note.es, option.note.en)}</span>

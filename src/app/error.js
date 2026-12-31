@@ -24,14 +24,14 @@ export default function Error({ error, reset }) {
         )}
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <button type="button" onClick={reset} className="inline-flex min-h-12 items-center rounded-lg bg-neon-blue px-6 text-base font-extrabold text-black hover:bg-white">
+        <button type="button" onClick={reset} className="inline-flex min-h-12 items-center rounded-2xl bg-neon-blue px-6 text-base font-extrabold text-black hover:bg-white">
           {t('Intentar de nuevo', 'Try again')}
         </button>
         <a
           href={`https://wa.me/${NOVAFRAME_WHATSAPP}?text=${encodeURIComponent(message)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-12 items-center rounded-lg border border-white/40 px-6 text-base font-bold text-white hover:border-white"
+          className="inline-flex min-h-12 items-center rounded-2xl border border-white/40 px-6 text-base font-bold text-white hover:border-white"
         >
           {t('Escribir por WhatsApp', 'Message us on WhatsApp')}
         </a>

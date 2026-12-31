@@ -12,6 +12,7 @@ import EnvioPorCP from '@/components/obra/EnvioPorCP';
 import AjustePared from '@/components/sala/AjustePared';
 import { SalaControles, useSala } from '@/components/sala/MiPared';
 import { useT } from '@/contexts/LanguageContext';
+import { leaveFile, peekFile } from '@/lib/foto-elegida';
 import { cn, formatNumber } from '@/lib/utils';
 import EditorFoto from './EditorFoto';
 import TituloNeon from './TituloNeon';
@@ -21,7 +22,7 @@ const SalaPreview = dynamic(() => import('@/components/sala/SalaPreview'), { ssr
 
 const CENTER = { x: 0.5, y: 0.5, zoom: 1 };
 const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-neon-blue focus-visible:ring-offset-2 focus-visible:ring-offset-black';
-const quiet = `inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/30 px-4 text-base text-white transition-colors hover:border-white ${focus}`;
+const quiet = `inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/30 px-4 text-base text-white transition-colors hover:border-white ${focus}`;
 
 export default function TuFoto() {
   const t = useT();
@@ -101,6 +102,15 @@ export default function TuFoto() {
     }
   };
 
+  // La foto que ya eligió en el inicio llega puesta.
+  useEffect(() => {
+    const file = peekFile();
+    if (!file) return;
+    leaveFile(null);
+    load(file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const removePhoto = () => {
     attempt.current += 1;
     setPhoto(null);
@@ -163,14 +173,14 @@ export default function TuFoto() {
       <div className="mt-8 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
         <section aria-label={t('Tu cuadro', 'Your picture')} className="lg:sticky lg:top-24 lg:self-start">
           {photo && (
-            <div role="group" aria-label={t('Vista', 'View')} className="mb-4 grid grid-cols-2 rounded-lg border border-white/30 p-1">
+            <div role="group" aria-label={t('Vista', 'View')} className="mb-4 grid grid-cols-2 rounded-2xl border border-white/30 p-1">
               {[['editor', t('Acomodar foto', 'Position photo')], ['sala', t('Ver en una sala', 'See in a room')]].map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={view === id}
                   onClick={() => setView(id)}
-                  className={cn(`min-h-11 rounded-md px-2 text-base ${focus}`, view === id ? 'bg-white font-bold text-black' : 'text-white')}
+                  className={cn(`min-h-11 rounded-xl px-2 text-base ${focus}`, view === id ? 'bg-white font-bold text-black' : 'text-white')}
                 >
                   {label}
                 </button>
@@ -235,7 +245,7 @@ export default function TuFoto() {
                     type="button"
                     aria-pressed={on}
                     onClick={() => { setLandscape(value); setPosition(CENTER); }}
-                    className={cn(`flex min-h-12 items-center justify-center gap-2 rounded-lg border text-base disabled:opacity-60 ${focus}`, on ? 'border-white bg-white font-bold text-black' : 'border-white/30 text-white enabled:hover:border-white')}
+                    className={cn(`flex min-h-12 items-center justify-center gap-2 rounded-2xl border text-base disabled:opacity-60 ${focus}`, on ? 'border-white bg-white font-bold text-black' : 'border-white/30 text-white enabled:hover:border-white')}
                   >
                     <Icon aria-hidden="true" className="h-5 w-5" />{label}
                   </button>
@@ -253,7 +263,7 @@ export default function TuFoto() {
                 return (
                   <label key={s} className="relative cursor-pointer">
                     <input type="radio" name="medida" value={s} checked={size === s} onChange={() => setSize(s)} className="peer sr-only" />
-                    <span className="flex h-full min-h-16 flex-col justify-center rounded-lg border border-white/30 px-2.5 py-2 transition-colors hover:border-white peer-checked:border-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:ring-2 peer-focus-visible:ring-neon-blue peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black">
+                    <span className="flex h-full min-h-16 flex-col justify-center rounded-2xl border border-white/30 px-2.5 py-2 transition-colors hover:border-white peer-checked:border-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:ring-2 peer-focus-visible:ring-neon-blue peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black">
                       <span className="whitespace-nowrap text-base font-bold tracking-tight">{sizeLabel(piece, s).replace(' cm', '')}</span>
                       <span className="text-base opacity-80">${formatNumber(priceOf(piece, s))}</span>
                       {low && <span className="text-sm leading-tight opacity-80">{t('Foto chica', 'Low detail')}</span>}

@@ -12,7 +12,7 @@ export default function QrPrueba() {
   useEffect(() => setUrl(`${window.location.origin}${AR_PATH}`), []);
 
   return (
-    <div className="size-56 rounded-lg bg-white p-4">
+    <div className="size-56 rounded-2xl bg-white p-4">
       {url && (
         <QRCodeSVG
           value={url}

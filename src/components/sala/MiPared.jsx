@@ -68,12 +68,12 @@ export function MiParedBotones({ pared, active, label, onFile, onBack }) {
         ref={input} type="file" accept="image/*" className="hidden"
         onChange={(e) => { const [file] = e.target.files; e.target.value = ''; if (file) onFile(file); }}
       />
-      <button type="button" onClick={() => input.current.click()} disabled={opening} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-sm border-2 border-neon-blue px-4 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black sm:flex-none', FOCUS)}>
+      <button type="button" onClick={() => input.current.click()} disabled={opening} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-neon-blue px-4 text-base font-bold text-neon-blue transition-colors hover:bg-neon-blue hover:text-black sm:flex-none', FOCUS)}>
         <Camera size={20} aria-hidden="true" />
         {opening ? t('Abriendo tu foto…', 'Opening your photo…') : photo ? t('Cambiar mi pared', 'Change my wall') : label}
       </button>
       {photo && !adjusting && (
-        <button type="button" onClick={() => (rescale ? setAdjusting(true) : onBack())} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center rounded-sm border-2 border-white/30 px-4 text-base font-bold transition-colors hover:border-white sm:flex-none', FOCUS)}>
+        <button type="button" onClick={() => (rescale ? setAdjusting(true) : onBack())} className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl border-2 border-white/30 px-4 text-base font-bold transition-colors hover:border-white sm:flex-none', FOCUS)}>
           {rescale ? t('Ajustar la escala', 'Adjust the scale') : t('Volver a mi pared', 'Back to my wall')}
         </button>
       )}

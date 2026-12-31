@@ -67,7 +67,7 @@ export default function YourSpace() {
                 aria-pressed={on}
                 aria-label={`${piece.name}, ${sizeLabel(piece, defaultSize(piece))}`}
                 onClick={() => toggle(piece.slug)}
-                className={cn('h-[76px] w-[68px] overflow-hidden rounded-sm border-2 p-1 transition-opacity', on ? 'border-[#00ffff]' : 'border-white/20 opacity-60 hover:opacity-100', focusRing)}
+                className={cn('h-[76px] w-[68px] overflow-hidden rounded-xl border-2 p-1 transition-opacity', on ? 'border-[#00ffff]' : 'border-white/20 opacity-60 hover:opacity-100', focusRing)}
               >
                 <img src={piece.thumb} alt="" width="60" height="68" loading="lazy" className="h-full w-full object-cover" />
               </button>

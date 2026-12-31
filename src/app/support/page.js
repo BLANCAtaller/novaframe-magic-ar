@@ -51,7 +51,7 @@ export default function SupportPage() {
           href={whatsapp}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-6 inline-flex min-h-14 items-center rounded-lg bg-[#25d366] px-7 text-lg font-extrabold text-black transition-colors hover:bg-white"
+          className="mt-6 inline-flex min-h-14 items-center rounded-2xl bg-[#25d366] px-7 text-lg font-extrabold text-black transition-colors hover:bg-white"
         >
           {t('Preguntar por WhatsApp', 'Ask on WhatsApp')}
         </a>

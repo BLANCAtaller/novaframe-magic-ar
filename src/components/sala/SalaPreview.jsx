@@ -376,12 +376,12 @@ export default function SalaPreview({
         </button>
       )}
       {mode === 'retry' && (
-        <p role="status" className="absolute bottom-16 right-3 z-10 max-w-[80%] rounded-lg bg-black/80 px-3 py-2 text-sm text-white">
+        <p role="status" className="absolute bottom-16 right-3 z-10 max-w-[80%] rounded-2xl bg-black/80 px-3 py-2 text-sm text-white">
           {t('El 3D no cargó. Inténtalo otra vez.', '3D did not load. Try again.')}
         </p>
       )}
       {mode === 'failed' && (
-        <p role="status" className="absolute bottom-3 left-3 right-3 z-10 rounded-lg bg-black/80 px-3 py-2 text-sm text-white">
+        <p role="status" className="absolute bottom-3 left-3 right-3 z-10 rounded-2xl bg-black/80 px-3 py-2 text-sm text-white">
           {t('Este equipo no pudo abrir el 3D. La vista de la foto está a la misma escala.', 'This device could not open 3D. The photo view uses the same scale.')}
         </p>
       )}
