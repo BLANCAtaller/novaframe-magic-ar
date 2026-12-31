@@ -28,17 +28,8 @@ const TEXTS = [
   ['city-reflection', 'Urbano', 'Una ciudad reflejada en los lentes de un rostro en rosa.'],
 ];
 
-// Aprobadas para la web el 31-dic-2026. El taller todavía las exporta como de solo bazar; en
-// cuanto las mande en catalogo.json, manda ese dato y su renglón de aquí se puede quitar.
-const APPROVED = [
-  { slug: 'alicia-lego', name: 'Alicia Lego', size: '40x60cm', units: 1 },
-  { slug: 'mickey-money', name: 'Mickey Money', size: '34x56cm', units: 1 },
-  { slug: 'pato-millonario', name: 'Pato Millonario', size: '42x52cm', units: 1 },
-  { slug: 'mickey-grafiti', name: 'Mickey Grafiti', size: '30x36cm', units: 1 },
-];
-
 export const STOCK_PIECES = TEXTS.flatMap(([slug, category, description]) => {
-  const data = [...PUBLIC_CATALOG.pieces, ...APPROVED].find((piece) => piece.slug === slug);
+  const data = PUBLIC_CATALOG.pieces.find((piece) => piece.slug === slug);
   if (!data) return [];
   return [{
     id: `stock-${slug}`,

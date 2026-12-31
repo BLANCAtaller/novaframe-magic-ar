@@ -1,7 +1,7 @@
 /** Generado por scripts/actualizar-catalogo.mjs. No editar a mano: el siguiente cambio lo pisa. */
 export const PUBLIC_CATALOG = {
   "schema": 1,
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "prices": {
     "30x36cm": 549,
     "30x40cm": 599,
@@ -21,6 +21,12 @@ export const PUBLIC_CATALOG = {
     "100x140cm": 2490
   },
   "pieces": [
+    {
+      "slug": "alicia-lego",
+      "name": "Alicia Lego",
+      "size": "40x60cm",
+      "units": 1
+    },
     {
       "slug": "astronauta-espacial",
       "name": "Astronauta Espacial",
@@ -61,6 +67,24 @@ export const PUBLIC_CATALOG = {
       "slug": "matias-banera",
       "name": "Matías en la bañera",
       "size": "40x60cm",
+      "units": 1
+    },
+    {
+      "slug": "mickey-grafiti",
+      "name": "Mickey Grafiti",
+      "size": "30x36cm",
+      "units": 1
+    },
+    {
+      "slug": "mickey-money",
+      "name": "Mickey Money",
+      "size": "34x56cm",
+      "units": 1
+    },
+    {
+      "slug": "pato-millonario",
+      "name": "Pato Millonario",
+      "size": "42x52cm",
       "units": 1
     }
   ]
