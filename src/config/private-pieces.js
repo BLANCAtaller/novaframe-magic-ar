@@ -7,8 +7,9 @@
 import { ESPACIAL, ESTATUA, GEISHA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
 import { CYBERPUNK, JACK, MARILYN, MARIO, MICKEY, MONEY, PATO, ROJO_JAPON } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
+import { LUNA_PAPER } from "./paper-luna.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo", "cuadro-luna"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -298,6 +299,24 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#ff2a30", "#ffffff", "#ff8a6a"] },
     aspect: 1758 / 900,
     print: { width: 42, height: 82 },
+  },
+  {
+    id: "cuadro-luna",
+    name: "Luna",
+    title: "Despierta a la luna",
+    intro: "Apunta la cámara a su cuadro y mira cómo se mece la luna.",
+    // Cuadro para parejas. Cambian los nombres del letrero; el resto del dibujo es igual en todos.
+    artwork: "/ar/cuadro-luna/obra.webp",
+    reference: "/ar/cuadro-luna/obra.webp",
+    lookalikes: [],
+    target: "/ar/cuadro-luna/reconocimiento.mind",
+    effect: "paper",
+    paper: LUNA_PAPER,
+    // Solo dice qué suena: las capas las mueve paper-effect.js.
+    animation: { sonido: "danubio", volumen: 70 },
+    play: { kind: "stars", colors: ["#ffd76a", "#ff8fb0", "#9fb0ff"] },
+    aspect: 1350 / 900,
+    print: { width: 40, height: 60 },
   },
 ];
 

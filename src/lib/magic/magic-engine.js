@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { createBathEffect } from "./bath-effect";
 import { createBridgeEffect } from "./bridge-effect";
+import { createPaperEffect } from "./paper-effect";
 import { createShootingStar } from "./shooting-star";
 import { crearPuerta } from "./taller/puerta";
 import { detectCover, smoothGrid } from "./cover-detector";
@@ -101,7 +102,7 @@ function createLayersEffect({ piece, image, video, onVideoBlocked }) {
   };
   return effect;
 }
-const EFFECTS = { fade: createFadeEffect, bath: createBathEffect, layers: createLayersEffect };
+const EFFECTS = { fade: createFadeEffect, bath: createBathEffect, paper: createPaperEffect, layers: createLayersEffect };
 
 async function download(url) {
   const response = await fetch(url);
