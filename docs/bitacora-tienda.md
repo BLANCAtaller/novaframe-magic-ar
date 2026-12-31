@@ -142,3 +142,7 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Kronos, Llamada al Cielo y Puerta púrpura solo en 34x56: sus archivos son chicos, imprimir una prueba antes de entregar.
 - `src/data/portada.js` reparte las obras por sección para que ninguna se repita; lo cuida `tests/portada.test.mjs`.
 - En la portada cada animación tiene su giro máximo (`yaw` en `escena.js`): vistas muy de lado, las figuras que salen del cuadro se deforman.
+
+## 31-dic-2026: secciones debajo de la portada
+- «Un solo QR despierta todos tus cuadros»: 6 obras para probar con el teléfono (antes 3). Tres también salen en la portada: solo hay nueve animadas.
+- Probada del catálogo: 6 obras (4 en teléfono) y botón a /obras/. En teléfono bajó de 2,856 a unos 1,180 px.

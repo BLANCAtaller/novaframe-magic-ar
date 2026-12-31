@@ -51,5 +51,5 @@
 
 @media (max-width: 1023px) {
   .box { --phone: 34; --room: min(62svh, 520px); }
-  .wide { --phone: 36; }
+  .wide { --phone: 31; } /* más ancho, el teléfono sale de su caja y tapa los botones de arriba */
 }

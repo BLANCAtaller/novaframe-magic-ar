@@ -1,15 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import InvitacionCard from '@/components/obras/InvitacionCard';
 import ObraCard from '@/components/obras/ObraCard';
 import { useT } from '@/contexts/LanguageContext';
 import { PIECES } from '@/data/catalog';
 import { FEATURED } from '@/data/portada';
 import { cn } from '@/lib/utils';
-import { bodyText, container, secondaryButton, sectionTitle } from './ui';
+import { bodyText, container, primaryButton, sectionTitle } from './ui';
 
-/** Las obras de la tienda, y al final el cuadro vacío para la foto del cliente. */
+/** Una probada de la tienda; el resto se ve en /obras/. */
 export default function ReadyWorks() {
   const t = useT();
   return (
@@ -19,13 +18,13 @@ export default function ReadyWorks() {
         <p className={cn(bodyText, 'mt-5')}>
           {t('Unas ya están impresas y otras las imprimimos en la medida que escojas. Toca la que te guste para verla de cerca.', 'Some are already printed and others we print in the size you choose. Tap the one you like for a closer look.')}
         </p>
-        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-8">
-          {FEATURED.map((piece) => (
-            <li key={piece.slug} className="min-w-0"><ObraCard piece={piece} className="h-full" /></li>
+        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-5">
+          {FEATURED.map((piece, i) => (
+            // En teléfono bastan cuatro: seis eran casi dos pantallas.
+            <li key={piece.slug} className={cn('min-w-0', i > 3 && 'hidden sm:block')}><ObraCard piece={piece} className="h-full" /></li>
           ))}
-          <li className="min-w-0"><InvitacionCard /></li>
         </ul>
-        <Link href="/obras/" className={cn(secondaryButton, 'mt-10 w-full sm:w-auto')}>
+        <Link href="/obras/" className={cn(primaryButton, 'mt-10 w-full sm:w-auto')}>
           {t(`Ver las ${PIECES.length} obras`, `See all ${PIECES.length} artworks`)}
         </Link>
       </div>

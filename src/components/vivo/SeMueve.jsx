@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { bodyText, container, focusRing, primaryButton, secondaryButton, sectionTitle } from '@/components/home/ui';
+import { bodyText, container, focusRing, primaryButton, secondaryButton } from '@/components/home/ui';
 import { CAMERA } from '@/config/store';
 import { useT } from '@/contexts/LanguageContext';
 import { lowestPrice } from '@/data/catalog';
@@ -28,26 +28,31 @@ export default function SeMueve() {
     >
       <div className={cn(container, 'grid items-center gap-x-14 gap-y-8 lg:grid-cols-[1fr_1.45fr]')}>
         <div className="lg:self-end">
-          <h2 id="titulo-ar" className={sectionTitle}>{t('Un QR para todos tus cuadros', 'One QR for all your pictures')}</h2>
+          <h2 id="titulo-ar" className="max-w-[12ch] text-balance text-[3.4rem] font-black leading-[0.88] tracking-tighter sm:max-w-none sm:text-7xl">
+            {t('Un solo QR despierta todos tus cuadros', 'One QR wakes up all your pictures')}
+          </h2>
           <p className={cn(bodyText, 'mt-5')}>
-            {t('En la pared está quieto. En tu teléfono se sale del marco. Arrastra el teléfono y descúbrelo.', 'On the wall it stays still. On your phone it spills out of the frame. Drag the phone and find out.')}
+            {t('Escanéalo, apunta a la pared y la obra se sale del marco. Elige una y arrastra el teléfono.', 'Scan it, point at the wall and the artwork spills out of its frame. Pick one and drag the phone.')}
           </p>
-        </div>
-
-        <div className="-mx-5 sm:mx-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"><Telefono key={slug} piece={piece} clip={clipOf(slug)} /></div>
-
-        <div className="lg:self-start">
-          <div role="group" aria-label={t('Elige un cuadro', 'Choose a picture')} className="flex gap-3">
+          {/* En el teléfono va arriba del cuadro: cada obra tiene otra altura y los botones se moverían bajo el dedo. */}
+          <div role="group" aria-label={t('Elige un cuadro', 'Choose a picture')} className="mt-7 grid grid-cols-6 gap-2 sm:max-w-md sm:gap-3">
             {ALIVE.map((p) => (
               <button
                 key={p.slug} type="button" aria-label={p.name} aria-pressed={p.slug === slug} onClick={() => setSlug(p.slug)}
-                className={cn('h-16 w-16 overflow-hidden rounded-xl border-2 transition-opacity', p.slug === slug ? 'border-white' : 'border-transparent opacity-60 hover:opacity-100', focusRing)}
+                className={cn('aspect-square overflow-hidden rounded-xl border-2 transition-opacity', p.slug === slug ? 'border-white' : 'border-transparent opacity-60 hover:opacity-100', focusRing)}
               >
-                <img src={p.thumb} alt="" width="64" height="64" loading="lazy" className="h-full w-full object-cover" />
+                <img src={p.thumb} alt="" width="120" height="120" loading="lazy" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
-          <p className="mt-4 text-lg"><strong className="font-black">{piece.name}</strong>, {t('desde', 'from')} ${formatNumber(lowestPrice(piece))} MXN</p>
+        </div>
+
+        <div className="-mx-5 flex items-center sm:mx-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-[min(84svh,760px)]">
+          <Telefono key={slug} piece={piece} clip={clipOf(slug)} />
+        </div>
+
+        <div className="lg:self-start">
+          <p className="text-lg"><strong className="font-black">{piece.name}</strong>, {t('desde', 'from')} ${formatNumber(lowestPrice(piece))} MXN</p>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row lg:flex-wrap">
             <Link href={`/obra/${slug}/`} className={primaryButton}>{t('Quiero este cuadro', 'I want this picture')}</Link>
             <a href={CAMERA.url} className={secondaryButton}>{t('Abrir cámara', 'Open camera')}</a>
