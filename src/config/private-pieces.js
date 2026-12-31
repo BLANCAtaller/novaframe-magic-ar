@@ -4,12 +4,12 @@
 // Es una función y no una lista para que la versión pública no se lleve ni sus nombres.
 // Nubes Rosas, la Estatua, Astronauta Espacial y Geisha esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
-import { ESPACIAL, ESTATUA, GEISHA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
-import { CYBERPUNK, JACK, MARILYN, MARIO, MICKEY, MONEY, PATO, ROJO_JAPON } from "../lib/magic/taller/aprobadas-bazar.js";
+import { ESPACIAL, ESTATUA, GEISHA, LLAMADA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
+import { CYBERPUNK, JACK, MARILYN, MARIO, MATIAS, MICKEY, MONEY, PATO, ROJO_JAPON } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { LUNA_PAPER } from "./paper-luna.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo", "cuadro-luna"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo", "cuadro-luna", "llamada-al-cielo", "matias-banera-rosa"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -317,6 +317,41 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#ffd76a", "#ff8fb0", "#9fb0ff"] },
     aspect: 1350 / 900,
     print: { width: 40, height: 60 },
+  },
+  {
+    id: "llamada-al-cielo",
+    name: "Llamada al Cielo",
+    title: "Abre el cielo",
+    intro: "Apunta la cámara a tu cuadro y las nubes se abren sobre la montaña.",
+    artwork: "/ar/llamada-al-cielo/obra.webp",
+    reference: "/ar/llamada-al-cielo/obra.webp",
+    painting: "/ar/llamada-al-cielo/obra.webp",
+    lookalikes: [],
+    target: "/ar/llamada-al-cielo/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(LLAMADA),
+    play: { kind: "stars", colors: ["#ffd98a", "#ffffff", "#ff9a4c"] },
+    aspect: 1281 / 767,
+    // Todavía no se imprime: es la proporción de la imagen completa. Al imprimirlo, poner la medida real.
+    print: { width: 60, height: (60 * 1281) / 767 },
+  },
+  {
+    id: "matias-banera-rosa",
+    name: "Matías en la bañera rosa",
+    title: "Despierta a Matías",
+    intro: "Apunta la cámara a tu cuadro y acompáñalo en su baño.",
+    artwork: "/ar/matias-banera-rosa/obra.webp",
+    reference: "/ar/matias-banera-rosa/obra.webp",
+    painting: "/ar/matias-banera-rosa/obra.webp",
+    // Misma pose que la verde y su versión para colorear. La parecida-v3 es esta misma: no va aquí.
+    lookalikes: ["/ar/matias-bubble-bath/obra.webp", "/ar/matias-bubble-bath/parecida-v2.webp"],
+    target: "/ar/matias-banera-rosa/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(MATIAS),
+    play: { kind: "bubbles", colors: ["#ffe3ea", "#fff6e6"] },
+    aspect: 888 / 900,
+    // Tampoco está impreso: es la proporción de la imagen completa.
+    print: { width: 50, height: (50 * 888) / 900 },
   },
 ];
 

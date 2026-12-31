@@ -442,6 +442,31 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     },
     golpe: (t) => { tono(t, 3520, 3490, 0.05, 0.002, 0.6); soplo(t, 3200, 1.4, 0.2, 0.004, 0.12); },
   });
+  // Baño: agua que burbujea, pompas que truenan y patitos que rechinan; el fuerte es un chapuzón.
+  const cuac = (t, f = 1, v = 0.10) => { tono(t, 620 * f, 1050 * f, v, 0.03, 0.06, true); tono(t + 0.09, 980 * f, 560 * f, v * 0.8, 0.02, 0.09, true); };
+  TIPOS.bano = bajito(TIPOS.magia, DO_MAYOR, {
+    inicio: () => { fondo(520, 0.025, 0.05); },
+    suceso: burbuja,
+    desborde: (t) => { soplo(t, 900, 0.6, 0.20, 1.4, 1.6); for (let i = 0; i < 16; i++) burbuja(t + entre(0.2, 3)); },
+    aroshumo: (t) => { for (let i = 0; i < 3; i++) soplo(t + 1.2 + 1.25 * i, 1300, 0.8, 0.07, 0.10, 0.28); },
+    patitos: (t, _, k) => {
+      if (_ !== 1) return; soplo(t, 1500, 0.6, k === 3 ? 0.42 : 0.18, 0.005, k === 3 ? 0.9 : 0.35); for (let i = 0; i < (k === 3 ? 16 : 6); i++) burbuja(t + 0.05 + i * entre(0.04, 0.08)); cuac(t + 0.10, 1 + 0.12 * k); if (k === 3) { tono(t, 130, 42, 0.45, 0.003, 0.5, true); cuac(t + 0.5, 1.3, 0.13); cuac(t + 0.75, 1.45, 0.09); }
+    },
+    golpe: (t) => { cuac(t); burbuja(t + 0.08); burbuja(t + 0.15); },
+  });
+  // Cielo: viento alto, un coro de aire, aves que despegan y el trueno de luz en cada golpe.
+  TIPOS.cielo = bajito(TIPOS.magia, DO_MAYOR, {
+    inicio: () => { fondo(420, 0.07, 0.09); fondo(1500, 0.015, 0.05); },
+    portalcielo: (t) => { soplo(t, 240, 0.6, 0.35, 1.8, 1.8); soplo(t + 0.5, 1100, 0.7, 0.10, 1.6, 1.6); tono(t, 36.7, 73.4, 0.22, 2, 1.6, true); },
+    bandada: (t) => { for (let i = 0; i < 34; i++) { const x = t + 0.7 + entre(0, 3.2); soplo(x, entre(900, 1700), 1.5, 0.06, 0.012, 0.05); } for (let i = 0; i < 9; i++) { const x = t + 1.2 + entre(0, 6), f = entre(2300, 3100); tono(x, f, f * 0.82, 0.018, 0.02, 0.18, true); } },
+    islas: (t) => { soplo(t + 0.5, 130, 0.7, 0.40, 1.2, 1.6); for (let i = 0; i < 8; i++) soplo(t + 0.8 + entre(0, 2.4), entre(400, 900), 2, 0.07, 0.003, 0.09); },
+    columna: (t, _, k) => {
+      if (_ !== 1) return; const f = k === 3 ? 1.6 : 0.8;
+      tono(t, 110, 36.7, 0.42 * f, 0.004, k === 3 ? 2.2 : 0.8, true); soplo(t, 520, 0.6, 0.30 * f, 0.006, k === 3 ? 2 : 0.6); soplo(t, 3800, 0.7, 0.07 * f, 0.01, k === 3 ? 1.8 : 0.5); for (const h of [1174.66, 1760, 2349.3]) tono(t + 0.03, h, h, 0.022 * f, 0.01, 1.2 * f, true);
+      if (k === 2) soplo(t + 0.75, 900, 0.8, 0.26, 1.7, 0.05);
+    },
+    golpe: (t) => { tono(t, 98, 49, 0.35, 0.004, 0.7, true); [587.33, 880, 1174.66].forEach((h, i) => tono(t + 0.05 * i, h, h, 0.05, 0.004, 0.9, true)); },
+  });
   // Destino: lo que suena cuando la Geisha y el guerrero se ven juntos.
   TIPOS.destino = bajito(TIPOS.magia, DO_MAYOR, { golpe: (t) => { tono(t, 70, 38, 0.4, 0.003, 0.9, true); soplo(t, 900, 0.7, 0.16, 0.004, 0.5); } });
   // Abismo: la música va en musica.js; aquí, el rugido del agujero, el paso del cometa y el estallido.

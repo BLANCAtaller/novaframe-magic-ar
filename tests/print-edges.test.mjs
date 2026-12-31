@@ -67,3 +67,8 @@ test("la Geisha y Cyberpunk Rojo forman un juego: piezas que existen y una puert
   assert.deepEqual(juego.animacion.puente, { tipo: "puerta", tamano: 50, alcance: 60, color: "#e0202a" });
   assert.equal(juego.animacion.sonido, "destino");
 });
+
+test("Llamada al Cielo y Matías rosa conservan todas las capas del taller", () => {
+  assert.equal(animationOf("llamada-al-cielo").capas.length, 12);
+  assert.equal(animationOf("matias-banera-rosa").capas.length, 8);
+});
