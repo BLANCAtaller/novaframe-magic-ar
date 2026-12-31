@@ -36,7 +36,7 @@ try {
   }
   cpSync(join(root, "scripts/camara/layout.js"), join(copy, "src/app/layout.js"));
   // Aunque no se usen, las animaciones privadas quedarían escritas en el código: aquí ni siquiera están.
-  writeFileSync(join(copy, "src/config/private-pieces.js"), "export const privatePieces = () => [];\n");
+  writeFileSync(join(copy, "src/config/private-pieces.js"), "export const privatePieces = () => [];\nexport const privateCollections = () => [];\n");
   rmSync(join(copy, "src/lib/magic/taller/aprobadas-bazar.js"));
   // Solo lo que la cámara usa: las obras públicas, el detector de personas y el icono.
   const hidden = [...PRIVATE_IDS, "assets", "index.html", "nocturno-whistler"];

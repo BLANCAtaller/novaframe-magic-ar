@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { createBathEffect } from "./bath-effect";
 import { createBridgeEffect } from "./bridge-effect";
 import { createShootingStar } from "./shooting-star";
+import { crearPuerta } from "./taller/puerta";
 import { detectCover, smoothGrid } from "./cover-detector";
 import { createCameraView, TRACKING_SIZE } from "./camera-view";
 import { createPeopleLayer } from "./people-layer";
@@ -52,6 +53,9 @@ const UNKNOWN_NOTICE_MS = 5000;
 // Lo que deben durar juntos los cuadros de una colección antes de su animación: si no, al pasar la
 // cámara de uno a otro se encendería por un instante.
 const TOGETHER_MS = 700;
+// Lo que une a los cuadros, según su `tipo`; sin él son luces viajeras. Y un momento en que ya se ve completo.
+const BRIDGES = { fugaz: createShootingStar, puerta: crearPuerta };
+const WARM_UP_SECONDS = 5;
 
 // Cada cuánto se revisa si alguien se puso delante de un cuadro, y cuánto se espera para creer que ya
 // se quitó: si no, la persona parpadearía al moverse.
@@ -477,7 +481,10 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       group.isOn = group.since !== null && now - group.since > TOGETHER_MS;
       for (const track of tracks.filter(isMember)) track.effect.setConjunto?.(group.isOn);
       const members = group.isOn ? playing.filter(isMember) : [];
-      bridge?.update(seconds, members.map(({ group: { matrix }, piece }) => ({ matrix, aspect: piece.aspect })));
+      // El primero es también quien marca los compases de la música (musicLeader): con su reloj, los golpes
+      // que se ven caen con los que se oyen. Al apagarse se conserva, para que no brinque a otro momento.
+      if (members.length > 0) group.clock = members[0].effect;
+      bridge?.update(seconds, members.map(({ group: { matrix }, piece }) => ({ matrix, aspect: piece.aspect })), group.clock?.tiempo);
     }
   }
 
@@ -494,6 +501,16 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
       renderer.render(scene, camera);
       for (const child of hidden) child.visible = false;
       group.visible = false;
+      await new Promise((resolve) => setTimeout(resolve));
+      if (disposed) return;
+    }
+    // Lo mismo con lo que une a los cuadros: se enciende un instante entre dos lugares de mentira.
+    for (const { bridge } of groups) {
+      if (!bridge) continue;
+      const places = [-0.6, 0.6].map((x) => ({ matrix: new THREE.Matrix4().makeTranslation(x, 0, -4), aspect: 1.5 }));
+      bridge.update(WARM_UP_SECONDS, places, WARM_UP_SECONDS);
+      renderer.render(scene, camera);
+      bridge.update(WARM_UP_SECONDS, []);
       await new Promise((resolve) => setTimeout(resolve));
       if (disposed) return;
     }
@@ -544,9 +561,9 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
     groups = collections.map((collection) => {
       const { puente, duracion } = collection.animacion;
-      const bridge = puente && (puente.tipo === "fugaz" ? createShootingStar(puente, duracion) : createBridgeEffect(puente));
+      const bridge = puente && (BRIDGES[puente.tipo] ?? createBridgeEffect)(puente, duracion);
       if (bridge) scene.add(bridge.object);
-      return { collection, bridge, since: null, isOn: false };
+      return { collection, bridge, clock: null, since: null, isOn: false };
     });
 
     scene.add(view.object, people.object, play.object);

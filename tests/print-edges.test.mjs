@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { espacialEdges, marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, privatePieces } from "../src/config/private-pieces.js";
+import { espacialEdges, marilynEdges, marioEdges, mickeyEdges, moneyEdges, nubesEdges, patoEdges, privateCollections, privatePieces } from "../src/config/private-pieces.js";
 
 const near = ({ x, y }, [px, py], height, slack = 8) =>
   assert.ok(Math.abs(x * 900 - px) < slack && Math.abs((1 - y) * height - py) < slack, JSON.stringify([x * 900, (1 - y) * height]));
@@ -54,4 +54,16 @@ test("las zonas del Astronauta Espacial caen sobre el cuadro impreso, que está 
 
 test("la Geisha conserva todas las capas del taller", () => {
   assert.equal(animationOf("geisha-pop-art").capas.length, 12);
+});
+
+test("Cyberpunk Rojo conserva todas las capas del taller", () => {
+  assert.equal(animationOf("cyberpunk-rojo").capas.length, 10);
+});
+
+test("la Geisha y Cyberpunk Rojo forman un juego: piezas que existen y una puerta entre las dos", () => {
+  const [juego] = privateCollections();
+  const works = privatePieces().map(({ obra }) => obra);
+  for (const obra of juego.obras) assert.ok(works.includes(obra), obra);
+  assert.deepEqual(juego.animacion.puente, { tipo: "puerta", tamano: 50, alcance: 60, color: "#e0202a" });
+  assert.equal(juego.animacion.sonido, "destino");
 });

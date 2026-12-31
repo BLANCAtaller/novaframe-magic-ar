@@ -1,7 +1,8 @@
 import { WORMHOLE } from "../lib/magic/taller/aprobadas.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 import { CLASSIC_PIECES, CLASSICS_ID } from "./classic-pieces.js";
-import { privatePieces } from "./private-pieces.js";
+import { COLLECTIONS } from "./collections.js";
+import { privateCollections, privatePieces } from "./private-pieces.js";
 
 // Cuadros con experiencia AR. Un solo QR (/magic/) reconoce todos los de MAGIC_PIECES.
 //
@@ -42,6 +43,9 @@ const PUBLIC_PIECES = [
 // siquiera entra en la página publicada.
 export const MAGIC_PIECES =
   process.env.NEXT_PUBLIC_SOLO_PUBLICAS === "1" ? PUBLIC_PIECES : [...privatePieces(), ...PUBLIC_PIECES];
+
+export const MAGIC_COLLECTIONS =
+  process.env.NEXT_PUBLIC_SOLO_PUBLICAS === "1" ? COLLECTIONS : [...privateCollections(), ...COLLECTIONS];
 
 // Dirección fija de los QR impresos. No se toma de la página abierta: desde una vista previa, el
 // generador haría códigos que dejan de servir al caducar ese enlace.

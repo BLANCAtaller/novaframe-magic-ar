@@ -5,10 +5,10 @@
 // Nubes Rosas, la Estatua, Astronauta Espacial y Geisha esperan el sí de Jesus para salir al público; con él, pasan a PUBLIC_PIECES en
 // magic-registry.js.
 import { ESPACIAL, ESTATUA, GEISHA, NUBES_ROSAS } from "../lib/magic/taller/aprobadas.js";
-import { JACK, MARILYN, MARIO, MICKEY, MONEY, PATO } from "../lib/magic/taller/aprobadas-bazar.js";
+import { CYBERPUNK, JACK, MARILYN, MARIO, MICKEY, MONEY, PATO, ROJO_JAPON } from "../lib/magic/taller/aprobadas-bazar.js";
 import { limpiarAnimacion } from "../lib/magic/taller/tipos.js";
 
-export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art"];
+export const PRIVATE_IDS = ["alice-lego", "matias-bubble-bath", "astronauta-nubes-rosas", "estatua-bubblegum", "marilyn-pop-art", "mario-vitral", "mickey-grafiti", "mickey-money", "jack-daniels-vintage", "pato-millonario", "astronauta-espacial", "geisha-pop-art", "cyberpunk-rojo"];
 
 // El taller anima una imagen limpia, encuadrada un poco distinto que la foto del cuadro enderezado. `matrix`
 // lleva cada punto de aquella a las orillas reales, para que lo animado caiga justo sobre lo impreso.
@@ -265,6 +265,7 @@ export const privatePieces = () => [
   },
   {
     id: "geisha-pop-art",
+    obra: "geisha-pop-art",
     name: "Geisha Pop Art",
     title: "Despierta al dragón",
     intro: "Apunta la cámara a tu cuadro y el dragón sale a rodearlo.",
@@ -279,5 +280,41 @@ export const privatePieces = () => [
     play: { kind: "stars", colors: ["#ff3a2c", "#ffd08a", "#ffffff"] },
     aspect: 1758 / 900,
     print: { width: 42, height: 82 },
+  },
+  {
+    id: "cyberpunk-rojo",
+    obra: "cyberpunk-rojo",
+    name: "Cyberpunk Rojo",
+    title: "Despierta al guerrero",
+    intro: "Apunta la cámara a tu cuadro y el guerrero desenvaina.",
+    // Se rehízo a partir de la foto del cuadro y sus orillas coinciden con las impresas: no pide mapa de bordes.
+    artwork: "/ar/cyberpunk-rojo/obra.webp",
+    reference: "/ar/cyberpunk-rojo/obra.webp",
+    painting: "/ar/cyberpunk-rojo/obra.webp",
+    lookalikes: [],
+    target: "/ar/cyberpunk-rojo/reconocimiento.mind",
+    effect: "layers",
+    animation: limpiarAnimacion(CYBERPUNK),
+    play: { kind: "stars", colors: ["#ff2a30", "#ffffff", "#ff8a6a"] },
+    aspect: 1758 / 900,
+    print: { width: 42, height: 82 },
+  },
+];
+
+// Los juegos que incluyen algún cuadro privado. Mismo formato que collections.js; en el taller el puente se
+// guarda como una capa, y aquí es lo que se dibuja entre los cuadros.
+export const privateCollections = () => [
+  {
+    id: "rojo-japon",
+    nombre: "Rojo Japón",
+    obras: ["geisha-pop-art", "cyberpunk-rojo"],
+    minimo: 2,
+    animacion: {
+      duracion: ROJO_JAPON.duracion,
+      sonido: ROJO_JAPON.sonido,
+      volumen: ROJO_JAPON.volumen,
+      capas: [],
+      puente: { tipo: "puerta", ...ROJO_JAPON.capas.find(({ tipo }) => tipo === "puerta").params },
+    },
   },
 ];

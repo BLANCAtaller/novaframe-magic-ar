@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { COLLECTIONS } from "@/config/collections";
-import { ALL_PIECES_ID, findPieces, LEGACY_QR_PIECE_ID } from "@/config/magic-registry";
+import { ALL_PIECES_ID, findPieces, LEGACY_QR_PIECE_ID, MAGIC_COLLECTIONS } from "@/config/magic-registry";
 import { describeCameraError, limitZoom, listNames, parsePrintSize, scanningMessage } from "@/lib/magic/magic-rules";
 import { createMagicSound } from "@/lib/magic/magic-sound";
 import { askTurnSensor } from "@/lib/magic/turn-sensor";
@@ -80,7 +79,7 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
   const isScanning = phase === "camera" && !isPlaying && !isRecording;
 
   // Solo importan las colecciones que se pueden completar con estos cuadros.
-  const [collections] = useState(() => COLLECTIONS.filter(({ obras, minimo }) => pieces.filter((piece) => obras.includes(piece.obra)).length >= minimo));
+  const [collections] = useState(() => MAGIC_COLLECTIONS.filter(({ obras, minimo }) => pieces.filter((piece) => obras.includes(piece.obra)).length >= minimo));
 
   useEffect(() => {
     // Adelanta la descarga mientras la persona lee la entrada. Si falla no importa:

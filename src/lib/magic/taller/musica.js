@@ -153,6 +153,36 @@ const PARTITURAS = {
     golpes(n, "madera", 0.055, p, `${".".repeat(16)}x.x.x.xxx.x.x.x.x.x.xxx.x.x.xxxxx.x.x.xxx.x.x.x.x.xxx.x.x.x.xxxxx.x.x.xxx.x.x.x.`);
     golpes(n, "taiko", 0.5, p, `X.......x...x.xx${"X...............".repeat(2)}X...........x.xxX...............X.......X...x.xx`);
   },
+  // Los dos juntos: el koto y la flauta de ella sobre el pulso de neón de él. A los 5 cae la puerta y entra todo; a los 10, el gran acorde.
+  destino: (n) => {
+    const p = CICLO / 96;
+    voz(n, "koto", 0.231, p, "E4 B4 E5 F5 E5 B4 A4 B4 E4 B4 E5 F5 A5 F5 E5 B4 | C4 G4 C5 E5 G5 E5 C5 G4 D4 A4 D5 F5 A5 F5 E5 D5 | E5 . B4 E5 F5 E5 . B4 C5 . G4 C5 E5 C5 . G4 | D5 . A4 D5 F5 D5 . A4 E5 B4 E5 F5 B5 A5 F5 E5 | B5 E5 B4 E5 B5 E5 B4 E5 A5 E5 C5 E5 A5 E5 C5 E5 | G5 D5 B4 D5 F5 D5 A4 D5 E5:4 B4:4", { largo: 1.6 });
+    voz(n, "flauta", 0.116, p, ".:8 B4:4 E5:4 | G5:6 F5:2 A5:6 F5:2 | E5:3 F5:3 B5:2 G5:6 E5:2 | F5:3 E5:3 D5:2 E5:4 F5:2 A5:2 | B5:6 E6:2 C6:6 B5:2 | G5:4 F5:4 E5:8", { largo: 0.98 });
+    voz(n, "cuerdas", 0.067, p, "E3+B3+E4:16 | C3+G3+E4:8 D3+A3+F4:8 | E3+B3+G4:8 C3+G3+E4:8 | D3+A3+F4:8 E3+B3+E4:8 | E3+B3+G4+E5:8 A3+C4+E4+A4:8 | G3+B3+D4:4 D3+A3+F4:4 E3+B3+E4:8", { largo: 1.02 });
+    voz(n, "sinte", 0.089, p, ".:32 | E1 E1 E2 E1 E1 E2 E1 E2 C1 C1 C2 C1 C1 C2 C1 C2 | D1 D1 D2 D1 D1 D2 D1 D2 E1 E1 E2 E1 E1:4 | E1 E1 E2 E1 E1 E2 E1 E2 A1 A1 A2 A1 A1 A2 A1 A2 | G1 G1 G2 G1 D1 D1 D2 D1 E1:8", { largo: 0.62 });
+    voz(n, "bajo", 0.240, p, "E1:16 | C2:8 D2:8 | E1:3 E1:3 E1:2 C2:3 C2:3 C2:2 | D2:3 D2:3 D2:2 E1:3 E1:5 | E1:3 E1:3 E1:2 A1:3 A1:3 A1:2 | G1:4 D2:4 E1:8");
+    voz(n, "metales", 0.089, p, ".:32 | E3+B3+E4:6 .:10 | .:16 | E3+B3+E4+G4:7 . A3+C4+E4:7 . | G3+B3+D4:4 A3+D4+F4:4 E3+B3+E4:6 .:2");
+    golpes(n, "taiko", 0.552, p, "X.......x.......X...x...X.x.xxxxX..x..X.X..x..X.X..x..X.x.x.xxxxX..x..X.X..x..X.X...X...X.......");
+    golpes(n, "bombo", 0.490, p, `${".".repeat(32)}${"X...X...X...X...".repeat(4)}`);
+    golpes(n, "caja", 0.142, p, `${".".repeat(32)}${"....X.......X...".repeat(3)}....X...X.......`);
+    golpes(n, "chasquido", 0.080, p, `${".".repeat(32)}${"..x...x...x...x.".repeat(3)}..x...x.........`); golpes(n, "madera", 0.045, p, `x...x...x...x...x.x.x.x.x.x.x.x.${"x.x.x.xxx.x.x.xx".repeat(3)}x.x.x.x.x.......`);
+    golpes(n, "platillo", 0.116, p, `${".".repeat(32)}X...............................X...............X.......X.......`);
+  },
+  // Persecución de neón: sintetizador en octavas, koto que responde y tambores grandes. En el tajo fuerte (10 s) todo calla.
+  filo: (n) => {
+    const p = CICLO / 96, r = (a, v) => Array(v).fill(a).join(" "), corre = (a, b) => r(`${a}1 ${a}1 ${a}2 ${a}1 ${b} ${a}1 ${a}2 ${a}1`, 1);
+    voz(n, "sinte", 0.13, p, `.:16 | ${corre("E", "G1")} ${corre("E", "A#1")} | ${corre("E", "G1")} ${corre("E", "B1")} | ${corre("C", "G1")} D1 D1 D2 D1 A1 D1 D2 D1 | ${"E1:2 .:14"} | ${corre("E", "G1")} ${corre("E", "A#1")}`, { largo: 0.62 });
+    voz(n, "bajo", 0.26, p, "E1:16 | E1:3 E1:3 E1:4 G1:3 A1:3 | E1:3 E1:3 E1:4 B1:3 A#1:3 | C2:8 D2:8 | E1:6 .:10 | E1:3 E1:3 E1:4 G1:3 E1:3");
+    voz(n, "koto", 0.24, p, "E4:4 .:2 F4 E4 B3:8 | E5 . B4 E5 . F5 E5 . B4 . A4 B4 . . . . | E5 . B4 E5 . F5 G5 . F5 . E5 B4 . . A4 B4 | C5 . E5 G5 . E5 C5 . D5 . F5 A5 . F5 D5 . | E5:4 .:8 B4 C5 E5 F5 | B5 . F5 E5 . F5 B5 . E6:4 . . . .", { largo: 1.5 });
+    voz(n, "lider", 0.085, p, ".:32 | .:16 | E5:6 G5:2 F5:6 A5:2 | B5:2 .:14 | E5:3 F5:3 B5:4 A5:2 F5:2 E5:2", { largo: 0.95 });
+    voz(n, "pad", 0.036, p, "E2+B2+E3:16 | E3+G3+B3:16 | E3+G3+B3:8 E3+A#3+D4:8 | C3+E3+G3:8 D3+F3+A3:8 | E2+B2+F3:16 | E3+G3+B3:16", { largo: 1.02 });
+    voz(n, "metales", 0.12, p, `.:32 | .:16 | C2+G2+E3:6 .:2 D2+A2+F3:7 . | E2+B2+E3+G3:8 .:8 | E2+B2+E3:12 .:4`);
+    golpes(n, "taiko", 0.62, p, `X.........x.x.xx${"X..x..X.....x.x.".repeat(2)}X..x..X.X.xxXXXXX.............xxXX..x..X...x.X.x.`);
+    golpes(n, "bombo", 0.58, p, `${".".repeat(16)}${"X...X...X...X...".repeat(3)}X...............X...X...X...X...`);
+    golpes(n, "caja", 0.17, p, `${".".repeat(16)}${"....X.......X..x".repeat(2)}....X..x....X.XX................${"....X.......X..."}`);
+    golpes(n, "chasquido", 0.10, p, `${".".repeat(16)}${"..x...x...x...x.".repeat(3)}${".".repeat(16)}..x...x...x...x.`); golpes(n, "madera", 0.055, p, `........x.x.x.x.${"x.xxx.x.x.xxx.x.".repeat(3)}........x...x.x.x.xxx.x.x.xxx.x.`);
+    golpes(n, "platillo", 0.12, p, `${".".repeat(16)}X...............${".".repeat(32)}X...............X...............`);
+  },
   abismo: (n) => {
     const p = CICLO / 96, r = (a, v) => Array(v).fill(a).join(" ");
     voz(n, "chelo", 0.17, p, `.:16 | ${r("D3 D3 F3 D3 A3 D3 F3 D3", 2)} | ${r("A#2 D3 F3 D3 A#3 D3 F3 D3", 2)} | ${r("G2 D3 G3 D3 A#3 D3 G3 D3", 1)} A2 C#3 E3 A3 . . . . | ${r("D3 D3 F3 D3 A3 D3 F3 D3", 2)} | A#2 D3 F3 D3 A#3 D3 F3 D3 A2 C#3 E3 C#3 A3 C#3 E3 A3`, { largo: 0.6 });

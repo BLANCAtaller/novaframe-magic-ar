@@ -9,6 +9,7 @@
 //   `obra: id` sale solo en esa, para poder usar zonas dibujadas sobre ella.
 // - `puente`: lo que cruza de un cuadro a otro. Sin `tipo` son luces viajeras. Con `tipo: "fugaz"` es una
 //   estrella que pasa una vez por ciclo: { tipo, cuantas, tamano, direccion, color, inicio, fin }.
+//   Con `tipo: "puerta"` es el torii del taller, que rodea a los cuadros: { tipo, tamano, alcance, color }.
 export const COLLECTIONS = [
   {
     // Copia de la del taller, con los tiempos ajustados allá a mano.

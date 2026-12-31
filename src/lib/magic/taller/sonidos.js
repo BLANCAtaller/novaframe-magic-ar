@@ -431,6 +431,19 @@ export function montarSonido(ctx, destino, tipo, { soloEntrada = false, sinMusic
     },
     golpe: (t) => { tono(t, 150, 55, 0.4, 0.003, 0.5, true); soplo(t, 600, 0.8, 0.2, 0.003, 0.3); },
   });
+  // Filo: aire que se corta, acero que canta y, en el tajo fuerte, un silencio de golpe y el estallido.
+  TIPOS.filo = bajito(TIPOS.magia, DO_MAYOR, {
+    solrojo: (t) => { soplo(t, 180, 0.6, 0.35, 0.6, 1.2); tono(t, 48, 72, 0.25, 0.5, 1.4, true); },
+    estrellas4: (t) => { for (let i = 0; i < 7; i++) { soplo(t + 0.2 + i * 0.18, 5200, 4, 0.05, 0.02, 0.10); tono(t + 0.3 + i * 0.18, 3100 + i * 160, 3000, 0.02, 0.002, 0.25); } },
+    katana: (t, _, k) => {
+      if (_ !== 1) return; const f = k === 3 ? 1.5 : 1;
+      for (let i = 0; i < 8; i++) soplo(Math.max(t - 0.02, t + i * 0.016), 900 + i * 620, 1.8, 0.20 * f, 0.004, 0.05); for (const h of [2637, 3951, 5274, 7040]) tono(t + 0.05, h, h * 0.995, 0.035 * f, 0.002, 0.9 * f);
+      if (k === 3) { tono(t, 120, 30, 0.75, 0.003, 1.3, true); soplo(t, 340, 0.5, 0.55, 0.003, 1.1); for (let i = 0; i < 12; i++) soplo(t + 0.15 + entre(0, 1.2), entre(2200, 6000), 5, 0.05, 0.002, 0.04); }
+    },
+    golpe: (t) => { tono(t, 3520, 3490, 0.05, 0.002, 0.6); soplo(t, 3200, 1.4, 0.2, 0.004, 0.12); },
+  });
+  // Destino: lo que suena cuando la Geisha y el guerrero se ven juntos.
+  TIPOS.destino = bajito(TIPOS.magia, DO_MAYOR, { golpe: (t) => { tono(t, 70, 38, 0.4, 0.003, 0.9, true); soplo(t, 900, 0.7, 0.16, 0.004, 0.5); } });
   // Abismo: la música va en musica.js; aquí, el rugido del agujero, el paso del cometa y el estallido.
   const bip = (t, f, v, largo = 0.09) => tono(t, f, f, v, 0.003, largo);
   TIPOS.abismo = bajito(TIPOS.magia, DO_MAYOR, {
