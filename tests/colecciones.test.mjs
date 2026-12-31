@@ -21,7 +21,7 @@ test('los juegos se venden completos y solo se dice que interactúan si la cáma
 });
 
 test('el visor trae la animación y los archivos de cada obra que promete', () => {
-  const scene = readFileSync('src/components/vivo/escena.js', 'utf8');
+  const scene = readFileSync('src/components/vivo/animadas.js', 'utf8');
   for (const { slug } of ANIMATED) assert.match(scene, new RegExp(`(^|\\s)'?${slug}'?: \\{`), slug);
   for (const [file] of scene.matchAll(/\/(images|video)\/[\w/-]+\.(webp|mp4)/g)) assert.ok(existsSync(`public${file}`), file);
 });

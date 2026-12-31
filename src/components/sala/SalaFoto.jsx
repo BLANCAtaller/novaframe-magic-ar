@@ -4,6 +4,7 @@ import { Suspense, useEffect, useImperativeHandle, useMemo, useRef } from 'react
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
+import { Vida } from './VidaEnPared';
 import { DEPTH_CM, FOCAL, layoutRow, wallToPhoto } from './rooms';
 
 const M = 0.01; // la escena está en metros y el catálogo en centímetros
@@ -167,7 +168,7 @@ function Scene({ room, row, onReady }) {
 }
 
 /** La pared del cliente en 3D: es una foto plana, así que se gira y se acerca, pero no se recorre. */
-export default function SalaFoto({ items, room, api, onReady }) {
+export default function SalaFoto({ items, frames, room, api, onReady, vida }) {
   const controls = useRef(null);
   const row = useMemo(() => layoutRow(items), [items]);
   const back = (FOCAL / room.pxPerCm) * M;
@@ -202,6 +203,7 @@ export default function SalaFoto({ items, room, api, onReady }) {
         <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.2, -1.2, 0.1, 6]} />
       </directionalLight>
       <Suspense fallback={null}><Scene room={room} row={row} onReady={onReady} /></Suspense>
+      <Vida frames={frames} {...vida} />
       <OrbitControls
         ref={controls} makeDefault enablePan={false} dampingFactor={0.08}
         minDistance={0.35} maxDistance={back}

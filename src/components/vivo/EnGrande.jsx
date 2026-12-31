@@ -12,6 +12,7 @@ import { defaultSize, dimensionsOf, isReady, priceOf, sizeLabel } from '@/data/c
 import { gamePrice, layoutOf } from '@/data/colecciones';
 import { cn, formatNumber } from '@/lib/utils';
 import Obra3D from './Obra3D';
+import { useSonido } from './useSonido';
 
 const HOLD_MS = 15000; // un ciclo de casi todas las animaciones
 // Lo que une a un juego rodea los cuadros o crece hacia arriba: se deja aire para que quepa, como en el taller.
@@ -21,9 +22,6 @@ const ROOM = {
 };
 const WORK_ROOM = { width: 1.3, height: 1.26, lift: 0 };
 const GAME_ROOM = { width: 1.04, height: 1.3, lift: 0 };
-
-
-
 
 /** Forma de lo que se ve: qué tanto aire pide y los cuadros que lo componen. */
 function shapeOf({ piece, game }) {
@@ -51,8 +49,6 @@ export default function EnGrande({ items, start, onClose }) {
   const [auto, setAuto] = useState(false);
   const [live, setLive] = useState(false);
   const [turned, setTurned] = useState(false);
-  const [sound, setSound] = useState(false);
-  const player = useRef(null);
 
   const item = items[index];
   const { piece, game } = item;
@@ -69,7 +65,7 @@ export default function EnGrande({ items, start, onClose }) {
     const root = document.documentElement;
     const previous = root.style.overflow;
     root.style.overflow = 'hidden';
-    return () => { root.style.overflow = previous; el.close(); player.current?.encender(false); };
+    return () => { root.style.overflow = previous; el.close(); };
   }, []);
 
   useEffect(() => {
@@ -85,40 +81,10 @@ export default function EnGrande({ items, start, onClose }) {
     if (current) row.scrollTo({ left: current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2, behavior: 'smooth' });
     if (!live) return;
     const next = items[(index + 1) % items.length];
-    import('./escena').then(({ warm }) => (next.game?.pieces ?? [next.piece]).forEach((p) => warm(p.slug))).catch(() => {});
+    import('./animadas').then(({ warm }) => (next.game?.pieces ?? [next.piece]).forEach((p) => warm(p.slug))).catch(() => {});
   }, [index, items, live]);
 
-  // El sonido se conecta a lo que se está viendo. Nace apagado: solo suena si la persona lo pide.
-  useEffect(() => {
-    const scene = alive.current?.scene;
-    const music = player.current;
-    if (!music || !live || !scene) return undefined;
-    const { animation, video } = scene.sound;
-    music.setAnimacion({ sonido: animation.sonido ?? 'ninguno', volumen: animation.volumen ?? 60 });
-    music.setVideo(video);
-    music.andar(playing);
-    music.encender(sound);
-    scene.onEvent = (...event) => music.momento(...event);
-    return () => { scene.onEvent = null; music.setVideo(null); };
-  }, [live, index, sound, playing]);
-  useEffect(() => { if (!live) player.current?.encender(false); }, [live]);
-  useEffect(() => {
-    const onHide = () => player.current?.esconder(document.hidden);
-    document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
-  }, []);
-
-  const toggleSound = async () => {
-    if (!player.current) {
-      try {
-        const { crearSonido } = await import('@/lib/magic/taller/sonidos');
-        player.current = crearSonido();
-      } catch { return; } // sin red: se queda en silencio
-    }
-    // Dentro del toque: después el teléfono ya no deja abrir el audio.
-    if (!sound && live) player.current.encender(true);
-    setSound(!sound);
-  };
+  const [sound, toggleSound] = useSonido({ source: live ? alive.current?.scene ?? null : null, id: index, playing });
 
   const turn = (dx, dy) => { alive.current?.turn(dx, dy); setTurned(true); setAuto(false); };
   const onPointerDown = (e) => {

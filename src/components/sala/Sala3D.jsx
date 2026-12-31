@@ -3,11 +3,12 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTexture } from '@react-three/drei';
-import { Check, Loader2, Minus, Plus, RotateCcw, ShoppingBag, X } from 'lucide-react';
+import { Check, Loader2, Minus, Pause, Play, Plus, RotateCcw, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
-import { dimensionsOf, sizeLabel } from '@/data/catalog';
-import { sizesToTry } from '@/data/catalog';
+import { dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import { useSonido } from '@/components/vivo/useSonido';
 import { cn, formatNumber } from '@/lib/utils';
+import ObraMedidas from './ObraMedidas';
 import SalaFoto from './SalaFoto';
 import SalaRecorrible from './SalaRecorrible';
 import { hangAt } from './recorrido';
@@ -58,6 +59,16 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
     return { ...f, own: p.size, art: p.piece.image, width: width / 100, height: height / 100, selected: p.id === selected };
   }), [placed, changes, selected]);
   const current = frames.find((f) => f.selected);
+  const only = frames.length === 1 && frames[0].piece.type !== 'custom' ? frames[0] : null;
+
+  // Las obras con realidad aumentada arrancan solas al entrar (Jesus, 31-dic-2026), salvo que el
+  // teléfono pida menos movimiento. Esperan a que la sala ya se vea, para no retrasarla.
+  const canLive = frames.some((f) => f.piece.ar);
+  const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [asked, setAsked] = useState(playing);
+  const [source, setSource] = useState(null);
+  const [sound, toggleSound] = useSonido({ source, playing });
+  const vida = { started: canLive && ready && asked, playing, onSource: setSource };
 
   const change = useCallback((id, patch) => setChanges((all) => ({ ...all, [id]: { ...all[id], ...patch } })), []);
   const resize = (size) => {
@@ -81,6 +92,12 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
     onError();
   }, [room.photo, items, onError]);
   const onReady = useCallback(() => setReady(true), []);
+  // Se quita sola: tapa el cuarto justo cuando la obra cobra vida.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const timer = setTimeout(() => setHint(false), 7000);
+    return () => clearTimeout(timer);
+  }, [ready]);
   const onTouch = useCallback(() => setHint(false), []);
 
   const nudge = (dx, dy) => {
@@ -125,8 +142,8 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
       <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing">
         <Boundary onError={fail}>
           {modeled
-            ? <SalaRecorrible room={room} frames={frames} api={api} onSelect={(id) => { setSelected(id); setHint(false); }} onMove={change} onTouch={onTouch} onReady={onReady} onError={fail} />
-            : <SalaFoto items={items} room={room} api={api} onReady={onReady} />}
+            ? <SalaRecorrible room={room} frames={frames} api={api} onSelect={(id) => { setSelected(id); setHint(false); }} onMove={change} onTouch={onTouch} onReady={onReady} onError={fail} vida={vida} />
+            : <SalaFoto items={items} frames={frames} room={room} api={api} onReady={onReady} vida={vida} />}
         </Boundary>
       </div>
 
@@ -145,8 +162,21 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
 
       <button type="button" onClick={onClose} className={cn(ROUND, 'absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))]')} aria-label={t('Salir del 3D', 'Exit 3D')}><X size={22} aria-hidden="true" /></button>
 
+      {ready && canLive && (
+        <div className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] flex items-center gap-2">
+          <button type="button" onClick={() => { setPlaying(!playing); setAsked(true); }} className={ROUND} aria-label={playing ? t('Pausar la animación', 'Pause the animation') : t('Encender la animación', 'Start the animation')}>
+            {playing ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
+          </button>
+          {source && (
+            <button type="button" onClick={toggleSound} aria-pressed={sound} className={ROUND} aria-label={t('Sonido', 'Sound')}>
+              {sound ? <Volume2 size={20} aria-hidden="true" /> : <VolumeX size={20} aria-hidden="true" />}
+            </button>
+          )}
+        </div>
+      )}
+
       {ready && hint && modeled && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+5rem))] mx-auto w-fit max-w-md rounded-2xl bg-black/80 px-5 py-4 text-base leading-relaxed">
+        <div className="pointer-events-none absolute inset-x-3 bottom-[max(9.5rem,calc(env(safe-area-inset-bottom)+9rem))] sm:bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+5rem))] mx-auto w-fit max-w-md rounded-2xl bg-black/80 px-5 py-4 text-base leading-relaxed">
           <p className="[@media(pointer:fine)]:hidden">{t('Un dedo gira. Dos dedos te mueven por el cuarto y pellizcar acerca.', 'One finger turns. Two fingers move you around the room and pinching zooms in.')}</p>
           <p className="hidden [@media(pointer:fine)]:block">{t('Arrastra para girar, con el botón derecho para caminar, y usa la rueda para acercarte.', 'Drag to turn, use the right button to walk, and the wheel to zoom in.')}</p>
           <p>{t('Toca un cuadro para moverlo o cambiar su medida.', 'Tap a piece to move it or change its size.')}</p>
@@ -160,7 +190,14 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
           onAdd={onAdd && current.piece.type !== 'custom' ? () => onAdd(current.piece, current.size) : null}
         />
       ) : (
-        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 flex justify-between gap-2">
+        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 flex flex-wrap items-end justify-between gap-2">
+          {/* Con una sola obra, comprarla no debe depender de adivinar que se toca */}
+          {ready && modeled && only && (
+            <button type="button" onClick={() => { setSelected(only.id); setHint(false); }} className={cn('flex min-h-[52px] w-full items-center justify-between gap-4 rounded-2xl bg-white px-5 text-left text-base font-bold leading-tight text-black transition-colors hover:bg-neon-blue sm:order-1 sm:mx-auto sm:w-auto', FOCUS)}>
+              <span>{t('Medida y compra', 'Size and buy')}</span>
+              <span className="whitespace-nowrap tabular-nums">{sizeLabel(only.piece, only.size)}, ${formatNumber(priceOf(only.piece, only.size))}</span>
+            </button>
+          )}
           <div>
             {modeled && Object.keys(changes).length > 0 && (
               <button type="button" onClick={() => setChanges({})} className={cn('min-h-12 rounded-full border border-white/25 bg-black/75 px-5 text-base font-bold hover:border-neon-blue hover:text-neon-blue', FOCUS)}>
@@ -168,7 +205,7 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
               </button>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 sm:order-2">
             {modeled && <button type="button" className={ROUND} onClick={() => api.current?.reset()} aria-label={t('Volver al inicio', 'Back to start')}><RotateCcw size={20} aria-hidden="true" /></button>}
             <button type="button" className={ROUND} onClick={() => api.current?.zoom(1.3)} aria-label={t('Alejar', 'Zoom out')}><Minus size={22} aria-hidden="true" /></button>
             <button type="button" className={ROUND} onClick={() => api.current?.zoom(0.75)} aria-label={t('Acercar', 'Zoom in')}><Plus size={22} aria-hidden="true" /></button>
@@ -193,37 +230,14 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
   );
 }
 
-/** Medidas y precio del cuadro tocado. El precio siempre es el de la lista. */
+/** El cuadro tocado: medida, precio y compra. */
 function Panel({ frame, t, onSize, onAdd, onDone }) {
   const { piece, size } = frame;
-  const sizes = useMemo(() => sizesToTry(piece), [piece]);
-  const option = sizes.find((s) => s.size === size);
-  const list = useRef(null);
-  useEffect(() => { list.current?.querySelector('[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, []);
   const main = `inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-center text-base font-bold leading-tight text-black transition-colors hover:bg-neon-blue ${FOCUS}`;
 
   return (
     <section aria-label={piece.name} className="absolute inset-x-0 bottom-0 border-t border-white/15 bg-black/90 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[26rem] sm:rounded-2xl sm:border">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-black leading-tight tracking-tight">{piece.name}</h2>
-          <p aria-live="polite" className="mt-1 text-base text-white/85">
-            {sizeLabel(piece, size)}{piece.type === 'order' && t(', se imprime sobre pedido', ', printed to order')}{piece.type === 'stock' && (option.ready ? t(', lista para entregar', ', ready to deliver') : t(', la confirmamos por WhatsApp', ', we confirm it over WhatsApp'))}
-            {option.crop && t('. La imagen se recorta como la ves aquí.', '. The image is cropped as you see it here.')}
-          </p>
-        </div>
-        <p className="whitespace-nowrap text-2xl font-black tracking-tight tabular-nums">${formatNumber(option.price)}</p>
-      </div>
-      <div ref={list} role="radiogroup" aria-label={t('Medida', 'Size')} className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {sizes.map((s) => (
-          <button
-            key={s.size} type="button" role="radio" aria-checked={s.size === size} onClick={() => onSize(s.size)}
-            className={cn('min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-base font-bold tabular-nums transition-colors', s.size === size ? 'border-neon-blue bg-neon-blue text-black' : 'border-white/35 hover:border-white', FOCUS)}
-          >
-            {sizeLabel(piece, s.size)}
-          </button>
-        ))}
-      </div>
+      <ObraMedidas piece={piece} size={size} onSize={onSize} />
       <p className="mt-3 text-sm text-white/80">{t('Arrastra el cuadro para cambiarlo de lugar.', 'Drag the piece to change its place.')}</p>
       <div className="mt-3 flex gap-2">
         {onAdd && <button type="button" onClick={onAdd} className={main}><ShoppingBag size={20} aria-hidden="true" /> {t('Agregar al carrito', 'Add to cart')}</button>}

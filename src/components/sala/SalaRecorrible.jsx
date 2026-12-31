@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import CuadroEnSala from './CuadroEnSala';
 import { FOV, cameraAt, hangAt, startView, turn, walk, zoom } from './recorrido';
 import { EXTRAS, disposeRoom, loadRoom } from './salaHorneada';
+import { Vida } from './VidaEnPared';
 
 const TAP = 8; // pixeles que puede temblar un dedo y seguir siendo un toque
 
@@ -34,8 +35,6 @@ function Room({ id, onReady, onError }) {
 function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
   const { camera, gl, scene, invalidate } = useThree();
   const now = useRef(null);
-  const slow = useRef({ frames: 0, time: 0, done: false });
-  const setDpr = useThree((s) => s.setDpr);
   const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const latest = useRef({});
   latest.current = { frames, onTap, onDrag, onTouch };
@@ -68,14 +67,6 @@ function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
     camera.position.set(at.x, at.y, at.z);
     camera.lookAt(v.x, v.y, v.z);
     if (rest > 0.0015) invalidate();
-
-    // Si el celular no alcanza a dibujar fluido, baja la nitidez una sola vez.
-    const m = slow.current;
-    if (m.done || delta > 0.25) return;
-    m.frames += 1; m.time += delta;
-    if (m.frames < 24) return;
-    if (m.time / m.frames > 0.03) { m.done = true; setDpr(1); }
-    m.frames = 0; m.time = 0;
   });
 
   useEffect(() => {
@@ -178,13 +169,13 @@ function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
 }
 
 /** frames: [{ id, art, x, y, width, height, selected }] en metros. */
-export default function SalaRecorrible({ room, frames, api, onSelect, onMove, onTouch, onReady, onError }) {
+export default function SalaRecorrible({ room, frames, api, onSelect, onMove, onTouch, onReady, onError, vida }) {
   const extra = EXTRAS[room.id];
   const start = useCallback(() => {
     const left = Math.min(...frames.map((f) => f.x - f.width / 2));
     const right = Math.max(...frames.map((f) => f.x + f.width / 2));
     const top = Math.max(...frames.map((f) => f.y + f.height / 2));
-    return { ...startView({ width: right - left, height: top * 2, focus: extra.focus, aspect: window.innerWidth / window.innerHeight }), x: (left + right) / 2 };
+    return { ...startView({ width: right - left, height: top * 2, focus: extra.focus, aspect: window.innerWidth / window.innerHeight, close: frames.length === 1 && Boolean(frames[0].piece.ar) }), x: (left + right) / 2 };
   }, [frames, extra]);
   const view = useRef(null);
   view.current ??= start();
@@ -210,6 +201,7 @@ export default function SalaRecorrible({ room, frames, api, onSelect, onMove, on
       <Room id={room.id} onReady={onReady} onError={onError} />
       {/* Cada cuadro espera su imagen por su cuenta: si cambia una, no parpadea todo el cuarto */}
       {frames.map((f) => <Suspense key={f.id} fallback={null}><CuadroEnSala {...f} light={extra.art} /></Suspense>)}
+      <Vida frames={frames} {...vida} />
       <Walker view={view} solid={extra.solid} frames={frames} api={walker} onTap={onSelect} onDrag={drag} onTouch={onTouch} />
     </Canvas>
   );

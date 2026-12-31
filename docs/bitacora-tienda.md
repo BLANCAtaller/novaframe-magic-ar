@@ -6,7 +6,7 @@ Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superp
 - Hecho: portada, obras, ficha, sala 3D, arma tu pared, tu foto, carrito, pedido por WhatsApp, realidad aumentada y ayuda.
 - Medido en Chromium con el sitio compilado, a 360, 820 y 1440 px, 10 páginas: 0 scroll horizontal, 0 textos menores de 14 px, 0 toques menores de 44 px, 0 imágenes rotas, 0 errores. JavaScript inicial de la portada: 439 → 127 kB.
 - Compra completa con WhatsApp interceptado en los tres tamaños. 50 pruebas pasan.
-- Un error de hidratación (React 418) salió una vez y no se repitió en 1,680 cargas. Vigilar.
+- Un error de hidratación (React 418) salió una vez y no se repitió en 1,680 cargas. Vigilar. El 31-dic volvió a salir una vez en la prueba general y no se repitió en 72 cargas más.
 
 ## Ciclo 2 (28-dic-2026)
 - Las obras elegidas en la sala del inicio pasan a `/arma-tu-pared/`.
@@ -162,3 +162,8 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Las animaciones no se sueltan de memoria mientras three compila: hacía fallar el cambio rápido de obra.
 - Plazo sobre pedido: 3 a 5 días (`ORDER_DAYS`). «Tu foto» y regalos siguen sin plazo.
 - Chromium de prueba no lee H.264: para ver a Alicia hay que darle una copia WebM.
+
+## 31-dic, «Mídela» en el inicio
+- La foto del cuarto ya no se inclina al tocarla en 2D: ese giro era el ángulo raro que vio el dueño.
+- Una obra a la vez, seis distintas, y juegos completos. Al entrar en 3D la animación arranca sola, con pausa y sonido apagado.
+- `useRitmo` baja la nitidez y deja una sola obra viva si el teléfono va lento. Falta probarlo en un iPhone real.

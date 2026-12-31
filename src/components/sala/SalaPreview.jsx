@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Loader2 } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
@@ -33,14 +33,12 @@ function hasWebGL() {
   }
 }
 
-const MAX_TILT = { x: 5, y: 11 };
-
 // De puntos de foto a CSS. `--s` es el lado de la foto ya en pantalla, así toda la sala
 // crece junta y la escala no depende de JavaScript: se ve bien desde el primer cuadro.
 const u = (points) => `calc(var(--s) * ${(points / PHOTO).toFixed(5)})`;
 
 /** Cuadro con volumen: cara, cuatro cantos con la imagen en espejo y sombra en la pared. */
-function Frame({ item, room, highlighted, onSelect, label, eager, dragged, hang, grabKey }) {
+function Frame({ item, room, highlighted, onSelect, label, eager, dragged, hang, grabKey, canGrab }) {
   const el = useRef(null);
 
   // Al colgar una pieza nueva llega desde el frente y se asienta en la pared.
@@ -133,7 +131,8 @@ function Frame({ item, room, highlighted, onSelect, label, eager, dragged, hang,
             data-grab={grabKey}
             onClick={onSelect}
             className={cn(
-              'absolute -inset-2 min-h-11 min-w-11 cursor-pointer outline-none ring-neon-blue transition-shadow focus-visible:ring-4',
+              'absolute -inset-2 min-h-11 min-w-11 outline-none ring-neon-blue transition-shadow focus-visible:ring-4',
+              canGrab ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
               highlighted && 'ring-2',
             )}
           />
@@ -197,44 +196,21 @@ export default function SalaPreview({
   const [mode, setMode] = useState('photo'); // photo | 3d | failed (sin WebGL) | retry (no cargó)
   const frame = useRef(null);
   const world = useRef(null);
-  const overlay = useRef(null);
   const drag = useRef(null);
   const moved = useRef(false);
   const [held, setHeld] = useState(null); // { key, x }: cuadro que va siguiendo al dedo
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; }, []);
 
-  // Escribe directo en el estilo: pasar por React en cada movimiento se siente pesado en teléfono.
-  const tilt = useCallback((x, y, animated) => {
-    // Al girar, la foto deja ver sus orillas; crecer un poco las tapa.
-    const cover = 1 + Math.abs(y) * 0.009 + Math.abs(x) * 0.007;
-    [world.current, overlay.current].forEach((el) => {
-      if (!el) return;
-      el.style.transition = animated ? 'transform 700ms cubic-bezier(.2,.8,.2,1)' : 'none';
-      el.style.transform = `rotateX(${x}deg) rotateY(${y}deg) scale(${cover})`;
-    });
-  }, []);
-
-  // Un vaivén, una sola vez, enseña que la sala se puede girar.
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const timers = [];
-    const seen = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      seen.disconnect();
-      timers.push(setTimeout(() => !drag.current && tilt(0, -5, true), 500));
-      timers.push(setTimeout(() => !drag.current && tilt(0, 0, true), 1150));
-    }, { threshold: 0.6 });
-    seen.observe(frame.current);
-    return () => { seen.disconnect(); timers.forEach(clearTimeout); };
-  }, [tilt]);
-
+  // La foto no gira con el dedo: es plana, y al inclinarla el sofá y el muro se torcían como una
+  // tarjeta. Los ángulos se ven en el 3D; aquí solo se arrastran los cuadros que cambian de lugar.
+  const canReorder = Boolean(onReorder) && items.length > 1;
   const onPointerDown = (e) => {
-    if (mode === '3d' || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const key = onReorder && items.length > 1 ? e.target.closest('[data-grab]')?.dataset.grab : null;
-    const from = key ? row.placed.find((p) => p.key === key).x : 0;
-    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, key, from };
     moved.current = false;
+    if (!canReorder || mode === '3d' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const key = e.target.closest('[data-grab]')?.dataset.grab;
+    if (!key) return;
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, key, from: row.placed.find((p) => p.key === key).x };
   };
   const onPointerMove = (e) => {
     const start = drag.current;
@@ -247,28 +223,20 @@ export default function SalaPreview({
       // Se captura hasta que hay arrastre: antes, el toque todavía es de la pieza.
       frame.current.setPointerCapture?.(e.pointerId);
     }
-    if (start.key) {
-      // Pixeles de pantalla → cm de pared, con el tamaño que la foto tiene en este momento.
-      const side = world.current.offsetWidth;
-      const x = start.from + (dx * PHOTO) / side / (room.pxPerCm * Math.cos((room.turn * Math.PI) / 180));
-      setHeld({ key: start.key, x });
-      const { index } = row.placed.find((p) => p.key === start.key);
-      const left = row.placed[index - 1];
-      const right = row.placed[index + 1];
-      if (left && x < left.x) onReorder(index, index - 1);
-      else if (right && x > right.x) onReorder(index, index + 1);
-      return;
-    }
-    const clamp = (v, max) => Math.max(-max, Math.min(max, v));
-    const width = frame.current.clientWidth;
-    tilt(clamp((-dy / width) * 14, MAX_TILT.x), clamp((dx / width) * 30, MAX_TILT.y), false);
+    // Pixeles de pantalla → cm de pared, con el tamaño que la foto tiene en este momento.
+    const side = world.current.offsetWidth;
+    const x = start.from + (dx * PHOTO) / side / (room.pxPerCm * Math.cos((room.turn * Math.PI) / 180));
+    setHeld({ key: start.key, x });
+    const { index } = row.placed.find((p) => p.key === start.key);
+    const left = row.placed[index - 1];
+    const right = row.placed[index + 1];
+    if (left && x < left.x) onReorder(index, index - 1);
+    else if (right && x > right.x) onReorder(index, index + 1);
   };
   const endDrag = () => {
     if (!drag.current) return;
-    const { key } = drag.current;
     drag.current = null;
-    if (key) setHeld(null);
-    else if (moved.current) tilt(0, 0, true);
+    setHeld(null);
   };
 
   const label = (item) => `${item.piece.name}, ${sizeLabel(item.piece, item.size)}`;
@@ -285,10 +253,9 @@ export default function SalaPreview({
       aria-label={t('Vista de la sala con las obras a escala', 'Room view with the art to scale')}
       className={cn(
         'relative aspect-[4/5] w-full select-none overflow-hidden bg-black [container-type:size] sm:aspect-[3/2]',
-        !in3d && 'cursor-grab active:cursor-grabbing',
         className,
       )}
-      // pan-y: el dedo hacia arriba o abajo sigue moviendo la página; de lado gira la sala.
+      // pan-y: el dedo hacia arriba o abajo sigue moviendo la página; de lado, acomoda los cuadros.
       style={{ touchAction: 'pan-y' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -312,7 +279,7 @@ export default function SalaPreview({
           className="absolute inset-0"
           style={{
             transformOrigin: origin,
-            // Pared de frente: foto y cuadros comparten espacio y al girar asoma el canto.
+            // Pared de frente: foto y cuadros comparten espacio y asoma el canto.
             // Pared en ángulo: la foto partiría los cuadros, así que se aplana y lleva su propia cámara.
             ...(flat
               ? camera
@@ -333,7 +300,7 @@ export default function SalaPreview({
               return (
                 <Frame
                   key={item.key} item={dragged ? { ...item, x: held.x } : item} room={room} label={label(item)}
-                  eager={priority} dragged={dragged} hang={mounted.current} grabKey={item.key}
+                  eager={priority} dragged={dragged} hang={mounted.current} grabKey={item.key} canGrab={canReorder}
                   highlighted={item.index === selected}
                   onSelect={onSelect ? () => onSelect(items[item.index], item.index) : undefined}
                 />
@@ -344,7 +311,7 @@ export default function SalaPreview({
         {/* Las cotas van en su propia capa: dentro de la sala, Chrome las corta al cruzarlas
             con los planos de los cantos */}
         {measures && items.length > 0 && (
-          <div ref={overlay} className="pointer-events-none absolute inset-0" style={{ transformOrigin: origin, ...camera }}>
+          <div className="pointer-events-none absolute inset-0" style={{ transformOrigin: origin, ...camera }}>
             <div className="absolute h-0 w-0" style={wallAt}><Measures row={row} room={room} /></div>
           </div>
         )}

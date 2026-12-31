@@ -14,11 +14,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const half = Math.tan((FOV * Math.PI) / 360);
 
-/** Punto de llegada: los cuadros junto con el mueble, que es lo que dice si la medida queda. */
-export function startView({ width, height, focus, aspect }) {
+/** Punto de llegada: los cuadros junto con el mueble, que es lo que dice si la medida queda.
+ *  `close`: un solo cuadro que cobra vida se ve desde más cerca, con solo el respaldo como referencia. */
+export function startView({ width, height, focus, aspect, close = false }) {
   const top = height / 2 + 0.2;
-  const bottom = FLOOR + 0.1;
-  const wide = Math.max(width + 0.3, aspect < 1 ? focus * 0.8 : focus);
+  const bottom = FLOOR + (close ? 0.62 : 0.1);
+  const wide = Math.max(width + 0.3, (aspect < 1 ? focus * 0.8 : focus) * (close ? 0.62 : 1));
   const d = clamp(Math.max((top - bottom) / 2 / half, wide / 2 / half / aspect) * (aspect < 1 ? 1.08 : 1.45), 1.5, DEPTH - 0.6);
   return { x: 0, y: (top + bottom) / 2, z: 0, yaw: -0.3, pitch: 0.06, d };
 }
