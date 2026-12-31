@@ -119,3 +119,7 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Sobre pedido: La noche estrellada y La gran ola, de dominio público. Solo las medidas en que su archivo da 100 puntos por pulgada o más.
 - Obras con la lista del 30-dic; «Tu foto» y regalos conservan la del 29 (`PHOTO_PRICE_LIST`).
 - Probado en Chromium a 390, 820 y 1440 px: 11 páginas, compra hasta WhatsApp sin enviarla, sala 3D y axe. Sin probar: iPhone real.
+
+## Dos Van Gogh más (sin publicar)
+- Noche sobre el Ródano (30x36 a 90x120) y Terraza de café (30x36 y 42x52), sobre pedido y con la lista del 30-dic. La Terraza no llega a 60x80: su archivo baja de 100 puntos por pulgada.
+- Probado en Chromium a 390, 820 y 1440 px: 13 páginas, compra hasta WhatsApp sin enviarla, sala 3D y axe.

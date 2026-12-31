@@ -7,9 +7,9 @@ import { PAUSED_PIECES } from '../src/config/store.js';
 import { STOCK_PIECES } from '../src/data/stockPieces.js';
 import { addLine, cartTotal, needsDeposit, orderMessage, orderTotal, sanitizeLines, shippingCost } from '../src/lib/cart.js';
 
-test('se venden una pieza impresa y dos clásicos sobre pedido, con imagen y precio', () => {
+test('se venden una pieza impresa y cuatro clásicos sobre pedido, con imagen y precio', () => {
   assert.deepEqual(STOCK.map((p) => p.slug), ['astronauta-nubes-rosas']);
-  assert.deepEqual(ON_ORDER.map((p) => p.slug), ['la-noche-estrellada', 'la-gran-ola']);
+  assert.deepEqual(ON_ORDER.map((p) => p.slug), ['la-noche-estrellada', 'la-gran-ola', 'noche-sobre-el-rodano', 'terraza-de-cafe']);
   for (const p of PIECES) {
     assert.ok(existsSync(`public${p.image}`) && existsSync(`public${p.thumb}`), p.slug);
     for (const s of p.sizes) assert.ok(priceOf(p, s) > 0, `${p.slug} ${s}`);

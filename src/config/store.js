@@ -107,8 +107,8 @@ export const CAMERA = {
   pieces: [
     { slug: 'astronauta-wormhole', name: { es: 'Astronauta Wormhole', en: 'Wormhole Astronaut' }, image: '/images/camara/astronauta-wormhole.webp', width: 900, height: 1482 },
     { slug: 'la-noche-estrellada', name: { es: 'La noche estrellada', en: 'The Starry Night' }, author: 'Van Gogh', image: '/images/camara/la-noche-estrellada.webp', width: 900, height: 720 },
-    { name: { es: 'Noche estrellada sobre el Ródano', en: 'Starry Night Over the Rhône' }, author: 'Van Gogh', image: '/images/camara/noche-sobre-el-rodano.webp', width: 900, height: 698 },
-    { name: { es: 'Terraza de café por la noche', en: 'Café Terrace at Night' }, author: 'Van Gogh', image: '/images/camara/terraza-de-cafe.webp', width: 718, height: 900 },
+    { slug: 'noche-sobre-el-rodano', name: { es: 'Noche estrellada sobre el Ródano', en: 'Starry Night Over the Rhône' }, author: 'Van Gogh', image: '/images/camara/noche-sobre-el-rodano.webp', width: 900, height: 698 },
+    { slug: 'terraza-de-cafe', name: { es: 'Terraza de café por la noche', en: 'Café Terrace at Night' }, author: 'Van Gogh', image: '/images/camara/terraza-de-cafe.webp', width: 718, height: 900 },
     { slug: 'la-gran-ola', name: { es: 'La gran ola', en: 'The Great Wave' }, author: 'Hokusai', image: '/images/camara/la-gran-ola.webp', width: 900, height: 612 },
   ].filter((piece) => !PAUSED_PIECES.includes(piece.slug)),
 };

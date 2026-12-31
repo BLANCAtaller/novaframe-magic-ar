@@ -13,6 +13,7 @@ PIEZAS = {
     'astronauta-nubes-rosas': (42, 82), 'city-reflection': (42, 82), 'estatua-bubblegum': (42, 82),
     'matias-bubble-bath': (52, 42),
     'la-noche-estrellada': (52, 42), 'la-gran-ola': (90, 60),
+    'noche-sobre-el-rodano': (52, 42), 'terraza-de-cafe': (42, 52),
 }
 
 sala = Image.open('public/images/environments/sala_minimalista.webp').convert('RGB')
