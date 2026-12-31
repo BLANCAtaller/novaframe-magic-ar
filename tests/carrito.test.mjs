@@ -9,7 +9,7 @@ import { addLine, cartTotal, needsDeposit, orderMessage, orderTotal, sanitizeLin
 
 test('diez piezas impresas y el resto sobre pedido, cada una con sus tres imágenes y precio', () => {
   assert.deepEqual(STOCK.map((p) => p.slug), ['alicia-lego', 'matias-banera', 'mickey-money', 'pato-millonario', 'mickey-grafiti', 'astronauta-wormhole', 'geisha-pop-art', 'astronauta-espacial', 'astronauta-nubes-rosas', 'estatua-bubblegum']);
-  assert.equal(ON_ORDER.length, 28);
+  assert.equal(ON_ORDER.length, 29);
   assert.equal(new Set(PIECES.map((p) => p.slug)).size, PIECES.length);
   for (const p of PIECES) {
     assert.ok(existsSync(`public${p.image}`) && existsSync(`public${p.thumb}`) && existsSync(`public/images/compartir/${p.slug}.jpg`), p.slug);

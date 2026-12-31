@@ -151,4 +151,5 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - El título de la sección del teléfono ya no habla de un QR: basta abrir la cámara desde la página.
 - Por decisión de Jesus entran a la venta Alicia Lego, Matías en la bañera, Mickey Money, Pato Millonario y Mickey Grafiti. Las cuatro primeras son la probada del catálogo en el inicio. Para quitar una: agregar su slug a `PAUSED_PIECES` y publicar; sus imágenes tampoco salen.
 - Los archivos de los dos Mickey y de Pato son chicos: solo se vende la pieza ya impresa (`OTHER_SIZES` en `catalog.js`). Alicia también en 34x56; Matías también en 30x36 y 42x52.
+- El Matías del inicio es el rosa (pedido de Jesus): sobre pedido en 50x50. Él ya imprimió uno; falta saber la medida y si se vende. El verde, ya impreso, sigue en el catálogo.
 - Mona Lisa Gangster solo en 30x36 y sobre pedido: su archivo es chico, imprimir una prueba antes de entregar.

@@ -8,7 +8,7 @@ import { PUBLIC_CATALOG } from '../data/catalogo-publico.js';
  */
 export const SITE_URL = 'https://novaframe-one.vercel.app';
 
-/** Piezas ya impresas que se venden en línea. Alicia, Matías, los dos Mickey y Pato entraron por
+/** Piezas ya impresas que se venden en línea. Alicia, Matías (el verde y el rosa), los dos Mickey y Pato entraron por
  *  decisión de Jesus (31-dic-2026), ya avisado de que podrían reclamar por ellas: si pasa, basta
  *  agregar su slug a PAUSED_PIECES y volver a publicar. Sus textos no deben decir ni dar a entender
  *  que son oficiales, con licencia o exclusivas. Las demás con personajes o marcas (Mario, Joker,
@@ -119,6 +119,8 @@ export const CAMERA = {
     { slug: 'astronauta-espacial', name: { es: 'Astronauta Espacial', en: 'Space Astronaut' }, image: '/images/obras/astronauta-espacial-600.webp', width: 568, height: 600 },
     { slug: 'alicia-lego', name: { es: 'Alicia Lego', en: 'Alicia Lego' }, image: '/images/obras/alicia-lego-600.webp', width: 400, height: 600 },
     { slug: 'matias-banera', name: { es: 'Matías en la bañera', en: 'Matías in the bathtub' }, image: '/images/obras/matias-banera-600.webp', width: 600, height: 400 },
+    { slug: 'matias-rosa', name: { es: 'Matías Rosa', en: 'Matías Rosa' }, image: '/images/obras/matias-rosa-600.webp', width: 600, height: 600 },
+    { slug: 'llamada-al-cielo', name: { es: 'Llamada al Cielo', en: 'Llamada al Cielo' }, image: '/images/obras/llamada-al-cielo-600.webp', width: 364, height: 600 },
     { slug: 'mickey-money', name: { es: 'Mickey Money', en: 'Mickey Money' }, image: '/images/obras/mickey-money-600.webp', width: 364, height: 600 },
     { slug: 'pato-millonario', name: { es: 'Pato Millonario', en: 'Pato Millonario' }, image: '/images/obras/pato-millonario-600.webp', width: 485, height: 600 },
     { slug: 'mickey-grafiti', name: { es: 'Mickey Grafiti', en: 'Mickey Grafiti' }, image: '/images/obras/mickey-grafiti-600.webp', width: 500, height: 600 },

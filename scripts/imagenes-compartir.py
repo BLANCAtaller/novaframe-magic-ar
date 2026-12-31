@@ -11,7 +11,7 @@ ALTO_MAX, ANCHO_MAX = 556, 690
 PIEZAS = {
     'astronauta-wormhole': (34, 56), 'geisha-pop-art': (42, 82), 'astronauta-espacial': (53, 56),
     'astronauta-nubes-rosas': (42, 82), 'city-reflection': (42, 82), 'estatua-bubblegum': (42, 82),
-    'alicia-lego': (40, 60), 'matias-banera': (60, 40), 'mickey-money': (34, 56),
+    'alicia-lego': (40, 60), 'matias-banera': (60, 40), 'matias-rosa': (50, 50), 'mickey-money': (34, 56),
     'pato-millonario': (42, 52), 'mickey-grafiti': (30, 36),
     'la-noche-estrellada': (52, 42), 'la-gran-ola': (90, 60),
     'noche-sobre-el-rodano': (52, 42), 'terraza-de-cafe': (42, 52),

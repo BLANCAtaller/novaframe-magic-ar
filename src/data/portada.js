@@ -11,6 +11,6 @@ export const HERO = works('la-noche-estrellada', 'astronauta-nubes-rosas', 'geis
 /** Debajo del teléfono que se arrastra: necesitan video en vivas.js. */
 export const PHONE = works('la-gran-ola', 'astronauta-wormhole', 'terraza-de-cafe', 'estatua-bubblegum', 'noche-sobre-el-rodano', 'astronauta-nubes-rosas');
 /** Una probada del catálogo: estas cuatro las escogió Jesus (31-dic-2026), con un solo Mickey. */
-export const FEATURED = works('alicia-lego', 'matias-banera', 'mickey-money', 'pato-millonario');
+export const FEATURED = works('alicia-lego', 'matias-rosa', 'mickey-money', 'pato-millonario');
 export const ROOM = works('mujer-con-sombrilla', 'almendro-en-flor', 'lirios', 'chubasco-sobre-el-puente-shin-ohashi', 'impresion-sol-naciente', 'calle-de-paris-dia-lluvioso', 'el-temerario');
 export const GIFT = works('la-dama-de-shalott', 'la-lechera', 'tarde-de-domingo-grande-jatte');

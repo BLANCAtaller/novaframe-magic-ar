@@ -195,6 +195,24 @@ const onOrder = [
     ar: worksWithCamera(slug),
   })),
   ...CLASSICS,
+  // Va sobre pedido: Jesus ya imprimió uno y le gustó (31-dic-2026), pero falta saber en qué medida y si lo vende. Su archivo da 100 puntos por pulgada hasta 52 cm por lado y es casi
+  // cuadrado: en las demás medidas se cortaría la firma o la espuma.
+  {
+    slug: 'matias-rosa',
+    type: 'order',
+    name: 'Matías Rosa',
+    description: {
+      es: 'El mismo pug, ahora sonriendo con su puro en una bañera rosa.',
+      en: 'The same pug, now smiling with his cigar in a pink bathtub.',
+    },
+    category: 'Mascotas',
+    ratio: 1,
+    sizes: ['50x50cm'],
+    image: '/images/obras/matias-rosa.webp',
+    thumb: '/images/obras/matias-rosa-600.webp',
+    accent: '#ff9aa8',
+    ar: worksWithCamera('matias-rosa'),
+  },
 ].filter((piece) => !PAUSED_PIECES.includes(piece.slug));
 
 export const CUSTOM_PIECE = {

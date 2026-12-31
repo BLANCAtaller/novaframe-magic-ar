@@ -14,9 +14,9 @@ export default function ReadyWorks() {
   return (
     <section aria-labelledby="titulo-listas" className="bg-black py-16 sm:py-24">
       <div className={container}>
-        <h2 id="titulo-listas" className={sectionTitle}>{t('Elige la de tu pared', 'Pick one for your wall')}</h2>
+        <h2 id="titulo-listas" className={sectionTitle}>{t('¿Cuál va a despertar en tu casa?', 'Which one will wake up in your home?')}</h2>
         <p className={cn(bodyText, 'mt-5')}>
-          {t('Unas ya están impresas y otras las imprimimos en la medida que escojas. Toca la que te guste para verla de cerca.', 'Some are already printed and others we print in the size you choose. Tap the one you like for a closer look.')}
+          {t('Estas cuatro se mueven con la cámara de tu teléfono. Toca tu favorita para verla de cerca.', 'These four move with your phone camera. Tap your favorite for a closer look.')}
         </p>
         <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 lg:gap-x-8">
           {FEATURED.map((piece) => (
