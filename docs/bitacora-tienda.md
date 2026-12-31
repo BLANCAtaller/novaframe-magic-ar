@@ -180,3 +180,11 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - La luz de cada tema se ajusta para que el cuadro se vea casi igual de claro en todos: hay una prueba que lo cuida (`tests/cuarto.test.mjs`).
 - Probado en Chromium: 3 cuartos x 6 temas girando a seis lados, teléfono, tablet, teclado, versión ligera y compra hasta el carrito. Falta un iPhone real.
 - Pendiente menor: de muy cerca, las puertas muestran una línea fina cortada en sus molduras.
+
+## 31-dic, cuartos: el cuadro se quedaba sin cuarto
+
+- Falla: cambiar de medida dentro del 3D volvía a bajar y armar el cuarto completo, porque el efecto que lo carga dependía de una función que cambiaba en cada render. El cuadro quedaba flotando mientras tanto, o para siempre si la carga fallaba.
+- Ahora el cuarto se arma una vez, reintenta dos veces si no baja y, si no hay modo, regresa al anterior con un aviso.
+- Nuevo: cambiar de cuarto sin salir del 3D. Se conservan obra, medida, tema y animación.
+- Si la página abierta es de una versión anterior, ofrece «Actualizar».
+- Las plantas se desvanecen cuando la cámara pasa pegada a ellas.

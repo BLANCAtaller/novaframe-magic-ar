@@ -17,25 +17,40 @@ function Room({ id, look, slow, onReady, onError, onBusy }) {
   const { gl, invalidate } = useThree();
   const [room, setRoom] = useState(null);
   const latest = useRef({});
-  latest.current = { look, slow };
+  latest.current = { look, slow, onError };
 
+  // Depende solo del cuarto. Con `onError` en la lista, cada cambio de medida volvía a bajar y armar la
+  // sala completa: el cuadro se quedaba flotando en negro mientras tanto, o para siempre si fallaba.
   useEffect(() => {
     let alive = true;
     let made = null;
-    buildRoom(id, { gl, look: latest.current.look, light: isLean() }).then((next) => {
+    let timer;
+    const build = (left) => buildRoom(id, { gl, look: latest.current.look, light: isLean() }).then((next) => {
       if (!alive) { next.dispose(); return; }
       made = next;
       setRoom(next);
-    }, (error) => alive && onError(error));
-    return () => { alive = false; setRoom(null); made?.dispose(); };
-  }, [id, gl, onError]);
-  useEffect(() => { if (room) { onReady(); invalidate(); } }, [room, onReady, invalidate]);
+    }, (error) => {
+      if (!alive) return;
+      // Una señal que se corta un momento no debe sacar a nadie del cuarto.
+      if (left) timer = setTimeout(() => build(left - 1), 900);
+      else latest.current.onError(error);
+    });
+    build(2);
+    return () => { alive = false; clearTimeout(timer); setRoom(null); made?.dispose(); };
+  }, [id, gl]);
+  // Si el teléfono se queda sin memoria gráfica, el lienzo se pone negro sin avisar.
   useEffect(() => {
-    if (!room || room.asked === look) return;
+    const lost = (e) => { e.preventDefault(); latest.current.onError(new Error('sin memoria gráfica'), true); };
+    gl.domElement.addEventListener('webglcontextlost', lost);
+    return () => gl.domElement.removeEventListener('webglcontextlost', lost);
+  }, [gl]);
+  useEffect(() => { if (room) { onReady(room.id); invalidate(); } }, [room, onReady, invalidate]);
+  useEffect(() => {
+    if (!room || room.id !== id || room.asked === look) return;
     onBusy(true);
     // Si no hay señal para bajar el tema, el cuarto se queda como estaba.
     room.wear(look).catch(() => { room.asked = room.look; }).then(() => { if (latest.current.look === look) onBusy(false); invalidate(); });
-  }, [room, look, invalidate, onBusy]);
+  }, [room, id, look, invalidate, onBusy]);
   useFrame(({ camera }, delta) => { if (room?.tick(Math.min(delta, 0.05), camera, latest.current.slow)) invalidate(); });
   return room && <primitive object={room.group} dispose={null} />;
 }
@@ -201,6 +216,13 @@ export default function SalaRecorrible({ room, frames, api, onSelect, onMove, on
     reset: () => walker.current?.reset(start()),
     widen: () => walker.current?.widen(start()),
   }), [start]);
+  // Otro cuarto, otros muebles: la cámara vuelve a su lugar para no quedar dentro de uno.
+  const shown = useRef(room.id);
+  useEffect(() => {
+    if (shown.current === room.id) return;
+    shown.current = room.id;
+    walker.current?.reset(start());
+  }, [room.id, start]);
   const drag = (id, x, y) => {
     const f = frames.find((o) => o.id === id);
     const at = hangFree({ ...f, x, y }, frames.filter((o) => o.id !== id));

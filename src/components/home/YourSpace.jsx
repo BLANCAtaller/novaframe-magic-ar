@@ -84,7 +84,7 @@ export default function YourSpace() {
           <div ref={roomRef} className={cn('overflow-hidden lg:rounded-3xl', sala.pared.adjusting ? 'py-4' : 'h-[min(112vw,64svh)] bg-[#0a0a0a] sm:h-[min(60vw,620px)]')}>
             {sala.pared.adjusting && <AjustePared photo={sala.pared.photo} onDone={sala.hang} onCancel={() => sala.pared.setAdjusting(false)} />}
             {!sala.pared.adjusting && near && !saveData && (
-              <SalaPreview items={items} room={sala.place} measures onResize={(p, next) => setSize(next, p)} className="aspect-auto h-full w-full sm:aspect-auto" />
+              <SalaPreview items={items} room={sala.place} onRoom={sala.pick} measures onResize={(p, next) => setSize(next, p)} className="aspect-auto h-full w-full sm:aspect-auto" />
             )}
             {!sala.pared.adjusting && saveData && (
               <div className="grid h-full place-items-center">

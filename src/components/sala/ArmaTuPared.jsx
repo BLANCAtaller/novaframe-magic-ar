@@ -192,7 +192,8 @@ export default function ArmaTuPared() {
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8">
           <div ref={stage} tabIndex={-1} className="min-w-0 scroll-mt-20 outline-none">
             {pared.adjusting ? <AjustePared photo={pared.photo} onDone={hangMine} onCancel={() => pared.setAdjusting(false)} /> : <SalaPreview
-              items={items} room={place} selected={selected} priority measures={n > 0}
+              // En 3D el muro es más ancho: cambiar de cuarto ahí no descuelga ninguna obra.
+              items={items} room={place} onRoom={setRoom} selected={selected} priority measures={n > 0}
               onSelect={(_, i) => setSelected(i === selected ? -1 : i)}
               onReorder={move}
               className="aspect-auto h-[min(112vw,44svh)] min-h-[320px] sm:aspect-auto sm:h-[min(66vw,52svh)] lg:min-h-[420px]"

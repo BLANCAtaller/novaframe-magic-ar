@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Check, Loader2, Palette } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
+import RoomPicker from './RoomPicker';
 import { FABRICS, FINISHES, LIGHTS, NATURAL, NEONS, THEMES, WALLS, chosen, themed } from './cuarto';
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue';
@@ -37,25 +38,24 @@ function Colors({ options, value, onPick, extra, label, say, free }) {
   );
 }
 
-/** El cuarto al gusto del cliente: un tema completo, o la pared, el sillón y la luz por separado. */
-export default function Decorar({ room, choice, onChange, busy, onDone }) {
+/** El cuarto al gusto del cliente: cuál (si viene `onRoom`), un tema completo, o la pared, el sillón y la luz por separado. */
+export default function Decorar({ room, choice, onChange, onRoom, tab, onTab, busy, onDone }) {
   const t = useT();
   const say = ({ es, en }) => t(es, en);
-  const [tab, setTab] = useState('temas');
   const first = useRef(null);
   useEffect(() => first.current?.focus({ preventScroll: true }), []);
   const now = chosen(choice);
   const set = (part) => onChange({ ...choice, ...part });
   const { natural } = FINISHES[now.acabado];
-  const tabs = [['temas', t('Temas', 'Themes')], ['pared', t('Pared', 'Wall')], ['sillon', say(SEAT[room])], ['luz', t('Luz', 'Light')]];
+  const tabs = [...(onRoom ? [['cuarto', t('Cuarto', 'Room')]] : []), ['temas', t('Temas', 'Themes')], ['pared', t('Pared', 'Wall')], ['sillon', say(SEAT[room])], ['luz', t('Luz', 'Light')]];
   const free = t('Elegir otro color', 'Pick another colour');
 
   return (
     <section aria-label={t('Decorar el cuarto', 'Decorate the room')} className="absolute inset-x-0 bottom-0 max-h-[60dvh] overflow-y-auto border-t border-white/15 bg-black/85 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[29rem] sm:rounded-2xl sm:border sm:pb-4">
       <div className="flex items-center gap-1">
         <div role="group" aria-label={t('Qué cambiar', 'What to change')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {tabs.map(([id, name], i) => (
-            <button key={id} ref={i ? null : first} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={cn('min-h-11 shrink-0 rounded-full px-3.5 text-base font-bold transition-colors', tab === id ? 'bg-white text-black' : 'text-white/85 hover:text-white', FOCUS)}>{name}</button>
+          {tabs.map(([id, name]) => (
+            <button key={id} ref={id === tab ? first : null} type="button" aria-pressed={tab === id} onClick={() => onTab(id)} className={cn('min-h-11 shrink-0 rounded-full px-3.5 text-base font-bold transition-colors', tab === id ? 'bg-white text-black' : 'text-white/85 hover:text-white', FOCUS)}>{name}</button>
           ))}
         </div>
         <button type="button" onClick={onDone} aria-label={t('Listo, cerrar', 'Done, close')} className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/35 hover:border-white', FOCUS)}>
@@ -64,6 +64,8 @@ export default function Decorar({ room, choice, onChange, busy, onDone }) {
       </div>
 
       <div className="mt-3 space-y-2">
+        {tab === 'cuarto' && <RoomPicker value={room} onChange={onRoom} />}
+
         {tab === 'temas' && (
           <div role="group" aria-label={t('Temas', 'Themes')} className={cn(ROW, 'sm:grid sm:grid-cols-3')}>
             {Object.entries(THEMES).map(([id, theme]) => {

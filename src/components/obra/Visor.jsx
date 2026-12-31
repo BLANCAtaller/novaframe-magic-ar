@@ -64,7 +64,7 @@ export default function Visor({ piece, size, view, onView, onSize, finish = {} }
           <AjustePared stacked photo={sala.pared.photo} onDone={sala.hang} onCancel={() => sala.pared.setAdjusting(false)} />
         ) : view === 'espacio' ? (
           <SalaPreview
-            items={items} room={sala.place} measures priority onResize={(_, next) => onSize(next)}
+            items={items} room={sala.place} onRoom={sala.pick} measures priority onResize={(_, next) => onSize(next)}
             className={cn(STAGE, 'aspect-auto sm:aspect-auto')}
           />
         ) : view === 'mueve' ? (

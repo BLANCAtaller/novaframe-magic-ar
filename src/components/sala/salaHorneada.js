@@ -74,6 +74,13 @@ function glowing(shader) {
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vec3( vGlow, pow( vGlow, 1.4 ), pow( vGlow, 2.0 ) );');
 }
 
+/** Al girar alrededor del cuadro, la cámara puede pasar junto a una planta y una hoja llenaría la pantalla: de cerca se desvanece. */
+const PLANT = new Set(['hoja2', 'tallo']);
+function stepAside(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    if (smoothstep(0.9, 1.4, length(vViewPosition)) <= fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`);
+}
+
 function materialFor(g, { tiles, light }) {
   const map = g.tile ? tiles.get(g.tile, g.scale, g.scale) : null;
   const common = { color: new THREE.Color(g.color).multiplyScalar(map ? 2 : 1), map, lightMap: light.targets[g.map].texture, side: THREE.DoubleSide };
@@ -88,6 +95,10 @@ function materialFor(g, { tiles, light }) {
   const material = new THREE.MeshStandardMaterial({ ...common, roughness: g.rough, metalness: g.metal });
   if (map) { material.roughnessMap = map; material.roughness = Math.min(1, g.rough * 2); }
   material.onBeforeCompile = onlyReflections;
+  if (PLANT.has(g.mat)) {
+    material.onBeforeCompile = (shader) => { onlyReflections(shader); stepAside(shader); };
+    material.customProgramCacheKey = () => 'planta';
+  }
   return material;
 }
 

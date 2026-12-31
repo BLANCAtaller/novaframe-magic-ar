@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { Box, Loader2 } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { sizeLabel } from '@/data/catalog';
@@ -12,15 +11,12 @@ import { lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
 import { DEPTH_CM, FOCAL, PHOTO, getRoom, isModeled, layoutRow } from './rooms';
 
-// three pesa cientos de KB: se baja solo cuando alguien toca "Ver en 3D".
-const Sala3D = dynamic(() => import('./Sala3D'), {
-  ssr: false,
-  loading: () => (
-    <div className="fixed inset-0 z-[210] grid place-items-center bg-black/80">
-      <Loader2 className="h-8 w-8 animate-spin text-neon-blue motion-reduce:animate-none" aria-hidden="true" />
-    </div>
-  ),
-});
+/** ¿Se publicó otra versión desde que se abrió esta página? Entonces sus archivos ya no están y nada más va a cargar. */
+async function isOutdated() {
+  const files = [...document.querySelectorAll('script[src*="/_next/static/"]')].map((s) => s.src);
+  const found = await Promise.all(files.map((src) => fetch(src, { method: 'HEAD', cache: 'no-store' }).then((r) => r.status, () => 0)));
+  return found.includes(404);
+}
 
 /** Se pregunta antes de bajar three: sin WebGL, el lienzo se queda en negro y no avisa. */
 function hasWebGL() {
@@ -169,11 +165,12 @@ function Measures({ row, room }) {
  * items: [{ piece, size, frame, light }] (los dos últimos, opcionales) · room: 'sala' | 'recamara' | 'oficina', o una sala hecha con la foto del cliente (escala.js)
  * onSelect(item, index): si viene, cada cuadro se puede tocar.
  * onReorder(from, to): si viene, arrastrar un cuadro de lado lo cambia de lugar.
+ * onRoom(id): si viene, dentro del 3D se puede cambiar de cuarto.
  * onResize(piece, size): si viene, avisa la medida que se eligió dentro del 3D.
  * Extras: selected (índice marcado), measures (cotas), allow3d, priority, children (encima).
  */
 export default function SalaPreview({
-  items = [], room: roomId = 'sala', className = '', onSelect, onReorder, onResize,
+  items = [], room: roomId = 'sala', className = '', onSelect, onReorder, onResize, onRoom,
   selected = -1, measures = false, allow3d = true, priority = false, children,
 }) {
   const t = useT();
@@ -195,7 +192,22 @@ export default function SalaPreview({
   const tooWide = items.length > 1 && row.width > room.usableCm;
   // Orden fijo en el DOM: si React moviera los nodos, el cambio de lugar no se animaría.
   const drawn = useMemo(() => [...row.placed].sort((a, b) => a.key.localeCompare(b.key)), [row]);
-  const [mode, setMode] = useState('photo'); // photo | 3d | failed (sin WebGL) | retry (no cargó)
+  const [mode, setMode] = useState('photo'); // photo | opening | 3d | failed (sin WebGL) | retry (no cargó) | old (hay otra versión)
+  const [Sala3D, setSala3D] = useState(null);
+  const lost = () => {
+    setMode('retry');
+    isOutdated().then((old) => old && setMode((now) => (now === 'retry' ? 'old' : now)));
+  };
+  // three pesa cientos de KB: se baja solo cuando alguien toca "Ver en 3D".
+  const enter = async () => {
+    if (!hasWebGL()) { setMode('failed'); return; }
+    setMode('opening');
+    try {
+      const { default: loaded } = await import('./Sala3D');
+      setSala3D(() => loaded);
+      setMode('3d');
+    } catch { lost(); }
+  };
   const frame = useRef(null);
   const world = useRef(null);
   const drag = useRef(null);
@@ -246,7 +258,7 @@ export default function SalaPreview({
   const origin = `${(room.center.x / PHOTO) * 100}% ${(room.center.y / PHOTO) * 100}%`;
   const camera = { perspective: u(FOCAL), perspectiveOrigin: `50% ${(room.horizon / PHOTO) * 100}%` };
   const wallAt = { left: u(room.center.x), top: u(room.center.y), transform: `rotateY(${room.turn}deg)` };
-  const in3d = mode === '3d' && items.length > 0;
+  const in3d = mode === '3d' && Sala3D && items.length > 0;
 
   return (
     <div
@@ -328,9 +340,14 @@ export default function SalaPreview({
         </div>
       )}
 
+      {mode === 'opening' && (
+        <div role="status" aria-label={t('Abriendo el 3D', 'Opening 3D')} className="absolute inset-0 z-20 grid place-items-center bg-black/60">
+          <Loader2 className="h-8 w-8 animate-spin text-neon-blue motion-reduce:animate-none" aria-hidden="true" />
+        </div>
+      )}
       {in3d && (
         <Sala3D
-          items={items} room={room} arrangement={arrangement} onResize={onResize}
+          items={items} room={room} arrangement={arrangement} onResize={onResize} onRoom={isModeled(room) ? onRoom : undefined}
           onAdd={(piece, size) => {
             const { frame: marco, light } = items.find((i) => i.piece.slug === piece.slug) ?? {};
             const line = { slug: piece.slug, size, frame: marco, light };
@@ -339,14 +356,14 @@ export default function SalaPreview({
             cart.open();
           }}
           onClose={() => setMode('photo')}
-          onError={() => setMode('retry')}
+          onError={lost}
         />
       )}
 
       {allow3d && items.length > 0 && !(tooWide && !isModeled(room)) && (mode === 'photo' || mode === 'retry') && (
         <button
           type="button"
-          onClick={() => setMode(hasWebGL() ? '3d' : 'failed')}
+          onClick={enter}
           className="absolute bottom-3 right-3 z-10 flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-black/75 px-4 text-base font-bold text-white transition-colors hover:border-neon-blue hover:text-neon-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue"
         >
           <Box size={18} aria-hidden="true" />
@@ -357,6 +374,12 @@ export default function SalaPreview({
         <p role="status" className="absolute bottom-16 right-3 z-10 max-w-[80%] rounded-2xl bg-black/80 px-3 py-2 text-sm text-white">
           {t('El 3D no cargó. Inténtalo otra vez.', '3D did not load. Try again.')}
         </p>
+      )}
+      {mode === 'old' && (
+        <div role="status" className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-black/85 px-4 py-3 text-base text-white">
+          <p>{t('Hay una versión nueva de la tienda.', 'There is a new version of the store.')}</p>
+          <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-full bg-white px-5 font-bold text-black transition-colors hover:bg-neon-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue">{t('Actualizar', 'Update')}</button>
+        </div>
       )}
       {mode === 'failed' && (
         <p role="status" className="absolute bottom-3 left-3 right-3 z-10 rounded-2xl bg-black/80 px-3 py-2 text-sm text-white">
