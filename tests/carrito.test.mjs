@@ -51,7 +51,7 @@ test('sobre pedido sí acumula cantidad', () => {
 
 test('un carrito viejo o dañado no rompe ni cobra precios anteriores', () => {
   for (const bad of [null, {}, 'x', [null], [{ slug: 'boss-bunny', size: '45x60cm', quantity: 1, price: 2450 }],
-    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'astronauta-nubes-rosas', size: '100x140cm', quantity: 1 }], [{ slug: 'city-reflection', size: '42x82cm', quantity: 1 }], [{ slug: 'el-beso', size: '60x90cm', quantity: 1 }], [{ slug: 'la-noche-estrellada', size: '100x140cm', quantity: 1 }], [{ slug: 'tu-foto', size: '30x36cm', quantity: 'NaN' }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 1 }], [{ slug: 'mickey-money', size: '60x90cm', quantity: 1 }], [{ slug: 'mario-vitral', size: '34x56cm', quantity: 1 }]]) {
+    [{ slug: 'lego-alice', size: '34x56cm', quantity: 1 }], [{ slug: 'astronauta-nubes-rosas', size: '100x140cm', quantity: 1 }], [{ slug: 'city-reflection', size: '42x82cm', quantity: 1 }], [{ slug: 'el-beso', size: '60x90cm', quantity: 1 }], [{ slug: 'la-noche-estrellada', size: '100x140cm', quantity: 1 }], [{ slug: 'tu-foto', size: '30x36cm', quantity: 'NaN' }], [{ slug: 'matias-bubble-bath', size: '30x36cm', quantity: 1 }], [{ slug: 'mickey-money', size: '50x50cm', quantity: 1 }], [{ slug: 'mario-vitral', size: '34x56cm', quantity: 1 }]]) {
     assert.deepEqual(sanitizeLines(bad), []);
   }
   assert.equal(cartTotal([{ slug: 'astronauta-nubes-rosas', size: '42x82cm', quantity: 1, price: 1 }]), 749);

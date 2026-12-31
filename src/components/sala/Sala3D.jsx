@@ -3,7 +3,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTexture } from '@react-three/drei';
-import { Check, Loader2, Minus, Pause, Play, Plus, RotateCcw, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Loader2, Minus, Plus, RotateCcw, Ruler, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
 import { useSonido } from '@/components/vivo/useSonido';
@@ -11,9 +11,9 @@ import { cn, formatNumber } from '@/lib/utils';
 import ObraMedidas from './ObraMedidas';
 import SalaFoto from './SalaFoto';
 import SalaRecorrible from './SalaRecorrible';
-import { hangAt } from './recorrido';
-import { layoutRow } from './rooms';
-import { isModeled } from './salaHorneada';
+import { anyTouch, hangFree, pushApart, rowHeight } from './recorrido';
+import { isModeled, layoutRow } from './rooms';
+import { EXTRAS } from './salaHorneada';
 
 class Boundary extends Component {
   state = { failed: false };
@@ -44,38 +44,57 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
 
   const placed = useMemo(() => {
     const seen = {};
-    return layoutRow(items).placed.map(({ piece, size, x, frame, light }) => {
+    return items.map(({ piece, size, frame, light }) => {
       seen[piece.slug] = (seen[piece.slug] ?? 0) + 1;
-      return { id: `${piece.slug}|${seen[piece.slug]}`, piece, size, frame, led: light, x: x / 100, y: 0 };
+      return { id: `${piece.slug}|${seen[piece.slug]}`, piece, size, frame, led: light };
     });
   }, [items]);
   // id → { x, y, size, from }. `from` es la medida que tenía afuera: si allá elige otra, esa manda.
+  // `x` y `y` solo existen cuando el cliente movió un cuadro; mientras no, la fila se acomoda sola.
   const [changes, setChanges] = useState(() => arrangement?.current ?? {});
   useEffect(() => { if (arrangement) arrangement.current = changes; }, [arrangement, changes]);
-  const frames = useMemo(() => placed.map((p) => {
-    const { size, from, ...moved } = changes[p.id] ?? {};
-    const f = { ...p, ...moved, size: from === p.size ? size : p.size };
-    const { width, height } = dimensionsOf(p.piece, f.size);
-    return { ...f, own: p.size, art: p.piece.image, width: width / 100, height: height / 100, selected: p.id === selected };
-  }), [placed, changes, selected]);
+  const { list, moved } = useMemo(() => {
+    const sized = placed.map((p) => {
+      const { size, from } = changes[p.id] ?? {};
+      const now = from === p.size ? size : p.size;
+      const { width, height } = dimensionsOf(p.piece, now);
+      return { ...p, size: now, own: p.size, art: p.piece.image, width: width / 100, height: height / 100 };
+    });
+    const own = sized.map((f) => ({ ...f, x: changes[f.id]?.x, y: changes[f.id]?.y }));
+    if (own.every((f) => f.x !== undefined) && !anyTouch(own)) return { list: own, moved: true };
+    const y = modeled ? rowHeight(sized, EXTRAS[room.id].solid[0][4]) : 0;
+    return { list: layoutRow(sized).placed.map((p, i) => ({ ...sized[i], x: p.x / 100, y })), moved: false };
+  }, [placed, changes, modeled, room]);
+  const frames = useMemo(() => list.map((f) => ({ ...f, selected: f.id === selected })), [list, selected]);
   const current = frames.find((f) => f.selected);
   const only = frames.length === 1 && frames[0].piece.type !== 'custom' ? frames[0] : null;
 
-  // Las obras con realidad aumentada arrancan solas al entrar (Jesus, 31-dic-2026), salvo que el
-  // teléfono pida menos movimiento. Esperan a que la sala ya se vea, para no retrasarla.
+  // Las obras con realidad aumentada arrancan solas al entrar (Jesus, 31-dic-2026), también si el equipo pide
+  // menos movimiento: el botón para apagarlas está a la vista. Esperan a que la sala ya se vea, para no retrasarla.
   const canLive = frames.some((f) => f.piece.ar);
-  const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [asked, setAsked] = useState(playing);
+  const [playing, setPlaying] = useState(true);
   const [source, setSource] = useState(null);
   const [sound, toggleSound] = useSonido({ source, playing });
-  const vida = { started: canLive && ready && asked, playing, onSource: setSource };
+  const vida = { started: canLive && ready, playing, onSource: setSource };
 
-  const change = useCallback((id, patch) => setChanges((all) => ({ ...all, [id]: { ...all[id], ...patch } })), []);
+  /** Guarda dónde quedó cada cuadro: el que se movió y los que estaban en la fila. */
+  const keep = (all, at) => Object.fromEntries(at.map(({ id, x, y }) => [id, { ...all[id], x, y }]));
+  const move = (id, pos) => setChanges((all) => keep(all, frames.map((f) => (f.id === id ? { ...f, ...pos } : f))));
   const resize = (size) => {
     const { width, height } = dimensionsOf(current.piece, size);
-    change(current.id, { size, from: current.own, ...hangAt({ x: current.x, y: current.y, width: width / 100, height: height / 100 }) });
+    const grown = frames.map((f) => (f === current ? { ...f, width: width / 100, height: height / 100 } : f));
+    // Si el cliente ya los acomodó, los demás le hacen lugar; si así no caben, vuelven a la fila.
+    const at = moved ? pushApart(grown, current.id) : null;
+    setChanges((all) => {
+      const sizes = Object.fromEntries(frames.map(({ id }) => [id, { size: all[id]?.size, from: all[id]?.from }]));
+      const next = { ...sizes, [current.id]: { size, from: current.own } };
+      return at ? keep(next, at) : next;
+    });
     onResize?.(current.piece, size);
   };
+  // Cuando la fila crece, la cámara se hace para atrás.
+  const span = frames.map((f) => `${f.id}${f.size}`).join();
+  useEffect(() => { if (ready) api.current?.widen?.(); }, [span]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La página de atrás no se mueve mientras se recorre la sala, y al salir el foco regresa a su lugar.
   useEffect(() => {
@@ -85,6 +104,11 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
     box.current.focus({ preventScroll: true });
     return () => { document.documentElement.style.overflow = overflow; before?.focus?.({ preventScroll: true }); };
   }, []);
+
+  // Al cerrar el panel se va el botón que tenía el foco: sin esto, Escape y las flechas dejan de responder.
+  useEffect(() => {
+    if (!selected && !box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true });
+  }, [selected]);
 
   // Sin limpiar, la imagen que falló por mala señal queda en memoria como error y reintentar no sirve.
   const fail = useCallback(() => {
@@ -101,7 +125,10 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
   const onTouch = useCallback(() => setHint(false), []);
 
   const nudge = (dx, dy) => {
-    if (current) change(current.id, hangAt({ ...current, x: current.x + dx * 0.05, y: current.y + dy * 0.05 }));
+    if (current) {
+      const at = hangFree({ ...current, x: current.x + dx * 0.05, y: current.y + dy * 0.05 }, frames.filter((f) => f !== current));
+      if (at) move(current.id, at);
+    }
     else if (dx) api.current?.turn(dx * 0.14, 0);
     else api.current?.turn(0, dy * 0.1);
   };
@@ -142,7 +169,7 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
       <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing">
         <Boundary onError={fail}>
           {modeled
-            ? <SalaRecorrible room={room} frames={frames} api={api} onSelect={(id) => { setSelected(id); setHint(false); }} onMove={change} onTouch={onTouch} onReady={onReady} onError={fail} vida={vida} />
+            ? <SalaRecorrible room={room} frames={frames} api={api} onSelect={(id) => { setSelected(id); setHint(false); }} onMove={move} onTouch={onTouch} onReady={onReady} onError={fail} vida={vida} />
             : <SalaFoto items={items} frames={frames} room={room} api={api} onReady={onReady} vida={vida} />}
         </Boundary>
       </div>
@@ -164,10 +191,18 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
 
       {ready && canLive && (
         <div className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] flex items-center gap-2">
-          <button type="button" onClick={() => { setPlaying(!playing); setAsked(true); }} className={ROUND} aria-label={playing ? t('Pausar la animación', 'Pause the animation') : t('Encender la animación', 'Start the animation')}>
-            {playing ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
+          {/* Un solo botón para las dos vistas: el cuadro como se cuelga, y lo que se ve con la cámara */}
+          <button
+            type="button" role="switch" aria-checked={playing}
+            onClick={() => setPlaying(!playing)}
+            className={cn('flex min-h-12 items-center gap-3 rounded-full border bg-black/75 py-1.5 pl-4 pr-3 text-left text-sm font-bold leading-tight transition-colors max-[374px]:w-min', playing ? 'border-neon-blue' : 'border-white/25 hover:border-white', FOCUS)}
+          >
+            {t('Realidad aumentada', 'Augmented reality')}
+            <span aria-hidden="true" className={cn('relative h-6 w-11 shrink-0 rounded-full transition-colors', playing ? 'bg-neon-blue' : 'bg-white/30')}>
+              <span className={cn('absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none', playing && 'translate-x-5 bg-black')} />
+            </span>
           </button>
-          {source && (
+          {source && playing && (
             <button type="button" onClick={toggleSound} aria-pressed={sound} className={ROUND} aria-label={t('Sonido', 'Sound')}>
               {sound ? <Volume2 size={20} aria-hidden="true" /> : <VolumeX size={20} aria-hidden="true" />}
             </button>
@@ -185,7 +220,7 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
 
       {current ? (
         <Panel
-          key={current.id} frame={current} t={t}
+          key={current.id} frame={current} frames={frames} onPick={setSelected} t={t}
           onSize={resize} onDone={() => setSelected(null)}
           onAdd={onAdd && current.piece.type !== 'custom' ? () => onAdd(current.piece, current.size) : null}
         />
@@ -198,8 +233,13 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
               <span className="whitespace-nowrap tabular-nums">{sizeLabel(only.piece, only.size)}, ${formatNumber(priceOf(only.piece, only.size))}</span>
             </button>
           )}
+          {ready && modeled && !only && frames.length > 1 && (
+            <button type="button" onClick={() => { setSelected(frames[0].id); setHint(false); }} className={cn('flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl bg-white px-5 text-base font-bold leading-tight text-black transition-colors hover:bg-neon-blue sm:order-1 sm:mx-auto sm:w-auto', FOCUS)}>
+              <Ruler size={20} aria-hidden="true" /> {t('Cambiar medidas', 'Change sizes')}
+            </button>
+          )}
           <div>
-            {modeled && Object.keys(changes).length > 0 && (
+            {modeled && (moved || frames.some((f) => f.size !== f.own)) && (
               <button type="button" onClick={() => setChanges({})} className={cn('min-h-12 rounded-full border border-white/25 bg-black/75 px-5 text-base font-bold hover:border-neon-blue hover:text-neon-blue', FOCUS)}>
                 {t('Deshacer acomodo', 'Undo layout')}
               </button>
@@ -231,12 +271,21 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onCl
 }
 
 /** El cuadro tocado: medida, precio y compra. */
-function Panel({ frame, t, onSize, onAdd, onDone }) {
+function Panel({ frame, frames, t, onPick, onSize, onAdd, onDone }) {
   const { piece, size } = frame;
   const main = `inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-center text-base font-bold leading-tight text-black transition-colors hover:bg-neon-blue ${FOCUS}`;
 
   return (
     <section aria-label={piece.name} className="absolute inset-x-0 bottom-0 border-t border-white/15 bg-black/90 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[26rem] sm:rounded-2xl sm:border">
+      {frames.length > 1 && (
+        <div role="group" aria-label={t('Cuadro', 'Picture')} className="mb-3 flex gap-2">
+          {frames.map((f) => (
+            <button key={f.id} type="button" aria-pressed={f.selected} aria-label={f.piece.name} onClick={() => onPick(f.id)} className={cn('h-14 w-14 rounded-xl border-2 p-0.5 transition-colors', f.selected ? 'border-neon-blue' : 'border-white/25 hover:border-white', FOCUS)}>
+              <img src={f.piece.thumb} alt="" className="h-full w-full rounded-lg object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
       <ObraMedidas piece={piece} size={size} onSize={onSize} />
       <p className="mt-3 text-sm text-white/80">{t('Arrastra el cuadro para cambiarlo de lugar.', 'Drag the piece to change its place.')}</p>
       <div className="mt-3 flex gap-2">

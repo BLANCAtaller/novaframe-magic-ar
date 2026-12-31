@@ -20,8 +20,11 @@ export function startView({ width, height, focus, aspect, close = false }) {
   const top = height / 2 + 0.2;
   const bottom = FLOOR + (close ? 0.62 : 0.1);
   const wide = Math.max(width + 0.3, (aspect < 1 ? focus * 0.8 : focus) * (close ? 0.62 : 1));
-  const d = clamp(Math.max((top - bottom) / 2 / half, wide / 2 / half / aspect) * (aspect < 1 ? 1.08 : 1.45), 1.5, DEPTH - 0.6);
-  return { x: 0, y: (top + bottom) / 2, z: 0, yaw: -0.3, pitch: 0.06, d };
+  const air = aspect < 1 ? 1.08 : 1.45;
+  const d = clamp(Math.max((top - bottom) / 2 / half, wide / 2 / half / aspect) * air, 1.5, DEPTH - 0.6);
+  // Una fila ancha en un teléfono parado no cabe ni desde el fondo del cuarto: se abre el lente.
+  const fov = clamp((Math.atan((wide / 2 / aspect) * (air / d)) * 360) / Math.PI, FOV, 68);
+  return { x: 0, y: (top + bottom) / 2, z: 0, yaw: -0.3, pitch: 0.06, d, fov };
 }
 
 /** Mantiene el punto dentro del cuarto. Pegado al muro no se gira hacia atrás de él. */
@@ -37,6 +40,7 @@ export function settle(v) {
     yaw,
     pitch: clamp(v.pitch, -0.5, 1.05),
     d: clamp(v.d, NEAREST, FARTHEST),
+    fov: v.fov ?? FOV,
   };
 }
 
@@ -107,4 +111,43 @@ export function hangAt({ x, y, width, height }, others = []) {
   });
   const maxX = HALF_WIDTH - 0.05 - width / 2;
   return { x: clamp(nx, -maxX, maxX), y: clamp(ny, FLOOR + 0.12 + height / 2, CEILING - 0.05 - height / 2) };
+}
+
+const AIR = 0.05; // lo menos que se deja entre dos cuadros que acomoda el cliente
+const touch = (a, b) => Math.abs(a.x - b.x) < (a.width + b.width) / 2 + AIR - 1e-6 && Math.abs(a.y - b.y) < (a.height + b.height) / 2 + AIR - 1e-6;
+export const anyTouch = (frames) => frames.some((a, i) => frames.slice(i + 1).some((b) => touch(a, b)));
+
+/** Como `hangAt`, pero nunca encima de otro: pasa al hueco libre más cercano, o null si ya no hay. */
+export function hangFree(frame, others) {
+  const at = hangAt(frame, others);
+  const free = (p) => !others.some((o) => touch({ ...frame, ...p }, o));
+  if (free(at)) return at;
+  const sides = others.flatMap((o) => {
+    const dx = (o.width + frame.width) / 2 + AIR;
+    const dy = (o.height + frame.height) / 2 + AIR;
+    return [{ ...at, x: o.x - dx }, { ...at, x: o.x + dx }, { ...at, y: o.y - dy }, { ...at, y: o.y + dy }];
+  });
+  const from = (p) => Math.hypot(p.x - frame.x, p.y - frame.y);
+  return sides.map((p) => hangAt({ ...frame, ...p })).filter(free).sort((a, b) => from(a) - from(b))[0] ?? null;
+}
+
+/** Al crecer un cuadro, los demás se recorren hacia afuera sin cambiar de lado. null si así ya no caben. */
+export function pushApart(frames, id) {
+  const grown = frames.find((f) => f.id === id);
+  const settled = [{ ...grown, ...hangAt(grown) }];
+  frames.filter((f) => f !== grown).sort((a, b) => Math.abs(a.x - grown.x) - Math.abs(b.x - grown.x)).forEach((f) => {
+    const side = f.x < grown.x ? -1 : 1;
+    let next = { ...f };
+    for (let hit = settled.find((o) => touch(next, o)); hit; hit = settled.find((o) => touch(next, o))) {
+      next = { ...next, x: hit.x + side * ((hit.width + next.width) / 2 + AIR) };
+    }
+    settled.push({ ...next, ...hangAt(next) });
+  });
+  return anyTouch(settled) ? null : settled;
+}
+
+/** Altura de la fila: el centro a 150 cm del piso, y más arriba si un cuadro alto quedaría detrás del mueble. */
+export function rowHeight(frames, furniture) {
+  const tallest = Math.max(...frames.map((f) => f.height));
+  return clamp(FLOOR + furniture + 0.08 + tallest / 2, 0, Math.max(0, CEILING - 0.1 - tallest / 2));
 }

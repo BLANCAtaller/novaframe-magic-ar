@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
 import { extrasRows, hasExtras } from '@/config/acabados';
-import { sizeLabel } from '@/data/catalog';
+import { needsCheck, sizeLabel } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
 
 export const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue';
@@ -81,7 +81,7 @@ export default function CartLines({ onNavigate }) {
                 {line.ready
                   ? t('Pieza única, ya impresa', 'One of a kind, already printed')
                   : t('Se imprime sobre pedido', 'Printed to order')}
-                {!line.ready && line.piece.type === 'stock' && t('. Confirmamos la medida por WhatsApp', '. We confirm the size over WhatsApp')}
+                {needsCheck(line.piece, line.size) && t('. Confirmamos la medida por WhatsApp', '. We confirm the size over WhatsApp')}
               </p>
               {hasExtras(line) && (
                 <ul className="mt-1 text-sm text-white/85">

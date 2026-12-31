@@ -44,9 +44,9 @@ export const gameOf = (slug) => GAMES.find((game) => game.pieces.some((piece) =>
 
 export const discountOf = (price) => Math.round(price * GAME_DISCOUNT);
 
-/** Lo que cuesta un juego en las medidas en que se enseña, por separado y junto. */
-export function gamePrice(game) {
-  const prices = game.pieces.map((piece) => priceOf(piece, defaultSize(piece)));
+/** Lo que cuesta un juego por separado y junto. `sizes` (slug → medida): las que cambió el cliente. */
+export function gamePrice(game, sizes = {}) {
+  const prices = game.pieces.map((piece) => priceOf(piece, sizes[piece.slug] ?? defaultSize(piece)));
   const apart = prices.reduce((sum, n) => sum + n, 0);
   return { apart, together: apart - prices.reduce((sum, n) => sum + discountOf(n), 0) };
 }

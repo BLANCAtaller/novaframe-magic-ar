@@ -7,7 +7,7 @@ import SizePicker from '@/components/obra/SizePicker';
 import TituloNeon from '@/components/obras/TituloNeon';
 import { useCart } from '@/contexts/CartContext';
 import { useT } from '@/contexts/LanguageContext';
-import { PIECES, defaultSize, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import { PIECES, defaultSize, dimensionsOf, needsCheck, priceOf, sizeLabel, sizesToTry } from '@/data/catalog';
 import { lineKey } from '@/lib/cart';
 import { shareLink } from '@/lib/compartir';
 import { cn, formatNumber } from '@/lib/utils';
@@ -41,7 +41,7 @@ function readUrl() {
     const [slug, size] = part.split(':');
     const piece = PIECES.find((p) => p.slug === slug);
     if (!piece) return [];
-    return [{ slug, size: piece.sizes.includes(size) ? size : defaultSize(piece) }];
+    return [{ slug, size: priceOf(piece, size) ? size : defaultSize(piece) }];
   }).filter((w, i, all) => all.findIndex((o) => o.slug === w.slug) === i);
   const room = query.get('sala');
   return { wall, room: Object.hasOwn(ROOMS, room) ? room : null };
@@ -246,9 +246,7 @@ export default function ArmaTuPared() {
                       <button type="button" onClick={() => toggle(w.piece)} className={ICON} aria-label={t(`Quitar ${w.piece.name}`, `Take down ${w.piece.name}`)}><X size={20} aria-hidden="true" /></button>
                     </div>
                   </div>
-                  {w.piece.sizes.length > 1 && (
-                    <div className="mt-3 pl-3"><SizePicker compact piece={w.piece} value={w.size} onChange={(size) => changeSize(i, size)} /></div>
-                  )}
+                  <Sizes item={w} onChange={(size) => changeSize(i, size)} />
                 </li>
               ))}
             </ul>
@@ -266,6 +264,20 @@ export default function ArmaTuPared() {
         {buyButton()}
       </div>
     </div>
+  );
+}
+
+/** Con hasta diez medidas por obra, abiertas todas enterrarían el total. */
+function Sizes({ item, onChange }) {
+  const t = useT();
+  const sizes = sizesToTry(item.piece).map((s) => s.size);
+  if (sizes.length < 2) return null;
+  return (
+    <details className="pl-3">
+      <summary className={cn('inline-flex min-h-11 cursor-pointer list-none items-center text-base font-bold text-neon-blue underline underline-offset-4 [&::-webkit-details-marker]:hidden', FOCUS)}>{t('Cambiar medida', 'Change size')}</summary>
+      <div className="pb-1 pt-2"><SizePicker compact piece={item.piece} sizes={sizes} value={item.size} onChange={onChange} /></div>
+      {needsCheck(item.piece, item.size) && <p className="mt-2 text-base text-white/80">{t('Esta medida la confirmamos por WhatsApp antes de cobrarte.', 'We confirm this size over WhatsApp before charging you.')}</p>}
+    </details>
   );
 }
 

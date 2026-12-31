@@ -8,7 +8,7 @@ import AjustePared from '@/components/sala/AjustePared';
 import { SalaControles, useSala } from '@/components/sala/MiPared';
 import SalaPreview from '@/components/sala/SalaPreview';
 import { useLang, useT } from '@/contexts/LanguageContext';
-import { dimensionsOf } from '@/data/catalog';
+import { dimensionsOf, sizesToTry } from '@/data/catalog';
 import Telefono from '@/components/vivo/Telefono';
 import { CAMERA } from '@/config/store';
 import { clipOf } from '@/data/vivas';
@@ -29,6 +29,7 @@ export default function Visor({ piece, size, view, onView, onSize, finish = {} }
   const dressed = finishOf(view === 'foto' ? {} : finish, '0 1.5rem 3.5rem rgb(0 0 0 / 0.75)');
   const [zoom, setZoom] = useState(null);
   const tabs = useRef({});
+  const sizes = sizesToTry(piece).map((s) => s.size);
   const { width, height } = dimensionsOf(piece, size);
   const scale = 1400 / Math.max(width, height);
   const alt = piece.description[lang === 'EN' ? 'en' : 'es'];
@@ -125,7 +126,7 @@ export default function Visor({ piece, size, view, onView, onSize, finish = {} }
         <div className="mt-4 space-y-4 px-4 sm:px-0">
           <SalaControles sala={sala} items={items} />
           {/* En teléfono el selector principal queda lejos de la sala: aquí se ve el cambio */}
-          {piece.type === 'order' && <div className="lg:hidden"><SizePicker compact piece={piece} value={size} onChange={onSize} /></div>}
+          {sizes.length > 1 && <div className="lg:hidden"><SizePicker compact piece={piece} sizes={sizes} value={size} onChange={onSize} /></div>}
         </div>
       )}
       {view === 'mueve' && (

@@ -21,6 +21,7 @@ function Viva({ build, fit, limit, playing, light, onLive }) {
   const { gl, camera, scene, invalidate } = useThree();
   const [ready, setReady] = useState(null);
   const group = useRef(null);
+  const out = useRef(playing ? 1 : 0); // 0: guardada en el cuadro, 1: afuera
   const latest = useRef({});
   latest.current = { build, onLive };
 
@@ -60,8 +61,12 @@ function Viva({ build, fit, limit, playing, light, onLive }) {
 
   useFrame((_, delta) => {
     if (!ready || !group.current) return;
+    // Al apagarla se mete en el cuadro y desaparece: queda la obra normal, no una animación detenida.
+    const step = Math.min(0.05, delta) / 0.35;
+    if (out.current !== Number(playing)) { out.current = clamp01(out.current + (playing ? step : -step)); invalidate(); }
+    group.current.visible = out.current > 0;
     const { x, scale } = place;
-    group.current.scale.set(scale, scale, scale * flatten(Math.abs(Math.atan2(camera.position.x - x, camera.position.z)), limit));
+    group.current.scale.set(scale, scale, scale * Math.max(0.001, out.current) * flatten(Math.abs(Math.atan2(camera.position.x - x, camera.position.z)), limit));
     if (!playing) return;
     syncVideo(ready.video, true);
     ready.effect.update(Math.min(0.05, delta));

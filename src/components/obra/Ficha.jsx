@@ -8,7 +8,7 @@ import ObraCard from '@/components/obras/ObraCard';
 import { DELIVERY, DEPOSIT_SIZES, ORDER_DAYS, PAYMENT } from '@/config/store';
 import { useLang, useT } from '@/contexts/LanguageContext';
 import { finishPrice } from '@/config/acabados';
-import { PIECES, defaultSize, findPiece, isReady, priceOf, sizeLabel, sizesToTry } from '@/data/catalog';
+import { PIECES, defaultSize, findPiece, isReady, needsCheck, priceOf, sizeLabel, sizesToTry } from '@/data/catalog';
 import { shareLink } from '@/lib/compartir';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
@@ -41,7 +41,8 @@ export default function Ficha({ slug }) {
 
   const isStock = piece.type === 'stock';
   const isOrder = !isReady(piece, size);
-  const otherSizes = isStock ? sizesToTry(piece).filter((s) => !s.ready) : [];
+  const check = needsCheck(piece, size);
+  const otherSizes = sizesToTry(piece).filter((s) => !s.ready);
   const cropped = sizesToTry(piece).find((s) => s.size === size)?.crop;
   const price = priceOf(piece, size) + finishPrice({ size, ...finish });
   const total = price * quantity;
@@ -97,15 +98,15 @@ export default function Ficha({ slug }) {
             </div>
             <p className="mt-3 flex items-start gap-2.5 text-base text-white/85">
               <span aria-hidden="true" className={cn('mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full', isOrder ? 'border-2 border-neon-pink' : 'bg-neon-blue')} />
-              {isOrder && isStock && t('En esta medida se imprime sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien.', 'In this size it is printed to order. Before charging you, we confirm over WhatsApp that the image looks right.')}
-              {isOrder && !isStock && (piece.sizes.length > 1
+              {check && t('En esta medida se imprime sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien.', 'In this size it is printed to order. Before charging you, we confirm over WhatsApp that the image looks right.')}
+              {isOrder && !check && (piece.sizes.length > 1
                 ? t(`Sobre pedido: se imprime en lona en la medida que elijas y está lista en ${ORDER_DAYS.es}.`, `Made to order: printed on vinyl in the size you choose and ready in ${ORDER_DAYS.en}.`)
                 : t(`Sobre pedido: se imprime en lona en esta medida y está lista en ${ORDER_DAYS.es}.`, `Made to order: printed on vinyl in this size and ready in ${ORDER_DAYS.en}.`))}
               {isOrder && cropped && t(' La imagen se recorta para llenar la medida: mírala en «En tu espacio».', ' The image is cropped to fill the size: see it under “In your room”.')}
               {!isOrder && t('Lista para entregar. Es pieza única, impresa en lona.', 'Ready to deliver. One of a kind, printed on vinyl.')}
             </p>
 
-            {isStock && otherSizes.length > 0 && (
+            {otherSizes.length > 0 && (
               <details className="group mt-6 border-y border-white/20">
                 <summary className={cn('flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold hover:text-neon-blue [&::-webkit-details-marker]:hidden', FOCUS)}>
                   {t('Pedirla en otra medida', 'Order it in another size')}
@@ -116,9 +117,11 @@ export default function Ficha({ slug }) {
                 </div>
               </details>
             )}
-            {isOrder && isStock && (
+            {check && (
               <button type="button" onClick={() => { chooseSize(piece.sizes[0]); setQuantity(1); }} className={cn('mt-3 min-h-11 text-left text-base font-bold text-neon-blue underline underline-offset-4', FOCUS)}>
-                {t(`Volver a la que ya está lista, ${sizeLabel(piece)}`, `Back to the one that is ready, ${sizeLabel(piece)}`)}
+                {isStock
+                  ? t(`Volver a la que ya está lista, ${sizeLabel(piece)}`, `Back to the one that is ready, ${sizeLabel(piece)}`)
+                  : t(`Volver a ${sizeLabel(piece)}`, `Back to ${sizeLabel(piece)}`)}
               </button>
             )}
 
@@ -177,7 +180,7 @@ export default function Ficha({ slug }) {
 
             <section className="mt-10 border-t border-white/20 pt-6">
               <h2 className="mb-2 text-xl font-black tracking-tight">{t('Entrega y pago', 'Delivery and payment')}</h2>
-              <EnvioPorCP line={{ slug, size, quantity, ...finish }} ready={!isOrder} />
+              <EnvioPorCP line={{ slug, size, quantity, ...finish }} ready={!isOrder} check={check} />
               <dl className="mt-6 space-y-3 text-base">
                 {[DELIVERY.home, DELIVERY.shipping].map((option) => (
                   <div key={option.id}>

@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect,
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import CuadroEnSala from './CuadroEnSala';
-import { FOV, cameraAt, hangAt, startView, turn, walk, zoom } from './recorrido';
+import { FOV, cameraAt, hangFree, startView, turn, walk, zoom } from './recorrido';
 import { EXTRAS, disposeRoom, loadRoom } from './salaHorneada';
 import { Vida } from './VidaEnPared';
 
@@ -45,6 +45,8 @@ function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
     turn: (yaw, pitch) => go(turn(view.current, yaw, pitch)),
     walk: (ahead, side) => go(walk(view.current, ahead, side)),
     reset: (next) => go(next),
+    // Un cuadro que creció no debe salirse de la vista: solo se aleja, sin perder el ángulo.
+    widen: ({ x, y, d, fov }) => { if (d > view.current.d || fov > view.current.fov) go({ ...view.current, x, y, z: 0, d: Math.max(d, view.current.d), fov }); },
   }), [go, view]);
 
   useLayoutEffect(() => {
@@ -66,6 +68,7 @@ function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
     const at = cameraAt(v, solid);
     camera.position.set(at.x, at.y, at.z);
     camera.lookAt(v.x, v.y, v.z);
+    if (camera.fov !== v.fov) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
     if (rest > 0.0015) invalidate();
   });
 
@@ -94,7 +97,7 @@ function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
       const [a, b] = [...fingers.values()];
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) };
     };
-    const metresPerPixel = () => (2 * Math.tan((FOV * Math.PI) / 360) * Math.max(1.2, cameraAt(view.current).d)) / el.clientHeight;
+    const metresPerPixel = () => (2 * Math.tan((view.current.fov * Math.PI) / 360) * Math.max(1.2, cameraAt(view.current).d)) / el.clientHeight;
 
     const down = (e) => {
       if (fingers.size >= 2) return;
@@ -185,10 +188,12 @@ export default function SalaRecorrible({ room, frames, api, onSelect, onMove, on
     turn: (a, b) => walker.current?.turn(a, b),
     walk: (a, b) => walker.current?.walk(a, b),
     reset: () => walker.current?.reset(start()),
+    widen: () => walker.current?.widen(start()),
   }), [start]);
   const drag = (id, x, y) => {
     const f = frames.find((o) => o.id === id);
-    onMove(id, hangAt({ ...f, x, y }, frames.filter((o) => o.id !== id)));
+    const at = hangFree({ ...f, x, y }, frames.filter((o) => o.id !== id));
+    if (at) onMove(id, at);
   };
 
   return (

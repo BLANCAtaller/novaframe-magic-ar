@@ -63,8 +63,8 @@ export const DELIVERY = {
   pickupCity: 'Chihuahua',
   home: {
     id: 'home',
-    es: { title: 'A domicilio en Chihuahua', note: `Gratis dentro de la ciudad. Las obras ya impresas llegan en ${DELIVERY_DAYS.es}; las que van sobre pedido, en ${ORDER_DAYS.es}` },
-    en: { title: 'Home delivery in Chihuahua', note: `Free within the city. Printed pieces arrive in ${DELIVERY_DAYS.en}; made-to-order pieces, in ${ORDER_DAYS.en}` },
+    es: { title: 'A domicilio en Chihuahua', note: `Gratis dentro de la ciudad. Las obras ya impresas llegan en ${DELIVERY_DAYS.es}; las que van sobre pedido, en ${ORDER_DAYS.es}. Si falta confirmar la medida, la fecha va por WhatsApp` },
+    en: { title: 'Home delivery in Chihuahua', note: `Free within the city. Printed pieces arrive in ${DELIVERY_DAYS.en}; made-to-order pieces, in ${ORDER_DAYS.en}. If the size needs confirming, we give you the date over WhatsApp` },
   },
   shipping: {
     id: 'shipping',

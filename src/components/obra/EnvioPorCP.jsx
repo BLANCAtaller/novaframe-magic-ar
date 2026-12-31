@@ -20,7 +20,7 @@ function rememberDelivery(delivery) {
 }
 
 /** Cuánto cuesta mandarlo, con el código postal. `line` es la pieza que se está viendo. */
-export default function EnvioPorCP({ line, ready }) {
+export default function EnvioPorCP({ line, ready, check = false }) {
   const t = useT();
   const [value, setValue] = useState('');
   const [asked, setAsked] = useState(null);
@@ -60,7 +60,9 @@ export default function EnvioPorCP({ line, ready }) {
                 ? t(`A tu casa en la ciudad de Chihuahua, en ${DELIVERY_DAYS.es}.`, `To your home in Chihuahua city, in ${DELIVERY_DAYS.en}.`)
                 : line.slug === CUSTOM_PIECE.slug
                   ? t('A tu casa en la ciudad de Chihuahua. Se imprime sobre pedido: la fecha la acordamos por WhatsApp.', 'To your home in Chihuahua city. It is printed to order: we agree on the date over WhatsApp.')
-                  : t(`A tu casa en la ciudad de Chihuahua. La imprimimos y armamos en ${ORDER_DAYS.es}.`, `To your home in Chihuahua city. We print and assemble it in ${ORDER_DAYS.en}.`)}
+                  : check
+                    ? t('A tu casa en la ciudad de Chihuahua. Primero confirmamos la medida por WhatsApp, y ahí mismo la fecha.', 'To your home in Chihuahua city. First we confirm the size over WhatsApp, and the date with it.')
+                    : t(`A tu casa en la ciudad de Chihuahua. La imprimimos y armamos en ${ORDER_DAYS.es}.`, `To your home in Chihuahua city. We print and assemble it in ${ORDER_DAYS.en}.`)}
             </p>
           </>
         )}
@@ -74,7 +76,7 @@ export default function EnvioPorCP({ line, ready }) {
               {' '}
               {zone === 'nearby'
                 ? t('Estás cerca: pregúntanos por WhatsApp si te lo podemos llevar.', 'You are close: ask us over WhatsApp whether we can bring it to you.')
-                : ready || line.slug === CUSTOM_PIECE.slug
+                : ready || check || line.slug === CUSTOM_PIECE.slug
                   ? t('La fecha la confirmamos por WhatsApp.', 'We confirm the date over WhatsApp.')
                   : t(`Está lista en ${ORDER_DAYS.es}; el viaje se suma aparte y la fecha la confirmamos por WhatsApp.`, `It is ready in ${ORDER_DAYS.en}; travel time is extra and we confirm the date over WhatsApp.`)}
             </p>

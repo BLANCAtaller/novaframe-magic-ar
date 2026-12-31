@@ -10,7 +10,7 @@ import { frameShadow } from '@/components/obra/marco';
 import { lightOf } from '@/config/acabados';
 import { lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
-import { DEPTH_CM, FOCAL, PHOTO, getRoom, layoutRow } from './rooms';
+import { DEPTH_CM, FOCAL, PHOTO, getRoom, isModeled, layoutRow } from './rooms';
 
 // three pesa cientos de KB: se baja solo cuando alguien toca "Ver en 3D".
 const Sala3D = dynamic(() => import('./Sala3D'), {
@@ -191,6 +191,8 @@ export default function SalaPreview({
     });
     return result;
   }, [items]);
+  // Una fila más ancha que el muro taparía ventanas y puertas: se avisa en vez de dibujarla así.
+  const tooWide = items.length > 1 && row.width > room.usableCm;
   // Orden fijo en el DOM: si React moviera los nodos, el cambio de lugar no se animaría.
   const drawn = useMemo(() => [...row.placed].sort((a, b) => a.key.localeCompare(b.key)), [row]);
   const [mode, setMode] = useState('photo'); // photo | 3d | failed (sin WebGL) | retry (no cargó)
@@ -295,7 +297,7 @@ export default function SalaPreview({
             className="absolute h-0 w-0 [transform-style:preserve-3d]"
             style={wallAt}
           >
-            {drawn.map((item) => {
+            {!tooWide && drawn.map((item) => {
               const dragged = held?.key === item.key;
               return (
                 <Frame
@@ -310,12 +312,21 @@ export default function SalaPreview({
         </div>
         {/* Las cotas van en su propia capa: dentro de la sala, Chrome las corta al cruzarlas
             con los planos de los cantos */}
-        {measures && items.length > 0 && (
+        {measures && items.length > 0 && !tooWide && (
           <div className="pointer-events-none absolute inset-0" style={{ transformOrigin: origin, ...camera }}>
             <div className="absolute h-0 w-0" style={wallAt}><Measures row={row} room={room} /></div>
           </div>
         )}
       </div>
+
+      {tooWide && !in3d && (
+        <div role="status" className="absolute inset-0 z-[5] grid place-items-center bg-black/60 px-6 pb-16">
+          <p className="max-w-sm text-balance text-center text-lg font-bold leading-snug">
+            {t(`Juntos miden ${Math.round(row.width)} cm de ancho y aquí hay ${Math.round(room.usableCm)} cm libres.`, `Together they are ${Math.round(row.width)} cm wide and there are ${Math.round(room.usableCm)} cm free here.`)}{' '}
+            {isModeled(room) ? t('Míralos en 3D, donde el muro es más ancho, o elige una medida menor.', 'See them in 3D, where the wall is wider, or choose a smaller size.') : t('Elige una medida menor para verlos.', 'Choose a smaller size to see them.')}
+          </p>
+        </div>
+      )}
 
       {in3d && (
         <Sala3D
@@ -332,7 +343,7 @@ export default function SalaPreview({
         />
       )}
 
-      {allow3d && items.length > 0 && (mode === 'photo' || mode === 'retry') && (
+      {allow3d && items.length > 0 && !(tooWide && !isModeled(room)) && (mode === 'photo' || mode === 'retry') && (
         <button
           type="button"
           onClick={() => setMode(hasWebGL() ? '3d' : 'failed')}

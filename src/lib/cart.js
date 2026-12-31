@@ -1,4 +1,4 @@
-import { findPiece, isReady, priceOf, sizeLabel } from '../data/catalog.js';
+import { findPiece, isReady, needsCheck, priceOf, sizeLabel } from '../data/catalog.js';
 import { cleanExtras, extrasRows, finishPrice, hasExtras, isFinishQuoted } from '../config/acabados.js';
 import { GAMES, discountOf } from '../data/colecciones.js';
 import { DELIVERY, DEPOSIT_SIZES, SHIPPING } from '../config/store.js';
@@ -92,9 +92,9 @@ export const depositAmount = (lines) => detailLines(lines)
 const money = (n) => `$${new Intl.NumberFormat('es-MX').format(n)}`;
 
 /** Cómo se consigue cada renglón, para que Jesus sepa qué tiene que confirmar. */
-function availability({ piece, ready }) {
+function availability({ piece, size, ready }) {
   if (ready) return 'lista para entregar';
-  return piece.type === 'stock' ? 'otra medida, por confirmar' : 'sobre pedido';
+  return needsCheck(piece, size) ? 'otra medida, por confirmar' : 'sobre pedido';
 }
 
 /** Mensaje que recibe Jesus. Siempre en español y sin datos internos. */

@@ -131,7 +131,8 @@ function Approach({ room, row }) {
     const from = (FOCAL / room.pxPerCm) * M;
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const byHeight = (row.height * M * 1.35) / 2 / half;
-    const byWidth = (row.width * M * 1.3) / 2 / half / (size.width / size.height);
+    // En una fila, la orilla más cercana a la cámara se ve más grande: necesita más aire.
+    const byWidth = (row.width * M * (row.placed.length > 1 ? 1.55 : 1.3)) / 2 / half / (size.width / size.height);
     return { near: Math.min(from, Math.max(byHeight, byWidth) + DEPTH_CM * M), from, y: 0 };
   }, [row, size, room]);
 

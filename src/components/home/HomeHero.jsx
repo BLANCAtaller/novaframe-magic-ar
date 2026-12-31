@@ -98,7 +98,9 @@ export default function HomeHero() {
   };
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlaying(false); setMoving(false); }
+    // Con «menos movimiento» no se cambian las obras solas ni hay destellos, pero la animación de la obra sí
+    // se ve: es lo que se vende, no un adorno, y se pausa aquí mismo. Muchos Windows traen ese ajuste puesto.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
     return () => { request.current += 1; };
   }, []);
 

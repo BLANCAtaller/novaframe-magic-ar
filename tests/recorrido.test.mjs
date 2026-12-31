@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraAt, hangAt, settle, startView, turn, walk, zoom } from '../src/components/sala/recorrido.js';
-import { sizesToTry } from '../src/data/catalog.js';
-import { PIECES } from '../src/data/catalog.js';
+import { anyTouch, cameraAt, hangAt, hangFree, pushApart, rowHeight, settle, startView, turn, walk, zoom } from '../src/components/sala/recorrido.js';
+import { layoutRow } from '../src/components/sala/rooms.js';
+import { EXTRAS } from '../src/components/sala/salaHorneada.js';
+import { PIECES, dimensionsOf, needsCheck, sizesToTry } from '../src/data/catalog.js';
+import { GAMES } from '../src/data/colecciones.js';
 import { PRICE_LIST } from '../src/config/store.js';
 
 const start = startView({ width: 1, height: 0.82, focus: 2.3, aspect: 0.5 });
@@ -49,6 +51,53 @@ test('las medidas para probar salen de la lista de precios, con su precio, y tra
     const sizes = sizesToTry(piece);
     sizes.forEach((s) => assert.equal(s.price, PRICE_LIST[s.size]));
     piece.sizes.forEach((size) => assert.ok(sizes.some((s) => s.size === size && s.ready)));
-    if (piece.type === 'stock') assert.equal(sizes.length >= 2, piece.otherSizes?.length !== 0, piece.slug);
+    if (piece.own) assert.ok(sizes.length >= 4, piece.slug);
+    sizes.forEach((s) => assert.equal(needsCheck(piece, s.size), !s.ready));
   });
+});
+
+/** Todas las combinaciones de medidas de un juego. */
+const combos = (game) => game.pieces.reduce((all, piece) => all.flatMap((c) => sizesToTry(piece).map(({ size }) => [...c, { piece, size }])), [[]]);
+const inWall = (f) => Math.abs(f.x) + f.width / 2 <= 3.2 && f.y + f.height / 2 <= 1.28 && f.y - f.height / 2 >= -1.5;
+
+test('en ninguna combinación de medidas de un juego los cuadros se enciman ni se salen de la pared', () => {
+  let seen = 0;
+  GAMES.forEach((game) => combos(game).forEach((items) => {
+    const frames = layoutRow(items).placed.map((p) => ({ id: p.piece.slug, x: p.x / 100, width: p.width / 100, height: p.height / 100 }));
+    Object.values(EXTRAS).forEach(({ solid }) => {
+      const y = rowHeight(frames, solid[0][4]);
+      const row = frames.map((f) => ({ ...f, y }));
+      assert.ok(!anyTouch(row) && row.every(inWall), items.map((i) => i.piece.slug + i.size).join());
+    });
+    seen += 1;
+  }));
+  assert.ok(seen > 1000, String(seen));
+});
+
+test('si el cliente ya movió los cuadros, al crecer uno los demás le hacen lugar', () => {
+  let fit = 0;
+  GAMES.forEach((game) => combos(game).forEach((items) => {
+    const before = layoutRow(game.pieces.map((piece) => ({ piece, size: piece.sizes[0] }))).placed;
+    const frames = items.map(({ piece, size }, i) => {
+      const { width, height } = dimensionsOf(piece, size);
+      return { id: piece.slug, x: before[i].x / 100 + 0.2, y: i % 2 ? 0.2 : -0.2, width: width / 100, height: height / 100 };
+    });
+    frames.forEach(({ id }) => {
+      const at = pushApart(frames, id);
+      if (!at) return;
+      fit += 1;
+      assert.ok(!anyTouch(at) && at.every(inWall));
+    });
+  }));
+  assert.ok(fit > 1000, String(fit));
+});
+
+test('un cuadro que se arrastra encima de otro se queda en el hueco libre más cercano', () => {
+  const others = [{ x: 0, y: 0, width: 0.8, height: 1 }, { x: 1, y: 0, width: 0.6, height: 0.6 }];
+  for (let x = -3; x <= 3; x += 0.1) {
+    const moved = { x, y: 0.1, width: 0.5, height: 0.7 };
+    const at = { ...moved, ...hangFree(moved, others) };
+    assert.ok(!anyTouch([at, ...others]) && inWall(at), String(x));
+  }
+  assert.equal(hangFree({ x: 0, y: 0, width: 6, height: 2 }, others), null);
 });

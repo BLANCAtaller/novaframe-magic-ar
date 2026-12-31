@@ -114,7 +114,7 @@ export function SalaControles({ sala, items }) {
       />
       <p role="status" className="text-base text-white/85 empty:hidden">
         {failed && t('No pudimos abrir esa foto. Prueba con otra en JPG o PNG.', 'We could not open that photo. Try another one in JPG or PNG.')}
-        {!failed && mine && !fitsInRoom(items, mine) && t('Esta medida es más ancha que el espacio que marcaste.', 'This size is wider than the space you marked.')}
+        {!failed && mine && items.length === 1 && !fitsInRoom(items, mine) && t('Esta medida es más ancha que el espacio que marcaste.', 'This size is wider than the space you marked.')}
       </p>
       <RoomPicker value={room} onChange={sala.pick} />
     </>

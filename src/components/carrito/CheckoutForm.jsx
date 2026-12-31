@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DELIVERY, PAYMENT } from '@/config/store';
 import { useCart } from '@/contexts/CartContext';
 import { useLang, useT } from '@/contexts/LanguageContext';
+import { needsCheck } from '@/data/catalog';
 import { depositAmount, needsDeposit, newFolio, orderMessage } from '@/lib/cart';
 import {
   CUSTOMER_KEY, EMPTY_CUSTOMER, LIMITS, orderSignature, parseCustomer,
@@ -150,7 +151,7 @@ export default function CheckoutForm({ previous, onOpen, onPreviousSent, onForge
             {items.some((l) => l.ready) && (
               <p>{t('Las piezas únicas pueden venderse mientras tanto. Apartamos la tuya cuando confirmemos por WhatsApp.', 'One-of-a-kind pieces can sell in the meantime. We set yours aside once we confirm over WhatsApp.')}</p>
             )}
-            {items.some((l) => l.piece.type === 'stock' && !l.ready) && (
+            {items.some((l) => needsCheck(l.piece, l.size)) && (
               <p>{t('Las obras en otra medida se imprimen sobre pedido. Antes de cobrarte confirmamos por WhatsApp que la imagen queda bien en esa medida.', 'Artworks in another size are printed to order. Before charging you, we confirm over WhatsApp that the image looks right in that size.')}</p>
             )}
             {items.some((l) => l.piece.type === 'custom') && (

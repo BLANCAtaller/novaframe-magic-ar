@@ -9,21 +9,19 @@ import { AVAILABLE_STOCK } from './stockPieces.js';
  * type: 'stock'  = ya impresa, pieza única, medida y precio cerrados
  *       'order'  = se imprime en la medida que elija el cliente
  *       'custom' = foto o idea del cliente
+ *
+ * own: diseño propio. Además de sus medidas se puede pedir en las de la lista con su misma forma, por
+ *      confirmar: su archivo puede no alcanzar (Jesus, 31-dic-2026). Los clásicos ya traen todas las que aguantan.
  */
 
 // Obras con imagen limpia: su foto vieja, con el plástico puesto, ya no se enseña (Jesus, 31-dic-2026).
 const CLEAN_ART = new Set(['astronauta-nubes-rosas', 'astronauta-wormhole', 'astronauta-espacial', 'geisha-pop-art', 'estatua-bubblegum',
   'alicia-lego', 'matias-banera', 'mickey-money', 'pato-millonario', 'mickey-grafiti', 'cyberpunk-rojo']);
 
-// Medidas extra que aguanta su archivo de impresión; una lista vacía deja solo la ya impresa.
-// Las que no están aquí ofrecen toda la lista de precios.
-const OTHER_SIZES = {
-  'alicia-lego': ['34x56cm'],
-  'matias-banera': ['30x36cm', '42x52cm'],
-  'mickey-money': [],
-  'pato-millonario': [],
-  'mickey-grafiti': [],
-  'cyberpunk-rojo': [],
+// Medidas que no se ofrecen porque su forma cortaría la firma que trae el diseño, y esa no se toca.
+const NEVER_SIZES = {
+  'matias-banera': ['34x56cm', '42x82cm', '50x80cm'],
+  'matias-rosa': ['30x40cm', '60x80cm', '70x90cm', '90x120cm'],
 };
 
 // Color dominante de cada obra: tiñe la luz de su ficha y su tarjeta.
@@ -76,7 +74,8 @@ const stock = VISIBLE_STOCK.filter((slug) => !PAUSED_PIECES.includes(slug)).flat
     description: { es: p.description, en: EN[slug] },
     category: p.category,
     sizes: [p.size],
-    otherSizes: OTHER_SIZES[slug],
+    own: true,
+    never: NEVER_SIZES[slug],
     landscape: slug === 'matias-banera',
     image: `/images/obras/${slug}.webp`,
     thumb: `/images/obras/${slug}-600.webp`,
@@ -161,6 +160,7 @@ const onOrder = [
   {
     slug: 'mona-lisa-gangster',
     type: 'order',
+    own: true,
     name: 'Mona Lisa Gangster',
     description: {
       es: 'La Mona Lisa con lentes oscuros y puro, sobre un muro de grafiti.',
@@ -185,6 +185,7 @@ const onOrder = [
   ].map(([slug, name, accent, es, en]) => ({
     slug,
     type: 'order',
+    own: true,
     name,
     description: { es, en },
     category: 'Fantasía',
@@ -201,6 +202,7 @@ const onOrder = [
   {
     slug: 'ambition',
     type: 'order',
+    own: true,
     name: 'Ambition',
     description: {
       es: 'Un conejo de bata roja, con puro y moneda, sobre una montaña de oro.',
@@ -219,6 +221,7 @@ const onOrder = [
   {
     slug: 'matias-rosa',
     type: 'order',
+    own: true,
     name: 'Matías Rosa',
     description: {
       es: 'El mismo pug, ahora sonriendo con su puro en una bañera rosa.',
@@ -265,12 +268,15 @@ const pricesOf = (piece) => (piece.type === 'custom' ? PHOTO_PRICE_LIST : PRICE_
 /** Precio de lista de una pieza en una medida; null si esa medida no se vende. */
 export function priceOf(piece, size = piece?.sizes[0]) {
   if (!piece) return null;
-  const sold = piece.sizes.includes(size) || (piece.type === 'stock' && sizesToTry(piece).some((s) => s.size === size));
+  const sold = piece.sizes.includes(size) || (piece.own && sizesToTry(piece).some((s) => s.size === size));
   return sold ? pricesOf(piece)[size] ?? null : null;
 }
 
 /** Ya impresa y única. La misma obra en otra medida se imprime sobre pedido. */
 export const isReady = (piece, size) => piece.type === 'stock' && piece.sizes.includes(size);
+
+/** Se vende, pero falta ver que la imagen aguante esa medida: se confirma por WhatsApp y no tiene plazo. */
+export const needsCheck = (piece, size) => piece.type !== 'custom' && !piece.sizes.includes(size);
 
 export const lowestPrice = (piece) => Math.min(...piece.sizes.map((size) => priceOf(piece, size)));
 
@@ -296,16 +302,14 @@ const NOTICED = 0.06;
 const area = (size) => size.match(/\d+/g).map(Number).reduce((a, b) => a * b);
 
 /**
- * Medidas de la lista de precios en las que se vende una obra. `ready` es la que ya está
- * impresa; las demás se piden con su precio de lista y se confirman por WhatsApp antes de
- * cobrar (Jesus, 29-dic-2026): falta ver que la imagen aguante esa medida.
+ * Medidas de la lista de precios en las que se vende una obra. `ready` son las suyas; las demás se
+ * piden con su precio de lista y se confirman por WhatsApp antes de cobrar (Jesus, 29-dic-2026).
  */
 export function sizesToTry(piece) {
   if (piece.type === 'custom') return piece.sizes.map((size) => ({ size, price: priceOf(piece, size), ready: true, crop: false }));
   const own = dimensionsOf(piece, piece.sizes[0]);
   const shape = Math.log(piece.ratio ?? own.width / own.height);
-  // Sobre pedido ya trae escogidas las medidas que su imagen aguanta.
-  return (piece.type === 'order' ? piece.sizes : piece.otherSizes ? [...piece.sizes, ...piece.otherSizes] : Object.keys(PRICE_LIST))
+  return (piece.own ? Object.keys(PRICE_LIST).filter((size) => !piece.never?.includes(size)) : piece.sizes)
     .map((size) => {
       const { width, height } = dimensionsOf(piece, size);
       const change = Math.abs(Math.log(width / height) - shape);

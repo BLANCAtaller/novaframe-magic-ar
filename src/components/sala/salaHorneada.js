@@ -15,8 +15,6 @@ export const DEPTH = 6.4;
 export const CEILING = 1.28;
 
 const BASE = '/salas3d/';
-const BAKED = ['sala', 'recamara', 'oficina'];
-export const isModeled = (room) => BAKED.includes(room.id);
 
 /** Lo que cada sala necesita además de su archivo: ventana, brillo y muebles que hay que rodear. */
 export const EXTRAS = {

@@ -61,7 +61,6 @@ export default function EnGrande({ items, start, onClose }) {
   useEffect(() => {
     const el = dialog.current;
     el.showModal();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
     const root = document.documentElement;
     const previous = root.style.overflow;
     root.style.overflow = 'hidden';
@@ -69,7 +68,7 @@ export default function EnGrande({ items, start, onClose }) {
   }, []);
 
   useEffect(() => {
-    if (!auto || !playing || !live) return undefined;
+    if (!auto || !playing || !live || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const timer = setTimeout(() => go(1), HOLD_MS);
     return () => clearTimeout(timer);
   }, [auto, playing, live, index, go]);

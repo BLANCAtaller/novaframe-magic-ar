@@ -1,5 +1,5 @@
-import { dimensionsOf } from '@/data/catalog';
-import { PHOTO } from './escala';
+import { dimensionsOf } from '../../data/catalog.js';
+import { PHOTO } from './escala.js';
 
 /**
  * Las fotos de sala y su escala. Todo se mide en "puntos de foto": las tres son de
@@ -74,6 +74,8 @@ export const ROOMS = {
 };
 
 export const ROOM_LIST = Object.values(ROOMS);
+/** Las salas de muestra también existen modeladas en 3D; la pared del cliente es solo su foto. */
+export const isModeled = (room) => Object.hasOwn(ROOMS, room.id);
 export const getRoom = (id) => ROOMS[id] ?? ROOMS.sala;
 
 /** Separación entre cuadros. Fija, para que la fila siempre se lea a escala. */

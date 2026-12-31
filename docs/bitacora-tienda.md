@@ -167,3 +167,9 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - La foto del cuarto ya no se inclina al tocarla en 2D: ese giro era el ángulo raro que vio el dueño.
 - Una obra a la vez, seis distintas, y juegos completos. Al entrar en 3D la animación arranca sola, con pausa y sonido apagado.
 - `useRitmo` baja la nitidez y deja una sola obra viva si el teléfono va lento. Falta probarlo en un iPhone real.
+
+## 31-dic, medidas, acomodo y botón de realidad aumentada
+- Un solo botón apaga y enciende la realidad aumentada en la sala: apagada, la obra queda como cuadro normal.
+- Las obras propias (`own` en `catalog.js`) se ofrecen en todas las medidas de la lista que respetan su forma. Las que no son la suya van por confirmar (`needsCheck`) y nunca prometen fecha. No se rehace ningún archivo hasta que alguien pida la medida. `NEVER_SIZES` cuida la firma de los dos Matías.
+- La fila de un juego se calcula con las medidas de ese momento y los cuadros nunca se enciman; una prueba recorre todas las combinaciones. Si no cabe en la foto, se avisa y se ofrece el 3D.
+- En la computadora del dueño no se veían las animaciones: Windows tenía apagados los efectos de animación y el sitio lo respetaba en todo. Ahora solo se respeta en adornos y transiciones; la obra viva sí corre y se puede pausar.

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from 'framer-motion';
 import { MARGIN } from '@/data/vivas';
 import { cn } from '@/lib/utils';
 
@@ -60,14 +59,12 @@ function painter(canvas) {
 export default function ObraViva({ clip, active = true, className, onLive }) {
   const holder = useRef(null);
   const video = useRef(null);
-  const reduced = useReducedMotion();
   const [live, setLive] = useState(false);
   const report = useRef(onLive);
   report.current = onLive;
-  const wanted = active && !reduced;
   // Se carga la primera vez que hace falta y luego solo se pausa.
   const [needed, setNeeded] = useState(false);
-  useEffect(() => { if (wanted && !navigator.connection?.saveData) setNeeded(true); }, [wanted]);
+  useEffect(() => { if (active && !navigator.connection?.saveData) setNeeded(true); }, [active]);
 
   useEffect(() => {
     if (!needed) return undefined;
@@ -110,8 +107,8 @@ export default function ObraViva({ clip, active = true, className, onLive }) {
   useEffect(() => {
     const el = video.current;
     if (!el) return;
-    if (wanted) el.play().catch(() => {}); else el.pause();
-  }, [wanted, needed, clip.src]);
+    if (active) el.play().catch(() => {}); else el.pause();
+  }, [active, needed, clip.src]);
 
   useEffect(() => { report.current?.(live); }, [live]);
 
