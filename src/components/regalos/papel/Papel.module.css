@@ -1,0 +1,20 @@
+/* Las letras del papel: las mismas que salen impresas en la pieza. */
+@font-face {
+  font-family: Caprasimo;
+  src: url('/fonts/caprasimo.woff2') format('woff2');
+  font-display: swap;
+}
+
+.stage { transition: background-color 0.5s; }
+.letter { font-family: Caprasimo, Georgia, serif; font-weight: 400; }
+
+.canvas {
+  position: absolute;
+  inset: 0 0 5rem;
+  width: 100%;
+  height: calc(100% - 5rem);
+  cursor: grab;
+  outline-offset: -4px;
+}
+.canvas:active { cursor: grabbing; }
+.canvas:focus-visible { outline: 3px solid #fffaf0; }

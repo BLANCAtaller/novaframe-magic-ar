@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { ImagePlus, Images, Layers, Lightbulb, Lock, Music, Video, X } from 'lucide-react';
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import Acabados from '@/components/obra/Acabados';
-import TituloNeon from '@/components/obras/TituloNeon';
+import { sectionTitle } from '@/components/home/ui';
 import { openPhoto } from '@/components/obras/foto';
 import { GIFT_LIMITS, GIFT_PHOTOS, finishPrice, isFinishQuoted } from '@/config/acabados';
 import { CAMERA } from '@/config/store';
@@ -94,11 +94,11 @@ export default function ArmaRegalo() {
   );
 
   return (
-    <div className="mx-auto max-w-[1500px] px-4 pb-24 pt-10 sm:px-8 sm:pt-16">
+    <section id="collage" aria-labelledby="titulo-collage" className="mx-auto max-w-[1500px] scroll-mt-20 px-4 pb-24 pt-16 sm:px-8 sm:pt-24">
       <header className="lg:flex lg:items-end lg:justify-between lg:gap-12">
-        <TituloNeon className="text-[clamp(2.9rem,9.5vw,7rem)]">{t('Un regalo con su historia', 'A gift with their story')}</TituloNeon>
+        <h2 id="titulo-collage" className={sectionTitle}>{t('Un collage con sus fotos', 'A collage with their photos')}</h2>
         <p className="mt-6 max-w-md shrink-0 text-base leading-relaxed text-white/80 sm:text-lg lg:mt-0 lg:w-96">
-          {t('Junta sus fotos, sus nombres y su canción en un solo cuadro. Ármalo aquí y mira cada capa.', 'Bring their photos, names and song together in one print. Build it here and see every layer.')}
+          {t('También puedes juntar sus fotos, sus nombres y su canción en un solo cuadro. Ármalo aquí y mira cada capa.', 'You can also bring their photos, names and song together in one print. Build it here and see every layer.')}
         </p>
       </header>
 
@@ -176,7 +176,7 @@ export default function ArmaRegalo() {
             )}
             {tab === 'song' && (
               <>
-                <h2 className="text-3xl font-black tracking-tight">{t('Su canción, impresa', 'Their song, printed')}</h2>
+                <h3 className="text-3xl font-black tracking-tight">{t('Su canción, impresa', 'Their song, printed')}</h3>
                 <p className="text-lg leading-relaxed text-white/85">{t('El cuadro lleva una onda de sonido y un código. Al escanearlo con el celular se abre la canción.', 'The print carries a sound wave and a code. Scan it with a phone and the song opens.')}</p>
                 {toggle(withSong, setWithSong, t('Ponerle canción', 'Add a song'))}
                 {withSong && (
@@ -194,7 +194,7 @@ export default function ArmaRegalo() {
             )}
             {tab === 'video' && (
               <>
-                <h2 className="text-3xl font-black tracking-tight">{t('Un video que se ve con el celular', 'A video you watch through your phone')}</h2>
+                <h3 className="text-3xl font-black tracking-tight">{t('Un video que se ve con el celular', 'A video you watch through your phone')}</h3>
                 <p className="text-lg leading-relaxed text-white/85">{t('Apuntan el celular al cuadro y aparece su video. Lo preparamos para cada regalo, así que primero nos mandas el video por WhatsApp y te decimos si funciona, cuánto cuesta y cuánto tarda.', 'Point a phone at the print and their video appears. We prepare it for each gift, so first you send us the video over WhatsApp and we tell you whether it works, what it costs and how long it takes.')}</p>
                 {toggle(video, setVideo, t('Quiero preguntar por el video', 'I want to ask about the video'))}
               </>
@@ -217,6 +217,6 @@ export default function ArmaRegalo() {
           </section>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -18,6 +18,7 @@ function firstMessage(pathname, t) {
   const piece = findPiece(slug);
   if (piece) return t(`Hola, tengo una duda sobre el cuadro "${piece.name}".`, `Hi, I have a question about "${piece.name}".`);
   if (pathname?.startsWith('/tu-foto')) return t('Hola, quiero un cuadro con mi foto y tengo una duda.', 'Hi, I want a print of my photo and I have a question.');
+  if (pathname?.startsWith('/regalos')) return t('Hola, quiero un regalo y tengo una duda.', 'Hi, I want a gift and I have a question.');
   if (pathname?.startsWith('/realidad-aumentada')) return t('Hola, tengo una duda sobre los cuadros con realidad aumentada.', 'Hi, I have a question about the augmented reality prints.');
   return t('Hola, vi la página de NovaFrame y tengo una duda.', 'Hi, I saw the NovaFrame site and I have a question.');
 }

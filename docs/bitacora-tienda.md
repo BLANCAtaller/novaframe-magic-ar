@@ -2,6 +2,15 @@
 
 Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superpowers/plans/2026-12-29-tienda-mejora-completa.md`.
 
+## 1 de enero de 2027: Regalos, papel que cobra vida
+
+- **Motor.** `src/components/regalos/papel/motor.js` se genera con `node scripts/traer-papel.mjs ruta/muestra.js`; no editarlo a mano. El dibujo y la animación vienen tal cual del muestrario. Luna, Árbol y Universos están aprobados: no cambiarlos.
+- **Piezas.** Textos, límites y mensaje de WhatsApp en `src/config/papel.js`. No tienen precio aprobado: se cotizan y no entran al carrito.
+- **Código.** Solo estas piezas personalizadas llevan código por pedido; los cuadros normales se ven abriendo la cámara.
+- **Collage.** Sigue abajo, en `#collage`, con su compra de siempre.
+- Nombres, fotos y videos de clientes nunca van en este repositorio, que es público.
+- Sin probar: iPhone real. La cámara todavía no carga videos de clientes.
+
 ## 1 de enero de 2027: «Tu foto también es arte»
 
 - **Estilos en el teléfono.** `src/components/obras/arte.js` pinta la foto con la tarjeta gráfica: Pintura, Cómic, Neón, Pop y Blanco y negro. Todo se mide en milésimas del cuadro, para que la pantalla y el archivo de impresión tengan los mismos trazos. Si el equipo no puede, se ofrece por WhatsApp.

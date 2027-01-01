@@ -1,11 +1,17 @@
 import ArmaRegalo from '@/components/regalos/ArmaRegalo';
+import PapelVivo from '@/components/regalos/papel/PapelVivo';
 import { shareData } from '@/config/compartir';
 
-const title = 'Regalos: collage con fotos, nombres y su canción';
-const description = 'Arma un cuadro con sus fotos, sus nombres y la canción que se abre al escanearlo. Míralo en capas antes de pedirlo.';
+const title = 'Regalos: papel que cobra vida e invitaciones';
+const description = 'Cuadros, tarjetas e invitaciones con sus nombres que cobran vida con el celular. Para parejas, bodas, XV años, cumpleaños, bebés y graduaciones.';
 
 export const metadata = { title, description, alternates: { canonical: '/regalos/' }, ...shareData({ title, description, url: '/regalos/' }) };
 
 export default function Page() {
-  return <ArmaRegalo />;
+  return (
+    <>
+      <PapelVivo />
+      <ArmaRegalo />
+    </>
+  );
 }
