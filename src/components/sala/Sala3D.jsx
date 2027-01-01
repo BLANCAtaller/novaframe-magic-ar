@@ -24,6 +24,7 @@ class Boundary extends Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
+const PATIENCE_MS = 2500; // lo más que se espera a que la obra cobre vida antes de mostrar la sala
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue';
 const ROUND = `grid h-12 w-12 place-items-center rounded-full border border-white/25 bg-black/75 text-white transition-colors hover:border-neon-blue hover:text-neon-blue ${FOCUS}`;
 
@@ -90,6 +91,15 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onRo
   const [source, setSource] = useState(null);
   const [sound, toggleSound] = useSonido({ source, playing });
   const vida = { started: canLive && open, playing, onSource: setSource };
+  // Armar un juego ocupa al equipo casi un segundo. La primera vez se espera detrás de la foto, para que la
+  // sala no aparezca a tirones; si tarda de más, se muestra con los cuadros quietos.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!open || waited) return undefined;
+    const timer = setTimeout(() => setWaited(true), canLive && !source ? PATIENCE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [open, waited, canLive, source]);
+  const shown = ready && waited;
 
   /** Guarda dónde quedó cada cuadro: el que se movió y los que estaban en la fila. */
   const keep = (all, at) => Object.fromEntries(at.map(({ id, x, y }) => [id, { ...all[id], x, y }]));
@@ -152,10 +162,10 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onRo
   }, [lost, ready]);
   // Se quita sola: tapa el cuarto justo cuando la obra cobra vida.
   useEffect(() => {
-    if (!ready) return undefined;
+    if (!shown) return undefined;
     const timer = setTimeout(() => setHint(false), 7000);
     return () => clearTimeout(timer);
-  }, [ready]);
+  }, [shown]);
   const onTouch = useCallback(() => setHint(false), []);
 
   const nudge = (dx, dy) => {
@@ -210,9 +220,9 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onRo
       </div>
 
       {/* Mientras llega el 3D se ve la foto de esa sala, no un cuadro negro */}
-      <div aria-hidden={ready} className={cn('pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 motion-reduce:transition-none', ready && 'opacity-0')}>
+      <div aria-hidden={shown} className={cn('pointer-events-none absolute inset-0 bg-black transition-opacity duration-500 motion-reduce:transition-none', shown && 'opacity-0')}>
         <img src={room.photo} alt="" className="h-full w-full object-cover opacity-50 blur-md" />
-        {!ready && (
+        {!shown && (
           <p role="status" className="absolute inset-0 grid place-items-center">
             <span className="flex items-center gap-3 rounded-full bg-black/70 px-5 py-3 text-base">
               <Loader2 className="h-6 w-6 animate-spin text-neon-blue motion-reduce:animate-none" aria-hidden="true" />
@@ -251,7 +261,7 @@ export default function Sala3D({ items, room, arrangement, onAdd, onResize, onRo
         </div>
       )}
 
-      {ready && hint && modeled && (
+      {shown && hint && modeled && (
         <div className="pointer-events-none absolute inset-x-3 bottom-[max(9.5rem,calc(env(safe-area-inset-bottom)+9rem))] sm:bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+5rem))] mx-auto w-fit max-w-md rounded-2xl bg-black/80 px-5 py-4 max-sm:mr-[4rem] text-base leading-relaxed">
           <p className="[@media(pointer:fine)]:hidden">{t('Un dedo gira. Dos dedos te mueven por el cuarto y pellizcar acerca.', 'One finger turns. Two fingers move you around the room and pinching zooms in.')}</p>
           <p className="hidden [@media(pointer:fine)]:block">{t('Arrastra para girar, con el botón derecho para caminar, y usa la rueda para acercarte.', 'Drag to turn, use the right button to walk, and the wheel to zoom in.')}</p>
@@ -331,16 +341,17 @@ function Panel({ frame, frames, t, onPick, onSize, onAdd, onDone }) {
   return (
     <section aria-label={piece.name} className="absolute inset-x-0 bottom-0 border-t border-white/15 bg-black/90 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[26rem] sm:rounded-2xl sm:border">
       {frames.length > 1 && (
-        <div role="group" aria-label={t('Cuadro', 'Picture')} className="mb-3 flex gap-2">
+        <div role="group" aria-label={t('Cuadro', 'Picture')} className={cn('mb-3 grid gap-2', frames.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
           {frames.map((f) => (
-            <button key={f.id} type="button" aria-pressed={f.selected} aria-label={f.piece.name} onClick={() => onPick(f.id)} className={cn('h-14 w-14 rounded-xl border-2 p-0.5 transition-colors', f.selected ? 'border-neon-blue' : 'border-white/25 hover:border-white', FOCUS)}>
-              <img src={f.piece.thumb} alt="" className="h-full w-full rounded-lg object-cover" />
+            <button key={f.id} type="button" aria-pressed={f.selected} aria-label={`${f.piece.name}, ${sizeLabel(f.piece, f.size)}`} onClick={() => onPick(f.id)} className={cn('flex h-14 min-w-0 items-center gap-2 rounded-2xl border-2 p-1 text-left transition-colors', f.selected ? 'border-neon-blue bg-neon-blue/10' : 'border-white/25 hover:border-white', FOCUS)}>
+              <img src={f.piece.thumb} alt="" className="h-full w-10 shrink-0 rounded-xl object-cover" />
+              <span className="whitespace-nowrap text-sm font-bold tabular-nums">{sizeLabel(f.piece, f.size).replace(' cm', '')}</span>
             </button>
           ))}
         </div>
       )}
       <ObraMedidas piece={piece} size={size} onSize={onSize} />
-      <p className="mt-3 text-sm text-white/80">{t('Arrastra el cuadro para cambiarlo de lugar.', 'Drag the piece to change its place.')}</p>
+      <p className="mt-3 text-sm text-white/80 max-sm:hidden">{t('Arrastra el cuadro para cambiarlo de lugar.', 'Drag the piece to change its place.')}</p>
       <div className="mt-3 flex gap-2">
         {onAdd && <button type="button" onClick={onAdd} className={main}><ShoppingBag size={20} aria-hidden="true" /> {t('Agregar al carrito', 'Add to cart')}</button>}
         <button type="button" onClick={onDone} className={cn('inline-flex min-h-[52px] items-center gap-2 rounded-2xl border-2 border-white/35 px-5 text-base font-bold hover:border-white', FOCUS)}><Check size={20} aria-hidden="true" /> {t('Listo', 'Done')}</button>

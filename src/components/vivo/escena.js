@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MARGIN } from '@/data/vivas';
 import { buildGame, buildWork, settle, syncVideo, yawOf } from './animadas';
+import { breathe, rehearse } from './porPartes';
 
 const FOV = 30;
 const DEPTH = 0.026; // canto del bastidor, en anchos de obra
@@ -109,7 +110,11 @@ export function createScene(canvas) {
       scene.add(body, effect.object);
       frame();
       // Compilar sin detener la página: si no, el primer giro se traba.
-      const pending = Promise.allSettled([compiling, renderer.compileAsync(scene, camera)]);
+      const pending = Promise.allSettled([compiling, renderer.compileAsync(scene, camera)]).then(async () => {
+        if (id !== request) return;
+        const step = rehearse(renderer, next.effect.object);
+        while (id === request && step()) await breathe();
+      });
       compiling = pending;
       await pending;
       if (compiling === pending) compiling = null;

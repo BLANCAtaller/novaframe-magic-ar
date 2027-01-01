@@ -2,6 +2,13 @@
 
 Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superpowers/plans/2026-12-29-tienda-mejora-completa.md`.
 
+## 1 de enero de 2027: juegos sin tirones y selector de medidas
+
+- **Tirones en los juegos.** Ya andando iban a 60 cuadros por segundo, pero al abrir un juego, y otra vez en cada cambio de medida, la página se congelaba alrededor de medio segundo: armaba todo de un jalón. `src/components/vivo/porPartes.js` arma una pieza por cuadro, conserva las obras al cambiar de medida y ensaya cada material antes de enseñarlo. Es la misma composición de `juntos.js` del taller: si aquel cambia, hay que traer el cambio.
+- **Entrada al 3D.** La foto se queda hasta que la obra está viva, máximo 2.5 segundos.
+- **Calidad automática.** `useRitmo` decide con la mediana: unos saltos al armar ya no bajan la nitidez para siempre.
+- **Medidas.** La fila que se cortaba a un lado ahora es una cuadrícula con precio. Con más de 6 medidas hay botones de más chica y más grande, y la lista completa se abre al tocar el centro.
+
 ## Ciclo 1 (28-dic-2026)
 - Hecho: portada, obras, ficha, sala 3D, arma tu pared, tu foto, carrito, pedido por WhatsApp, realidad aumentada y ayuda.
 - Medido en Chromium con el sitio compilado, a 360, 820 y 1440 px, 10 páginas: 0 scroll horizontal, 0 textos menores de 14 px, 0 toques menores de 44 px, 0 imágenes rotas, 0 errores. JavaScript inicial de la portada: 439 → 127 kB.

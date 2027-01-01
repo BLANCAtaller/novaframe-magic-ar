@@ -2,12 +2,12 @@
 // Se carga aparte, con import(): el motor pesa demasiado para la primera carga.
 import { ESPACIAL, ESTATUA, GEISHA, GRAN_OLA, LLAMADA, NOCHE_ESTRELLADA, NUBES_ROSAS, RODANO, TERRAZA, WORMHOLE } from '@/lib/magic/taller/aprobadas';
 import { AMBITION, CYBERPUNK, JUEGO_MONEY, MATIAS, MICKEY, MONEY, PATO, ROJO_JAPON } from '@/lib/magic/taller/aprobadas-bazar';
-import { crearJuntos } from '@/lib/magic/taller/juntos';
 import { crearEfecto } from '@/lib/magic/taller/motor';
 import { QUIETA, limpiarAnimacion } from '@/lib/magic/taller/tipos';
 import { GAMES, layoutOf } from '@/data/colecciones';
 import { dimensionsOf, defaultSize } from '@/data/catalog';
 import { MATIAS_VERDE, NOCHES } from './animaciones-taller';
+import { assemble, breathe } from './porPartes';
 
 // Animaciones aprobadas en el taller, sin cambios. Las piezas impresas usan la imagen completa con la que se
 // animaron: la de la tienda está recortada a la medida impresa y movería las zonas.
@@ -70,8 +70,9 @@ export function cropOf(image, { width, height }) {
 }
 
 /** Arma un juego con el mismo código del taller: cada obra con su animación y encima lo que las une.
- *  `wall`: dónde y de qué medida está cada obra, si no es el acomodo de siempre. Va en el orden del juego. */
-export async function buildGame(id, wall) {
+ *  `wall`: dónde y de qué medida está cada obra, si no es el acomodo de siempre. Va en el orden del juego.
+ *  `works`: las obras ya armadas (`effect.works`) de este mismo juego, para no volver a hacerlas. */
+export async function buildGame(id, wall, works) {
   const game = GAMES.find((g) => g.id === id);
   const { aspect, places, sizes = game.pieces.map((piece) => dimensionsOf(piece, defaultSize(piece))) } = wall ?? layoutOf(game);
   const images = await Promise.all(game.pieces.map((piece) => loadImage(ANIMATIONS[piece.slug].image ?? piece.image)));
@@ -79,12 +80,13 @@ export async function buildGame(id, wall) {
   // Lo que cruza de un cuadro a otro necesita verlos en una sola imagen; no se dibuja, así que basta chica.
   const sheet = Object.assign(document.createElement('canvas'), { width: 1024, height: Math.round(1024 * aspect) });
   const paint = sheet.getContext('2d');
-  images.forEach((image, i) => {
+  for (const [i, image] of images.entries()) {
+    await breathe();
     const { naturalWidth: w, naturalHeight: h } = image;
     const c = crops[i];
     const p = places[i];
     paint.drawImage(image, c.x * w, c.y * h, c.w * w, c.h * h, p.x * sheet.width, (1 - p.y - p.h) * sheet.height, p.w * sheet.width, p.h * sheet.height);
-  });
+  }
   const joint = JOINT[id];
   // La entrada del juego manda sobre la de cada obra, para que empiecen a la vez.
   const lead = joint.entrada === QUIETA.entrada ? {} : { entrada: joint.entrada };
@@ -92,7 +94,8 @@ export async function buildGame(id, wall) {
     aspect,
     places,
     animation: joint,
-    effect: crearJuntos({
+    effect: await assemble({
+      works,
       aspect,
       imagen: sheet,
       animacion: limpiarAnimacion({ ...QUIETA, duracion: joint.duracion, capas: joint.capas }),

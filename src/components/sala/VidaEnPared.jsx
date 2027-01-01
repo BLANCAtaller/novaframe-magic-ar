@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GAMES } from '@/data/colecciones';
 import { buildGame, buildWork, canAnimate, cropOf, settle, syncVideo, yawOf } from '@/components/vivo/animadas';
+import { rehearse } from '@/components/vivo/porPartes';
 import { DEPTH_CM } from './rooms';
 import { useRitmo } from './useRitmo';
 
@@ -16,14 +17,16 @@ const clamp01 = (n) => Math.min(1, Math.max(0, n));
 /** Vista muy de lado, lo que flota se aplasta contra el cuadro: así fue diseñado y así no se deforma. */
 const flatten = (yaw, limit) => (1 - 0.35 * clamp01((yaw - 0.35) / 0.5)) * (1 - 0.8 * clamp01((yaw - limit) / 0.35));
 
-/** Una obra o un juego ya armados, puestos en la pared. `build` baja y arma; `fit` da su lugar y escala. */
-function Viva({ build, fit, limit, playing, light, onLive }) {
+/** Una obra o un juego ya armados, puestos en la pared. `build` baja y arma; `fit` da su lugar y escala;
+ *  `release` la suelta. */
+function Viva({ build, release = (made) => made.effect.dispose(), fit, limit, playing, light, onLive }) {
   const { gl, camera, scene, invalidate } = useThree();
   const [ready, setReady] = useState(null);
   const group = useRef(null);
   const out = useRef(playing ? 1 : 0); // 0: guardada en el cuadro, 1: afuera
   const latest = useRef({});
-  latest.current = { build, onLive };
+  latest.current = { build, release, onLive };
+  const trial = useRef(null); // el ensayo en curso: { step, done }
 
   useEffect(() => {
     let alive = true;
@@ -31,10 +34,13 @@ function Viva({ build, fit, limit, playing, light, onLive }) {
     let compiling = null;
     latest.current.build().then(async (next) => {
       made = next;
-      if (!alive) { next.effect.dispose(); next.video?.pause(); return; }
+      if (!alive) { latest.current.release(next); next.video?.pause(); return; }
       settle(next.effect, next.animation);
       // Se compila antes de enseñarla: si no, la sala se congela mientras entra.
-      compiling = gl.compileAsync(next.effect.object, camera, scene).catch(() => {});
+      compiling = gl.compileAsync(next.effect.object, camera, scene).catch(() => {}).then(() => alive && new Promise((done) => {
+        trial.current = { step: rehearse(gl, next.effect.object), done };
+        invalidate();
+      }));
       await compiling;
       if (!alive) return;
       setReady(next);
@@ -46,12 +52,14 @@ function Viva({ build, fit, limit, playing, light, onLive }) {
     }).catch(() => { if (alive) latest.current.onLive(null); }); // sin su imagen queda el cuadro quieto
     return () => {
       alive = false;
+      trial.current?.done();
+      trial.current = null;
       latest.current.onLive(null);
       if (!compiling) return;
       made.video?.pause();
       made.video?.removeAttribute('src');
       // three revisa los materiales mientras compila: soltarlos antes lo hace fallar.
-      compiling.then(() => made.effect.dispose());
+      compiling.then(() => latest.current.release(made));
     };
   }, [gl, camera, scene, invalidate]);
 
@@ -60,6 +68,11 @@ function Viva({ build, fit, limit, playing, light, onLive }) {
   useEffect(() => { syncVideo(ready?.video, playing); invalidate(); }, [ready, playing, invalidate]);
 
   useFrame((_, delta) => {
+    // Va dentro del cuadro: la sala se dibuja enseguida encima del ensayo y nadie lo ve.
+    if (trial.current) {
+      if (!trial.current.step()) { trial.current.done(); trial.current = null; }
+      invalidate();
+    }
     if (!ready || !group.current) return;
     // Al apagarla se mete en el cuadro y desaparece: queda la obra normal, no una animación detenida.
     const step = Math.min(0.05, delta) / 0.35;
@@ -114,6 +127,8 @@ function wallOf(frames) {
 
 const keyOf = (frames) => frames.map((f) => [f.x, f.y, f.width, f.height].map((n) => n.toFixed(3)).join()).join('|');
 
+const keepWorks = (made) => made.effect.dispose(true);
+
 function JuegoVivo({ id, frames, ...rest }) {
   const key = keyOf(frames);
   const [still, setStill] = useState({ key, frames });
@@ -124,10 +139,21 @@ function JuegoVivo({ id, frames, ...rest }) {
     return () => clearTimeout(timer);
   }, [key]);
   const wall = useMemo(() => wallOf(still.frames), [still]);
+  // Las obras ya armadas pasan de una medida a la siguiente. De una en una: dos armados a la vez se las pelearían.
+  const works = useRef(null);
+  const line = useRef(Promise.resolve());
+  const build = () => {
+    const next = line.current.then(() => buildGame(id, wall, works.current)).then((made) => { works.current = made.effect.works; return made; });
+    line.current = next.catch(() => {});
+    return next;
+  };
+  useEffect(() => () => {
+    line.current.then(() => { works.current?.forEach((w) => w.effect.dispose()); works.current = null; });
+  }, []);
   const fit = useMemo(() => () => ({ x: wall.x, y: wall.y, scale: wall.width }), [wall]);
   // Mientras se mueve un cuadro del juego se ven quietos: lo que los une depende de dónde queden.
   if (still.key !== key) return null;
-  return <Viva key={still.key} build={() => buildGame(id, wall)} fit={fit} limit={0.6} {...rest} />;
+  return <Viva key={still.key} build={build} release={keepWorks} fit={fit} limit={0.6} {...rest} />;
 }
 
 /**
