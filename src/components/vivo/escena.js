@@ -11,6 +11,20 @@ const RETURN_MS = 7000;
 const SLOW_MS = 26;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
+/** El lienzo es transparente. Un brillo que suma luz también sumaba opacidad, y dejaba cuadros negros sobre el
+ *  color de la página (se veían detrás de las linternas de Rojo Japón). Así suma la luz y deja la opacidad igual. */
+function clearGlow(object) {
+  object.traverse((o) => {
+    for (const m of [o.material].flat()) {
+      if (m?.blending !== THREE.AdditiveBlending) continue;
+      Object.assign(m, {
+        blending: THREE.CustomBlending, blendSrc: m.premultipliedAlpha ? THREE.OneFactor : THREE.SrcAlphaFactor, blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      });
+    }
+  });
+}
+
 /** Una sola escena para todas las obras: los teléfonos permiten pocos lienzos WebGL a la vez. */
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
@@ -100,6 +114,7 @@ export function createScene(canvas) {
       effect.alSuceso = (...event) => onEvent?.(...event);
       if (light) effect.setCalidad('ligera');
       settle(effect, animation);
+      clearGlow(effect.object);
       body.clear();
       for (const p of places) {
         const mesh = new THREE.Mesh(board, wood);
@@ -167,7 +182,7 @@ export function createScene(canvas) {
       if (slow > 24) {
         slow = 0;
         if (ratio > 1) { ratio = Math.max(1, ratio - 0.35); frame(); }
-        else if (!light) { light = true; effect.setCalidad('ligera'); }
+        else if (!light) { light = true; effect.setCalidad('ligera'); clearGlow(effect.object); }
         else if (ratio > 0.75) { ratio = 0.75; frame(); }
       }
     },
