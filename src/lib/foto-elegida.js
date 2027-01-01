@@ -1,5 +1,5 @@
-// La foto que se elige en el inicio pasa a /tu-foto/ en memoria: nunca se sube ni se guarda.
-let file = null;
+// Lo que se elige en el inicio pasa a /tu-foto/ en memoria: { file, style, panels }. Nunca se sube ni se guarda.
+let chosen = null;
 
-export const leaveFile = (next) => { file = next; };
-export const peekFile = () => file;
+export const leavePhoto = (next) => { chosen = next; };
+export const peekPhoto = () => chosen;

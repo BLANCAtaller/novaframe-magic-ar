@@ -5,21 +5,27 @@ import { ImagePlus } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { finishOf } from '@/components/obra/marco';
-import { cropOf } from './foto';
+import { cropOf } from './encuadre';
+import Lienzo from './Lienzo';
 
 const clamp = (n) => Math.min(1, Math.max(0, n));
 
 /** El cuadro en grande: vacío invita a elegir foto; con foto, se arrastra para encuadrarla. */
-export default function EditorFoto({ photo, dimensions, position, onPosition, onFile, onPick, busy, finish = {} }) {
+export default function EditorFoto({ photo, dimensions, position, onPosition, onFile, onPick, busy, finish = {}, art, style = 'none', panels = 1 }) {
   const t = useT();
   const frame = useRef(null);
   const drag = useRef(null);
   const [over, setOver] = useState(false);
+  const [moving, setMoving] = useState(false);
   const { width, height } = dimensions;
   const crop = photo && cropOf(photo, dimensions, position);
 
   // Mueve la foto en fracciones del cuadro; si ya llegó a la orilla, no pasa de ahí.
-  const move = (dx, dy) => {
+  const move = (right, down) => {
+    // En el pop de cuatro cada foto mide la mitad: así sigue al dedo igual que las demás.
+    const k = style === 'pop' ? 2 : 1;
+    const dx = right * k;
+    const dy = down * k;
     const spareX = photo.width / crop.width - 1;
     const spareY = photo.height / crop.height - 1;
     onPosition((p) => ({
@@ -72,30 +78,16 @@ export default function EditorFoto({ photo, dimensions, position, onPosition, on
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            setMoving(true);
           }}
           onPointerMove={onPointerMove}
-          onPointerUp={() => { drag.current = null; }}
-          onPointerCancel={() => { drag.current = null; }}
+          onPointerUp={() => { drag.current = null; setMoving(false); }}
+          onPointerCancel={() => { drag.current = null; setMoving(false); }}
           onKeyDown={onKeyDown}
-          className={cn('relative touch-none cursor-grab select-none active:cursor-grabbing', focus, dressed.className)}
-          style={{
-            ...shape,
-            ...dressed.style,
-          }}
+          className={cn('relative touch-none cursor-grab select-none active:cursor-grabbing', focus)}
+          style={shape}
         >
-          <div className="absolute inset-0 overflow-hidden">
-            <img
-              src={photo.url}
-              alt={t('Tu foto', 'Your photo')}
-              draggable={false}
-              className="absolute left-0 top-0 max-w-none"
-              style={{
-                width: `${(photo.width / crop.width) * 100}%`,
-                height: `${(photo.height / crop.height) * 100}%`,
-                transform: `translate(${(-crop.x / photo.width) * 100}%, ${(-crop.y / photo.height) * 100}%)`,
-              }}
-            />
-          </div>
+          <Lienzo art={art} crop={crop} style={style} panels={panels} moving={moving} dressed={dressed} />
         </div>
       ) : (
         <button

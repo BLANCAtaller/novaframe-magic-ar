@@ -11,6 +11,7 @@ import { whatsappUrl } from '@/lib/pedido';
 import { NOVAFRAME_WHATSAPP } from '@/lib/phone';
 import { cn, formatNumber } from '@/lib/utils';
 import { FOCUS, PieceThumb } from './CartLines';
+import MandaTuFoto from './MandaTuFoto';
 import Totales from './Totales';
 import { DOUBLE_TAP_MS } from './CheckoutForm';
 
@@ -73,9 +74,7 @@ export function OrderPending({ order, onOpen, onEdit, onSent }) {
             )}
           </p>
           {items.some((l) => l.piece.type === 'custom') && (
-            <p className="mt-4 max-w-xl text-xl font-bold leading-relaxed">
-              {t('Después manda tu foto en ese mismo chat.', 'Then send your photo in that same chat.')}
-            </p>
+            <MandaTuFoto items={items.filter((l) => l.piece.type === 'custom')} />
           )}
 
           <div className="mt-8 flex max-w-xl flex-col gap-3">
@@ -135,7 +134,7 @@ export function OrderPending({ order, onOpen, onEdit, onSent }) {
           <ul className="mt-2 divide-y divide-white/15">
             {items.map((line) => (
               <li key={line.key} className="flex items-center gap-4 py-4">
-                <PieceThumb piece={line.piece} className="h-20 w-16" />
+                <PieceThumb piece={line.piece} photo={line.photo} className="h-20 w-16" />
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-bold">{line.piece.name}{line.quantity > 1 && ` ×${line.quantity}`}</p>
                   <p className="text-sm text-white/75">{sizeLabel(line.piece, line.size)}</p>

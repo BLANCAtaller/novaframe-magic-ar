@@ -5,6 +5,8 @@
  * (Jesus, 29-dic-2026). Esas, y el diseño del regalo, viajan en el pedido como «por cotizar» y él
  * responde por WhatsApp antes de cobrar.
  */
+import { SPLIT, cleanPhoto, styleOf } from './foto-arte.js';
+
 export const FRAME_PRICE = 200;
 export const LIGHT_PRICE = 200;
 export const QUOTED_FINISH_SIZES = ['80x100cm', '90x120cm', '100x140cm'];
@@ -56,10 +58,10 @@ export function cleanExtras(line, isCustom) {
   if (lightOf(line?.light)) extras.light = line.light;
   const gift = isCustom ? cleanGift(line?.gift) : null;
   if (gift) extras.gift = gift;
-  return extras;
+  return isCustom ? { ...extras, ...cleanPhoto(line) } : extras;
 }
 
-export const hasExtras = ({ frame, light, gift }) => Boolean(frameOf(frame) || lightOf(light) || gift);
+export const hasExtras = ({ frame, light, gift, style, panels, photo }) => Boolean(frameOf(frame) || lightOf(light) || gift || style || panels || photo);
 
 const hasFinish = ({ frame, light }) => Boolean(frameOf(frame) || lightOf(light));
 
@@ -70,12 +72,14 @@ export const isFinishQuoted = (line) => hasFinish(line) && QUOTED_FINISH_SIZES.i
 export const finishPrice = (line) => (isFinishQuoted(line) ? 0
   : (frameOf(line.frame) ? FRAME_PRICE : 0) + (lightOf(line.light) ? LIGHT_PRICE : 0));
 
-/** Renglones con lo que lleva el cuadro: { text, price }. Sin precio, se cotiza aparte. */
+/** Renglones con lo que lleva cada cuadro: { text, price }. Sin precio se cotiza aparte, salvo los `included`. */
 export function extrasRows(line, lang = 'es') {
-  const { frame, light, gift } = line;
+  const { frame, light, gift, style, panels } = line;
   const en = lang === 'en';
   const fixed = (price) => (isFinishQuoted(line) ? {} : { price });
   const rows = [];
+  if (panels) rows.push({ text: en ? `Split into ${SPLIT} prints` : `Partida en ${SPLIT} cuadros`, included: true });
+  if (style) rows.push({ text: en ? `Style: ${styleOf(style).en}` : `Estilo: ${styleOf(style).es}`, included: true });
   if (frame) rows.push({ text: en ? `Frame: ${frameOf(frame).en}` : `Marco: ${frameOf(frame).es}`, ...fixed(FRAME_PRICE) });
   if (light) rows.push({ text: en ? `LED light: ${lightOf(light).en}` : `Luz LED: ${lightOf(light).es}`, ...fixed(LIGHT_PRICE) });
   if (gift?.photos) rows.push({ text: en ? `Collage of ${gift.photos} photos` : `Collage de ${gift.photos} fotos` });

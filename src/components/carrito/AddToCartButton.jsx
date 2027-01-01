@@ -9,7 +9,7 @@ import { addLine, extrasKey, lineKey } from '@/lib/cart';
 import { cn } from '@/lib/utils';
 import { setFlight } from './flight';
 
-export default function AddToCartButton({ slug, size, quantity = 1, landscape = false, extras = {}, className = '', children }) {
+export default function AddToCartButton({ slug, size, quantity = 1, landscape = false, extras = {}, onAdd, className = '', children }) {
   const t = useT();
   const { add, lines, open } = useCart();
   const [justAdded, setJustAdded] = useState(false);
@@ -32,6 +32,7 @@ export default function AddToCartButton({ slug, size, quantity = 1, landscape = 
       const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
       setFlight({ key: lineKey(wanted), x: left + width / 2, y: top + height / 2 });
       add(wanted);
+      onAdd?.(wanted);
       setJustAdded(true);
     }
     open();

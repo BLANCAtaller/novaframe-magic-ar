@@ -6,17 +6,23 @@ import { Download, Lock, RectangleHorizontal, RectangleVertical, RefreshCw, Tras
 import AddToCartButton from '@/components/carrito/AddToCartButton';
 import { DEPOSIT_SIZES } from '@/config/store';
 import { finishPrice } from '@/config/acabados';
-import { CUSTOM_PIECE, dimensionsOf, priceOf, sizeLabel } from '@/data/catalog';
+import { SPLIT, newPhotoId, styleOf } from '@/config/foto-arte';
+import { CUSTOM_PIECE, priceOf, sizeLabel } from '@/data/catalog';
 import Acabados from '@/components/obra/Acabados';
 import EnvioPorCP from '@/components/obra/EnvioPorCP';
 import AjustePared from '@/components/sala/AjustePared';
 import { SalaControles, useSala } from '@/components/sala/MiPared';
 import { useT } from '@/contexts/LanguageContext';
-import { leaveFile, peekFile } from '@/lib/foto-elegida';
+import { leavePhoto, peekPhoto } from '@/lib/foto-elegida';
+import { keepPhoto } from '@/lib/mis-fotos';
 import { cn, formatNumber } from '@/lib/utils';
 import EditorFoto from './EditorFoto';
 import TituloNeon from './TituloNeon';
-import { cropOf, cropToUrl, openPhoto, ppiGoal, ppiOf } from './foto';
+import Estilos from './Estilos';
+import { packPhoto, printFile } from './arte';
+import { areaOf, bestSize, cropOf, qualityOf } from './encuadre';
+import { openPhoto } from './foto';
+import { useArte, useCuadros } from './useFotoArte';
 
 const SalaPreview = dynamic(() => import('@/components/sala/SalaPreview'), { ssr: false });
 
@@ -35,23 +41,33 @@ export default function TuFoto() {
   const [landscape, setLandscape] = useState(false);
   const [size, setSize] = useState('50x70cm');
   const [view, setView] = useState('editor');
-  const [cropUrl, setCropUrl] = useState(null);
+  const [style, setStyle] = useState('none');
+  const [panels, setPanels] = useState(1);
+  const [alive, setAlive] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [frame, setFrame] = useState('none');
   const [light, setLight] = useState('none');
   const finish = useMemo(() => ({ frame, light }), [frame, light]);
   const sala = useSala();
 
   const piece = { ...CUSTOM_PIECE, landscape };
-  const dimensions = dimensionsOf(piece, size);
-  const crop = photo && cropOf(photo, dimensions, position);
-  const ppi = crop && ppiOf(crop, dimensions);
-  const goal = ppiGoal(dimensions);
-  const isTooSmall = (s) => {
-    const d = dimensionsOf(piece, s);
-    return ppiOf(cropOf(photo, d, position), d) < ppiGoal(d).min;
+  const one = areaOf({ size, landscape }); // un cuadro
+  const area = areaOf({ size, landscape, panels }); // lo que cubre la foto
+  const framing = { landscape, panels, position };
+  const crop = photo && cropOf(photo, area, position);
+  const { ppi, goal, level } = photo ? qualityOf(photo, { ...framing, size }) : {};
+  const best = photo && bestSize(photo, framing);
+  const price = (priceOf(piece, size) + finishPrice({ size, ...finish })) * panels;
+  const isSquare = one.width === one.height;
+  const art = useArte(photo);
+  const roomItems = useCuadros({ art, crop, style, panels, landscape, size, finish, name: t('Tu foto', 'Your photo'), active: view === 'sala' });
+  const extras = {
+    ...finish, style,
+    ...(panels > 1 && { panels }),
+    ...(photo && { photo: photo.id }),
+    ...(alive && { gift: { video: true } }),
   };
-  const price = priceOf(piece, size) + finishPrice({ size, ...finish });
-  const isSquare = dimensions.width === dimensions.height;
+  const fileName = photo && ['novaframe', 'foto', photo.id, panels > 1 && `${panels}-cuadros`, `${one.width}x${one.height}`, styleOf(style)?.id].filter(Boolean).join('-').concat('.jpg');
 
   // La medida elegida en el inicio llega en la dirección; se lee al montar porque el HTML es fijo.
   useEffect(() => {
@@ -61,28 +77,17 @@ export default function TuFoto() {
 
   // Libera la memoria de la foto anterior al cambiarla o salir.
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
-  useEffect(() => () => { if (cropUrl) URL.revokeObjectURL(cropUrl); }, [cropUrl]);
 
-  // La sala recibe la foto ya recortada; solo se recorta cuando se va a ver.
-  useEffect(() => {
-    if (view !== 'sala' || !photo) return undefined;
-    let current = true;
-    cropToUrl(photo, cropOf(photo, dimensionsOf({ landscape }, size), position))
-      .then((url) => { if (current) setCropUrl(url); else if (url) URL.revokeObjectURL(url); })
-      .catch(() => { if (current) setView('editor'); });
-    return () => { current = false; };
-  }, [view, photo, landscape, size, position]);
-
-  // Estable entre renders para que la sala no vuelva a cargar la imagen.
-  const roomItems = useMemo(
-    () => cropUrl && [{ piece: { ...CUSTOM_PIECE, name: t('Tu foto', 'Your photo'), landscape, image: cropUrl, thumb: cropUrl }, size, ...finish }],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cropUrl, landscape, size, finish],
-  );
+  // En tres, cada cuadro se ve mejor vertical; en uno manda la forma de la foto.
+  const splitIn = (count) => {
+    setPanels(count);
+    setPosition(CENTER);
+    setLandscape(count === 1 && Boolean(photo && photo.width > photo.height));
+  };
 
   const pick = () => input.current?.click();
 
-  const load = async (file) => {
+  const load = async (file, chosenPanels) => {
     // Si elige otra mientras se abre la primera, gana la última.
     const id = ++attempt.current;
     setBusy(true);
@@ -90,11 +95,10 @@ export default function TuFoto() {
     try {
       const next = await openPhoto(file);
       if (id !== attempt.current) return URL.revokeObjectURL(next.url);
-      setPhoto(next);
+      setPhoto({ ...next, id: newPhotoId() });
       setPosition(CENTER);
-      setCropUrl(null);
       setView('editor');
-      setLandscape(next.width > next.height);
+      setLandscape((chosenPanels ?? panels) === 1 && next.width > next.height);
     } catch (e) {
       if (id === attempt.current) setError(e.code ?? 'unreadable');
     } finally {
@@ -104,27 +108,31 @@ export default function TuFoto() {
 
   // La foto que ya eligió en el inicio llega puesta.
   useEffect(() => {
-    const file = peekFile();
-    if (!file) return;
-    leaveFile(null);
-    load(file);
+    const chosen = peekPhoto();
+    if (!chosen) return;
+    leavePhoto(null);
+    setStyle(chosen.style);
+    setPanels(chosen.panels);
+    if (chosen.file) load(chosen.file, chosen.panels);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const removePhoto = () => {
     attempt.current += 1;
     setPhoto(null);
-    setCropUrl(null);
     setError(null);
     setView('editor');
   };
 
   const saveSample = async () => {
-    const url = await cropToUrl(photo, crop).catch(() => null);
-    if (!url) return setError('unreadable');
+    setSaving(true);
+    const file = await printFile(photo, crop, style, art.levels).catch(() => null);
+    setSaving(false);
+    if (!file) return setError('unreadable');
+    const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `novaframe-muestra-${dimensions.width}x${dimensions.height}.jpg`;
+    link.download = fileName;
     link.click();
     // Se da tiempo a que el navegador termine de guardarla.
     setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -139,9 +147,9 @@ export default function TuFoto() {
     unreadable: t('No pudimos abrir esa foto. Puede estar dañada: prueba con otra.', 'We could not open that photo. It may be damaged: try another one.'),
   };
 
-  const quality = !photo ? null : ppi >= goal.good
+  const quality = !photo ? null : level === 'good'
     ? { color: 'bg-neon-blue', title: t('Tu foto alcanza bien', 'Your photo is large enough'), text: t('Tiene detalle de sobra para verse nítida de cerca en esta medida.', 'It has enough detail to look sharp up close at this size.') }
-    : ppi >= goal.min
+    : level === 'fair'
       ? { color: 'bg-zenith-gold', title: t('Tu foto alcanza justo', 'Your photo is just large enough'), text: t('En la pared se ve bien; muy de cerca puede notarse un poco suave.', 'It looks fine on the wall; very close up it may look slightly soft.') }
       : { color: 'bg-neon-pink', title: t('Tu foto queda chica para esta medida', 'Your photo is too small for this size'), text: position.zoom > 1
         ? t('Puede verse borrosa o con cuadritos. Aléjala un poco, elige una medida menor o usa la foto original en vez de una captura.', 'It may look blurry or pixelated. Zoom out a little, choose a smaller size, or use the original photo instead of a screenshot.')
@@ -152,7 +160,7 @@ export default function TuFoto() {
       <header className="lg:flex lg:items-end lg:justify-between lg:gap-12">
         <TituloNeon className="text-[clamp(2.9rem,9.5vw,7rem)]">{t('Tu foto en un cuadro', 'Your photo as wall art')}</TituloNeon>
         <p className="mt-6 max-w-md shrink-0 text-base leading-relaxed text-white/80 sm:text-lg lg:mt-0 lg:w-96">
-          {t('Tu mascota, tu familia o tu idea, impresa en lona. Elige la foto y mírala en la medida que quieras.', 'Your pet, your family or your idea, printed on vinyl. Choose the photo and see it at any size.')}
+          {t('Tu mascota, tu familia o tu idea, impresa en lona. Elige la foto, dale un estilo y mírala en la medida que quieras.', 'Your pet, your family or your idea, printed on vinyl. Choose the photo, give it a style and see it at any size.')}
         </p>
       </header>
 
@@ -196,8 +204,10 @@ export default function TuFoto() {
               {roomItems && <SalaControles sala={sala} items={roomItems} />}
             </div>
           ) : (
-            <EditorFoto photo={photo} dimensions={dimensions} position={position} onPosition={setPosition} onFile={load} onPick={pick} busy={busy} finish={finish} />
+            <EditorFoto photo={photo} dimensions={area} position={position} onPosition={setPosition} onFile={(file) => load(file)} onPick={pick} busy={busy} finish={finish} art={art} style={style} panels={panels} />
           )}
+
+          {photo && <Estilos art={art} photo={photo} value={style} onChange={setStyle} className="mt-5" />}
 
           {photo && view === 'editor' && (
             <div className="mt-3">
@@ -223,7 +233,7 @@ export default function TuFoto() {
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button type="button" onClick={pick} disabled={busy} className={quiet}><RefreshCw aria-hidden="true" className="h-4 w-4" />{busy ? t('Abriendo…', 'Opening…') : t('Cambiar foto', 'Change photo')}</button>
               <button type="button" onClick={removePhoto} className={quiet}><Trash2 aria-hidden="true" className="h-4 w-4" />{t('Quitar', 'Remove')}</button>
-              <button type="button" onClick={saveSample} className={quiet}><Download aria-hidden="true" className="h-4 w-4" />{t('Guardar muestra', 'Save sample')}</button>
+              <button type="button" onClick={saveSample} disabled={saving || !art} className={quiet}><Download aria-hidden="true" className="h-4 w-4" />{saving ? t('Preparando…', 'Preparing…') : t('Guardarla', 'Save it')}</button>
             </div>
           )}
 
@@ -256,16 +266,32 @@ export default function TuFoto() {
           </fieldset>
 
           <fieldset>
+            <legend className="text-2xl font-black tracking-tight">{t('En la pared', 'On the wall')}</legend>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {[[1, t('Un cuadro', 'One print')], [SPLIT, t('Partida en tres', 'Split in three')]].map(([count, label]) => (
+                <button
+                  key={count} type="button" aria-pressed={panels === count} onClick={() => splitIn(count)}
+                  className={cn(`flex min-h-12 items-center justify-center gap-3 rounded-2xl border px-2 text-base ${focus}`, panels === count ? 'border-white bg-white font-bold text-black' : 'border-white/30 text-white hover:border-white')}
+                >
+                  <span aria-hidden="true" className="flex gap-0.5">{Array.from({ length: count }, (_, i) => <span key={i} className="h-5 w-3 rounded-[2px] bg-current" />)}</span>{label}
+                </button>
+              ))}
+            </div>
+            {panels > 1 && <p className="mt-2 text-base text-white/80">{t('Una sola foto repartida en tres cuadros de la misma medida.', 'One photo spread across three prints of the same size.')}</p>}
+          </fieldset>
+
+          <fieldset>
             <legend className="text-2xl font-black tracking-tight">{t('Medida en centímetros', 'Size in centimeters')}</legend>
             <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
               {CUSTOM_PIECE.sizes.map((s) => {
-                const low = photo && isTooSmall(s);
+                const low = photo && qualityOf(photo, { ...framing, size: s }).level === 'low';
                 return (
                   <label key={s} className="relative cursor-pointer">
                     <input type="radio" name="medida" value={s} checked={size === s} onChange={() => setSize(s)} className="peer sr-only" />
                     <span className="flex h-full min-h-16 flex-col justify-center rounded-2xl border border-white/30 px-2.5 py-2 transition-colors hover:border-white peer-checked:border-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:ring-2 peer-focus-visible:ring-neon-blue peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black">
                       <span className="whitespace-nowrap text-base font-bold tracking-tight">{sizeLabel(piece, s).replace(' cm', '')}</span>
                       <span className="text-base opacity-80">${formatNumber(priceOf(piece, s))}</span>
+                      {s === best && <span className="text-sm font-bold leading-tight">{t('Recomendada', 'Recommended')}</span>}
                       {low && <span className="text-sm leading-tight opacity-80">{t('Foto chica', 'Low detail')}</span>}
                     </span>
                   </label>
@@ -294,26 +320,33 @@ export default function TuFoto() {
 
           <section className="border-t border-white/30 pt-8">
             <Acabados size={size} frame={frame} light={light} onFrame={setFrame} onLight={setLight} />
+            <label className="mt-7 flex cursor-pointer items-start gap-4 rounded-2xl border-2 border-white/20 p-4 transition-colors hover:border-white/60 has-[:checked]:border-neon-blue has-[:checked]:bg-neon-blue/10 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white">
+              <input type="checkbox" checked={alive} onChange={(e) => setAlive(e.target.checked)} className="mt-1 h-6 w-6 shrink-0 accent-neon-blue outline-none" />
+              <span>
+                <span className="block text-xl font-black tracking-tight">{t('Que cobre vida con el celular', 'Make it come to life on a phone')} <span className="text-base font-normal tracking-normal text-white/85">{t('por cotizar', 'to be quoted')}</span></span>
+                <span className="mt-1 block text-base leading-relaxed text-white/85">{t('Apuntan el celular al cuadro y aparece un video tuyo. Lo preparamos para cada foto: nos lo mandas por WhatsApp y te decimos si se puede y cuánto cuesta antes de cobrarte.', 'Point a phone at the picture and your video appears. We prepare it for each photo: send it over WhatsApp and we tell you whether it can be done and the price before charging you.')}</span>
+              </span>
+            </label>
           </section>
 
           <section className="border-t border-white/30 pt-8">
-            <p className="text-base text-white/80">{t('Tu foto en un cuadro de', 'Your photo in a print of')} {sizeLabel(piece, size)}</p>
+            <p className="text-base text-white/80">{panels > 1 ? t('Tu foto en tres cuadros de', 'Your photo in three prints of') : t('Tu foto en un cuadro de', 'Your photo in a print of')} {sizeLabel(piece, size)}</p>
             <p className="mt-1 text-5xl font-black tracking-tighter">${formatNumber(price)} <span className="text-lg font-normal tracking-normal text-white/80">MXN</span></p>
             {DEPOSIT_SIZES.includes(size) && (
               <p className="mt-3 text-base text-white">
                 {t(`En esta medida se pide 50% de anticipo: $${formatNumber(price / 2)} MXN.`, `This size requires a 50% deposit: $${formatNumber(price / 2)} MXN.`)}
               </p>
             )}
-            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} extras={finish} className="w-full" /></div>
+            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} extras={extras} onAdd={() => { if (photo && art) keepPhoto(photo.id, packPhoto({ photo, art, crop, style, name: fileName })); }} className="w-full" /></div>
 
             <h2 className="mb-2 mt-8 text-xl font-black tracking-tight">{t('Entrega', 'Delivery')}</h2>
-            <EnvioPorCP line={{ slug: CUSTOM_PIECE.slug, size, quantity: 1, ...finish }} ready={false} />
+            <EnvioPorCP line={{ slug: CUSTOM_PIECE.slug, size, quantity: 1, ...extras }} ready={false} />
 
             <h2 className="mt-8 text-xl font-black tracking-tight">{t('Cómo nos mandas la foto', 'How to send us the photo')}</h2>
             <p className="mt-2 text-base leading-relaxed text-white/80">
               {t(
-                'Al hacer el pedido se abre WhatsApp: ahí nos mandas tu foto. Envíala como documento para que no pierda calidad. Si guardaste la muestra, mándala también: así sabemos cómo la acomodaste.',
-                'When you place the order WhatsApp opens: send us your photo there. Send it as a document so it keeps its quality. If you saved the sample, send it too, so we know how you positioned it.',
+                'Al hacer el pedido se abre WhatsApp. Después te damos un botón para compartir ahí tu foto, ya con el recorte y el estilo que elegiste aquí.',
+                'When you place the order WhatsApp opens. Then we give you a button to share your photo there, with the crop and style you chose here.',
               )}
             </p>
             {!photo && (

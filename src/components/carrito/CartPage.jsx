@@ -7,6 +7,7 @@ import { useT } from '@/contexts/LanguageContext';
 import { PIECES, findPiece } from '@/data/catalog';
 import { lineKey } from '@/lib/cart';
 import { ORDER_KEY, parseOrder, sameLines } from '@/lib/pedido';
+import { forgetPhotos } from '@/lib/mis-fotos';
 import { saveOrder } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 import { FOCUS } from './CartLines';
@@ -64,6 +65,7 @@ export default function CartPage() {
     setFinished(order);
     updateOrder(null);
     clear();
+    forgetPhotos();
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 

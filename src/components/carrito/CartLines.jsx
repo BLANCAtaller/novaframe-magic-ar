@@ -8,11 +8,14 @@ import { useT } from '@/contexts/LanguageContext';
 import { extrasRows, hasExtras } from '@/config/acabados';
 import { needsCheck, sizeLabel } from '@/data/catalog';
 import { cn, formatNumber } from '@/lib/utils';
+import { useMiFoto } from './FotoMini';
 
 export const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue';
 const MAX_QUANTITY = 20; // el mismo tope que aplica src/lib/cart.js
 
-export function PieceThumb({ piece, className = '', ...rest }) {
+export function PieceThumb({ piece, photo, className = '', ...rest }) {
+  const mine = useMiFoto(photo);
+  const src = mine?.url ?? piece.thumb;
   return (
     <div
       {...rest}
@@ -20,9 +23,9 @@ export function PieceThumb({ piece, className = '', ...rest }) {
     >
       {/* La luz de cada renglón sale del color de su obra. */}
       <div aria-hidden="true" className="absolute inset-1 opacity-50 blur-xl" style={{ background: piece.accent }} />
-      {piece.thumb ? (
+      {src ? (
         <img
-          src={piece.thumb}
+          src={src}
           alt=""
           width={80}
           height={96}
@@ -57,7 +60,7 @@ export default function CartLines({ onNavigate }) {
       <ul className="divide-y divide-white/15">
         {items.map((line) => (
           <li key={line.key} data-line={line.key} className="flex gap-4 py-5">
-            <PieceThumb piece={line.piece} data-thumb="" />
+            <PieceThumb piece={line.piece} photo={line.photo} data-thumb="" />
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <Link
@@ -85,8 +88,8 @@ export default function CartLines({ onNavigate }) {
               </p>
               {hasExtras(line) && (
                 <ul className="mt-1 text-sm text-white/85">
-                  {extrasRows(line, t('es', 'en')).map(({ text, price }) => (
-                    <li key={text} className="[overflow-wrap:anywhere]">+ {text}, {price ? `$${formatNumber(price * line.quantity)}` : <strong className="text-[#ff7bff]">{t('por cotizar', 'to be quoted')}</strong>}</li>
+                  {extrasRows(line, t('es', 'en')).map(({ text, price, included }) => (
+                    <li key={text} className="[overflow-wrap:anywhere]">+ {text}{included ? '' : ', '}{included ? null : price ? `$${formatNumber(price * line.units)}` : <strong className="text-[#ff7bff]">{t('por cotizar', 'to be quoted')}</strong>}</li>
                   ))}
                 </ul>
               )}

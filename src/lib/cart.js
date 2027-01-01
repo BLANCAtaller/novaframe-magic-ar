@@ -1,5 +1,6 @@
 import { findPiece, isReady, needsCheck, priceOf, sizeLabel } from '../data/catalog.js';
 import { cleanExtras, extrasRows, finishPrice, hasExtras, isFinishQuoted } from '../config/acabados.js';
+import { piecesIn } from '../config/foto-arte.js';
 import { GAMES, discountOf } from '../data/colecciones.js';
 import { DELIVERY, DEPOSIT_SIZES, SHIPPING } from '../config/store.js';
 
@@ -7,18 +8,19 @@ import { DELIVERY, DEPOSIT_SIZES, SHIPPING } from '../config/store.js';
  *  Nombre y precio se leen siempre del catálogo, así un carrito viejo
  *  guardado en el teléfono no puede cobrar un precio anterior.
  *
- *  El marco, la luz y el regalo forman parte de la clave: la misma foto con y sin marco son dos
+ *  El marco, la luz, el regalo y lo que se le hizo a la foto forman parte de la clave: la misma foto con y sin marco son dos
  *  renglones. En una pieza única no, porque solo hay una y cambiarle el marco no la duplica. */
-export function lineKey({ slug, size, landscape, frame, light, gift }) {
+export function lineKey({ slug, size, landscape, ...extras }) {
   const base = `${slug}|${size}${landscape ? '|h' : ''}`;
   const piece = findPiece(slug);
-  if (!hasExtras({ frame, light, gift }) || (piece && isReady(piece, size))) return base;
-  return `${base}|${extrasKey({ frame, light, gift })}`;
+  if (!hasExtras(extras) || (piece && isReady(piece, size))) return base;
+  return `${base}|${extrasKey(extras)}`;
 }
 
 /** Los acabados en texto, siempre en el mismo orden, para poder compararlos. */
-export const extrasKey = ({ frame, light, gift }) => JSON.stringify([
+export const extrasKey = ({ frame, light, gift, style, panels, photo }) => JSON.stringify([
   frame ?? '', light ?? '', ...['photos', 'names', 'date', 'song', 'video'].map((k) => gift?.[k] ?? ''),
+  ...(style || panels || photo ? [style ?? '', panels ?? '', photo ?? ''] : []),
 ]);
 
 export function sanitizeLines(raw) {
@@ -48,8 +50,10 @@ export function detailLines(lines) {
     const base = findPiece(line.slug);
     const piece = line.landscape ? { ...base, landscape: true } : base;
     const printPrice = priceOf(piece, line.size);
-    const unitPrice = printPrice + finishPrice(line);
-    return { ...line, key: lineKey(line), piece, ready: isReady(piece, line.size), printPrice, unitPrice, total: unitPrice * line.quantity };
+    const pieces = piecesIn(line);
+    const unitPrice = (printPrice + finishPrice(line)) * pieces;
+    // `units`: cuadros que se imprimen. Con la foto partida son más que las unidades del renglón.
+    return { ...line, units: line.quantity * pieces, key: lineKey(line), piece, ready: isReady(piece, line.size), printPrice, unitPrice, total: unitPrice * line.quantity };
   });
 }
 
@@ -74,7 +78,7 @@ export const piecesTotal = (lines) => detailLines(lines).reduce((sum, l) => sum 
 export const cartTotal = (lines) => piecesTotal(lines) - gameDiscounts(lines).reduce((sum, d) => sum + d.amount, 0);
 /** Hay algo que Jesus tiene que cotizar aparte: el total que se ve todavía no lo incluye. */
 export const needsQuote = (lines) => sanitizeLines(lines).some((l) => Boolean(l.gift) || isFinishQuoted(l));
-export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity, 0);
+export const cartCount = (lines) => sanitizeLines(lines).reduce((sum, l) => sum + l.quantity * piecesIn(l), 0);
 
 /** Lo que cuesta mandar el pedido; 0 si se entrega en la ciudad o la compra ya lo cubre. */
 export const shippingCost = (lines, delivery) => (
@@ -105,8 +109,9 @@ export function orderMessage({ lines, customer, folio }) {
   const discounts = gameDiscounts(lines);
   const rows = details.flatMap((l, i) => [
     `${i + 1}. *${l.piece.name}*${l.quantity > 1 ? ` ×${l.quantity}` : ''}`,
-    `   ${sizeLabel(l.piece, l.size)} · ${availability(l)} · ${money(l.printPrice * l.quantity)}`,
-    ...extrasRows(l).map(({ text, price }) => `   + ${text} ${price ? `· ${money(price * l.quantity)}` : '(por cotizar)'}`),
+    `   ${sizeLabel(l.piece, l.size)} · ${availability(l)} · ${money(l.printPrice * l.units)}`,
+    ...extrasRows(l).map(({ text, price, included }) => `   + ${text}${included ? '' : price ? ` · ${money(price * l.units)}` : ' (por cotizar)'}`),
+    ...(l.photo ? [`   Foto ${l.photo}`] : []),
   ]);
   return [
     `Hola, quiero hacer este pedido en NovaFrame (${folio}):`,
