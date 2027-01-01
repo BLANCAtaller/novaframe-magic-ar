@@ -13,7 +13,7 @@ const CHIP = `min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold trans
 const chip = (on) => cn(CHIP, on ? 'border-neon-blue bg-neon-blue text-black' : 'border-white/30 hover:border-white');
 
 /** Lo que en cada cuarto se tapiza: el sillón de la sala, la ropa de cama o la piel de la oficina. */
-const SEAT = { sala: { es: 'Sillón', en: 'Sofa' }, recamara: { es: 'Cama', en: 'Bed' }, oficina: { es: 'Sillón y sillas', en: 'Sofa and chairs' } };
+const SEAT = { sala: { es: 'Sillón', en: 'Sofa' }, recamara: { es: 'Cama', en: 'Bed' }, oficina: { es: 'Sillón y sillas', en: 'Sofa and chairs' }, comedor: { es: 'Sillas', en: 'Chairs' }, cafe: { es: 'Banca', en: 'Bench' } };
 
 /** Muestras de color con uno libre al final. `extra`: el acabado natural, cuando lo hay. */
 function Colors({ options, value, onPick, extra, label, say, free }) {

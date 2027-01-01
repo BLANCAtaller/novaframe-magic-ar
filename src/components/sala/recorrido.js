@@ -44,8 +44,8 @@ export function settle(v) {
   };
 }
 
-/** Dónde queda la cámara: antes del muro y por encima de los muebles (`solid`). */
-export function cameraAt(v, solid = []) {
+/** Dónde queda la cámara: antes del muro, por encima de los muebles (`solid`) y por debajo de lo que cuelga (`hang`). */
+export function cameraAt(v, solid = [], hang = []) {
   const dir = [Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch)];
   const from = [v.x, v.y, v.z];
   const low = [-HALF_WIDTH + WALL, FLOOR + 0.2, WALL];
@@ -61,6 +61,12 @@ export function cameraAt(v, solid = []) {
     const out = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
     const over = FLOOR + h + 0.16;
     y = Math.max(y, over - smooth(out, 0.12, 0.6) * (over - FLOOR - 0.2));
+  });
+  // Bajo una lámpara o una viga se agacha, para no meter la cabeza en ella.
+  hang.forEach(([x0, x1, z0, z1, h]) => {
+    const out = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+    const under = FLOOR + h - 0.14;
+    y = Math.min(y, under + smooth(out, 0.08, 0.5) * (CEILING - 0.1 - under));
   });
   return { x, y: Math.min(y, CEILING - 0.1), z, d };
 }

@@ -4,7 +4,7 @@ sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import numpy as np
 from PIL import Image
 from base import *
-import base, salas
+import base, areas
 
 rid, out = sys.argv[1], sys.argv[2]
 SPP = int(sys.argv[3]) if len(sys.argv) > 3 else 64
@@ -12,7 +12,7 @@ SIDE = int(sys.argv[4]) if len(sys.argv) > 4 else 1024
 t0 = time.time()
 def log(*a): print('##', round(time.time() - t0), *a, flush=True)
 
-scene = reset(); info = salas.ROOMS[rid](); log('modelo')
+scene = reset(); info = areas.ROOMS[rid](); log('modelo')
 
 
 def join(obs, name):

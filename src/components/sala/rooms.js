@@ -71,6 +71,36 @@ export const ROOMS = {
     light: 0.9,
     shadow: { x: 4, y: 7 },
   },
+  // Estas dos no son fotos: se retratan desde el propio cuarto en 3D con la cámara a 4.29 m del muro
+  // y 135 cm del piso, así que su escala es exacta (1116 ÷ 429 = 2.6 px/cm). Ver scripts/salas3d/retrato.md.
+  comedor: {
+    id: 'comedor',
+    name: { es: 'Comedor', en: 'Dining room' },
+    alt: { es: 'Comedor con aparador de madera y mesa puesta', en: 'Dining room with a wooden sideboard and a set table' },
+    photo: '/images/environments/comedor.webp',
+    pxPerCm: 2.6,
+    center: { x: 512, y: 441 },
+    turn: 0,
+    usableCm: 230,
+    horizon: 480,
+    focus: { x: 0.5, y: 0.42 },
+    light: 0.94,
+    shadow: { x: 5, y: 7 },
+  },
+  cafe: {
+    id: 'cafe',
+    name: { es: 'Cafetería', en: 'Café' },
+    alt: { es: 'Cafetería con banca corrida y mesas redondas', en: 'Café with a long bench and round tables' },
+    photo: '/images/environments/cafeteria.webp',
+    pxPerCm: 2.6,
+    center: { x: 512, y: 441 },
+    turn: 0,
+    usableCm: 230,
+    horizon: 480,
+    focus: { x: 0.5, y: 0.42 },
+    light: 0.94,
+    shadow: { x: 4, y: 7 },
+  },
 };
 
 export const ROOM_LIST = Object.values(ROOMS);

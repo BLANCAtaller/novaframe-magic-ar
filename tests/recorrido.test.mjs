@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { anyTouch, cameraAt, hangAt, hangFree, pushApart, rowHeight, settle, startView, turn, walk, zoom } from '../src/components/sala/recorrido.js';
-import { layoutRow } from '../src/components/sala/rooms.js';
+import { ROOM_LIST, layoutRow } from '../src/components/sala/rooms.js';
 import { EXTRAS } from '../src/components/sala/salaHorneada.js';
 import { PIECES, dimensionsOf, needsCheck, sizesToTry } from '../src/data/catalog.js';
 import { GAMES } from '../src/data/colecciones.js';
@@ -100,4 +101,23 @@ test('un cuadro que se arrastra encima de otro se queda en el hueco libre más c
     assert.ok(!anyTouch([at, ...others]) && inWall(at), String(x));
   }
   assert.equal(hangFree({ x: 0, y: 0, width: 6, height: 2 }, others), null);
+});
+
+test('en todos los cuartos la cámara pasa sobre los muebles y bajo las lámparas', () => {
+  const near = ([x0, x1, z0, z1], c) => c.x >= x0 && c.x <= x1 && c.z >= z0 && c.z <= z1;
+  Object.entries(EXTRAS).forEach(([id, { solid, hang = [] }]) => {
+    for (let x = -3; x <= 3; x += 0.15) for (let z = 0.3; z <= 6; z += 0.15) for (const y of [-1.4, 0, 1.2]) {
+      const c = cameraAt({ x, y, z, yaw: 0, pitch: 0, d: 0.05 }, solid, hang);
+      solid.filter((s) => near(s, c)).forEach((s) => assert.ok(c.y > -1.5 + Math.min(s[4], 2.4), `${id} mueble ${s}`));
+      hang.filter((s) => near(s, c)).forEach((s) => assert.ok(c.y < -1.5 + s[4], `${id} cuelga ${s}`));
+    }
+  });
+});
+
+test('cada cuarto que se ofrece tiene su modelo y su foto', () => {
+  ROOM_LIST.forEach((room) => {
+    assert.ok(EXTRAS[room.id], room.id);
+    assert.ok(existsSync(`public${room.photo}`), room.photo);
+    ['dia', 'focos', 'led', 'led2'].forEach((l) => ['muebles', 'cuarto', 'reflejo'].forEach((m) => assert.ok(existsSync(`public/salas3d/${room.id}-${m}-${l}.webp`), `${room.id} ${m} ${l}`)));
+  });
 });

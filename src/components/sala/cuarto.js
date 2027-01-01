@@ -147,8 +147,11 @@ function wall(finish, color) {
   return color === NATURAL ? { tile: natural.tile, scale, color: natural.color, gain: natural.gain } : { tile, scale, color, gain: finish === 'madera' ? 2.6 : 2 };
 }
 
-/** La oficina tiene la ventana más chica y una vista más clara: la "cámara" abre más y el cielo baja, para que no se queme. */
-const ROOMS = { oficina: { abre: 1.45, cielo: { dia: 0.3, tarde: 0.42, noche: 0.8 } } };
+/** Oficina y cafetería reciben menos luz y dan a una ciudad muy clara: la "cámara" abre más y el cielo baja, para que no se queme. */
+const ROOMS = {
+  oficina: { abre: 1.45, cielo: { dia: 0.3, tarde: 0.42, noche: 0.8 } },
+  cafe: { abre: 1.28, cielo: { dia: 0.36, tarde: 0.48, noche: 0.85 } },
+};
 
 /** De lo elegido a lo que pinta el cuarto: color y textura por material, peso de cada luz y paisaje. */
 export function lookOf(choice, room) {

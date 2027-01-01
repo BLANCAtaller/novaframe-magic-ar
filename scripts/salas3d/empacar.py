@@ -65,7 +65,7 @@ def slim(name):
 
 
 # Zoclos, marcos, puertas, remate del techo y tableros de la pared: superficies parejas donde cualquier grano o raya se nota
-LISAS = ('moldura', 'techo', 'muro2')
+LISAS = ('moldura', 'techo', 'muro2', 'cocina')
 
 
 def close(a, where, n=2):
@@ -99,7 +99,7 @@ def save(a, path, q):
     Image.fromarray(np.round(s).clip(0, 255).astype('uint8')).save(path, quality=q, method=6); return round(top, 4)
 
 
-for rid in ('sala', 'recamara', 'oficina'):
+for rid in ('sala', 'recamara', 'oficina', 'comedor', 'cafe'):
     if not os.path.exists(f'{src}/{rid}-geo.json') or (len(sys.argv) > 3 and rid not in sys.argv[3:]): continue
     geo = json.load(open(f'{src}/{rid}-geo.json')); geo['light'] = {}
     LAYERS = ('dia', 'focos', 'led', 'led2')

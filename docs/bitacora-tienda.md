@@ -188,3 +188,9 @@ diagonal final. Ahora cada redirección está con y sin ella, y `tests/redirecci
 - Nuevo: cambiar de cuarto sin salir del 3D. Se conservan obra, medida, tema y animación.
 - Si la página abierta es de una versión anterior, ofrece «Actualizar».
 - Las plantas se desvanecen cuando la cámara pasa pegada a ellas.
+
+## 31-dic, áreas nuevas: comedor y cafetería
+- Dos cuartos más en «Mídela», Mi pared y el 3D, modelados en `scripts/salas3d/areas.py` con las mismas cuatro capas de luz y los seis temas.
+- Su foto en 2D sale del propio cuarto 3D, así que la escala es exacta. Pasos para agregar otro: `scripts/salas3d/retrato.md`.
+- La cámara ahora también se agacha bajo lámparas y vigas (`hang` en `salaHorneada.js`).
+- `.gitignore`: la línea de `certificates` se había pegado con otra y dejó de protegerla. Se corrigió; no se subió ninguna clave.

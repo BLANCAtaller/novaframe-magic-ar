@@ -56,7 +56,7 @@ function Room({ id, look, slow, onReady, onError, onBusy }) {
 }
 
 /** Lleva la cámara a donde pide el cliente, con un poco de inercia, y escucha los dedos. */
-function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
+function Walker({ view, solid, hang, frames, api, onTap, onDrag, onTouch }) {
   const { camera, gl, scene, invalidate } = useThree();
   const now = useRef(null);
   const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
@@ -89,7 +89,7 @@ function Walker({ view, solid, frames, api, onTap, onDrag, onTouch }) {
       v[key] += diff * k;
       rest += Math.abs(diff);
     });
-    const at = cameraAt(v, solid);
+    const at = cameraAt(v, solid, hang);
     camera.position.set(at.x, at.y, at.z);
     camera.lookAt(v.x, v.y, v.z);
     if (camera.fov !== v.fov) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
@@ -240,7 +240,7 @@ export default function SalaRecorrible({ room, frames, api, onSelect, onMove, on
       {/* Cada cuadro espera su imagen por su cuenta: si cambia una, no parpadea todo el cuarto */}
       {frames.map((f) => <Suspense key={f.id} fallback={null}><CuadroEnSala {...f} light={look.arte} /></Suspense>)}
       <Vida frames={frames} {...vida} onSlow={onSlow} />
-      <Walker view={view} solid={extra.solid} frames={frames} api={walker} onTap={onSelect} onDrag={drag} onTouch={onTouch} />
+      <Walker view={view} solid={extra.solid} hang={extra.hang} frames={frames} api={walker} onTap={onSelect} onDrag={drag} onTouch={onTouch} />
     </Canvas>
   );
 }

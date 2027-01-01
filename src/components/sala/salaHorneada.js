@@ -15,7 +15,8 @@ export { CEILING, DEPTH, FLOOR, HALF_WIDTH } from './medidas.js';
 
 const BASE = '/salas3d/';
 
-/** Lo que cada sala necesita además de su archivo: ventana (`z` y alto sobre el piso), y muebles que hay que rodear. */
+/** Lo que cada sala necesita además de su archivo: ventana (`z` y alto sobre el piso), muebles que hay que
+ *  rodear (`solid`: x, x, z, z, alto; el primero es el que queda bajo los cuadros) y lo que cuelga del techo (`hang`: x, x, z, z, altura libre). */
 export const EXTRAS = {
   sala: {
     window: { place: 'jardin', z: [0.95, 5.4], y: [0, 2.42] }, focus: 2.3,
@@ -31,6 +32,18 @@ export const EXTRAS = {
     window: { place: 'ciudad', z: [1.1, 5.3], y: [0.85, 2.45] }, focus: 2.15,
     solid: [[-1.08, 1.08, 0, 0.72, 1.05], [-0.65, 0.05, 0.85, 1.45, 0.92], [-2.85, -2.25, 0.3, 0.95, 1.8], [-0.25, 2.05, 6, 6.4, 1.8],
       [2.25, 3.2, 1.75, 3.75, 0.9], [1.2, 1.9, 2.4, 3.1, 0.48], [-1.45, 0.35, 4.3, 5.2, 0.85], [-2.9, -2.3, 5.55, 6.15, 1.4]],
+  },
+  comedor: {
+    window: { place: 'jardin', z: [1.1, 4.9], y: [0, 2.42] }, focus: 2.3,
+    solid: [[-1, 1, 0, 0.47, 0.83], [-1.5, 1.5, 1.85, 3.7, 0.98], [-3.2, 1.85, 5.75, 6.4, 1.15], [1.85, 2.85, 5.65, 6.4, 2],
+      [2.65, 3.2, 0.95, 1.75, 1.15], [-3, -2.4, 0.2, 0.8, 1.6], [2.5, 3.05, 0.15, 0.7, 1.15]],
+    hang: [[-0.75, 0.75, 2.5, 3, 1.95]],
+  },
+  cafe: {
+    window: { place: 'ciudad', z: [0.9, 5.2], y: [0.45, 2.5] }, focus: 2.3,
+    solid: [[-2.3, 2.3, 0, 1.7, 0.95], [-2.4, -0.7, 2.35, 3.15, 0.95], [0.95, 2.2, 2.15, 3.4, 0.95], [-1.55, 3.2, 4.65, 6.4, 1.6],
+      [-1, 1.1, 4.05, 4.65, 0.8], [-3.2, -2.75, 1.2, 4.95, 1.2], [-3, -2.4, 0.15, 0.75, 1.7], [2.45, 3.05, 0.2, 0.8, 1.5], [-3, -2.4, 5.45, 6.05, 1.2]],
+    hang: [[-3.2, 3.2, 1.4, 1.7, 2.6], [-3.2, 3.2, 2.95, 3.25, 2.6], [-3.2, 3.2, 4.5, 4.8, 2.6], [-0.75, 2.25, 4.85, 5.15, 1.95]],
   },
 };
 
