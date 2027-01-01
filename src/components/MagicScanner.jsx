@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { ALL_PIECES_ID, findPieces, LEGACY_QR_PIECE_ID, MAGIC_COLLECTIONS } from "@/config/magic-registry";
+import { findOrderPiece } from "@/config/orders";
 import { describeCameraError, limitZoom, listNames, parsePrintSize, scanningMessage } from "@/lib/magic/magic-rules";
 import { createMagicSound } from "@/lib/magic/magic-sound";
 import { askTurnSensor } from "@/lib/magic/turn-sensor";
@@ -30,9 +31,13 @@ const roundButtonClass =
 
 // Los QR anteriores traen la medida de su cuadro. Ya no hace falta, porque la cámara la mide,
 // pero sirve de punto de partida mientras no se vean las orillas.
+// El de un pedido personalizado trae su código: solo se busca esa pieza, con los recuerdos de su dueño.
 function loadPieces(id) {
+  const params = new URLSearchParams(window.location.search);
+  const ordered = findOrderPiece(params.get("pedido"));
+  if (ordered) return [ordered];
   const pieces = findPieces(id);
-  const print = parsePrintSize(new URLSearchParams(window.location.search).get("cuadro"));
+  const print = parsePrintSize(params.get("cuadro"));
   if (!print) return pieces;
   const measuredId = pieces.length === 1 ? pieces[0].id : LEGACY_QR_PIECE_ID;
   return pieces.map((piece) => (piece.id === measuredId ? { ...piece, print } : piece));
@@ -257,14 +262,14 @@ export default function MagicScanner({ id = ALL_PIECES_ID }) {
         // Sin touch-none el navegador tomaría el arrastre como desplazar la página.
         className="absolute inset-0 isolate touch-none overflow-hidden select-none"
       />
-      {pieces.filter((piece) => piece.video).map((piece) => (
+      {pieces.filter((piece) => piece.video ?? piece.memories).map((piece) => (
         <video
           key={piece.id}
           ref={(video) => {
             videosRef.current.set(piece.id, video);
             return () => videosRef.current.delete(piece.id);
           }}
-          src={piece.video}
+          src={piece.video ?? piece.memories.video}
           muted
           playsInline
           preload="auto"

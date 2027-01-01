@@ -3,6 +3,7 @@
 // Las capas vienen ya iluminadas en una sola imagen (`sheet`): el teléfono no calcula luces ni sombras, y lo
 // que se anima es idéntico a lo impreso. Aquí 1 es el ancho de la obra y z sale hacia la persona.
 import * as THREE from "three";
+import { createMemories } from "./paper-memories";
 import { COMPAS } from "./taller/fiesta";
 
 const OPEN_SECONDS = 1.9;
@@ -145,7 +146,7 @@ function starGeometry(points = 5, inner = 0.45) {
   return new THREE.ShapeGeometry(shape);
 }
 
-export function createPaperEffect({ piece }) {
+export function createPaperEffect({ piece, video, onVideoBlocked }) {
   const { paper, aspect } = piece;
   const object = new THREE.Group();
   const garbage = [];
@@ -253,6 +254,12 @@ export function createPaperEffect({ piece }) {
     size: 0.016 + chance(i, 4) * 0.02, pace: 0.6 + chance(i, 5) * 0.9,
   }));
 
+  // Solo los pedidos personalizados traen recuerdos.
+  const memories = piece.memories && video
+    ? keep(createMemories({ memories: piece.memories, aspect, video, onVideoBlocked, eye: shared.eye, level: shared.level, blend: BLEND }))
+    : null;
+  if (memories) object.add(memories.object);
+
   // ---------- movimiento ----------
   let isPlaying = false;
   let time = 0;
@@ -322,7 +329,7 @@ export function createPaperEffect({ piece }) {
     });
   }
 
-  function draw() {
+  function draw(seconds = 0) {
     shared.level.value = clamp01(time / FADE_SECONDS);
     const open = clamp01((time - FADE_SECONDS * 0.6) / OPEN_SECONDS);
     shared.depth.value = paper.depth * open * open * (3 - 2 * open);
@@ -333,6 +340,7 @@ export function createPaperEffect({ piece }) {
     placeLayers(open);
     placeStars(open);
     placeLights(open);
+    memories?.update(time, open, seconds);
   }
 
   const effect = {
@@ -341,11 +349,12 @@ export function createPaperEffect({ piece }) {
     alSuceso: null,
     isReady: () => pending === 0,
     setArea: (area) => shared.area.value.set(area.x, area.y, area.width, area.height),
-    play: () => { isPlaying = true; },
-    pause: () => { isPlaying = false; },
-    reset: () => { time = 0; burst = 0; },
+    play: () => { isPlaying = true; memories?.play(); },
+    pause: () => { isPlaying = false; memories?.pause(); },
+    reset: () => { time = 0; burst = 0; memories?.reset(); },
     // Al tocar el cuadro, las estrellas se abren y la luna se enciende. Avisa que sí hizo algo.
     tocar(u, v) {
+      if (memories?.touch(u - 0.5, (v - 0.5) * aspect)) return true;
       if (u < 0 || u > 1 || v < 0 || v > 1) return false;
       burst = 1;
       return true;
@@ -359,7 +368,7 @@ export function createPaperEffect({ piece }) {
         burst = Math.max(0, burst - seconds / BURST_SECONDS);
         for (const one of stars) one.turn += seconds * one.speed * one.way * (1 + burst * 4);
       }
-      draw();
+      draw(seconds);
     },
     dispose() {
       isDisposed = true;

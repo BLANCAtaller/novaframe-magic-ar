@@ -226,7 +226,8 @@ export function createMagicEngine({ container, pieces, collections = [], videos,
 
   const handleVideoError = (event) => {
     const piece = pieces.find((candidate) => videos.get(candidate.id) === event.target);
-    if (piece) dropPiece(piece, event.target.error);
+    // Sin el video de sus recuerdos, el cuadro se anima igual y las tarjetas se quedan en foto.
+    if (piece?.video) dropPiece(piece, event.target.error);
   };
 
   function reportStatus(now) {
