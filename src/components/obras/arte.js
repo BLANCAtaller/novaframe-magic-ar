@@ -1,5 +1,5 @@
 import { draw, loadImage, toBlob } from './foto';
-import { splitCrop } from './encuadre';
+import { repeatsOf, splitCrop } from './encuadre';
 
 /**
  * Los estilos se pintan con la tarjeta gráfica del propio teléfono: la foto no sale de él.
@@ -20,6 +20,7 @@ uniform float aspect;   // ancho entre alto del cuadro
 uniform float texels;   // píxeles de la foto a lo ancho del recorte
 uniform vec2 levels;    // tono más oscuro y más claro de la foto
 uniform int style;
+uniform vec2 grid;      // veces que se repite la foto en el pop
 
 vec2 unit;              // una milésima del lado largo del cuadro, en cada eje
 float soft;             // nivel de detalle que corresponde a esa milésima
@@ -97,9 +98,9 @@ void main(){
     c = mix(c, vec3(0.95, 1.0, 1.0), smoothstep(0.86, 1.0, t));
     c += vec3(0.1, 0.8, 1.0) * smoothstep(0.35, 1.3, edge(q, 2.2, 1.2)) * 0.55;
   } else if (style == 4) {
-    vec2 cell = floor(q * 2.0);
-    vec2 r = fract(q * 2.0);
-    soft += 1.0;
+    vec2 cell = floor(q * grid);
+    vec2 r = fract(q * grid);
+    soft += log2(grid.x);
     float t = tone(r, 0.9);
     int k = int(cell.x + cell.y * 2.0);
     if (k == 0) c = ramp(t, vec3(0.11, 0.03, 0.36), vec3(1.0, 0.13, 0.55), vec3(1.0, 0.88, 0.12));
@@ -140,7 +141,7 @@ function startGL() {
   const place = gl.getAttribLocation(program, 'p');
   gl.enableVertexAttribArray(place);
   gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0);
-  const at = Object.fromEntries(['crop', 'aspect', 'texels', 'levels', 'style'].map((name) => [name, gl.getUniformLocation(program, name)]));
+  const at = Object.fromEntries(['crop', 'aspect', 'texels', 'levels', 'style', 'grid'].map((name) => [name, gl.getUniformLocation(program, name)]));
   return { canvas, gl, at };
 }
 
@@ -179,8 +180,8 @@ export function createArt(image, { width, height, levels } = {}) {
 
   return {
     levels: tones,
-    paint(crop, style, long) {
-      const ratio = crop.width / crop.height;
+    paint(crop, style, long, panels = 1) {
+      const ratio = (crop.width / crop.height) * repeatsOf(style, panels);
       const w = Math.max(1, Math.round(ratio > 1 ? long : long * ratio));
       const h = Math.max(1, Math.round(ratio > 1 ? long / ratio : long));
       const plain = () => draw(image, { x: crop.x * k, y: crop.y * k, width: crop.width * k, height: crop.height * k }, w, h);
@@ -196,6 +197,7 @@ export function createArt(image, { width, height, levels } = {}) {
       gl.uniform1f(at.texels, crop.width * k);
       gl.uniform2f(at.levels, ...tones);
       gl.uniform1i(at.style, CODE[style]);
+      gl.uniform2f(at.grid, ...(panels > 1 ? [panels, 1] : [2, 2]));
       // Por pedazos: el archivo de impresión de un jalón puede congelar un teléfono.
       gl.enable(gl.SCISSOR_TEST);
       for (let x = 0; x < w; x += TILE) for (let y = 0; y < h; y += TILE) {
@@ -214,18 +216,18 @@ export function createArt(image, { width, height, levels } = {}) {
 const PRINT_SIDE = 4096;
 
 /** Archivo listo para imprimir, desde la foto original: recorte, estilo y toda su resolución. */
-export async function printFile(photo, crop, style, levels) {
+export async function printFile(photo, crop, style, levels, panels = 1) {
   const url = URL.createObjectURL(photo.file);
   try {
     const image = await loadImage(url);
     // Un estilo agrega trazos propios: aunque la foto sea chica, se dibujan a buen tamaño.
     const source = Math.min(PRINT_SIDE, Math.max(crop.width, crop.height));
-    const long = Math.round(CODE[style] ? Math.max(source, 3000) : source);
+    const long = Math.round(CODE[style] ? Math.min(PRINT_SIDE, Math.max(source * repeatsOf(style, panels), 3000)) : source);
     const fit = source / Math.max(crop.width, crop.height);
     const cut = draw(image, crop, crop.width * fit, crop.height * fit);
     if (!CODE[style]) return await toBlob(cut, 0.93);
     const art = createArt(cut, { levels });
-    const done = art.paint({ x: 0, y: 0, width: cut.width, height: cut.height }, style, long);
+    const done = art.paint({ x: 0, y: 0, width: cut.width, height: cut.height }, style, long, panels);
     art.dispose();
     return done && await toBlob(done, 0.93);
   } finally {
@@ -235,7 +237,7 @@ export async function printFile(photo, crop, style, levels) {
 
 /** El recorte pintado y repartido en sus cuadros, como direcciones para la sala. */
 export async function panelUrls(art, crop, style, panels, long = 1000) {
-  const whole = art.paint(crop, style, panels > 1 ? 1600 : long);
+  const whole = art.paint(crop, style, panels > 1 ? 1600 : long, panels);
   if (!whole) return null;
   const parts = splitCrop({ x: 0, y: 0, width: whole.width, height: whole.height }, panels);
   const blobs = await Promise.all(parts.map((p) => toBlob(panels > 1 ? draw(whole, p, p.width, p.height) : whole)));
@@ -243,8 +245,8 @@ export async function panelUrls(art, crop, style, panels, long = 1000) {
 }
 
 /** Lo que el carrito guarda de la foto: una miniatura y el archivo para imprimir, los dos como quedó. */
-export async function packPhoto({ photo, art, crop, style, name }) {
-  const mini = await toBlob(art.paint(crop, style, 260), 0.85);
-  const file = await printFile(photo, crop, style, art.levels);
+export async function packPhoto({ photo, art, crop, style, panels, name }) {
+  const mini = await toBlob(art.paint(crop, style, 260, panels), 0.85);
+  const file = await printFile(photo, crop, style, art.levels, panels);
   return file && { file, mini, name };
 }

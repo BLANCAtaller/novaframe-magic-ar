@@ -78,7 +78,7 @@ export function extrasRows(line, lang = 'es') {
   const en = lang === 'en';
   const fixed = (price) => (isFinishQuoted(line) ? {} : { price });
   const rows = [];
-  if (panels) rows.push({ text: en ? `Split into ${SPLIT} prints` : `Partida en ${SPLIT} cuadros`, included: true });
+  if (panels) rows.push({ text: en ? `Split into ${SPLIT} prints` : `En ${SPLIT} cuadros`, included: true });
   if (style) rows.push({ text: en ? `Style: ${styleOf(style).en}` : `Estilo: ${styleOf(style).es}`, included: true });
   if (frame) rows.push({ text: en ? `Frame: ${frameOf(frame).en}` : `Marco: ${frameOf(frame).es}`, ...fixed(FRAME_PRICE) });
   if (light) rows.push({ text: en ? `LED light: ${lightOf(light).en}` : `Luz LED: ${lightOf(light).es}`, ...fixed(LIGHT_PRICE) });

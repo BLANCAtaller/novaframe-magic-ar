@@ -41,7 +41,7 @@ export default function Privacidad() {
       </Part>
       <Part title="Dónde quedan">
         <p>Tu pedido llega a NovaFrame por WhatsApp, y una copia puede guardarse en Google Firebase, el servicio donde llevamos los pedidos. No vendemos tus datos. Los damos a la paquetería solo para entregarte.</p>
-        <p>Lo que escribes en el carrito se guarda en tu propio teléfono o computadora para que no lo escribas de nuevo. Las fotos que pruebas en «Tu foto», «Regalos» y «Arma tu pared», y la imagen de la cámara, no salen de tu dispositivo.</p>
+        <p>Lo que escribes en el carrito se guarda en tu propio teléfono o computadora para que no lo escribas de nuevo. Las fotos que pruebas en «Tu foto», «Regalos» y «Arma tu pared», y la imagen de la cámara, no salen de tu dispositivo. Si agregas «Tu foto» al carrito, guardamos ahí mismo una copia lista para que tú nos la mandes, y se borra cuando confirmas que enviaste el pedido.</p>
       </Part>
       <Part title="Visitas a la página">
         <p>Contamos las visitas con Vercel Web Analytics: qué página se abrió, desde qué país, tipo de dispositivo y de qué sitio llegaste. No usa cookies y no nos dice quién eres.</p>

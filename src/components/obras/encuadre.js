@@ -24,6 +24,12 @@ export function areaOf({ size, landscape, panels = 1 }) {
   return { width: width * panels, height };
 }
 
+/**
+ * El pop en tres cuadros no parte la foto: la repite entera, cada vez en otros colores.
+ * Partirla cortaría las caras a la mitad. Devuelve cuántas veces se repite a lo ancho.
+ */
+export const repeatsOf = (style, panels) => (style === 'pop' ? panels : 1);
+
 /** 'good' se ve nítida de cerca, 'fair' a distancia normal, 'low' se notan los cuadritos. */
 export function qualityOf(photo, { size, landscape, panels, position }) {
   const area = areaOf({ size, landscape, panels });

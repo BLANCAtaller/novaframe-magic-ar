@@ -2,6 +2,15 @@
 
 Para retomar el ciclo de mejoras sin repetir trabajo. Reglas y archivos: `superpowers/plans/2026-12-29-tienda-mejora-completa.md`.
 
+## 1 de enero de 2027: «Tu foto también es arte»
+
+- **Estilos en el teléfono.** `src/components/obras/arte.js` pinta la foto con la tarjeta gráfica: Pintura, Cómic, Neón, Pop y Blanco y negro. Todo se mide en milésimas del cuadro, para que la pantalla y el archivo de impresión tengan los mismos trazos. Si el equipo no puede, se ofrece por WhatsApp.
+- **Tres cuadros.** Cada uno a su precio de lista y cuenta como tres para el envío. El pop no parte la foto: la repite entera en tres colores (`repeatsOf`).
+- **Medida recomendada.** `bestSize` (encuadre.js) dice la más grande que la foto aguanta nítida.
+- **Pedido.** La foto lista para imprimir se guarda en el dispositivo (`src/lib/mis-fotos.js`, IndexedDB) y se manda con el menú de compartir; en computadora se guarda. Se borra al confirmar el envío. El renglón lleva una clave corta, la misma del archivo.
+- **Inicio.** Cuarto real con 3D; mientras no hay foto, el ejemplo es «La joven de la perla» y lo dice.
+- Sin probar: compartir el archivo desde un iPhone real.
+
 ## 1 de enero de 2027: juegos sin tirones y selector de medidas
 
 - **Tirones en los juegos.** Ya andando iban a 60 cuadros por segundo, pero al abrir un juego, y otra vez en cada cambio de medida, la página se congelaba alrededor de medio segundo: armaba todo de un jalón. `src/components/vivo/porPartes.js` arma una pieza por cuadro, conserva las obras al cambiar de medida y ensaya cada material antes de enseñarlo. Es la misma composición de `juntos.js` del taller: si aquel cambia, hay que traer el cambio.

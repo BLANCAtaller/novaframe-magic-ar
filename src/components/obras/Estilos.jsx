@@ -35,7 +35,7 @@ export default function Estilos({ art, photo, value, onChange, light = false, cl
     return <p className="text-base">{t('Este equipo no puede mostrar los estilos. Pide el que quieras por WhatsApp.', 'This device cannot show the styles. Ask for the one you want over WhatsApp.')}</p>;
   }
   return (
-    <div ref={shelf} role="group" aria-label={t('Estilo de la foto', 'Photo style')} className={cn('grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-3', className)}>
+    <div ref={shelf} role="group" aria-label={t('Estilo de la foto', 'Photo style')} className={cn('grid grid-cols-3 items-start gap-x-2 gap-y-4 sm:grid-cols-6 sm:gap-3', className)}>
       {STYLES.map((style) => {
         const on = style.id === value;
         return (

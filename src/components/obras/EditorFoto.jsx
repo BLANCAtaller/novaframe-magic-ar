@@ -5,7 +5,7 @@ import { ImagePlus } from 'lucide-react';
 import { useT } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import { finishOf } from '@/components/obra/marco';
-import { cropOf } from './encuadre';
+import { cropOf, repeatsOf } from './encuadre';
 import Lienzo from './Lienzo';
 
 const clamp = (n) => Math.min(1, Math.max(0, n));
@@ -18,14 +18,14 @@ export default function EditorFoto({ photo, dimensions, position, onPosition, on
   const [over, setOver] = useState(false);
   const [moving, setMoving] = useState(false);
   const { width, height } = dimensions;
-  const crop = photo && cropOf(photo, dimensions, position);
+  const crop = photo && cropOf(photo, { width: width / repeatsOf(style, panels), height }, position);
 
   // Mueve la foto en fracciones del cuadro; si ya llegó a la orilla, no pasa de ahí.
   const move = (right, down) => {
-    // En el pop de cuatro cada foto mide la mitad: así sigue al dedo igual que las demás.
-    const k = style === 'pop' ? 2 : 1;
-    const dx = right * k;
-    const dy = down * k;
+    // En el pop la foto se repite en chico: así sigue al dedo igual que las demás.
+    const pop = style === 'pop';
+    const dx = right * (pop ? Math.max(2, panels) : 1);
+    const dy = down * (pop && panels === 1 ? 2 : 1);
     const spareX = photo.width / crop.width - 1;
     const spareY = photo.height / crop.height - 1;
     onPosition((p) => ({

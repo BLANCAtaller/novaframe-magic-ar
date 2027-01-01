@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addLine, cartCount, cartTotal, depositAmount, detailLines, orderMessage, sanitizeLines, shippingCost } from '../src/lib/cart.js';
 import { priceOf, CUSTOM_PIECE } from '../src/data/catalog.js';
 import { newPhotoId } from '../src/config/foto-arte.js';
-import { bestSize, splitCrop } from '../src/components/obras/encuadre.js';
+import { bestSize, repeatsOf, splitCrop } from '../src/components/obras/encuadre.js';
 
 const foto = { slug: 'tu-foto', size: '50x70cm', quantity: 1 };
 const customer = { name: 'Ana', phone: '614 000 0000', delivery: 'home', zone: 'Centro', notes: '' };
@@ -21,8 +21,8 @@ test('el estilo no cambia el precio; partida en tres cuesta, pesa y se manda com
 
 test('el mensaje dice estilo, partición y qué foto es, sin poner por cotizar lo que va incluido', () => {
   const text = orderMessage({ lines: [{ ...foto, style: 'pop', panels: 3, photo: 'AB23', frame: 'wood' }], customer, folio: 'NF-1' });
-  assert.match(text, /\+ Partida en 3 cuadros\n/);
-  assert.match(text, /\+ Estilo: Pop de cuatro\n/);
+  assert.match(text, /\+ En 3 cuadros\n/);
+  assert.match(text, /\+ Estilo: Pop\n/);
   assert.match(text, /\+ Marco: Madera · \$600/);
   assert.match(text, /\n {3}Foto AB23\n/);
   assert.doesNotMatch(text, /por cotizar/);
@@ -54,4 +54,10 @@ test('los tres cuadros juntos son el recorte completo', () => {
   assert.deepEqual(parts.map((p) => p.x), [10, 40, 70]);
   assert.ok(parts.every((p) => p.width === 30 && p.height === 40 && p.y === 5));
   assert.equal(splitCrop({ x: 0, y: 0, width: 9, height: 4 }, 1).length, 1);
+});
+
+test('el pop en tres repite la foto entera en vez de partirla', () => {
+  assert.equal(repeatsOf('pop', 3), 3);
+  assert.equal(repeatsOf('oleo', 3), 1);
+  assert.equal(repeatsOf('pop', 1), 1);
 });

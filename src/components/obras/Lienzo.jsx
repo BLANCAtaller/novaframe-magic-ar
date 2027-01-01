@@ -11,7 +11,7 @@ export default function Lienzo({ art, crop, style, panels, moving, dressed }) {
   useEffect(() => {
     if (!art) return undefined;
     const frame = requestAnimationFrame(() => {
-      const made = art.paint(crop, style, moving ? 480 : 1200);
+      const made = art.paint(crop, style, moving ? 480 : 1200, panels);
       if (!made || !box.current) return;
       splitCrop({ x: 0, y: 0, width: made.width, height: made.height }, panels).forEach((part, i) => {
         const canvas = box.current.children[i]?.firstChild;

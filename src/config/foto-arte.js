@@ -7,7 +7,7 @@ export const STYLES = [
   { id: 'oleo', es: 'Pintura', en: 'Painting' },
   { id: 'comic', es: 'Cómic', en: 'Comic' },
   { id: 'neon', es: 'Neón', en: 'Neon' },
-  { id: 'pop', es: 'Pop de cuatro', en: 'Pop in four' },
+  { id: 'pop', es: 'Pop', en: 'Pop' },
   { id: 'bn', es: 'Blanco y negro', en: 'Black and white' },
 ];
 

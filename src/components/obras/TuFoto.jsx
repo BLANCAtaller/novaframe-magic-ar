@@ -20,7 +20,7 @@ import EditorFoto from './EditorFoto';
 import TituloNeon from './TituloNeon';
 import Estilos from './Estilos';
 import { packPhoto, printFile } from './arte';
-import { areaOf, bestSize, cropOf, qualityOf } from './encuadre';
+import { areaOf, bestSize, cropOf, qualityOf, repeatsOf } from './encuadre';
 import { openPhoto } from './foto';
 import { useArte, useCuadros } from './useFotoArte';
 
@@ -52,9 +52,9 @@ export default function TuFoto() {
 
   const piece = { ...CUSTOM_PIECE, landscape };
   const one = areaOf({ size, landscape }); // un cuadro
-  const area = areaOf({ size, landscape, panels }); // lo que cubre la foto
-  const framing = { landscape, panels, position };
-  const crop = photo && cropOf(photo, area, position);
+  const area = areaOf({ size, landscape, panels }); // todo lo impreso
+  const framing = { landscape, panels: panels / repeatsOf(style, panels), position }; // lo que cubre la foto
+  const crop = photo && cropOf(photo, areaOf({ ...framing, size }), position);
   const { ppi, goal, level } = photo ? qualityOf(photo, { ...framing, size }) : {};
   const best = photo && bestSize(photo, framing);
   const price = (priceOf(piece, size) + finishPrice({ size, ...finish })) * panels;
@@ -126,7 +126,7 @@ export default function TuFoto() {
 
   const saveSample = async () => {
     setSaving(true);
-    const file = await printFile(photo, crop, style, art.levels).catch(() => null);
+    const file = await printFile(photo, crop, style, art.levels, panels).catch(() => null);
     setSaving(false);
     if (!file) return setError('unreadable');
     const url = URL.createObjectURL(file);
@@ -268,7 +268,7 @@ export default function TuFoto() {
           <fieldset>
             <legend className="text-2xl font-black tracking-tight">{t('En la pared', 'On the wall')}</legend>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              {[[1, t('Un cuadro', 'One print')], [SPLIT, t('Partida en tres', 'Split in three')]].map(([count, label]) => (
+              {[[1, t('Un cuadro', 'One print')], [SPLIT, t('Tres cuadros', 'Three prints')]].map(([count, label]) => (
                 <button
                   key={count} type="button" aria-pressed={panels === count} onClick={() => splitIn(count)}
                   className={cn(`flex min-h-12 items-center justify-center gap-3 rounded-2xl border px-2 text-base ${focus}`, panels === count ? 'border-white bg-white font-bold text-black' : 'border-white/30 text-white hover:border-white')}
@@ -277,7 +277,7 @@ export default function TuFoto() {
                 </button>
               ))}
             </div>
-            {panels > 1 && <p className="mt-2 text-base text-white/80">{t('Una sola foto repartida en tres cuadros de la misma medida.', 'One photo spread across three prints of the same size.')}</p>}
+            {panels > 1 && <p className="mt-2 text-base text-white/80">{style === 'pop' ? t('Tu foto completa en cada cuadro, con otros colores.', 'Your whole photo on each print, in different colours.') : t('Una sola foto repartida en tres cuadros de la misma medida.', 'One photo spread across three prints of the same size.')}</p>}
           </fieldset>
 
           <fieldset>
@@ -337,7 +337,7 @@ export default function TuFoto() {
                 {t(`En esta medida se pide 50% de anticipo: $${formatNumber(price / 2)} MXN.`, `This size requires a 50% deposit: $${formatNumber(price / 2)} MXN.`)}
               </p>
             )}
-            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} extras={extras} onAdd={() => { if (photo && art) keepPhoto(photo.id, packPhoto({ photo, art, crop, style, name: fileName })); }} className="w-full" /></div>
+            <div className="mt-6"><AddToCartButton slug={CUSTOM_PIECE.slug} size={size} landscape={landscape && !isSquare} extras={extras} onAdd={() => { if (photo && art) keepPhoto(photo.id, packPhoto({ photo, art, crop, style, panels, name: fileName })); }} className="w-full" /></div>
 
             <h2 className="mb-2 mt-8 text-xl font-black tracking-tight">{t('Entrega', 'Delivery')}</h2>
             <EnvioPorCP line={{ slug: CUSTOM_PIECE.slug, size, quantity: 1, ...extras }} ready={false} />

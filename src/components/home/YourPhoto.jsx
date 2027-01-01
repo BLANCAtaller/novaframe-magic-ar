@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Estilos from '@/components/obras/Estilos';
-import { areaOf, bestSize, cropOf } from '@/components/obras/encuadre';
+import { areaOf, bestSize, cropOf, repeatsOf } from '@/components/obras/encuadre';
 import { openPhoto } from '@/components/obras/foto';
 import { useArte, useCuadros } from '@/components/obras/useFotoArte';
 import { SPLIT } from '@/config/foto-arte';
@@ -56,12 +56,13 @@ export default function YourPhoto() {
   }, [near]);
   useEffect(() => () => { if (photo?.file) URL.revokeObjectURL(photo.url); }, [photo]);
 
-  // Partida en tres, la fila es ancha aunque cada cuadro sea vertical.
+  // En tres, la fila es ancha aunque cada cuadro sea vertical.
   const landscape = panels === 1 && Boolean(mine && photo.width > photo.height);
-  const crop = useMemo(() => photo && cropOf(photo, areaOf({ size, landscape, panels }), CENTER), [photo, size, landscape, panels]);
+  const spread = panels / repeatsOf(style, panels); // cuadros que cubre una foto
+  const crop = useMemo(() => photo && cropOf(photo, areaOf({ size, landscape, panels: spread }), CENTER), [photo, size, landscape, spread]);
   const art = useArte(photo);
   const items = useCuadros({ art, crop, style, panels, landscape, size, name: mine ? t('Tu foto', 'Your photo') : EXAMPLE.name });
-  const best = mine ? bestSize(photo, { landscape, panels, position: CENTER }) : null;
+  const best = mine ? bestSize(photo, { landscape, panels: spread, position: CENTER }) : null;
 
   const load = async (file) => {
     const id = ++attempt.current; // Si elige otra mientras se abre la primera, gana la última.
@@ -110,7 +111,14 @@ export default function YourPhoto() {
           <div ref={stage} className="h-[min(112vw,64svh)] scroll-mt-20 overflow-hidden bg-black/10 sm:h-[min(60vw,620px)] lg:rounded-3xl lg:shadow-[0_40px_60px_-30px_rgb(0_0_0/0.6)]">
             {near && !saveData && (
               <SalaPreview items={items ?? NONE} room={room} onRoom={setRoom} measures onResize={(_, next) => setSize(next)} className="aspect-auto h-full w-full text-white sm:aspect-auto">
-                {!mine && photo && <p className="pointer-events-none absolute left-3 top-3 z-[6] rounded-full bg-black/75 px-4 py-2 text-sm text-white">{t('Ejemplo con', 'Example with')} {EXAMPLE.name}</p>}
+                {!mine && photo && (
+                  <>
+                    <p className="pointer-events-none absolute left-3 top-3 z-[6] rounded-full bg-black/75 px-4 py-2 text-sm text-white">{t('Ejemplo con', 'Example with')} {EXAMPLE.name}</p>
+                    <button type="button" onClick={pick} disabled={busy} className="absolute bottom-3 left-3 z-[6] flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-base font-black text-black transition-colors hover:bg-neon-blue focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white">
+                      <ImagePlus aria-hidden="true" className="h-5 w-5" />{t('Poner mi foto', 'Add my photo')}
+                    </button>
+                  </>
+                )}
               </SalaPreview>
             )}
             {saveData && (
@@ -143,14 +151,16 @@ export default function YourPhoto() {
             <p role="status" className="mt-3 text-base text-black/80 empty:hidden">
               {mine && (best
                 ? t(`Tu foto se ve bien hasta en ${inCm(best)}.`, `Your photo looks good up to ${inCm(best)}.`)
-                : t('Tu foto es chica para imprimirse: si tienes la original, usa esa.', 'Your photo is small for printing: if you have the original, use that one.'))}
+                : spread > 1
+                  ? t('Para repartirla en tres, tu foto queda chica. Se ve mejor en un solo cuadro.', 'Your photo is too small to spread across three. It looks better as a single print.')
+                  : t('Tu foto es chica para imprimirse: si tienes la original, usa esa.', 'Your photo is small for printing: if you have the original, use that one.'))}
             </p>
           </div>
 
           <div>
             <h3 className="text-lg font-black tracking-tight">{t('En la pared', 'On the wall')}</h3>
             <div role="group" aria-label={t('En la pared', 'On the wall')} className="mt-3 grid grid-cols-2 gap-2">
-              {[[1, t('Un cuadro', 'One print')], [SPLIT, t('Partida en tres', 'Split in three')]].map(([count, label]) => (
+              {[[1, t('Un cuadro', 'One print')], [SPLIT, t('Tres cuadros', 'Three prints')]].map(([count, label]) => (
                 <button key={count} type="button" aria-pressed={panels === count} onClick={() => setPanels(count)} className={cn('flex items-center justify-center gap-3', choice(panels === count))}>
                   <span aria-hidden="true" className="flex gap-0.5">{Array.from({ length: count }, (_, i) => <span key={i} className="h-5 w-3 rounded-[2px] bg-current" />)}</span>{label}
                 </button>
